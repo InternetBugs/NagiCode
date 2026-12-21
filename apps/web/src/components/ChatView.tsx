@@ -2,6 +2,8 @@ import { m } from "../i18n/messages";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { useGT, useMessages, plural, part as gtPart } from "gt-react";
 import { ChildThreadApprovals } from "./chat/ChildThreadApprovals";
+import { CompanionScope, CompanionPortrait } from "./companion/Companion";
+import { currentAction } from "./companion/portraits";
 import {
   draftRuntimeModeLimitsInstance,
   draftSupportedRuntimeModes,
@@ -4265,6 +4267,7 @@ export default function ChatView(props: ChatViewProps) {
                             : undefined
                         }
                       >
+                        {!embedded && !backgroundThread && <CompanionPortrait />}
                         <DraftHeroHeadline
                           draftId={draftId}
                           activeProjectRef={activeProjectRef}
@@ -4273,6 +4276,7 @@ export default function ChatView(props: ChatViewProps) {
                       </div>
                     </div>
                   ) : null}
+                  {!isDraftHeroState && !embedded && !backgroundThread && <CompanionPortrait />}
                   <div
                     ref={draftHeroComposerAnchorRef}
                     className="relative z-10"
@@ -4804,7 +4808,23 @@ export default function ChatView(props: ChatViewProps) {
       checkpoints={serverProjection?.checkpoints}
       checkpointScopes={serverProjection?.checkpointScopes}
     >
-      {content}
+      <CompanionScope
+        environmentId={activeThread.environmentId}
+        profile={isSubagentThread || backgroundThread || embedded ? null : settings.companion}
+        threadId={activeThread.id}
+        completedAt={activeLatestRun?.completedAt ?? null}
+        action={currentAction({
+          waiting: activePendingApproval !== null || activePendingUserInput !== null,
+          working: isWorking,
+          status: isWorking ? activeActivityRun?.status : activeLatestRun?.status,
+          activity:
+            serverVisibleTurnItems.at(-1)?.item.runId === activeActivityRun?.runId
+              ? serverVisibleTurnItems.at(-1)?.item.type
+              : undefined,
+        })}
+      >
+        {content}
+      </CompanionScope>
     </FileMetadataThreadProvider>
   );
 }

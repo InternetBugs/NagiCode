@@ -1,4 +1,5 @@
 import { ReadAloudButton, toastReadAloudError } from "./ReadAloudButton";
+import { CompanionAuthor } from "../companion/Companion";
 import {
   clearReadAloudHover,
   hoverReadAloudWord,
@@ -50,7 +51,7 @@ export function AssistantTimelineRow({ row }: { row: Extract<TimelineRow, { kind
   return (
     <>
       <div className="relative min-w-0 px-1 py-0.5">
-        <MessageAuthorHeading>T3 Code</MessageAuthorHeading>
+        <CompanionAuthor />
         <div
           data-thread-find-text="true"
           ref={readAloudHighlightRoot(readAloudId)}

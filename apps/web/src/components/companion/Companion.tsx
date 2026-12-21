@@ -1,10 +1,11 @@
 import {
   AuthSettingsWriteScope,
+  AuthProvidersManageScope,
   type CompanionProfile,
   type EnvironmentId,
 } from "@t3tools/contracts";
 import { T, useGT, useMessages } from "gt-react";
-import { CircleUserRoundIcon, PencilIcon, Settings2Icon, XIcon } from "lucide-react";
+import { PencilIcon, Settings2Icon, XIcon } from "lucide-react";
 import { createContext, use, useEffect, useState, type ReactNode } from "react";
 
 import { useEnvironmentSettings, useUpdateEnvironmentSettings } from "~/hooks/useSettings";
@@ -19,8 +20,10 @@ import { Dialog, DialogPopup, DialogTitle } from "../ui/dialog";
 import { toastManager } from "../ui/toast";
 import { actions, loadPortraits, usePortraits, type Action } from "./portraits";
 import { AppearanceEditor } from "./AppearanceEditor";
+import { Face } from "./Face";
+import { Studio } from "./Studio";
 
-type View = "profile" | "edit" | "appearance";
+type View = "profile" | "edit" | "appearance" | "studio";
 
 const CompanionContext = createContext<{
   profile: CompanionProfile;
@@ -53,47 +56,6 @@ function usePortraitAction(
     return () => timers.forEach((timer) => window.clearTimeout(timer));
   }, [action, enabled, threadId, completedAt, resting]);
   return resting ? (rest?.threadId === threadId ? rest.action : "idle") : action;
-}
-
-function Face({
-  name,
-  action,
-  size = 28,
-  animate = false,
-  full = false,
-}: {
-  name: string;
-  action: Action;
-  size?: number;
-  animate?: boolean;
-  full?: boolean;
-}) {
-  const portrait = usePortraits((library) => library.images[action] ?? library.images.idle);
-  if (!portrait)
-    return (
-      <span
-        className="flex items-center justify-center rounded-full bg-accent text-accent-foreground"
-        style={{ width: size, height: size, fontSize: Math.max(12, size / 3) }}
-      >
-        {Array.from(name.trim())[0] || <CircleUserRoundIcon />}
-      </span>
-    );
-  return (
-    <picture>
-      {animate && <source media="(prefers-reduced-motion: no-preference)" srcSet={portrait.url} />}
-      <img
-        src={portrait.preview}
-        alt=""
-        width={size}
-        height={size}
-        className={
-          full
-            ? "aspect-square rounded-xl object-contain object-bottom"
-            : "aspect-square rounded-full object-cover object-top"
-        }
-      />
-    </picture>
-  );
 }
 
 function ProfileEditor({
@@ -200,12 +162,15 @@ function ProfilePanel({
 }) {
   const m = useMessages();
   const canWrite = useEnvironmentScope(environmentId, AuthSettingsWriteScope);
+  const manageProviders = useEnvironmentScope(environmentId, AuthProvidersManageScope);
   const show = usePortraits((state) => state.display.panel);
   const Title = inSettings ? DialogTitle : SheetTitle;
   const content = (
     <div key={view} className="min-h-0 overflow-y-auto p-6">
       <div className="mb-6 flex flex-col items-center gap-2">
-        {show && <Face name={profile?.name ?? ""} action={action} size={116} animate />}
+        {show && view === "profile" && (
+          <Face name={profile?.name ?? ""} action={action} size={116} animate />
+        )}
         <Title>{profile?.name || <T>Companion</T>}</Title>
         {profile && (
           <span className="text-sm text-muted-foreground">
@@ -219,10 +184,12 @@ function ProfilePanel({
           environmentId={environmentId}
           done={() => changeView("profile")}
         />
+      ) : view === "studio" && canWrite && manageProviders ? (
+        <Studio environmentId={environmentId} back={() => changeView("profile")} />
       ) : view === "appearance" ? (
         <AppearanceEditor back={() => changeView("profile")} />
       ) : (
-        <div className="space-y-4">
+        <div className="grid gap-3">
           {profile && (
             <div className="space-y-3 rounded-2xl bg-muted/60 p-4">
               {profile.address && (
@@ -257,6 +224,11 @@ function ProfilePanel({
             <Settings2Icon />
             <T>Portraits and layout</T>
           </Button>
+          {canWrite && manageProviders && (
+            <Button variant="outline" onClick={() => changeView("studio")}>
+              <T>Generate artwork and manage models</T>
+            </Button>
+          )}
         </div>
       )}
     </div>

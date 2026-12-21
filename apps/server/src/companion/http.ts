@@ -14,6 +14,7 @@ import {
 } from "../auth/http.ts";
 import * as Artwork from "./Artwork.ts";
 import * as Channels from "./Channels.ts";
+import * as Memory from "./Memory.ts";
 
 const guard = Effect.fnUntraced(function* (name: string) {
   yield* annotateEnvironmentRequest(name);
@@ -27,7 +28,28 @@ export const layer = HttpApiBuilder.group(
   Effect.fnUntraced(function* (handlers) {
     const channels = yield* Channels.Channels;
     const artwork = yield* Artwork.Artwork;
+    const memory = yield* Memory.Memory;
     return handlers
+      .handle(
+        "preferences",
+        Effect.fn("environment.companion.preferences")(function* ({ endpoint }) {
+          yield* guard(endpoint.identifier);
+          return yield* memory.preferences.pipe(
+            Effect.catch((cause) => failEnvironmentInternal("internal_error", cause)),
+          );
+        }),
+      )
+      .handle(
+        "journal",
+        Effect.fn("environment.companion.journal")(function* ({ endpoint, payload }) {
+          yield* guard(endpoint.identifier);
+          const result = yield* memory
+            .journal(payload)
+            .pipe(Effect.catch((cause) => failEnvironmentInternal("internal_error", cause)));
+          if (!result) return yield* failEnvironmentInvalidRequest("invalid_command");
+          return result;
+        }),
+      )
       .handle(
         "channels",
         Effect.fn("environment.companion.channels")(function* ({ endpoint }) {
@@ -61,4 +83,4 @@ export const layer = HttpApiBuilder.group(
         }),
       );
   }),
-).pipe(Layer.provide(Artwork.layer), Layer.provide(Channels.layer));
+).pipe(Layer.provide(Artwork.layer), Layer.provide(Channels.layer), Layer.provide(Memory.layer));

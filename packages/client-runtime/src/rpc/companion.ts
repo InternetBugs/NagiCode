@@ -1,4 +1,8 @@
-import type { CompanionArtwork, CompanionConfigure } from "@t3tools/contracts";
+import type {
+  CompanionArtwork,
+  CompanionConfigure,
+  CompanionJournalCommand,
+} from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as RemoteEnvironmentAuthorization from "../authorization/service.ts";
 import type { PreparedConnection } from "../connection/model.ts";
@@ -17,7 +21,7 @@ export function companionApi(prepared: PreparedConnection) {
     return yield* executeAuthenticatedEnvironmentHttpRequest({
       group: "companion",
       prepared,
-      method: name === "channels" ? "GET" : "POST",
+      method: name === "channels" || name === "preferences" ? "GET" : "POST",
       signer: yield* Effect.serviceOption(ManagedRelay.ManagedRelayDpopSigner),
       remoteAuthorization: yield* Effect.serviceOption(
         RemoteEnvironmentAuthorization.RemoteEnvironmentAuthorization,
@@ -30,6 +34,9 @@ export function companionApi(prepared: PreparedConnection) {
   });
   return {
     channels: () => request("channels", (client, headers) => client.channels({ headers })),
+    preferences: () => request("preferences", (client, headers) => client.preferences({ headers })),
+    journal: (payload: CompanionJournalCommand) =>
+      request("journal", (client, headers) => client.journal({ headers, payload })),
     configure: (payload: CompanionConfigure) =>
       request("configure", (client, headers) => client.configure({ headers, payload })),
     generate: (payload: CompanionArtwork) =>

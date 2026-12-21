@@ -17,6 +17,9 @@ import {
   CompanionArtworkResult,
   CompanionChannel,
   CompanionConfigure,
+  CompanionJournal,
+  CompanionJournalCommand,
+  CompanionPreferences,
 } from "./companion.ts";
 import type * as DateTime from "effect/DateTime";
 import * as Schema from "effect/Schema";
@@ -1268,6 +1271,21 @@ class EnvironmentWebhooksHttpApi extends HttpApiGroup.make("webhooks")
   .annotate(HttpApi.RedactedNames, { params: ["token"] }) {}
 
 export class EnvironmentCompanionHttpApi extends HttpApiGroup.make("companion")
+  .add(
+    HttpApiEndpoint.get("preferences", "/api/companion/preferences", {
+      headers: OptionalBearerHeaders,
+      success: CompanionPreferences,
+      error: EnvironmentScopedOperationErrors,
+    }).middleware(EnvironmentAuthenticatedAuth),
+  )
+  .add(
+    HttpApiEndpoint.post("journal", "/api/companion/journal", {
+      headers: OptionalBearerHeaders,
+      payload: CompanionJournalCommand,
+      success: CompanionJournal,
+      error: [...EnvironmentScopedOperationErrors, EnvironmentRequestInvalidError],
+    }).middleware(EnvironmentAuthenticatedAuth),
+  )
   .add(
     HttpApiEndpoint.get("channels", "/api/companion/channels", {
       headers: OptionalBearerHeaders,

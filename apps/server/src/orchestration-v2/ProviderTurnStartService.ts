@@ -83,7 +83,8 @@ import {
   withInlineContext,
 } from "./ContextHandoffDelivery.ts";
 import { isProviderCommand, outputInstructions } from "./runOutput.ts";
-import { companionPrompt } from "./companion.ts";
+import { companionPrompt, isCompanionInput } from "./companion.ts";
+import { Memory } from "../companion/Memory.ts";
 import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import { restartSteerPrompt } from "./restartSteerPrompt.ts";
@@ -481,6 +482,7 @@ export const layer: Layer.Layer<
     const turnItemPositions = yield* TurnItemPositionStore.TurnItemPositionStoreV2;
     const backgroundCompactions = yield* BackgroundCompactionService.BackgroundCompactions;
     const serverSettings = yield* ServerSettings.ServerSettingsService;
+    const memory = Option.getOrNull(yield* Effect.serviceOption(Memory));
 
     // Build draining callbacks outside startup scope so they cannot retain full thread history.
     const makeRunControls = (input: {
@@ -1765,7 +1767,23 @@ export const layer: Layer.Layer<
             Effect.map((settings) => settings.companion),
             Effect.orElseSucceed(() => null),
           );
-          userText = companionPrompt(profile, projection.thread, providerMessage, promptText);
+          if (
+            profile?.enabled &&
+            isCompanionInput(projection.thread, providerMessage, promptText)
+          ) {
+            const memories = memory
+              ? yield* memory
+                  .context(projection.thread.projectId, providerMessage)
+                  .pipe(Effect.orElseSucceed(() => []))
+              : [];
+            userText = companionPrompt(
+              profile,
+              projection.thread,
+              providerMessage,
+              promptText,
+              memories,
+            );
+          }
         }
       }
       // The provider turn marks cancellation work delivered; restart continuations use their own text or resume natively.

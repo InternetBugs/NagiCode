@@ -22,14 +22,16 @@ import { actions, loadPortraits, usePortraits, type Action } from "./portraits";
 import { AppearanceEditor } from "./AppearanceEditor";
 import { Face } from "./Face";
 import { Studio } from "./Studio";
+import { Journal, useReminder, type Conversation } from "./Journal";
 
-type View = "profile" | "edit" | "appearance" | "studio";
+type View = "profile" | "edit" | "appearance" | "studio" | "journal";
 
 const CompanionContext = createContext<{
   profile: CompanionProfile;
   open: (view: View) => void;
 } | null>(null);
 const ActionContext = createContext<Action>("idle");
+const ReminderContext = createContext(false);
 
 function usePortraitAction(
   action: Action,
@@ -152,6 +154,7 @@ function ProfilePanel({
   view,
   changeView,
   inSettings = false,
+  conversation,
 }: {
   environmentId: EnvironmentId;
   profile: CompanionProfile | null;
@@ -159,6 +162,7 @@ function ProfilePanel({
   view: View;
   changeView: (view: View | null) => void;
   inSettings?: boolean;
+  conversation?: Conversation;
 }) {
   const m = useMessages();
   const canWrite = useEnvironmentScope(environmentId, AuthSettingsWriteScope);
@@ -184,12 +188,36 @@ function ProfilePanel({
           environmentId={environmentId}
           done={() => changeView("profile")}
         />
+      ) : view === "journal" && canWrite && manageProviders ? (
+        <Journal
+          environmentId={environmentId}
+          conversation={conversation}
+          back={() => changeView("profile")}
+        />
       ) : view === "studio" && canWrite && manageProviders ? (
         <Studio environmentId={environmentId} back={() => changeView("profile")} />
       ) : view === "appearance" ? (
         <AppearanceEditor back={() => changeView("profile")} />
       ) : (
         <div className="grid gap-3">
+          {profile && canWrite && manageProviders && (
+            <div className="grid grid-cols-2 gap-3">
+              <button
+                type="button"
+                onClick={() => changeView("edit")}
+                className="cursor-pointer rounded-2xl bg-linear-to-br from-error/25 to-error/10 px-4 py-5 text-start text-base font-semibold text-foreground shadow-sm hover:brightness-95"
+              >
+                <T>Profile</T>
+              </button>
+              <button
+                type="button"
+                onClick={() => changeView("journal")}
+                className="cursor-pointer rounded-2xl bg-linear-to-br from-info/30 to-info/10 px-4 py-5 text-start text-base font-semibold text-foreground shadow-sm hover:brightness-95"
+              >
+                <T>Memories and diary</T>
+              </button>
+            </div>
+          )}
           {profile && (
             <div className="space-y-3 rounded-2xl bg-muted/60 p-4">
               {profile.address && (
@@ -207,7 +235,7 @@ function ProfilePanel({
                     {profile[key]}
                   </p>
                 ))}
-              {canWrite && (
+              {canWrite && !manageProviders && (
                 <Button size="sm" variant="outline" onClick={() => changeView("edit")}>
                   <PencilIcon />
                   <T>Edit profile</T>
@@ -246,6 +274,7 @@ export function CompanionScope({
   action: activity,
   completedAt,
   threadId,
+  conversation,
   children,
 }: {
   environmentId: EnvironmentId;
@@ -253,12 +282,16 @@ export function CompanionScope({
   action: Action;
   completedAt: string | null;
   threadId: string;
+  conversation: Conversation;
   children: ReactNode;
 }) {
   const [view, setView] = useState<View | null>(null);
   const gt = useGT();
   const visible = profile?.enabled || view !== null;
   const action = usePortraitAction(activity, completedAt, threadId, !!visible);
+  const manage = useEnvironmentScope(environmentId, AuthProvidersManageScope);
+  const write = useEnvironmentScope(environmentId, AuthSettingsWriteScope);
+  const reminder = useReminder(environmentId, threadId, !!profile?.enabled && manage && write);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Load this device's IndexedDB artwork when first displayed.
   useEffect(() => {
     if (visible)
@@ -268,7 +301,9 @@ export function CompanionScope({
   }, [visible, gt]);
   return (
     <CompanionContext value={profile?.enabled ? { profile, open: setView } : null}>
-      <ActionContext value={action}>{children}</ActionContext>
+      <ReminderContext value={!!reminder}>
+        <ActionContext value={action}>{children}</ActionContext>
+      </ReminderContext>
       {view && (
         <Sheet
           open
@@ -277,7 +312,8 @@ export function CompanionScope({
           }}
         >
           <ProfilePanel
-            key={environmentId}
+            key={JSON.stringify([environmentId, threadId])}
+            conversation={conversation}
             environmentId={environmentId}
             profile={profile}
             action={action}
@@ -373,7 +409,10 @@ export function CompanionAuthor() {
 
 export function CompanionPortrait() {
   const context = use(CompanionContext);
-  const action = use(ActionContext);
+  const reminder = use(ReminderContext);
+  const activity = use(ActionContext);
+  const showReminder = reminder && ["idle", "sleeping", "sleepy"].includes(activity);
+  const action = showReminder ? "happy" : activity;
   const display = usePortraits((state) => state.display);
   const m = useMessages();
   const gt = useGT();
@@ -390,7 +429,11 @@ export function CompanionPortrait() {
         onClick={() => (collapsed ? setCollapsed(false) : open("profile"))}
         aria-label={`${profile.name} · ${m(actions[action])}`}
       >
-        {!collapsed && <span className="ps-3 text-muted-foreground">{m(actions[action])}</span>}
+        {!collapsed && (
+          <span className="ps-3 text-muted-foreground">
+            {showReminder ? <T>Time to stretch and rest your eyes.</T> : m(actions[action])}
+          </span>
+        )}
         <Face
           name={profile.name}
           action={action}

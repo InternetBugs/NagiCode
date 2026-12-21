@@ -4812,6 +4812,10 @@ export default function ChatView(props: ChatViewProps) {
         environmentId={activeThread.environmentId}
         profile={isSubagentThread || backgroundThread || embedded ? null : settings.companion}
         threadId={activeThread.id}
+        conversation={{
+          projectId: activeThread.projectId,
+          threadId: isServerThread ? activeThread.id : null,
+        }}
         completedAt={activeLatestRun?.completedAt ?? null}
         action={currentAction({
           waiting: activePendingApproval !== null || activePendingUserInput !== null,

@@ -1,6 +1,32 @@
-import { CircleUserRoundIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { usePortraits, type Action } from "./portraits";
+import idle from "./iroha/idle.png";
+import thinking from "./iroha/thinking.png";
+import reading from "./iroha/reading.png";
+import coding from "./iroha/coding.png";
+import searching from "./iroha/searching.png";
+import running from "./iroha/running.png";
+import waiting from "./iroha/waiting.png";
+import success from "./iroha/success.png";
+import failed from "./iroha/failed.png";
+import happy from "./iroha/happy.png";
+import sleepy from "./iroha/sleepy.png";
+import sleeping from "./iroha/sleeping.png";
+
+const expressions: Record<Action, string> = {
+  idle,
+  thinking,
+  reading,
+  coding,
+  searching,
+  running,
+  waiting,
+  success,
+  failed,
+  happy,
+  sleepy,
+  sleeping,
+};
 
 export function Face({
   name,
@@ -29,10 +55,10 @@ export function Face({
   if (!portrait)
     return (
       <span
-        className="flex items-center justify-center rounded-full bg-accent text-accent-foreground"
-        style={{ width: size, height: size, fontSize: Math.max(12, size / 3) }}
+        data-companion-portrait={full ? "bust" : size <= 32 ? "small" : "avatar"}
+        style={{ width: size, height: size }}
       >
-        {Array.from(name.trim())[0] || <CircleUserRoundIcon />}
+        <img src={expressions[action]} alt={name} aria-hidden="true" />
       </span>
     );
   return (

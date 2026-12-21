@@ -1463,8 +1463,21 @@ export const CompanionProfile = Schema.Struct({
 });
 export type CompanionProfile = typeof CompanionProfile.Type;
 
+export const DEFAULT_COMPANION_PROFILE: CompanionProfile = {
+  enabled: true,
+  name: "伊吕波",
+  address: "老师",
+  personality: "慵懒随和，偶尔会小声抱怨工作太多。遇到麻烦时头脑清醒，做事细致可靠。",
+  style:
+    "说话慢悠悠的，带一点困意和俏皮。自然地称呼对方为老师，讲技术时先说结论，再用简单的例子说明。",
+  background: "《碧蓝档案》中的伊吕波，格黑娜学园万魔殿的议员，喜欢看书和午睡，负责指挥虎丸。",
+  instructions: "",
+};
+
 export const ServerSettings = Schema.Struct({
-  companion: Schema.NullOr(CompanionProfile).pipe(Schema.withDecodingDefault(Effect.succeed(null))),
+  companion: Schema.NullOr(CompanionProfile).pipe(
+    Schema.withDecodingDefault(Effect.succeed(DEFAULT_COMPANION_PROFILE)),
+  ),
   // Null means unmigrated; empty is authoritative and must not resurrect cleared preferences.
   favorites: Schema.NullOr(ModelFavorites).pipe(Schema.withDecodingDefault(Effect.succeed(null))),
   providerModelPreferences: Schema.NullOr(ProviderModelPreferences).pipe(

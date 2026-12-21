@@ -1,15 +1,31 @@
 import {
   AuthSettingsWriteScope,
   AuthProvidersManageScope,
+  DEFAULT_COMPANION_PROFILE,
   type CompanionProfile,
   type EnvironmentId,
 } from "@t3tools/contracts";
 import { T, useGT, useMessages } from "gt-react";
-import { PencilIcon, Settings2Icon, XIcon } from "lucide-react";
-import { createContext, use, useEffect, useState, type ReactNode } from "react";
+import {
+  PencilIcon,
+  XIcon,
+  ImagesIcon,
+  ListChecksIcon,
+  FingerprintIcon,
+  BookHeartIcon,
+  ChevronRightIcon,
+  ImagePlusIcon,
+  HeartIcon,
+  ZapIcon,
+} from "lucide-react";
+import { createContext, use, useEffect, useState, type CSSProperties, type ReactNode } from "react";
 
 import { useEnvironmentSettings, useUpdateEnvironmentSettings } from "~/hooks/useSettings";
-import { usePrimaryEnvironment } from "~/state/environments";
+import "./companion.css";
+import { Activity, type ActivityRows } from "./Activity";
+import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import { useMediaQuery } from "~/hooks/useMediaQuery";
+import { useEnvironment, usePrimaryEnvironment } from "~/state/environments";
 import { useEnvironmentScope } from "~/state/session";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
@@ -18,19 +34,20 @@ import { Switch } from "../ui/switch";
 import { Sheet, SheetPopup, SheetTitle } from "../ui/sheet";
 import { Dialog, DialogPopup, DialogTitle } from "../ui/dialog";
 import { toastManager } from "../ui/toast";
-import { actions, loadPortraits, usePortraits, type Action } from "./portraits";
+import { actions, loadPortraits, saveDisplay, usePortraits, type Action } from "./portraits";
 import { AppearanceEditor } from "./AppearanceEditor";
 import { Face } from "./Face";
 import { Studio } from "./Studio";
 import { Journal, useReminder, type Conversation } from "./Journal";
 
-type View = "profile" | "edit" | "appearance" | "studio" | "journal";
+type View = "activity" | "profile" | "edit" | "appearance" | "studio" | "journal";
 
 const CompanionContext = createContext<{
   profile: CompanionProfile;
   open: (view: View) => void;
 } | null>(null);
 const ActionContext = createContext<Action>("idle");
+const DockContext = createContext(false);
 const ReminderContext = createContext(false);
 
 function usePortraitAction(
@@ -70,17 +87,7 @@ function ProfileEditor({
   done: () => void;
 }) {
   const gt = useGT();
-  const [draft, setDraft] = useState<CompanionProfile>(
-    profile ?? {
-      name: "",
-      address: "",
-      personality: "",
-      style: "",
-      background: "",
-      instructions: "",
-      enabled: true,
-    },
-  );
+  const [draft, setDraft] = useState(profile ?? DEFAULT_COMPANION_PROFILE);
   const [pending, setPending] = useState(false);
   const save = useUpdateEnvironmentSettings(environmentId);
   const fields = [
@@ -135,7 +142,17 @@ function ProfileEditor({
           sent to the selected model.
         </T>
       </p>
-      <div className="flex justify-end gap-2">
+      <div className="flex flex-wrap justify-end gap-2">
+        <div className="me-auto">
+          <Button
+            type="button"
+            variant="ghost"
+            disabled={pending}
+            onClick={() => setDraft({ ...DEFAULT_COMPANION_PROFILE, enabled: draft.enabled })}
+          >
+            <T>Reset profile</T>
+          </Button>
+        </div>
         <Button type="button" variant="ghost" onClick={done} disabled={pending}>
           <T>Cancel</T>
         </Button>
@@ -155,6 +172,8 @@ function ProfilePanel({
   changeView,
   inSettings = false,
   conversation,
+  docked = false,
+  items = [],
 }: {
   environmentId: EnvironmentId;
   profile: CompanionProfile | null;
@@ -163,104 +182,237 @@ function ProfilePanel({
   changeView: (view: View | null) => void;
   inSettings?: boolean;
   conversation?: Conversation;
+  docked?: boolean;
+  items?: ActivityRows;
 }) {
+  const gt = useGT();
   const m = useMessages();
   const canWrite = useEnvironmentScope(environmentId, AuthSettingsWriteScope);
-  const manageProviders = useEnvironmentScope(environmentId, AuthProvidersManageScope);
+  const manage = useEnvironmentScope(environmentId, AuthProvidersManageScope);
+  const online = useEnvironment(environmentId)?.connection.phase === "connected";
   const show = usePortraits((state) => state.display.panel);
-  const Title = inSettings ? DialogTitle : SheetTitle;
+  const Title = docked ? "h2" : inSettings ? DialogTitle : SheetTitle;
+  const tabs = [
+    ...(conversation
+      ? [{ view: "activity" as const, title: gt`Current conversation`, Icon: ListChecksIcon }]
+      : []),
+    { view: "appearance" as const, title: gt`Portraits and layout`, Icon: ImagesIcon },
+    { view: "profile" as const, title: gt`Profile`, Icon: FingerprintIcon },
+    ...(canWrite && manage
+      ? [{ view: "journal" as const, title: gt`Memories and diary`, Icon: BookHeartIcon }]
+      : []),
+  ];
+  const current = view === "edit" ? "profile" : view === "studio" ? "appearance" : view;
+  const active = Math.max(
+    0,
+    tabs.findIndex((tab) => tab.view === current),
+  );
+  const large = (current === "profile" && view !== "edit") || current === "activity";
+  const back = () => changeView("profile");
+  const connected = !!profile?.enabled && online;
   const content = (
-    <div key={view} className="min-h-0 overflow-y-auto p-6">
-      <div className="mb-6 flex flex-col items-center gap-2">
-        {show && view === "profile" && (
-          <Face name={profile?.name ?? ""} action={action} size={116} animate />
+    <div data-companion-panel="">
+      <div
+        data-companion-identity={large || undefined}
+        className={large ? "" : "mb-5 flex flex-col items-center gap-1 pt-2"}
+      >
+        {show && large && (
+          <div data-companion-face="">
+            <button
+              type="button"
+              aria-label={gt`Portraits and layout`}
+              onClick={() => changeView("appearance")}
+            >
+              <Face key={action} name={profile?.name ?? ""} action={action} size={144} animate />
+            </button>
+            <button
+              type="button"
+              data-companion-pencil=""
+              aria-label={gt`Portraits and layout`}
+              onClick={() => changeView("appearance")}
+            >
+              <PencilIcon className="size-4" />
+            </button>
+          </div>
         )}
-        <Title>{profile?.name || <T>Companion</T>}</Title>
+        <Title
+          className={
+            large
+              ? "max-w-full text-center text-2xl font-medium wrap-anywhere"
+              : "max-w-full text-center text-lg font-medium wrap-anywhere"
+          }
+        >
+          {profile?.name || <T>Companion</T>}
+        </Title>
         {profile && (
-          <span className="text-sm text-muted-foreground">
-            {profile.enabled ? m(actions[action]) : <T>Off</T>}
-          </span>
+          <div
+            key={action}
+            data-companion-switch=""
+            className="flex items-center gap-1.5 text-sm text-muted-foreground"
+          >
+            <ZapIcon
+              className={
+                connected
+                  ? "size-4 rounded-full bg-success p-0.5 text-background"
+                  : "size-4 text-muted-foreground"
+              }
+              fill="currentColor"
+            />
+            {!profile.enabled ? (
+              <T>Off</T>
+            ) : !online ? (
+              <T>Disconnected</T>
+            ) : action === "idle" ? (
+              <T>Connected</T>
+            ) : (
+              m(actions[action])
+            )}
+          </div>
         )}
       </div>
-      {view === "edit" && canWrite ? (
-        <ProfileEditor
-          profile={profile}
-          environmentId={environmentId}
-          done={() => changeView("profile")}
-        />
-      ) : view === "journal" && canWrite && manageProviders ? (
-        <Journal
-          environmentId={environmentId}
-          conversation={conversation}
-          back={() => changeView("profile")}
-        />
-      ) : view === "studio" && canWrite && manageProviders ? (
-        <Studio environmentId={environmentId} back={() => changeView("profile")} />
-      ) : view === "appearance" ? (
-        <AppearanceEditor back={() => changeView("profile")} />
-      ) : (
-        <div className="grid gap-3">
-          {profile && canWrite && manageProviders && (
-            <div className="grid grid-cols-2 gap-3">
-              <button
-                type="button"
-                onClick={() => changeView("edit")}
-                className="cursor-pointer rounded-2xl bg-linear-to-br from-error/25 to-error/10 px-4 py-5 text-start text-base font-semibold text-foreground shadow-sm hover:brightness-95"
-              >
-                <T>Profile</T>
-              </button>
-              <button
-                type="button"
-                onClick={() => changeView("journal")}
-                className="cursor-pointer rounded-2xl bg-linear-to-br from-info/30 to-info/10 px-4 py-5 text-start text-base font-semibold text-foreground shadow-sm hover:brightness-95"
-              >
-                <T>Memories and diary</T>
-              </button>
-            </div>
-          )}
-          {profile && (
-            <div className="space-y-3 rounded-2xl bg-muted/60 p-4">
-              {profile.address && (
-                <p className="text-sm text-muted-foreground">
-                  <T>Preferred address</T> · {profile.address}
-                </p>
-              )}
-              {(["personality", "style", "background", "instructions"] as const)
-                .filter((key) => profile[key])
-                .map((key) => (
-                  <p
-                    key={key}
-                    className="whitespace-pre-wrap wrap-anywhere text-sm leading-relaxed"
-                  >
-                    {profile[key]}
-                  </p>
-                ))}
-              {canWrite && !manageProviders && (
-                <Button size="sm" variant="outline" onClick={() => changeView("edit")}>
-                  <PencilIcon />
-                  <T>Edit profile</T>
-                </Button>
-              )}
-            </div>
-          )}
-          {!profile && canWrite && (
-            <Button onClick={() => changeView("edit")}>
-              <T>Create profile</T>
-            </Button>
-          )}
-          <Button variant="secondary" onClick={() => changeView("appearance")}>
-            <Settings2Icon />
-            <T>Portraits and layout</T>
-          </Button>
-          {canWrite && manageProviders && (
-            <Button variant="outline" onClick={() => changeView("studio")}>
-              <T>Generate artwork and manage models</T>
-            </Button>
-          )}
+      {profile && (
+        <div
+          data-companion-nav=""
+          style={{ "--active": active, "--count": tabs.length } as CSSProperties}
+        >
+          {tabs.map(({ view: target, title, Icon }, index) => (
+            <SharedTooltipTrigger
+              key={target}
+              label={title}
+              render={
+                <button
+                  type="button"
+                  aria-label={title}
+                  aria-pressed={active === index}
+                  onClick={() => changeView(target)}
+                >
+                  <Icon className="size-[1.13rem]" strokeWidth={1.65} />
+                </button>
+              }
+            />
+          ))}
         </div>
       )}
+      <div data-companion-switch="" key={view}>
+        {view === "edit" && canWrite ? (
+          <ProfileEditor
+            profile={profile}
+            environmentId={environmentId}
+            done={() => changeView(profile ? "profile" : null)}
+          />
+        ) : view === "activity" && conversation ? (
+          <Activity environmentId={environmentId} conversation={conversation} items={items} />
+        ) : view === "journal" && canWrite && manage ? (
+          <Journal environmentId={environmentId} conversation={conversation} back={back} />
+        ) : view === "studio" && canWrite && manage ? (
+          <Studio environmentId={environmentId} back={() => changeView("appearance")} />
+        ) : view === "appearance" ? (
+          <div className="grid gap-4">
+            {canWrite && manage && (
+              <button type="button" data-companion-row="" onClick={() => changeView("studio")}>
+                <ImagePlusIcon className="size-4 shrink-0" />
+                <T>Generate artwork and manage models</T>
+                <ChevronRightIcon className="ms-auto size-4 shrink-0" />
+              </button>
+            )}
+            <AppearanceEditor back={back} />
+          </div>
+        ) : (
+          <div className="grid gap-5">
+            {profile && (
+              <section className="grid min-w-0 gap-3 rounded-3xl bg-muted/65 p-5">
+                {profile.address && (
+                  <p className="text-sm text-muted-foreground">
+                    <T>Preferred address</T> · {profile.address}
+                  </p>
+                )}
+                {(
+                  [
+                    [gt`Personality`, profile.personality],
+                    [gt`Speaking style`, profile.style],
+                  ] as const
+                ).map(
+                  ([label, text]) =>
+                    text && (
+                      <div key={label} className="grid min-w-0 gap-1">
+                        <div className="text-xs text-muted-foreground">{label}</div>
+                        <p className="line-clamp-3 text-sm leading-relaxed whitespace-pre-wrap wrap-anywhere">
+                          {text}
+                        </p>
+                      </div>
+                    ),
+                )}
+                {canWrite && (
+                  <button
+                    type="button"
+                    className="mt-1 flex cursor-pointer items-center justify-center gap-2 rounded-full bg-foreground/5 py-2 text-sm hover:bg-foreground/10"
+                    onClick={() => changeView("edit")}
+                  >
+                    <PencilIcon className="size-3.5" />
+                    <T>Edit profile</T>
+                  </button>
+                )}
+              </section>
+            )}
+            {canWrite && !profile && (
+              <Button onClick={() => changeView("edit")}>
+                <T>Create profile</T>
+              </Button>
+            )}
+            {profile && canWrite && manage && (
+              <div className="grid grid-cols-2 gap-3">
+                <button
+                  type="button"
+                  data-companion-card=""
+                  data-view="appearance"
+                  onClick={() => changeView("appearance")}
+                >
+                  <span className="font-semibold">
+                    <T>Portraits and layout</T>
+                  </span>
+                  <ImagesIcon className="size-5 self-end opacity-75" />
+                </button>
+                <button
+                  type="button"
+                  data-companion-card=""
+                  data-view="journal"
+                  onClick={() => changeView("journal")}
+                >
+                  <span className="font-semibold">
+                    <T>Memories and diary</T>
+                  </span>
+                  <HeartIcon className="size-5 self-end opacity-70" fill="currentColor" />
+                </button>
+              </div>
+            )}
+            {canWrite && manage && (
+              <button type="button" data-companion-row="" onClick={() => changeView("studio")}>
+                <ImagePlusIcon className="size-4 shrink-0" />
+                <T>Generate artwork and manage models</T>
+                <ChevronRightIcon className="ms-auto size-4 shrink-0" />
+              </button>
+            )}
+          </div>
+        )}
+      </div>
     </div>
   );
+  if (docked)
+    return (
+      <aside data-companion-dock="" aria-label={gt`Companion`}>
+        <div className="absolute end-3 top-[var(--workspace-topbar-height,2.6rem)] z-10">
+          <Button
+            size="icon-sm"
+            variant="ghost"
+            aria-label={gt`Close`}
+            onClick={() => changeView(null)}
+          >
+            <XIcon />
+          </Button>
+        </div>
+        {content}
+      </aside>
+    );
   return inSettings ? (
     <DialogPopup>{content}</DialogPopup>
   ) : (
@@ -275,6 +427,8 @@ export function CompanionScope({
   completedAt,
   threadId,
   conversation,
+  items,
+  allowDock,
   children,
 }: {
   environmentId: EnvironmentId;
@@ -283,11 +437,27 @@ export function CompanionScope({
   completedAt: string | null;
   threadId: string;
   conversation: Conversation;
+  items: ActivityRows;
+  allowDock: boolean;
   children: ReactNode;
 }) {
   const [view, setView] = useState<View | null>(null);
   const gt = useGT();
-  const visible = profile?.enabled || view !== null;
+  const wide = useMediaQuery("(min-width: 1160px)");
+  const display = usePortraits((state) => state.display);
+  const ready = usePortraits((state) => state.ready);
+  const visible = !!profile?.enabled;
+  const canDock = wide && allowDock && ready && visible;
+  const docked = canDock && display.docked && !display.hidden;
+  const activeView = view ?? (docked ? "profile" : null);
+  const open = (next: View | null) => {
+    if (canDock && display.docked && display.hidden !== (next === null)) {
+      void saveDisplay({ ...display, hidden: next === null }).catch(() =>
+        toastManager.add({ type: "error", title: gt`Could not save portrait settings` }),
+      );
+    }
+    setView(next);
+  };
   const action = usePortraitAction(activity, completedAt, threadId, !!visible);
   const manage = useEnvironmentScope(environmentId, AuthProvidersManageScope);
   const write = useEnvironmentScope(environmentId, AuthSettingsWriteScope);
@@ -299,29 +469,41 @@ export function CompanionScope({
         toastManager.add({ type: "error", title: gt`Could not load portraits` }),
       );
   }, [visible, gt]);
+  const panel =
+    visible && activeView ? (
+      <ProfilePanel
+        key={JSON.stringify([environmentId, threadId])}
+        conversation={conversation}
+        environmentId={environmentId}
+        profile={profile}
+        action={action}
+        view={activeView}
+        items={items}
+        docked={docked}
+        changeView={open}
+      />
+    ) : null;
   return (
-    <CompanionContext value={profile?.enabled ? { profile, open: setView } : null}>
-      <ReminderContext value={!!reminder}>
-        <ActionContext value={action}>{children}</ActionContext>
-      </ReminderContext>
-      {view && (
-        <Sheet
-          open
-          onOpenChange={(open) => {
-            if (!open) setView(null);
-          }}
-        >
-          <ProfilePanel
-            key={JSON.stringify([environmentId, threadId])}
-            conversation={conversation}
-            environmentId={environmentId}
-            profile={profile}
-            action={action}
-            view={view}
-            changeView={setView}
-          />
-        </Sheet>
-      )}
+    <CompanionContext value={profile?.enabled ? { profile, open } : null}>
+      <div className={docked ? "flex min-h-0 min-w-0 flex-1 overflow-hidden" : "contents"}>
+        <ReminderContext value={!!reminder}>
+          <DockContext value={docked}>
+            <ActionContext value={action}>{children}</ActionContext>
+          </DockContext>
+        </ReminderContext>
+        {docked
+          ? panel
+          : panel && (
+              <Sheet
+                open
+                onOpenChange={(value) => {
+                  if (!value) setView(null);
+                }}
+              >
+                {panel}
+              </Sheet>
+            )}
+      </div>
     </CompanionContext>
   );
 }
@@ -410,6 +592,7 @@ export function CompanionAuthor() {
 export function CompanionPortrait() {
   const context = use(CompanionContext);
   const reminder = use(ReminderContext);
+  const docked = use(DockContext);
   const activity = use(ActionContext);
   const showReminder = reminder && ["idle", "sleeping", "sleepy"].includes(activity);
   const action = showReminder ? "happy" : activity;
@@ -417,7 +600,7 @@ export function CompanionPortrait() {
   const m = useMessages();
   const gt = useGT();
   const [collapsed, setCollapsed] = useState(false);
-  if (!context || !display.composer) return null;
+  if (!context || !display.composer || (docked && !showReminder)) return null;
   const { profile, open } = context;
   return (
     <div

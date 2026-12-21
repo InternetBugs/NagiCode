@@ -50,7 +50,7 @@ export function AssistantTimelineRow({ row }: { row: Extract<TimelineRow, { kind
 
   return (
     <>
-      <div className="relative min-w-0 px-1 py-0.5">
+      <div data-companion-reply="" className="relative min-w-0 px-1 py-0.5">
         <CompanionAuthor />
         <div
           data-thread-find-text="true"

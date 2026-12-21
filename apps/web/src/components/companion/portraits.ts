@@ -48,6 +48,8 @@ export const defaultDisplay = {
   composer: true,
   sidebar: false,
   panel: true,
+  docked: true,
+  hidden: false,
   size: 94,
   left: false,
 };
@@ -114,7 +116,7 @@ async function readPortraits() {
       usePortraits.setState({
         images,
         reference: reference.result,
-        display: display.result ?? defaultDisplay,
+        display: { ...defaultDisplay, ...display.result },
         ready: true,
       });
       resolve();

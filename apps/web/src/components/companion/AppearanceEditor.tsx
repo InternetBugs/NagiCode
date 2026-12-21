@@ -1,9 +1,10 @@
 import { T, useGT, useMessages } from "gt-react";
-import { ArrowLeftIcon, ImagePlusIcon, Trash2Icon } from "lucide-react";
+import { ArrowLeftIcon, Trash2Icon } from "lucide-react";
 import { useRef, useState } from "react";
 import { Button } from "../ui/button";
 import { Switch } from "../ui/switch";
 import { toastManager } from "../ui/toast";
+import { Face } from "./Face";
 import {
   actions,
   usePortraits,
@@ -25,6 +26,7 @@ export function AppearanceEditor({ back }: { back: () => void }) {
     ["composer", gt`Above the composer`],
     ["sidebar", gt`Sidebar`],
     ["panel", gt`Profile panel`],
+    ["docked", gt`Keep the panel open on wide screens`],
     ["left", gt`Align left`],
   ] as const;
 
@@ -51,7 +53,9 @@ export function AppearanceEditor({ back }: { back: () => void }) {
           <Switch
             disabled={!ready || busy}
             checked={display[key]}
-            onCheckedChange={(value) => change({ [key]: value })}
+            onCheckedChange={(value) =>
+              change(key === "docked" ? { docked: value, hidden: false } : { [key]: value })
+            }
           />
         </label>
       ))}
@@ -74,8 +78,8 @@ export function AppearanceEditor({ back }: { back: () => void }) {
       </div>
       <p className="text-xs leading-relaxed text-muted-foreground">
         <T>
-          Saved on this device. The idle portrait is used for missing actions. GIF, WebP, PNG or
-          JPEG up to 16 MB.
+          Select an expression to replace it on this device. A custom idle portrait also covers
+          missing actions. GIF, WebP, PNG or JPEG up to 16 MB.
         </T>
       </p>
       <input
@@ -106,17 +110,7 @@ export function AppearanceEditor({ back }: { back: () => void }) {
                   upload.current?.click();
                 }}
               >
-                {image ? (
-                  <img
-                    alt=""
-                    src={image.preview}
-                    className="size-16 rounded-full object-cover object-top"
-                  />
-                ) : (
-                  <div className="flex size-16 items-center justify-center text-muted-foreground">
-                    <ImagePlusIcon className="size-5" />
-                  </div>
-                )}
+                <Face action={action} name="" size={72} />
                 {m(actions[action])}
               </button>
               {image && (

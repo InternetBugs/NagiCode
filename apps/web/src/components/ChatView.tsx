@@ -3987,6 +3987,11 @@ export default function ChatView(props: ChatViewProps) {
   const content = (
     <div
       ref={setWorkspaceLayoutElement}
+      data-companion-chat={
+        settings.companion?.enabled && !isSubagentThread && !backgroundThread && !embedded
+          ? true
+          : undefined
+      }
       className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden bg-background"
     >
       {embedded ? null : (
@@ -4810,6 +4815,8 @@ export default function ChatView(props: ChatViewProps) {
     >
       <CompanionScope
         environmentId={activeThread.environmentId}
+        allowDock={!rightPanelOpen && !poppedOut}
+        items={serverVisibleTurnItems}
         profile={isSubagentThread || backgroundThread || embedded ? null : settings.companion}
         threadId={activeThread.id}
         conversation={{

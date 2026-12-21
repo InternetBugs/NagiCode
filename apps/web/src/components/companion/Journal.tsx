@@ -84,6 +84,7 @@ function Options({
   const [draft, setDraft] = useState(journal.preferences);
   const fields = [
     ["dailyCalls", gt`Daily memory and search requests`, 0, 500],
+    ["dailyTokens", gt`Daily token budget`, 0, 1_000_000],
     ["intervalMinutes", gt`Break reminder interval (minutes)`, 1, 1440],
     ["quietStart", gt`Quiet hours start (0–23)`, 0, 23],
     ["quietEnd", gt`Quiet hours end (0–23)`, 0, 23],
@@ -124,6 +125,7 @@ function Options({
         </label>
       ))}
       <p className="text-xs text-muted-foreground">{gt`Requests today (UTC) · ${{ count: journal.calls }}`}</p>
+      <p className="text-xs text-muted-foreground">{gt`Tokens today (estimated) · ${{ count: journal.tokens }}`}</p>
       <Button size="sm" type="submit">
         <T>Save</T>
       </Button>
@@ -151,10 +153,12 @@ function exportJournal(notes: readonly CompanionNote[]) {
 export function Journal({
   environmentId,
   conversation,
+  address,
   back,
 }: {
   environmentId: EnvironmentId;
   conversation?: Conversation | undefined;
+  address: string;
   back: () => void;
 }) {
   const prepared = Option.getOrNull(usePreparedConnection(environmentId));
@@ -163,6 +167,7 @@ export function Journal({
   const [search, setSearch] = useState("");
   const [day, setDay] = useState("");
   const [favorites, setFavorites] = useState(false);
+  const [diary, setDiary] = useState(false);
   const [editing, setEditing] = useState<CompanionNote>();
   const [draft, setDraft] = useState("");
   const [projectOnly, setProjectOnly] = useState(!!conversation);
@@ -226,7 +231,8 @@ export function Journal({
       (note) =>
         (!favorites || note.favorite) &&
         (!day || localDate(new Date(note.date)) === day) &&
-        note.text.toLowerCase().includes(search.toLowerCase()),
+        (note.text.toLowerCase().includes(search.toLowerCase()) ||
+          (diary && note.diary?.toLowerCase().includes(search.toLowerCase()))),
     )
     .sort((a, b) => b.date.localeCompare(a.date));
   const days = groupBy(filtered, (note) => localDate(new Date(note.date)));
@@ -243,14 +249,33 @@ export function Journal({
       </div>
       {journal && (
         <fieldset className="grid min-w-0 gap-4" disabled={pending}>
+          <div className="grid grid-cols-2 gap-1 rounded-full bg-muted p-1">
+            <Button
+              size="sm"
+              variant={diary ? "ghost" : "outline"}
+              aria-pressed={!diary}
+              onClick={() => setDiary(false)}
+            >
+              <T>Memories</T>
+            </Button>
+            <Button
+              size="sm"
+              variant={diary ? "outline" : "ghost"}
+              aria-pressed={diary}
+              onClick={() => setDiary(true)}
+            >
+              <T>Diary</T>
+            </Button>
+          </div>
           <details className="space-y-3">
             <summary className="cursor-pointer">
               <T>Memory and reminder settings</T>
             </summary>
             <p className="text-xs leading-relaxed text-muted-foreground">
               <T>
-                Memories stay on this host. Configured memory and search models receive your
-                messages or matching notes. Set the daily budget to zero for local extraction.
+                Memories stay on this host. The memory model receives messages and speaking style
+                for diary entries. Search uses messages and notes. Set either budget to zero for
+                local extraction.
               </T>
             </p>
             <Options
@@ -259,52 +284,54 @@ export function Journal({
               save={(preferences) => void execute({ type: "settings", preferences, revision })}
             />
           </details>
-          <form
-            className="grid gap-2"
-            onSubmit={(event) => {
-              event.preventDefault();
-              if (!draft.trim()) return;
-              const projectId = projectOnly && conversation ? conversation.projectId : null;
-              save(
-                {
-                  ...(editing ?? {
-                    id: randomUUID(),
-                    favorite: false,
-                    locked: false,
-                    kind: projectId ? "work" : "preference",
-                    projectId,
-                  }),
-                  text: draft.trim(),
-                  date: new Date().toISOString(),
-                },
-                true,
-              );
-            }}
-          >
-            <Textarea
-              rows={2}
-              maxLength={500}
-              placeholder={gt`What should I remember?`}
-              value={draft}
-              onChange={(event) => setDraft(event.target.value)}
-            />
-            <div className="flex items-center justify-end gap-2">
-              {conversation && !editing && (
-                <label className="me-auto flex items-center gap-2 text-xs">
-                  <Switch checked={projectOnly} onCheckedChange={setProjectOnly} />
-                  <T>This project only</T>
-                </label>
-              )}
-              {editing && (
-                <Button size="sm" type="button" variant="ghost" onClick={reset}>
-                  <T>Cancel</T>
+          {!diary && (
+            <form
+              className="grid gap-2"
+              onSubmit={(event) => {
+                event.preventDefault();
+                if (!draft.trim()) return;
+                const projectId = projectOnly && conversation ? conversation.projectId : null;
+                save(
+                  {
+                    ...(editing ?? {
+                      id: randomUUID(),
+                      favorite: false,
+                      locked: false,
+                      kind: projectId ? "work" : "preference",
+                      projectId,
+                    }),
+                    text: draft.trim(),
+                    date: new Date().toISOString(),
+                  },
+                  true,
+                );
+              }}
+            >
+              <Textarea
+                rows={2}
+                maxLength={500}
+                placeholder={gt`What should I remember?`}
+                value={draft}
+                onChange={(event) => setDraft(event.target.value)}
+              />
+              <div className="flex items-center justify-end gap-2">
+                {conversation && !editing && (
+                  <label className="me-auto flex items-center gap-2 text-xs">
+                    <Switch checked={projectOnly} onCheckedChange={setProjectOnly} />
+                    <T>This project only</T>
+                  </label>
+                )}
+                {editing && (
+                  <Button size="sm" type="button" variant="ghost" onClick={reset}>
+                    <T>Cancel</T>
+                  </Button>
+                )}
+                <Button size="sm" type="submit" disabled={!draft.trim()}>
+                  <T>Save memory</T>
                 </Button>
-              )}
-              <Button size="sm" type="submit" disabled={!draft.trim()}>
-                <T>Save memory</T>
-              </Button>
-            </div>
-          </form>
+              </div>
+            </form>
+          )}
           <div className="grid gap-2">
             <Input
               type="search"
@@ -338,68 +365,86 @@ export function Journal({
           {Object.entries(days).map(([date, notes]) => (
             <section key={date} className="grid gap-2">
               <h4 className="font-mono text-xs text-muted-foreground">{date}</h4>
-              {notes?.map((note) => (
-                <article
-                  key={JSON.stringify([note.projectId, note.id])}
-                  className="space-y-2 rounded-2xl bg-muted/60 p-3"
-                >
-                  <p className="whitespace-pre-wrap wrap-anywhere leading-relaxed">{note.text}</p>
-                  <div className="flex items-center justify-end gap-1">
-                    <span className="me-auto text-xs text-muted-foreground">
-                      {note.projectId ? (
-                        <T>Project</T>
-                      ) : note.kind === "experience" ? (
-                        <T>Shared experience</T>
-                      ) : (
-                        <T>Personal</T>
-                      )}
-                    </span>
-                    <Button
-                      size="icon-xs"
-                      variant="ghost"
-                      aria-label={gt`Favorite memory`}
-                      aria-pressed={note.favorite}
-                      onClick={() => save({ ...note, favorite: !note.favorite })}
+              {diary ? (
+                <article className="space-y-3 rounded-2xl bg-muted/60 p-4 leading-relaxed">
+                  {notes?.toReversed().map((note, index) => (
+                    <p
+                      className="whitespace-pre-wrap wrap-anywhere"
+                      key={JSON.stringify([note.projectId, note.id])}
                     >
-                      <HeartIcon fill={note.favorite ? "currentColor" : "none"} />
-                    </Button>
-                    <Button
-                      size="icon-xs"
-                      variant="ghost"
-                      aria-label={note.locked ? gt`Unlock memory` : gt`Lock memory`}
-                      onClick={() => save({ ...note, locked: !note.locked })}
-                    >
-                      {note.locked ? <LockIcon /> : <LockOpenIcon />}
-                    </Button>
-                    <Button
-                      size="icon-xs"
-                      variant="ghost"
-                      disabled={note.locked}
-                      aria-label={gt`Edit memory`}
-                      onClick={() => {
-                        setEditing(note);
-                        setDraft(note.text);
-                      }}
-                    >
-                      <PencilIcon />
-                    </Button>
-                    <Button
-                      size="icon-xs"
-                      variant="ghost"
-                      disabled={note.locked}
-                      aria-label={gt`Delete memory`}
-                      onClick={() =>
-                        void execute(
-                          { type: "delete", id: note.id, projectId: note.projectId, revision },
-                          editing === note,
-                        )
-                      }
-                    >
-                      <Trash2Icon />
-                    </Button>
-                  </div>
+                      {note.diary ||
+                        (index > 0
+                          ? gt`I also noted “${{ memory: note.text }}”`
+                          : address
+                            ? gt`Today ${{ address }} told me, “${{ memory: note.text }}”`
+                            : gt`I want to remember this today. “${{ memory: note.text }}”`)}
+                    </p>
+                  ))}
                 </article>
-              ))}
+              ) : (
+                notes?.map((note) => (
+                  <article
+                    key={JSON.stringify([note.projectId, note.id])}
+                    className="space-y-2 rounded-2xl bg-muted/60 p-3"
+                  >
+                    <p className="whitespace-pre-wrap wrap-anywhere leading-relaxed">{note.text}</p>
+                    <div className="flex items-center justify-end gap-1">
+                      <span className="me-auto text-xs text-muted-foreground">
+                        {note.projectId ? (
+                          <T>Project</T>
+                        ) : note.kind === "experience" ? (
+                          <T>Shared experience</T>
+                        ) : (
+                          <T>Personal</T>
+                        )}
+                      </span>
+                      <Button
+                        size="icon-xs"
+                        variant="ghost"
+                        aria-label={gt`Favorite memory`}
+                        aria-pressed={note.favorite}
+                        onClick={() => save({ ...note, favorite: !note.favorite })}
+                      >
+                        <HeartIcon fill={note.favorite ? "currentColor" : "none"} />
+                      </Button>
+                      <Button
+                        size="icon-xs"
+                        variant="ghost"
+                        aria-label={note.locked ? gt`Unlock memory` : gt`Lock memory`}
+                        onClick={() => save({ ...note, locked: !note.locked })}
+                      >
+                        {note.locked ? <LockIcon /> : <LockOpenIcon />}
+                      </Button>
+                      <Button
+                        size="icon-xs"
+                        variant="ghost"
+                        disabled={note.locked}
+                        aria-label={gt`Edit memory`}
+                        onClick={() => {
+                          setEditing(note);
+                          setDraft(note.text);
+                        }}
+                      >
+                        <PencilIcon />
+                      </Button>
+                      <Button
+                        size="icon-xs"
+                        variant="ghost"
+                        disabled={note.locked}
+                        aria-label={gt`Delete memory`}
+                        onClick={() =>
+                          void execute(
+                            { type: "delete", id: note.id, projectId: note.projectId, revision },
+                            editing === note,
+                          )
+                        }
+                      >
+                        <Trash2Icon />
+                      </Button>
+                    </div>
+                  </article>
+                ))
+              )}
             </section>
           ))}
           <details className="space-y-3">

@@ -23,10 +23,18 @@ export function currentAction(input: {
   working: boolean;
   status?: string | undefined;
   activity?: string | undefined;
+  latestMessage?: string | undefined;
 }): Action {
   if (input.waiting || input.status === "waiting") return "waiting";
   if (!input.working) {
     if (input.status === "failed") return "failed";
+    if (
+      input.status === "completed" &&
+      /^(?:谢谢|辛苦了|好耶|太棒了|太好了|thank you|thanks|great job)/iu.test(
+        input.latestMessage?.trimStart() ?? "",
+      )
+    )
+      return "happy";
     return input.status === "completed" ? "success" : "idle";
   }
   switch (input.activity) {

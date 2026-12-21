@@ -4825,6 +4825,8 @@ export default function ChatView(props: ChatViewProps) {
         }}
         completedAt={activeLatestRun?.completedAt ?? null}
         action={currentAction({
+          latestMessage:
+            latestServerUserItem?.type === "user_message" ? latestServerUserItem.text : undefined,
           waiting: activePendingApproval !== null || activePendingUserInput !== null,
           working: isWorking,
           status: isWorking ? activeActivityRun?.status : activeLatestRun?.status,

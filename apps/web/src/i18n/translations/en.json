@@ -23183,7 +23183,6 @@
   "a6aa8b5ba3e9cd55": "Automatic memory",
   "d5ab12709bd3017e": "Break reminders",
   "f970462140b1a516": "Memory and reminder settings",
-  "9aa5236151d42589": "Memories stay on this host. Configured memory and search models receive your messages or matching notes. Set the daily budget to zero for local extraction.",
   "fbd25601e8f3f5e3": "This project only",
   "9f03e39448442453": "Save memory",
   "40da9acc6d2d5055": "No memories here yet",
@@ -23240,5 +23239,15 @@
   "063404cd5a667474": "Profile",
   "484b4a0ab87beae6": "Memories and diary",
   "228c3f0cb6f077de": "Reset profile",
-  "c0a07a5632df9ce6": "Disconnected"
+  "c0a07a5632df9ce6": "Disconnected",
+  "9b12d3b8943f20aa": "Daily token budget",
+  "c556021006419b5a": ["Tokens today (estimated) · ", ["count"]],
+  "1f39dca45cf1db7c": ["I also noted “", ["memory"], "”"],
+  "755c3d1fc1e7b512": ["Today ", ["address"], " told me, “", ["memory"], "”"],
+  "293c960d3fa6a2ed": ["I want to remember this today. “", ["memory"], "”"],
+  "eba0952029b22fe8": "Memories",
+  "adab09fc34c2a50a": "Diary",
+  "86c55c05e1ab09d6": "Memories stay on this host. The memory model receives messages and speaking style for diary entries. Search uses messages and notes. Set either budget to zero for local extraction.",
+  "548406b09d38444c": "Portrait generation",
+  "c44ff4902c1799a7": "Memory and diary"
 }

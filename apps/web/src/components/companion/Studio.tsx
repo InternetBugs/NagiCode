@@ -356,7 +356,11 @@ export function Studio({
     return () => abort.abort();
   }, [prepared, gt]);
   const channel = channels?.find((item) => item.feature === feature);
-  const choices = { portrait: gt`Artwork`, memory: gt`Memory`, embedding: gt`Semantic search` };
+  const choices = {
+    portrait: gt`Portrait generation`,
+    memory: gt`Memory and diary`,
+    embedding: gt`Semantic search`,
+  };
   return (
     <div className="grid gap-4">
       <Button size="sm" variant="ghost" onClick={back}>

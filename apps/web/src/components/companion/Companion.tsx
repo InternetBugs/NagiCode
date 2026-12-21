@@ -57,7 +57,8 @@ function usePortraitAction(
   enabled: boolean,
 ) {
   const [rest, setRest] = useState<{ threadId: string; action: Action }>();
-  const resting = action === "idle" || action === "success" || action === "failed";
+  const resting =
+    action === "idle" || action === "success" || action === "failed" || action === "happy";
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Short reactions and inactivity timers belong only to the visible conversation.
   useEffect(() => {
     if (!enabled || !resting) return;
@@ -303,7 +304,12 @@ function ProfilePanel({
         ) : view === "activity" && conversation ? (
           <Activity environmentId={environmentId} conversation={conversation} items={items} />
         ) : view === "journal" && canWrite && manage ? (
-          <Journal environmentId={environmentId} conversation={conversation} back={back} />
+          <Journal
+            environmentId={environmentId}
+            conversation={conversation}
+            address={profile?.address ?? ""}
+            back={back}
+          />
         ) : view === "studio" && canWrite && manage ? (
           <Studio environmentId={environmentId} back={() => changeView("appearance")} />
         ) : view === "appearance" ? (

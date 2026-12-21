@@ -1,3 +1,4 @@
+import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import { ProjectId, ThreadId } from "./baseSchemas.ts";
 
@@ -60,12 +61,14 @@ export const CompanionNote = Schema.Struct({
   id: Schema.String.check(Schema.isMaxLength(120)),
   projectId: Schema.NullOr(ProjectId),
   text: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(500)),
+  diary: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(500))),
   date: Schema.String.check(Schema.isMaxLength(35)),
   locked: Schema.Boolean,
   favorite: Schema.Boolean,
   kind: Schema.Literals(["preference", "experience", "work"]),
 });
 export type CompanionNote = typeof CompanionNote.Type;
+export const DEFAULT_COMPANION_DAILY_TOKENS = 40_000;
 export const CompanionPreferences = Schema.Struct({
   automatic: Schema.Boolean,
   reminders: Schema.Boolean,
@@ -73,12 +76,16 @@ export const CompanionPreferences = Schema.Struct({
   quietEnd: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 23 })),
   intervalMinutes: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 1440 })),
   dailyCalls: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 500 })),
+  dailyTokens: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 1_000_000 })).pipe(
+    Schema.withDecodingDefault(Effect.succeed(DEFAULT_COMPANION_DAILY_TOKENS)),
+  ),
 });
 export type CompanionPreferences = typeof CompanionPreferences.Type;
 export const CompanionJournal = Schema.Struct({
   notes: Schema.Array(CompanionNote),
   preferences: CompanionPreferences,
   calls: Schema.Int,
+  tokens: Schema.Int.pipe(Schema.withDecodingDefault(Effect.succeed(0))),
   day: Schema.String,
   revision: Schema.Int,
 });

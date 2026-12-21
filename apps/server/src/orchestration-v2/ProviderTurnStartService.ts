@@ -1771,17 +1771,18 @@ export const layer: Layer.Layer<
             profile?.enabled &&
             isCompanionInput(projection.thread, providerMessage, promptText)
           ) {
-            const memories = memory
+            const history = memory
               ? yield* memory
-                  .context(projection.thread.projectId, providerMessage)
-                  .pipe(Effect.orElseSucceed(() => []))
-              : [];
+                  .context(projection.thread.projectId, providerMessage, profile)
+                  .pipe(Effect.orElseSucceed(() => null))
+              : null;
             userText = companionPrompt(
               profile,
               projection.thread,
               providerMessage,
               promptText,
-              memories,
+              history?.memories,
+              history?.sharedDays,
             );
           }
         }

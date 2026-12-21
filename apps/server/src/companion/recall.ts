@@ -50,7 +50,8 @@ const normalize = (text: string) =>
 export function mergeNotes(existing: readonly CompanionNote[], incoming: readonly CompanionNote[]) {
   const notes = [...existing];
   for (const note of incoming) {
-    if (!note.text.trim() || privateText(note.text)) continue;
+    if (!note.text.trim() || privateText(note.text) || (note.diary && privateText(note.diary)))
+      continue;
     const key = normalize(note.text);
     const index = notes.findIndex(
       (other) =>

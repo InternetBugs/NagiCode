@@ -166,6 +166,8 @@ export async function generatePreparedServerCache(resourcesInput: string): Promi
   const active = NodeModule.getCompileCacheDir()!;
   const entries = files
     .filter((file) => file.endsWith(".mjs"))
+    // The Windows installer budgets 80 loose files including bytecode and native modules.
+    .filter((file) => archive !== "server.asar" || file === cli || file === server)
     .flatMap((file) => {
       const key = cacheKey(active, NodePath.join(dist, file));
       if (!NodeFS.existsSync(NodePath.join(active, key))) return [];

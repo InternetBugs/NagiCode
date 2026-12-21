@@ -45,7 +45,10 @@ jobs:
           node-version-file: package.json
           run-install: false
       - run: vp install --frozen-lockfile
+      - run: cargo build --locked --release --manifest-path native/resource-monitor/Cargo.toml --target x86_64-pc-windows-msvc
       - run: vp run dist:desktop:win:x64
+        env:
+          T3CODE_DESKTOP_REUSE_RESOURCE_MONITOR: "true"
       - name: Stage installer and update manifest for review
         shell: pwsh
         env:
@@ -58,4 +61,9 @@ jobs:
           $manifest = Get-Item -LiteralPath release/latest.yml
           $assets = @($installers[0].FullName, $manifest.FullName)
           $assets += @(Get-ChildItem -Path release/*.blockmap -File -Name | ForEach-Object { "release/$_" })
-          gh release create $env:GITHUB_REF_NAME @assets --verify-tag --draft --title "Companion $env:GITHUB_REF_NAME" --notes "Based on T3 Code $env:UPSTREAM_TAG."
+          $migration = Get-ChildItem apps/server/src/persistence/Migrations -File | ForEach-Object {
+            if ($_.Name -match '^(\d+)_\w+\.ts$') { [int]$Matches[1] }
+          } | Measure-Object -Maximum
+          if (!$migration.Maximum) { throw 'Missing migration metadata' }
+          $notes = @("Based on T3 Code $env:UPSTREAM_TAG.", "Database migration: $($migration.Maximum)") -join [Environment]::NewLine
+          gh release create $env:GITHUB_REF_NAME @assets --verify-tag --draft --title "Companion $env:GITHUB_REF_NAME" --notes $notes

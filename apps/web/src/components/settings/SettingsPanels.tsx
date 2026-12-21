@@ -37,7 +37,7 @@ import {
   managedUpdatesDenial,
   managedUpdatesMessage,
 } from "@t3tools/client-runtime/contract-labels";
-import { desktopUpdateChannelOf } from "@t3tools/shared/cliRelease";
+import { CLI_RELEASE_REPOSITORY, desktopUpdateChannelOf } from "@t3tools/shared/cliRelease";
 import { createModelSelection, pickModelSelection } from "@t3tools/shared/model";
 import { resolvePastedPath } from "@t3tools/shared/path";
 import * as Equal from "effect/Equal";
@@ -423,7 +423,7 @@ function AboutVersionSection() {
                 </Button>
               </>
             ) : (
-              gt`Switches this app and every connected machine whose database the target release supports.`
+              CLI_RELEASE_REPOSITORY
             )
           }
           managed={updatesDenial}
@@ -440,7 +440,9 @@ function AboutVersionSection() {
                 size="sm"
                 className="w-full sm:w-40"
                 aria-label={gt`Update track`}
-                disabled={switchChannel !== null || updateRun !== null}
+                disabled={
+                  selectedUpdateChannel === "latest" || switchChannel !== null || updateRun !== null
+                }
               >
                 <SelectValue>{channelSwitchLabel(selectedUpdateChannel, messages)}</SelectValue>
               </SelectTrigger>

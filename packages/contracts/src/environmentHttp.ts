@@ -12,6 +12,12 @@ import {
   SpeechSynthesisTimingsRequest,
 } from "./readAloud.ts";
 import * as Context from "effect/Context";
+import {
+  CompanionArtwork,
+  CompanionArtworkResult,
+  CompanionChannel,
+  CompanionConfigure,
+} from "./companion.ts";
 import type * as DateTime from "effect/DateTime";
 import * as Schema from "effect/Schema";
 import * as HttpApi from "effect/http-api/HttpApi";
@@ -1261,7 +1267,33 @@ class EnvironmentWebhooksHttpApi extends HttpApiGroup.make("webhooks")
   .add(HttpApiEndpoint.get("webhookGet", WEBHOOK_PATH, webhookEndpoint))
   .annotate(HttpApi.RedactedNames, { params: ["token"] }) {}
 
+export class EnvironmentCompanionHttpApi extends HttpApiGroup.make("companion")
+  .add(
+    HttpApiEndpoint.get("channels", "/api/companion/channels", {
+      headers: OptionalBearerHeaders,
+      success: Schema.Array(CompanionChannel),
+      error: EnvironmentScopedOperationErrors,
+    }).middleware(EnvironmentAuthenticatedAuth),
+  )
+  .add(
+    HttpApiEndpoint.post("configure", "/api/companion/configure", {
+      headers: OptionalBearerHeaders,
+      payload: CompanionConfigure,
+      success: Schema.Array(CompanionChannel),
+      error: [...EnvironmentScopedOperationErrors, EnvironmentRequestInvalidError],
+    }).middleware(EnvironmentAuthenticatedAuth),
+  )
+  .add(
+    HttpApiEndpoint.post("generate", "/api/companion/generate", {
+      headers: OptionalBearerHeaders,
+      payload: CompanionArtwork,
+      success: CompanionArtworkResult,
+      error: EnvironmentScopedOperationErrors,
+    }).middleware(EnvironmentAuthenticatedAuth),
+  ) {}
+
 export class EnvironmentHttpApi extends HttpApi.make("environment")
+  .add(EnvironmentCompanionHttpApi)
   .add(EnvironmentMetadataHttpApi)
   .add(EnvironmentAuthHttpApi)
   .add(EnvironmentMcpOAuthHttpApi)

@@ -83,6 +83,7 @@ import {
   withInlineContext,
 } from "./ContextHandoffDelivery.ts";
 import { isProviderCommand, outputInstructions } from "./runOutput.ts";
+import { companionPrompt } from "./companion.ts";
 import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import { restartSteerPrompt } from "./restartSteerPrompt.ts";
@@ -1755,10 +1756,18 @@ export const layer: Layer.Layer<
         supportsReceipts: session.supportsRestartSteerReceipts?.() === true,
       }).pipe(Effect.provideService(ProjectionStore.ProjectionStoreV2, projectionStore));
       // Part of the user text, so every way a turn starts carries it, after the user's own words.
-      const userText =
-        run.outputSchema === undefined || goalCommand || isProviderCommand(providerMessage)
-          ? promptText
-          : `${promptText}\n\n${outputInstructions(run.outputSchema)}`;
+      let userText = promptText;
+      if (!goalCommand && !isProviderCommand(providerMessage)) {
+        if (run.outputSchema !== undefined) {
+          userText = `${promptText}\n\n${outputInstructions(run.outputSchema)}`;
+        } else if (!manualResume && !slashCommand) {
+          const profile = yield* serverSettings.getSettings.pipe(
+            Effect.map((settings) => settings.companion),
+            Effect.orElseSucceed(() => null),
+          );
+          userText = companionPrompt(profile, projection.thread, providerMessage, promptText);
+        }
+      }
       // The provider turn marks cancellation work delivered; restart continuations use their own text or resume natively.
       const noteContinuation = isRestartNoteContinuation(
         run,

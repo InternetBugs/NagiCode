@@ -1452,7 +1452,19 @@ export const CloudSpeechCredentials = Schema.Struct({
   elevenlabs: CloudSpeechCredential,
 });
 
+export const CompanionProfile = Schema.Struct({
+  enabled: Schema.Boolean,
+  name: TrimmedNonEmptyString.check(Schema.isMaxLength(60)),
+  address: Schema.String.check(Schema.isMaxLength(60)),
+  personality: Schema.String.check(Schema.isMaxLength(1200)),
+  style: Schema.String.check(Schema.isMaxLength(600)),
+  background: Schema.String.check(Schema.isMaxLength(2000)),
+  instructions: Schema.String.check(Schema.isMaxLength(2000)),
+});
+export type CompanionProfile = typeof CompanionProfile.Type;
+
 export const ServerSettings = Schema.Struct({
+  companion: Schema.NullOr(CompanionProfile).pipe(Schema.withDecodingDefault(Effect.succeed(null))),
   // Null means unmigrated; empty is authoritative and must not resurrect cleared preferences.
   favorites: Schema.NullOr(ModelFavorites).pipe(Schema.withDecodingDefault(Effect.succeed(null))),
   providerModelPreferences: Schema.NullOr(ProviderModelPreferences).pipe(
@@ -2182,6 +2194,7 @@ const ModelSelectionPatch = Schema.Struct({
 });
 
 export const ServerSettingsPatch = Schema.Struct({
+  companion: Schema.optionalKey(Schema.NullOr(CompanionProfile)),
   setModelFavorites: Schema.optionalKey(
     Schema.Array(Schema.Struct({ ...ModelFavorite.fields, favorite: Schema.Boolean })),
   ),

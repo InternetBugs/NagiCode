@@ -1,47 +1,45 @@
-import type { OrchestrationV2PlanStep } from "@t3tools/contracts";
-import { CheckIcon, ChevronDownIcon, CircleDotIcon, CircleIcon } from "lucide-react";
-import { msg, useGT, useMessages, type Msg } from "gt-react";
+import {
+  CheckIcon,
+  ChevronDownIcon,
+  CircleDotIcon,
+  CircleIcon,
+  CircleXIcon,
+  ListChecksIcon,
+} from "lucide-react";
+import { useGT, useMessages } from "gt-react";
 import { useState } from "react";
-
-import { cn } from "../../lib/utils";
 import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
-import { type TaskListPlan } from "../../session-logic";
+import { cn } from "../../lib/utils";
+import { taskStatusLabels, type ThreadTasks } from "./threadTasks";
 import { Button } from "../ui/button";
+import { ThreadDetailsControl } from "./ThreadDetailsControl";
 import { ThreadDetailsSection } from "./ThreadDetailsSection";
 
-const STATUS_LABEL = {
-  pending: msg({ context: "task step that has not started" })`Pending`,
-  running: msg("Running"),
-  completed: msg("Completed"),
-} satisfies Record<OrchestrationV2PlanStep["status"], string | Msg>;
+function revealStep(row: HTMLLIElement | null) {
+  const list = row?.parentElement;
+  if (!list || !row) return;
+  list.scrollTop = row.offsetTop - (list.clientHeight - row.offsetHeight) / 2;
+}
 
-/** The agent's latest task list; collapsed, or in a short card, it keeps only the current step. */
 export function ThreadDetailsTasks({
-  plan,
-  compact,
+  tasks,
+  display,
 }: {
-  readonly plan: TaskListPlan;
-  readonly compact: boolean;
+  readonly tasks: ThreadTasks;
+  readonly display: "card" | "full" | "compact";
 }) {
   const gt = useGT();
   const m = useMessages();
-  const [expanded, setExpanded] = useState(false);
-  const done = plan.steps.filter((step) => step.status === "completed").length;
-  const current =
-    plan.steps.find((step) => step.status === "running") ??
-    plan.steps.find((step) => step.status === "pending");
+  const card = display === "card";
+  const [expanded, setExpanded] = useState(card);
+  const { steps, planned, done, current, notice } = tasks;
   const count = (
-    <span
-      className={cn(
-        "text-2xs font-medium tabular-nums",
-        done === plan.steps.length ? "text-success-foreground" : "text-muted-foreground",
-      )}
-    >
-      {done}/{plan.steps.length}
+    <span className="text-xs font-normal text-muted-foreground tabular-nums">
+      {planned ? `${done} / ${steps.length}` : tasks.status}
     </span>
   );
 
-  if (compact) {
+  if (display === "compact") {
     return (
       <ThreadDetailsSection
         headingId="thread-details-tasks-heading"
@@ -51,15 +49,113 @@ export function ThreadDetailsTasks({
       >
         <div className="flex h-6 min-w-0 items-center gap-2 px-2.5 text-xs">
           <span className="shrink-0 text-muted-foreground">{gt`Tasks`}</span>
-          <span className="min-w-0 flex-1 truncate text-foreground/80">
-            {current?.text ?? gt`All done`}
-          </span>
+          <span className="min-w-0 flex-1 truncate text-foreground/80">{tasks.summary}</span>
           {count}
         </div>
       </ThreadDetailsSection>
     );
   }
 
+  const toggleLabel = !planned
+    ? gt`Tasks`
+    : expanded
+      ? gt`Collapse tasks, ${{ done }} of ${{ total: steps.length }} completed`
+      : gt`Expand tasks, ${{ done }} of ${{ total: steps.length }} completed`;
+  const toggle = () => setExpanded(!expanded);
+  const chevron = (
+    <ChevronDownIcon
+      aria-hidden
+      className={cn("size-3.5 shrink-0 text-muted-foreground", !expanded && "-rotate-90")}
+    />
+  );
+  const list = (
+    <ul
+      data-thread-details-task-list
+      className={cn(
+        "relative min-h-0 overflow-y-auto overscroll-contain",
+        card ? "max-h-64 px-2 pb-2 text-sm/5" : "max-h-48 text-xs",
+      )}
+    >
+      {(!expanded || (planned && notice)) && (
+        <li className="truncate px-2.5 py-1 text-muted-foreground">{tasks.summary}</li>
+      )}
+      {expanded &&
+        steps.map((step) => {
+          const active = step === current;
+          const failed = step.status === "failed" || step.status === "stopped";
+          const completed = step.status === "completed";
+          const Icon = failed
+            ? CircleXIcon
+            : completed
+              ? CheckIcon
+              : active
+                ? CircleDotIcon
+                : CircleIcon;
+          return (
+            <li
+              key={step.id}
+              ref={step === (current ?? steps.at(-1)) ? revealStep : undefined}
+              aria-current={active ? "step" : undefined}
+              className={cn(
+                "flex min-w-0 items-start gap-2.5 rounded-lg px-2.5 py-1 text-foreground/80",
+                card && "py-1.5",
+                active && "bg-primary/7 font-medium text-foreground",
+                completed && "text-muted-foreground",
+              )}
+            >
+              <Icon
+                aria-hidden
+                className={cn(
+                  "shrink-0 text-muted-foreground/45",
+                  card ? "mt-0.5 size-4" : "mt-px size-3.5",
+                  completed && "text-muted-foreground",
+                  active && "text-primary",
+                  failed && "text-destructive",
+                )}
+              />
+              <span className="min-w-0 flex-1 wrap-anywhere">
+                <span className="sr-only">{m(taskStatusLabels[step.status])}: </span>
+                {step.text}
+              </span>
+              {step.durationMs !== undefined && !card ? (
+                <span className="shrink-0 text-3xs/4 text-muted-foreground/50 tabular-nums">
+                  {formatDuration(step.durationMs, m)}
+                </span>
+              ) : null}
+            </li>
+          );
+        })}
+    </ul>
+  );
+  if (card) {
+    return (
+      <>
+        <div className="shrink-0 p-2 pb-1">
+          <ThreadDetailsControl
+            panel
+            part="row"
+            aria-label={toggleLabel}
+            aria-expanded={expanded}
+            onClick={toggle}
+          >
+            <ListChecksIcon aria-hidden className="size-4 text-muted-foreground" />
+            <span className="min-w-0 flex-1 truncate">{gt`Tasks`}</span>
+            {count}
+            {chevron}
+          </ThreadDetailsControl>
+          {planned && (
+            <div className="mx-2.5 my-1.5 h-0.75 overflow-hidden rounded-full bg-muted">
+              <div
+                className="h-full rounded-full bg-primary/75 motion-safe:transition-[width]"
+                style={{ width: `${(done / steps.length) * 100}%` }}
+              />
+            </div>
+          )}
+        </div>
+        {list}
+      </>
+    );
+  }
   return (
     <ThreadDetailsSection
       headingId="thread-details-tasks-heading"
@@ -69,67 +165,15 @@ export function ThreadDetailsTasks({
           variant="ghost-muted"
           size="micro"
           aria-expanded={expanded}
-          aria-label={
-            expanded
-              ? gt`Collapse tasks, ${{ done }} of ${{ total: plan.steps.length }} completed`
-              : gt`Expand tasks, ${{ done }} of ${{ total: plan.steps.length }} completed`
-          }
-          onClick={() => setExpanded((value) => !value)}
+          aria-label={toggleLabel}
+          onClick={toggle}
         >
           {count}
-          <ChevronDownIcon
-            aria-hidden
-            className={cn("size-3 shrink-0 transition-transform", !expanded && "-rotate-90")}
-          />
+          {chevron}
         </Button>
       }
     >
-      <ul data-thread-details-task-list className="flex max-h-48 flex-col overflow-y-auto text-xs">
-        {!expanded && !current ? (
-          <li className="px-2.5 py-1 text-muted-foreground/60">{gt`All done`}</li>
-        ) : null}
-        {(expanded ? plan.steps : current ? [current] : []).map((step) => (
-          <li key={step.id} className="flex min-w-0 items-start gap-2 px-2.5 py-1">
-            <span
-              aria-hidden
-              className={cn(
-                "flex h-4 shrink-0 items-center [&>svg]:size-3.5",
-                step.status === "completed"
-                  ? "text-success"
-                  : step.status === "running"
-                    ? "text-primary"
-                    : "text-muted-foreground/40",
-              )}
-            >
-              {step.status === "completed" ? (
-                <CheckIcon />
-              ) : step.status === "running" ? (
-                <CircleDotIcon />
-              ) : (
-                <CircleIcon />
-              )}
-            </span>
-            <span
-              className={cn(
-                "min-w-0 flex-1 wrap-anywhere",
-                step.status === "completed"
-                  ? "text-muted-foreground/60"
-                  : step.status === "running"
-                    ? "text-foreground/90"
-                    : "text-muted-foreground",
-              )}
-            >
-              <span className="sr-only">{m(STATUS_LABEL[step.status])}: </span>
-              {step.text}
-            </span>
-            {step.durationMs !== undefined ? (
-              <span className="shrink-0 text-3xs/4 text-muted-foreground/50 tabular-nums">
-                {formatDuration(step.durationMs, m)}
-              </span>
-            ) : null}
-          </li>
-        ))}
-      </ul>
+      {list}
     </ThreadDetailsSection>
   );
 }

@@ -4682,6 +4682,16 @@ export default function ChatView(props: ChatViewProps) {
                     contextWindow: activeContextWindow,
                   }}
                   taskList={detailsTaskList}
+                  taskActivity={
+                    activeActivityRun && !backgroundThread && !isDraftHeroState
+                      ? {
+                          run: activeActivityRun,
+                          items: serverVisibleTurnItems,
+                          waiting:
+                            activePendingApproval !== null || activePendingUserInput !== null,
+                        }
+                      : null
+                  }
                 />
 
                 <PullRequestThreadDialogHost

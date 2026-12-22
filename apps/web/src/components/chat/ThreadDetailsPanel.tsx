@@ -16,7 +16,7 @@ import { type EnvMode, type EnvironmentOption } from "../BranchToolbar.logic";
 import { BranchToolbar } from "../BranchToolbar";
 import GitActionsControl from "../GitActionsControl";
 import ProjectScriptsControl, { type ProjectScriptActionResult } from "../ProjectScriptsControl";
-import { T } from "gt-react";
+import { T, useGT, useMessages } from "gt-react";
 import { useState, type ComponentProps, type ReactNode } from "react";
 import { ThreadDetailsCard } from "./ThreadDetailsCard";
 import { OpenInPicker } from "./OpenInPicker";
@@ -31,6 +31,10 @@ import {
   type ThreadDetailsUsageInput,
 } from "./ThreadDetailsUsage";
 import { ThreadDetailsTasks } from "./ThreadDetailsTasks";
+import { ThreadTaskCard, useTaskCardPlacement } from "./ThreadTaskCard";
+import { threadTasks, type ThreadTaskActivity } from "./threadTasks";
+import { useDeadlinePassed } from "../../hooks/useDeadline";
+import { selectThreadPanelOpen, useRightPanelStore } from "../../rightPanelStore";
 import type { TaskListPlan } from "../../session-logic";
 import { ThreadDetailsItemsMenuItems } from "./ThreadDetailsItemsMenu";
 import {
@@ -99,6 +103,7 @@ interface ThreadDetailsPanelProps extends Pick<
   onDeleteProjectScript: (scriptId: string) => Promise<ProjectScriptActionResult>;
   usage: ThreadDetailsUsageInput;
   taskList: TaskListPlan | null;
+  taskActivity?: ThreadTaskActivity | null;
 }
 
 export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
@@ -112,6 +117,27 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
   const activeThreadRef = { environmentId: props.environmentId, threadId: props.threadId };
   const project = useProject(scopeProjectRef(props.environmentId, props.projectId));
   const serverConfig = useServerConfigs().get(props.environmentId);
+  const messages = useMessages();
+  const gt = useGT();
+  const toolVisibility = useClientSettings((settings) => settings.toolCallVisibility);
+  const activity = props.taskActivity;
+  const completedAt = activity?.run.completedAt;
+  const expired = useDeadlinePassed(completedAt ? Date.parse(completedAt) + 8_000 : null);
+  const tasks =
+    visible.tasks && activity && !expired
+      ? threadTasks(
+          activity,
+          props.taskList,
+          toolVisibility,
+          props.gitCwd ?? undefined,
+          serverConfig?.environment.platform.os === "windows",
+          messages,
+        )
+      : null;
+  const { placement, mode, showSummary } = useTaskCardPlacement();
+  const inlineOpen = useRightPanelStore((state) =>
+    selectThreadPanelOpen(state.threadPanelVisibilityByThreadKey, activeThreadRef, "inline"),
+  );
   const tracksFolders = (project?.trackedFolders?.length ?? 0) > 0;
   // A worktree thread reaches tracked repositories only through its own task folder.
   const taskFolderQuery = useEnvironmentQuery(
@@ -159,7 +185,7 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
       : {}),
   };
 
-  return (
+  const details = (
     <ThreadDetailsCard
       threadRef={{ environmentId: props.environmentId, threadId: props.threadId }}
       anchor={props.anchor}
@@ -312,8 +338,12 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
               />
             ) : null,
           tasks:
-            visible.tasks && props.taskList ? (
-              <ThreadDetailsTasks plan={props.taskList} compact={density !== "full"} />
+            !placement && tasks ? (
+              <ThreadDetailsTasks
+                key={activity?.run.runId}
+                tasks={tasks}
+                display={density === "full" ? "full" : "compact"}
+              />
             ) : null,
           usage: visible.usage ? (
             <ThreadDetailsUsage {...props.usage} environmentId={props.environmentId} />
@@ -374,5 +404,33 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
         );
       }}
     </ThreadDetailsCard>
+  );
+  return (
+    <>
+      {tasks && placement ? (
+        <ThreadTaskCard key={activity?.run.runId} tasks={tasks} placement={placement} />
+      ) : tasks && showSummary && (mode === "popover" || !inlineOpen) ? (
+        <div className="chat-composer-lane order-first shrink-0" data-thread-task-summary>
+          <div className="mx-auto max-w-(--chat-content-max-width)">
+            <ThreadDetailsControl
+              part="row"
+              variant="ghost"
+              size="sm"
+              panel
+              onClick={() =>
+                useRightPanelStore.getState().setThreadPanelOpen(activeThreadRef, mode, true)
+              }
+            >
+              <span className="shrink-0 font-semibold text-info-foreground">{gt`Tasks`}</span>
+              <span className="min-w-0 flex-1 truncate">{tasks.summary}</span>
+              <span className="shrink-0 text-muted-foreground tabular-nums">
+                {tasks.planned ? `${tasks.done}/${tasks.steps.length}` : tasks.status}
+              </span>
+            </ThreadDetailsControl>
+          </div>
+        </div>
+      ) : null}
+      {details}
+    </>
   );
 }

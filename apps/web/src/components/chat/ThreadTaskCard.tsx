@@ -1,0 +1,48 @@
+import { useGT } from "gt-react";
+import { useChatCanvas } from "./ChatCanvasContext";
+import { ThreadDetailsTasks } from "./ThreadDetailsTasks";
+import { THREAD_DETAILS_CARD_GAP } from "./threadDetailsCardLayout";
+import type { ThreadTasks } from "./threadTasks";
+
+export function useTaskCardPlacement() {
+  const canvas = useChatCanvas();
+  return {
+    placement: canvas ? taskCardPlacement(canvas) : null,
+    mode: canvas?.detailsCardPlacement ? ("inline" as const) : ("popover" as const),
+    showSummary: canvas !== null && canvas.container.width > 0 && !canvas.detailsCardTopInset,
+  };
+}
+
+function taskCardPlacement(canvas: NonNullable<ReturnType<typeof useChatCanvas>>) {
+  const { layout, container, detailsCardTopInset } = canvas;
+  const gap = THREAD_DETAILS_CARD_GAP;
+  // Leave the minimap's hit strip and wide inline previews clear of the card.
+  const leftEdge = 76;
+  const rightEdge = layout.htmlPreview.left - gap;
+  const width = Math.min(canvas.preferredDetailsCard?.width ?? 256, rightEdge - leftEdge);
+  const top = detailsCardTopInset + gap;
+  const bottom = layout.frame && layout.frame.x < rightEdge ? layout.frame.y : container.height;
+  const maxHeight = bottom - top - gap;
+  if (width < 148 || maxHeight < 156) return null;
+  return { left: Math.max(leftEdge, (layout.htmlPreview.left - width) / 2), top, width, maxHeight };
+}
+
+export function ThreadTaskCard({
+  tasks,
+  placement,
+}: {
+  tasks: ThreadTasks;
+  placement: NonNullable<ReturnType<typeof taskCardPlacement>>;
+}) {
+  const gt = useGT();
+  return (
+    <aside
+      data-thread-task-card
+      aria-label={gt`Tasks`}
+      style={placement}
+      className="dropdown-glass absolute z-20 flex flex-col overflow-hidden rounded-2xl"
+    >
+      <ThreadDetailsTasks tasks={tasks} display="card" />
+    </aside>
+  );
+}

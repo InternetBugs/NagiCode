@@ -46,6 +46,17 @@ export type CompanionJournal = typeof CompanionJournal.Type;
 export const CompanionGreetingLine = Schema.String.check(Schema.isMaxLength(160));
 export const COMPANION_REACTION_KEYS = ["working", "success", "failed", "happy", "idle"] as const;
 export type CompanionReaction = (typeof COMPANION_REACTION_KEYS)[number];
+export const CompanionReactionRequest = Schema.Struct({
+  mood: Schema.Literals(COMPANION_REACTION_KEYS),
+  activity: Schema.optionalKey(
+    Schema.Literals(["thinking", "reading", "coding", "running", "searching"]),
+  ),
+  language: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(32))),
+  previous: Schema.optionalKey(CompanionGreetingLine),
+});
+export type CompanionReactionRequest = typeof CompanionReactionRequest.Type;
+export const CompanionReactionResponse = Schema.Struct({ text: CompanionGreetingLine });
+export type CompanionReactionResponse = typeof CompanionReactionResponse.Type;
 export const CompanionGreetings = Schema.Struct({
   project: Schema.optionalKey(CompanionGreetingLine),
   scratch: Schema.optionalKey(CompanionGreetingLine),

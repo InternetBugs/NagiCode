@@ -55,6 +55,7 @@ const unsupportedTextGeneration: ProviderTextGeneration = (() => {
     );
   return {
     generateCompanionMemory: () => unsupported("generateCompanionMemory"),
+    generateCompanionReaction: () => unsupported("generateCompanionReaction"),
     generateCompanionGreetings: () => unsupported("generateCompanionGreetings"),
     generateCommitMessage: () => unsupported("generateCommitMessage"),
     generatePrContent: () => unsupported("generatePrContent"),

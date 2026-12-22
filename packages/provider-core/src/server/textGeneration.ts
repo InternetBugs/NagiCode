@@ -133,10 +133,6 @@ export const CompanionMemoryOutput = Schema.Struct({
   ).check(Schema.isMaxLength(3)),
 });
 
-const reactionLines = Schema.Array(Schema.String.check(Schema.isMaxLength(75))).check(
-  Schema.isMaxLength(2),
-);
-
 export const CompanionGreetingsOutput = Schema.Struct({
   project: Schema.String.check(Schema.isMaxLength(160)),
   scratch: Schema.String.check(Schema.isMaxLength(160)),
@@ -144,11 +140,10 @@ export const CompanionGreetingsOutput = Schema.Struct({
   sleepy: Schema.String.check(Schema.isMaxLength(160)),
   sleeping: Schema.String.check(Schema.isMaxLength(160)),
   reminder: Schema.String.check(Schema.isMaxLength(160)),
-  working: reactionLines,
-  success: reactionLines,
-  failed: reactionLines,
-  happy: reactionLines,
-  idle: reactionLines,
+});
+
+export const CompanionReactionOutput = Schema.Struct({
+  text: Schema.String.check(Schema.isMaxLength(160)),
 });
 
 export interface ProviderTextGeneration {
@@ -157,6 +152,12 @@ export interface ProviderTextGeneration {
     prompt: string;
     modelSelection: ModelSelection;
   }) => Effect.Effect<typeof CompanionMemoryOutput.Type, TextGenerationError>;
+
+  readonly generateCompanionReaction: (input: {
+    cwd: string;
+    prompt: string;
+    modelSelection: ModelSelection;
+  }) => Effect.Effect<typeof CompanionReactionOutput.Type, TextGenerationError>;
 
   readonly generateCompanionGreetings: (input: {
     cwd: string;

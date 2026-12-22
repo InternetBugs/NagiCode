@@ -373,6 +373,8 @@ export const makeManagedCodexProvider = Effect.fn("makeManagedCodexProvider")(fu
   const textGeneration: ProviderInstance["textGeneration"] = {
     generateCompanionMemory: (value) =>
       protect("generateCompanionMemory", nativeGeneration.generateCompanionMemory(value)),
+    generateCompanionReaction: (value) =>
+      protect("generateCompanionReaction", nativeGeneration.generateCompanionReaction(value)),
     generateCompanionGreetings: (value) =>
       protect("generateCompanionGreetings", nativeGeneration.generateCompanionGreetings(value)),
     generateCommitMessage: (value) =>

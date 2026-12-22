@@ -78,6 +78,19 @@ export const layer = HttpApiBuilder.group(
         }),
       )
       .handle(
+        "reaction",
+        Effect.fn("environment.companion.reaction")(function* ({ endpoint, payload }) {
+          yield* guard(endpoint.identifier);
+          return yield* memory.generateReaction(payload).pipe(
+            Effect.catchTags({
+              CompanionReactionEmptyError: () => failEnvironmentInvalidRequest("invalid_command"),
+              CompanionReactionGenerationError: (cause) =>
+                failEnvironmentInternal("internal_error", cause),
+            }),
+          );
+        }),
+      )
+      .handle(
         "portraits",
         Effect.fn("environment.companion.portraits")(function* ({ endpoint }) {
           yield* guard(endpoint.identifier);

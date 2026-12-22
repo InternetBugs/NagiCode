@@ -679,6 +679,7 @@ it.effect.each(PREFLIGHT_PRIMARY_STATES)("text generation preflight: %s", (prima
               calls.push(input.modelSelection);
               return { notes: [] };
             }),
+          generateCompanionReaction: () => Effect.die("unused"),
           generateCompanionGreetings: () => Effect.die("unused"),
           generateTranscriptionPostProcessing: () => Effect.die("unused"),
           generateThreadTitle: (input) =>
@@ -803,6 +804,7 @@ it.effect.each(["openrouter", "opencode"] as const)(
           generateBranchName: () => Effect.die("unused"),
           generateThreadTitle: () => Effect.die("unused"),
           generateCompanionMemory: () => Effect.die("unused"),
+          generateCompanionReaction: () => Effect.die("unused"),
           generateCompanionGreetings: () => Effect.die("unused"),
           generateTranscriptionPostProcessing: () => Effect.die("unused"),
           generateReviewGuide: (input) =>

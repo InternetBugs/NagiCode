@@ -15,6 +15,8 @@ import * as Context from "effect/Context";
 import {
   CompanionGreetings,
   CompanionGreetingsRequest,
+  CompanionReactionRequest,
+  CompanionReactionResponse,
   CompanionJournal,
   CompanionJournalCommand,
   CompanionPortraitCompanionParams,
@@ -1302,6 +1304,14 @@ class EnvironmentCompanionHttpApi extends HttpApiGroup.make("companion")
       headers: OptionalBearerHeaders,
       payload: CompanionGreetingsRequest,
       success: CompanionGreetings,
+      error: [...EnvironmentScopedOperationErrors, EnvironmentRequestInvalidError],
+    }).middleware(EnvironmentAuthenticatedAuth),
+  )
+  .add(
+    HttpApiEndpoint.post("reaction", "/api/companion/reaction", {
+      headers: OptionalBearerHeaders,
+      payload: CompanionReactionRequest,
+      success: CompanionReactionResponse,
       error: [...EnvironmentScopedOperationErrors, EnvironmentRequestInvalidError],
     }).middleware(EnvironmentAuthenticatedAuth),
   )

@@ -216,6 +216,11 @@ function selectOpenCodeRuntimeTextGeneration(
         v1: v1.generateCompanionMemory(input),
         v2: v2.generateCompanionMemory(input),
       }),
+    generateCompanionReaction: (input) =>
+      byOpenCodeRuntime(resolve, {
+        v1: v1.generateCompanionReaction(input),
+        v2: v2.generateCompanionReaction(input),
+      }),
     generateCompanionGreetings: (input) =>
       byOpenCodeRuntime(resolve, {
         v1: v1.generateCompanionGreetings(input),

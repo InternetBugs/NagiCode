@@ -178,6 +178,17 @@ export const make = Effect.gen(function* () {
         service.generateCompanionMemory(input),
       );
     }),
+    generateCompanionReaction: Effect.fn("TextGeneration.generateCompanionReaction")(
+      function (input) {
+        return generate(
+          "generateCompanionReaction",
+          input.modelSelection,
+          null,
+          (service, modelSelection) =>
+            service.generateCompanionReaction({ ...input, modelSelection }),
+        );
+      },
+    ),
     generateCompanionGreetings: Effect.fn("TextGeneration.generateCompanionGreetings")(
       function (input) {
         return generate(

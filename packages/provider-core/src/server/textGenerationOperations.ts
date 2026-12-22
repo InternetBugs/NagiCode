@@ -9,6 +9,7 @@ import { extractJsonObject } from "@t3tools/shared/schemaJson";
 import {
   CompanionGreetingsOutput,
   CompanionMemoryOutput,
+  CompanionReactionOutput,
   type ProviderTextGeneration,
 } from "./textGeneration.ts";
 import {
@@ -154,6 +155,16 @@ export function fromRunner(
       });
     });
 
+  const generateCompanionReaction: ProviderTextGeneration["generateCompanionReaction"] = Effect.fn(
+    `${name}.generateCompanionReaction`,
+  )(function* (input) {
+    return yield* run({
+      operation: "generateCompanionReaction",
+      ...input,
+      outputSchema: CompanionReactionOutput,
+    });
+  });
+
   const generateCommitMessage: ProviderTextGeneration["generateCommitMessage"] = Effect.fn(
     `${name}.generateCommitMessage`,
   )(function* (input) {
@@ -269,6 +280,7 @@ export function fromRunner(
 
   return {
     generateCompanionMemory,
+    generateCompanionReaction,
     generateCompanionGreetings,
     generateCommitMessage,
     generatePrContent,

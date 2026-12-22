@@ -1,4 +1,5 @@
 import type {
+  CompanionReactionRequest,
   CompanionGreetingsRequest,
   CompanionJournalCommand,
   CompanionPortraitAction,
@@ -62,6 +63,12 @@ export function companionApi(prepared: PreparedConnection) {
         "greetings",
         (client, headers) => client.greetings({ headers, payload }),
         (urls) => urls.greetings(),
+      ),
+    reaction: (payload: CompanionReactionRequest) =>
+      request(
+        "reaction",
+        (client, headers) => client.reaction({ headers, payload }),
+        (urls) => urls.reaction(),
       ),
     portraits: () =>
       request(

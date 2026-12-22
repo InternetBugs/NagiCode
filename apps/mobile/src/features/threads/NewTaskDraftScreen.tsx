@@ -1,6 +1,8 @@
 import { T, useGT, useMessages, Var } from "gt-react-native";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { DraftEnvironmentControl } from "./DraftEnvironmentControl";
+import { MobileCompanion, useCompanion } from "./MobileCompanion";
+import { availableScratchWorkspaceRoot } from "@t3tools/client-runtime/operations/projects";
 import { NativeScrollEdgeEffectsContext } from "../../native/NativeScrollViewMarker";
 import { DraftThreadHeader } from "./DraftThreadHeader";
 import { useComposerAttachmentActions } from "../../state/use-composer-attachment-actions";
@@ -240,6 +242,9 @@ export function NewTaskDraftScreen(props: {
     }
   };
   const deleteProject = useAtomCommand(projectEnvironment.delete, { reportFailure: false });
+  const openScratch = useAtomCommand(projectEnvironment.openScratch);
+  const openingScratch = useRef(false);
+  const { profile } = useCompanion(selectedProject?.environmentId ?? null);
   const removeClonedProject = async () => {
     if (!selectedProject) return;
     const removed = selectedProject;
@@ -785,65 +790,69 @@ export function NewTaskDraftScreen(props: {
       <T>The shared content is no longer in the inbox. You can continue editing this task draft.</T>
     </Text>
   ) : null;
-  const headingParts = gt`What should we build in ${{ project: HEADING_PROJECT_SLOT }}?`.split(
-    HEADING_PROJECT_SLOT,
-  );
-  const headingBefore = headingParts[0] ?? "";
-  const headingAfter = headingParts[1] ?? "";
-  const headingBreak = headingBefore.trimEnd().lastIndexOf(" ");
-  const headingFirstLine = headingBreak < 0 ? headingBefore : headingBefore.slice(0, headingBreak);
-  const headingLead = headingBreak < 0 ? "" : headingBefore.slice(headingBreak + 1);
-  const hero = flow.isScratchDraft ? (
-    <View className="items-center gap-2 px-6" testID="new-task-hero">
-      <Text className="text-center text-2xl font-t3-medium tracking-tight text-foreground">
-        <T>What should we work on?</T>
-      </Text>
-      <View className="flex-row flex-wrap items-center justify-center gap-x-1">
-        <ComposerInlineControl
-          accessibilityHint={gt`Opens the project picker`}
-          accessibilityLabel={gt`No project`}
-          chevronDirection="right"
-          disabled={isComposerInteractionLocked}
-          icon="folder"
-          label={gt`No project`}
-          onPress={chooseProject}
-        />
-        {environmentControl}
-      </View>
-      {shareUnavailableNotice}
-    </View>
-  ) : (
-    <View className="items-center gap-6 px-6" testID="new-task-hero">
-      <View className="w-full items-center gap-1.5">
-        <Text className="text-center text-2xl font-t3-medium tracking-tight text-foreground">
-          {headingFirstLine}
-        </Text>
-        <View className="max-w-full flex-row items-center justify-center">
-          <Text className="text-2xl font-t3-medium tracking-tight text-foreground">
-            {headingLead}
-          </Text>
-          <Pressable
-            accessibilityHint={gt`Opens the project picker`}
-            accessibilityLabel={selectedProjectLabel ?? selectedProject.title}
-            accessibilityRole="button"
-            disabled={isComposerInteractionLocked}
-            onPress={chooseProject}
-            className="min-w-0 max-w-[250px] border-b border-foreground-muted active:opacity-65"
-          >
-            <Text
-              className="text-2xl font-t3-medium tracking-tight text-foreground"
-              numberOfLines={1}
-            >
-              {selectedProjectLabel ?? selectedProject.title}
+  const projectLabel = selectedProjectLabel ?? selectedProject.title;
+  const fallback = gt`What should we build in ${{ project: HEADING_PROJECT_SLOT }}?`;
+  const template = profile.enabled
+    ? profile.greetings?.[flow.isScratchDraft ? "scratch" : "project"]
+    : undefined;
+  const greeting = (template || (flow.isScratchDraft ? gt`What should we work on?` : fallback))
+    .replaceAll("{project}", HEADING_PROJECT_SLOT)
+    .replaceAll("{address}", () => profile.address)
+    .replaceAll("{name}", () => profile.name);
+  const [beforeProject, ...afterProject] = greeting.split(HEADING_PROJECT_SLOT);
+  const canStartScratch =
+    canOperate &&
+    !flow.isScratchDraft &&
+    availableScratchWorkspaceRoot(connectionState, selectedEnvironmentServerConfig) !== null;
+  const startScratch = async () => {
+    if (openingScratch.current || isComposerInteractionLocked) return;
+    openingScratch.current = true;
+    const result = await openScratch({
+      environmentId: selectedProject.environmentId,
+      input: {},
+    }).finally(() => {
+      openingScratch.current = false;
+    });
+    if (AsyncResult.isSuccess(result) && navigation.isFocused()) setProject(result.value);
+  };
+  const hero = (height: number) => (
+    <View className="w-full items-center px-4" testID="new-task-hero">
+      <MobileCompanion
+        environmentId={selectedProject.environmentId}
+        height={Math.min(430, Math.max(108, height - 168))}
+        action="idle"
+      />
+      {profile.enabled ? <View className="mt-3 -mb-2 size-3 rotate-45 bg-subtle" /> : null}
+      <Pressable
+        accessibilityHint={gt`Opens the project picker`}
+        accessibilityRole="button"
+        disabled={isComposerInteractionLocked}
+        onPress={chooseProject}
+        className="max-w-full rounded-[22px] bg-subtle px-4 py-3 active:opacity-65"
+      >
+        <Text className="text-center text-base text-foreground">
+          {beforeProject}
+          {flow.isScratchDraft ? null : (
+            <Text className="font-t3-medium underline">
+              {afterProject.length ? "" : " "}
+              {projectLabel}
             </Text>
-          </Pressable>
-          <Text className="text-2xl font-t3-medium tracking-tight text-foreground">
-            {headingAfter}
+          )}
+          {afterProject.join(projectLabel)}
+        </Text>
+      </Pressable>
+      {flow.isScratchDraft || canStartScratch ? (
+        <Pressable
+          accessibilityRole="button"
+          disabled={isComposerInteractionLocked}
+          onPress={flow.isScratchDraft ? chooseProject : startScratch}
+          className="min-h-11 justify-center px-4 active:opacity-65"
+        >
+          <Text className="text-sm text-foreground-muted">
+            {flow.isScratchDraft ? gt`Choose project` : gt`Start without a project`}
           </Text>
-        </View>
-      </View>
-
-      {environmentControl}
+        </Pressable>
+      ) : null}
       {shareUnavailableNotice}
     </View>
   );
@@ -877,7 +886,7 @@ export function NewTaskDraftScreen(props: {
             testID="new-task-hero-scroll"
           >
             <View style={{ flexGrow: 1 }} />
-            {hero}
+            {hero(viewportHeight - bottomInset)}
             <View style={{ flexGrow: 2 }} />
           </ScrollView>
         </View>
@@ -1026,7 +1035,7 @@ export function NewTaskDraftScreen(props: {
           />
         </View>
       ) : null}
-      {viewportHeight < SHORT_DRAFT_VIEWPORT_HEIGHT ? contextControls : null}
+      {viewportHeight < SHORT_DRAFT_VIEWPORT_HEIGHT ? contextControls : environmentControl}
       {flow.canChooseWorkspace ? workspaceControls : null}
     </View>
   );

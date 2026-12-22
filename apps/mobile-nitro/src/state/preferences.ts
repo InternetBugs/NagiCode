@@ -75,7 +75,7 @@ export function loadPreferences(): void {
   const preferences = raw === undefined ? DEFAULT_PREFERENCES : decodePreferences(raw);
   if (preferences !== DEFAULT_PREFERENCES) appAtomRegistry.set(preferencesAtom, preferences);
   Appearance.setColorScheme(preferences.theme);
-  applyLoadedConnectionTraces(preferences.connectionTracesEnabled);
+  applyLoadedConnectionTraces(preferences.connectionTracesOptIn);
   applyAndroidNav(preferences.androidNavigationStyle);
   void applyLanguage(preferences.language, systemLocales());
   appAtomRegistry.set(preferencesLoadedAtom, true);
@@ -91,8 +91,8 @@ export function savePreferences(patch: Partial<Preferences>): Promise<void> {
   appAtomRegistry.set(preferencesAtom, next);
   if (patch.theme !== undefined) Appearance.setColorScheme(patch.theme);
   if (patch.language !== undefined) void applyLanguage(patch.language, systemLocales());
-  if (patch.connectionTracesEnabled !== undefined) {
-    setConnectionTracesEnabled(patch.connectionTracesEnabled);
+  if (patch.connectionTracesOptIn !== undefined) {
+    setConnectionTracesEnabled(patch.connectionTracesOptIn);
   }
   if (patch.androidNavigationStyle !== undefined) {
     applyAndroidNav(patch.androidNavigationStyle);

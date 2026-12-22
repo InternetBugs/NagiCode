@@ -25,6 +25,11 @@ export class BearerConnectionProfile extends Schema.TaggedClass<BearerConnection
     learned: Schema.optionalKey(Schema.Literal(true)),
     authorization: Schema.optionalKey(Schema.Literal("t3-connect")),
     /**
+     * "dpop" when this route's credential is key-bound (DPoP), so a learned LAN route
+     * borrowing it cannot leak a replayable bearer token over plain HTTP.
+     */
+    credentialBinding: Schema.optionalKey(Schema.Literal("dpop")),
+    /**
      * "tailscale" on a learned route the server found on its Tailscale
      * interface. A bare 100.64.0.0/10 address could belong to any VPN.
      */

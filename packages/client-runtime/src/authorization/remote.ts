@@ -3,7 +3,6 @@ import {
   type AuthClientPresentationMetadata,
   AuthEnvironmentBootstrapTokenType,
   AuthTokenExchangeGrantType,
-  type ClientConnectionMethod,
   type AuthEnvironmentScope,
   type AuthWebSocketTicketResult,
   type AuthWebSocketTicketUse,
@@ -12,7 +11,7 @@ import { encodeOAuthScope } from "@t3tools/shared/oauthScope";
 import * as Effect from "effect/Effect";
 import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
-import { environmentEndpointUrl } from "../environment/endpoint.ts";
+import { environmentEndpointUrl, extractRelayBasePath } from "../environment/endpoint.ts";
 import {
   executeEnvironmentHttpRequest,
   hedgeIdempotentRequest,
@@ -38,50 +37,6 @@ const clientMetadataTokenExchangeFields = (
       ? { client_os: displayOs }
       : {}),
   };
-};
-
-export const appendClientConnectionParams = (
-  url: URL,
-  clientMetadata: AuthClientPresentationMetadata | undefined,
-  connectionMethod?: ClientConnectionMethod,
-): void => {
-  if (clientMetadata?.surface) {
-    url.searchParams.set("clientSurface", clientMetadata.surface);
-  }
-  if (clientMetadata?.appVersion) {
-    url.searchParams.set("clientAppVersion", clientMetadata.appVersion);
-  }
-  if (clientMetadata?.deviceType) {
-    const deviceType =
-      clientMetadata.deviceType === "mobile"
-        ? "phone"
-        : clientMetadata.deviceType === "desktop" || clientMetadata.deviceType === "tablet"
-          ? clientMetadata.deviceType
-          : "unknown";
-    url.searchParams.set("clientDeviceType", deviceType);
-  }
-  if (clientMetadata?.os) {
-    url.searchParams.set("clientOs", clientMetadata.os);
-  }
-  if (clientMetadata?.surface === "web") {
-    if (clientMetadata.webDeployment) {
-      url.searchParams.set("clientWebDeployment", clientMetadata.webDeployment);
-    }
-    if (clientMetadata.browser) {
-      url.searchParams.set("clientBrowser", clientMetadata.browser);
-    }
-  }
-  if (clientMetadata?.surface === "mobile") {
-    if (clientMetadata.osMajorVersion !== undefined) {
-      url.searchParams.set("clientOsMajorVersion", String(clientMetadata.osMajorVersion));
-    }
-    if (clientMetadata.deviceModel) {
-      url.searchParams.set("clientDeviceModel", clientMetadata.deviceModel);
-    }
-  }
-  if (connectionMethod) {
-    url.searchParams.set("connectionMethod", connectionMethod);
-  }
 };
 
 export const exchangeRemoteDpopAccessToken = Effect.fn(
@@ -245,22 +200,22 @@ export const issueRemoteDpopWebSocketTicket = Effect.fn(
 
 function rpcSocketUrl(wsBaseUrl: string): URL {
   const url = new URL(wsBaseUrl);
-  if (url.pathname === "" || url.pathname === "/") {
-    url.pathname = "/ws";
+  const prefix = extractRelayBasePath(url.pathname);
+  if (
+    url.pathname === "" ||
+    url.pathname === "/" ||
+    url.pathname === prefix ||
+    url.pathname === `${prefix}/`
+  ) {
+    url.pathname = `${prefix}/ws`;
   }
   return url;
 }
 
 export const resolveDirectBearerWebSocketConnection = Effect.fn(
   "clientRuntime.authorization.resolveDirectBearerWebSocketConnection",
-)((input: {
-  readonly wsBaseUrl: string;
-  readonly bearerToken: string;
-  readonly clientMetadata?: AuthClientPresentationMetadata;
-  readonly connectionMethod?: ClientConnectionMethod;
-}) => {
+)((input: { readonly wsBaseUrl: string; readonly bearerToken: string }) => {
   const url = rpcSocketUrl(input.wsBaseUrl);
-  appendClientConnectionParams(url, input.clientMetadata, input.connectionMethod);
   return Effect.succeed({
     socketUrl: url.toString(),
     socketHeaders: { authorization: `Bearer ${input.bearerToken}` },
@@ -273,8 +228,6 @@ export const resolveRemoteWebSocketConnectionUrl = Effect.fn(
   readonly wsBaseUrl: string;
   readonly httpBaseUrl: string;
   readonly bearerToken: string;
-  readonly clientMetadata?: AuthClientPresentationMetadata;
-  readonly connectionMethod?: ClientConnectionMethod;
   readonly timeoutMs?: number;
 }) {
   const issued = yield* issueRemoteWebSocketTicket({
@@ -286,7 +239,6 @@ export const resolveRemoteWebSocketConnectionUrl = Effect.fn(
 
   const url = rpcSocketUrl(input.wsBaseUrl);
   url.searchParams.set("wsTicket", Redacted.value(issued.ticket));
-  appendClientConnectionParams(url, input.clientMetadata, input.connectionMethod);
   return url.toString();
 });
 
@@ -306,8 +258,6 @@ export const resolveRemoteDpopWebSocketConnectionUrl = Effect.fn(
     readonly url: string;
     readonly accessToken: string;
   }) => Effect.Effect<string, E>;
-  readonly clientMetadata?: AuthClientPresentationMetadata;
-  readonly connectionMethod?: ClientConnectionMethod;
   readonly timeoutMs?: number;
 }) {
   const ticketProof = yield* input.createProof({
@@ -337,6 +287,5 @@ export const resolveRemoteDpopWebSocketConnectionUrl = Effect.fn(
   });
   url.searchParams.set("wsTicket", Redacted.value(issued.ticket));
   url.searchParams.set("dpop", upgradeProof);
-  appendClientConnectionParams(url, input.clientMetadata, input.connectionMethod);
   return url.toString();
 });

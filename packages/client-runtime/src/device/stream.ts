@@ -60,13 +60,10 @@ const decodeScreenConfig = Schema.decodeUnknownOption(screenConfigSchema);
 const decodeControlReply = Schema.decodeUnknownOption(controlReplySchema);
 const iceServerSchema = Schema.Struct({
   urls: Schema.Union([Schema.String, Schema.Array(Schema.String)]),
-  username: Schema.optionalKey(Schema.String),
-  credential: Schema.optionalKey(Schema.String),
 });
 const webRtcSettingsSchema = Schema.Struct({
   transport: Schema.optionalKey(Schema.Unknown),
   iceServers: Schema.optionalKey(Schema.Array(iceServerSchema)),
-  iceTransportPolicy: Schema.optionalKey(Schema.Literals(["all", "relay"])),
 });
 // serve-sim reports its stream settings as `streamSettings` (Expo) or `stream`.
 const serveSimApiSchema = Schema.Struct({
@@ -76,6 +73,16 @@ const serveSimApiSchema = Schema.Struct({
 const decodeServeSimApi = Schema.decodeUnknownOption(serveSimApiSchema);
 const decodeWebRtcSettings = Schema.decodeUnknownOption(webRtcSettingsSchema);
 type WebRtcSettings = typeof webRtcSettingsSchema.Type;
+
+const STUN_URL_PATTERN = /^stuns?:/i;
+
+function selectStunServers(servers: WebRtcSettings["iceServers"]): WebRtcSettings["iceServers"] {
+  return servers?.flatMap((server) => {
+    const urls = typeof server.urls === "string" ? [server.urls] : server.urls;
+    const stunUrls = urls.filter((url) => STUN_URL_PATTERN.test(url));
+    return stunUrls.length === 0 ? [] : [{ urls: stunUrls }];
+  });
+}
 const decodeLeaseEnd = Schema.decodeUnknownOption(
   Schema.fromJsonString(Schema.Struct({ reason: Schema.String })),
 );
@@ -948,17 +955,16 @@ export function createDeviceStreamClient(
     const lifecycle = generation;
     const feedGeneration = ++videoGeneration;
     closePeer();
-    const connection = new RTCPeerConnection({
-      ...(settings.iceServers
+    const iceServers = selectStunServers(settings.iceServers);
+    const connection = new RTCPeerConnection(
+      iceServers && iceServers.length > 0
         ? {
-            iceServers: settings.iceServers.map((server) => ({
-              ...server,
+            iceServers: iceServers.map((server) => ({
               urls: typeof server.urls === "string" ? server.urls : [...server.urls],
             })),
           }
-        : {}),
-      iceTransportPolicy: settings.iceTransportPolicy ?? "all",
-    });
+        : {},
+    );
     // Frames only reach requestVideoFrameCallback from a video that is in the
     // document; it stays invisible because the sink paints them.
     const video = document.createElement("video");
@@ -1046,12 +1052,12 @@ export function createDeviceStreamClient(
       });
       if (!isCurrent()) return;
       // serve-sim takes all candidates in the offer; later candidates never trickle.
-      // Cloud simulators need a reflexive or relay candidate, so retry incomplete offers with
+      // Cloud simulators need a reflexive candidate, so retry incomplete offers with
       // longer deadlines up to the bound, then send what was gathered.
       const sdp = connection.localDescription?.sdp ?? "";
       if (
         !gathered &&
-        !/^a=candidate:.* typ (?:srflx|relay)\b/m.test(sdp) &&
+        !/^a=candidate:.* typ srflx\b/m.test(sdp) &&
         iceGatheringDeadlineMs < ICE_GATHERING_MAX_TIMEOUT_MS
       ) {
         iceGatheringDeadlineMs = Math.min(iceGatheringDeadlineMs * 2, ICE_GATHERING_MAX_TIMEOUT_MS);

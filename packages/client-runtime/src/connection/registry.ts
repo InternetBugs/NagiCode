@@ -17,6 +17,7 @@ import * as SubscriptionRef from "effect/SubscriptionRef";
 
 import * as ClientCapabilities from "../platform/capabilities.ts";
 import {
+  BearerConnectionProfile,
   type ConnectionCatalogEntry,
   type ConnectionCredential,
   type ConnectionProfile,
@@ -1027,8 +1028,43 @@ export const make = Effect.gen(function* () {
         }
         const entry = (yield* SubscriptionRef.get(entries)).get(input.environmentId);
         if (entry === undefined) return Option.none<ConnectionCatalogEntry>();
+        let effectiveEntry = entry;
+        if (input.activeRoute.target._tag === "BearerConnectionTarget") {
+          const credId = credentialConnectionId(input.activeRoute.target.connectionId);
+          const currentRoutes = connectionRoutes(entry);
+          const ownerIndex = currentRoutes.findIndex(
+            (route) => connectionRouteId(route.target) === credId,
+          );
+          const owner = ownerIndex === -1 ? undefined : currentRoutes[ownerIndex];
+          const ownerProfile = owner === undefined ? null : Option.getOrNull(owner.profile);
+          if (
+            owner !== undefined &&
+            ownerProfile?._tag === "BearerConnectionProfile" &&
+            ownerProfile.authorization !== "t3-connect" &&
+            ownerProfile.credentialBinding === undefined
+          ) {
+            const cred = yield* credentials
+              .get(credId)
+              .pipe(Effect.orElseSucceed(() => Option.none()));
+            if (Option.isSome(cred) && cred.value._tag === "DpopConnectionCredential") {
+              const upgradedRoute: ConnectionRoute = {
+                target: owner.target,
+                profile: Option.some(
+                  new BearerConnectionProfile({
+                    ...ownerProfile,
+                    credentialBinding: "dpop",
+                  }),
+                ),
+              };
+              const upgradedRoutes = currentRoutes.map((route, index) =>
+                index === ownerIndex ? upgradedRoute : route,
+              );
+              effectiveEntry = entryWithRoutes(entry, upgradedRoutes);
+            }
+          }
+        }
         const routes = mergeLearnedRoutes({
-          entry,
+          entry: effectiveEntry,
           activeRoute: input.activeRoute,
           reported: input.reported,
           allowInsecure: allowInsecureRoutes,

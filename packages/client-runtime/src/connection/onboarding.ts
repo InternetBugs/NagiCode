@@ -23,6 +23,7 @@ import {
 import {
   deriveWsBaseUrl,
   environmentEndpointUrl,
+  extractRelayBasePath,
   normalizeHttpBaseUrl,
 } from "../environment/endpoint.ts";
 import { fetchRemoteEnvironmentDescriptor } from "../environment/descriptor.ts";
@@ -135,7 +136,9 @@ const resolvePairingTarget = Effect.fn("clientRuntime.connection.onboarding.reso
 );
 
 function bearerConnectionId(environmentId: EnvironmentId, httpBaseUrl: string): string {
-  return `bearer:${environmentId}:${new URL(httpBaseUrl).origin}`;
+  const url = new URL(httpBaseUrl);
+  const prefix = extractRelayBasePath(url.pathname);
+  return `bearer:${environmentId}:${url.origin}${prefix}`;
 }
 
 function differentMachineError(label: string) {
@@ -214,7 +217,11 @@ export const preparePairingRegistration = Effect.fn(
       ),
     );
     return new BearerConnectionRegistration({
-      ...route,
+      target: route.target,
+      profile: new BearerConnectionProfile({
+        ...route.profile,
+        credentialBinding: "dpop",
+      }),
       credential: new DpopConnectionCredential({
         accessToken: access.access_token,
         expiresAtEpochMs: (yield* Clock.currentTimeMillis) + access.expires_in * 1_000,
@@ -472,6 +479,10 @@ export const prepareBearerConnectionUpdate = Effect.fn(
       label,
       httpBaseUrl,
       wsBaseUrl: deriveWsBaseUrl(httpBaseUrl),
+      ...(credential.value._tag === "DpopConnectionCredential" ||
+      entry.profile.value.credentialBinding === "dpop"
+        ? { credentialBinding: "dpop" as const }
+        : {}),
       ...(entry.profile.value.pairedOver === undefined
         ? {}
         : { pairedOver: entry.profile.value.pairedOver }),

@@ -410,6 +410,11 @@ function applyCompanionChange(current: ServerSettings, change: CompanionLibraryC
   const inactive = current.companionLibrary?.inactive ?? [];
 
   switch (change.type) {
+    case "replace":
+      return {
+        companion: change.companion,
+        companionLibrary: change.companionLibrary,
+      };
     case "enable":
       return { companion: { ...profile, enabled: change.enabled } };
     case "delete":

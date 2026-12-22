@@ -1,5 +1,6 @@
 import * as Schema from "effect/Schema";
 
+import { extractRelayBasePath } from "./advertisedEndpoint.ts";
 import { parseUrl } from "./url.ts";
 
 const PAIRING_TOKEN_PARAM = "token";
@@ -101,7 +102,8 @@ const normalizeRemoteBaseUrl = (
       protocol: url.protocol,
     });
   }
-  url.pathname = "/";
+  const prefix = extractRelayBasePath(url.pathname);
+  url.pathname = prefix ? `${prefix}/` : "/";
   url.search = "";
   url.hash = "";
   return url;
@@ -114,7 +116,8 @@ const toHttpBaseUrl = (url: URL): string => {
   } else if (next.protocol === "wss:") {
     next.protocol = "https:";
   }
-  next.pathname = "/";
+  const prefix = extractRelayBasePath(next.pathname);
+  next.pathname = prefix ? `${prefix}/` : "/";
   next.search = "";
   next.hash = "";
   return next.toString();
@@ -127,7 +130,8 @@ const toWsBaseUrl = (url: URL): string => {
   } else if (next.protocol === "https:") {
     next.protocol = "wss:";
   }
-  next.pathname = "/";
+  const prefix = extractRelayBasePath(next.pathname);
+  next.pathname = prefix ? `${prefix}/` : "/";
   next.search = "";
   next.hash = "";
   return next.toString();

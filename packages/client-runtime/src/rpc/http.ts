@@ -11,6 +11,7 @@ import {
   type EnvironmentResourceNotFoundError,
   type EnvironmentScopeRequiredError,
 } from "@t3tools/contracts";
+import { extractRelayBasePath } from "@t3tools/shared/advertisedEndpoint";
 import * as HttpObservability from "@t3tools/shared/httpObservability";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -102,7 +103,8 @@ export const layerRemoteHttpClient = (
 
 const remoteApiBaseUrl = (httpBaseUrl: string): string => {
   const url = new URL(httpBaseUrl);
-  url.pathname = "/";
+  const prefix = extractRelayBasePath(url.pathname);
+  url.pathname = prefix ? `${prefix}/` : "/";
   url.search = "";
   url.hash = "";
   return url.toString();

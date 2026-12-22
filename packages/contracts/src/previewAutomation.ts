@@ -87,6 +87,7 @@ export const BrowserExtensionEvent = Schema.Union([
 ]);
 export type BrowserExtensionCommand =
   | { type: "ready" | "pong" }
+  | { type: "theme"; accent: string }
   | { type: "open"; tabId: string; id: number; active: boolean }
   | { type: "close"; tabId: string }
   | { type: "control"; tabId: string; owner: "agent" | "browser" | "viewer" }

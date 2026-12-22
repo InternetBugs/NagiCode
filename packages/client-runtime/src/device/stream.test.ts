@@ -604,7 +604,13 @@ describe("WebRTC device streams", () => {
 
   it("streams an iOS simulator over WebRTC instead of MJPEG when WebCodecs is missing", async () => {
     // T3 Code's own device hub reports "http" and still answers WebRTC offers.
-    const iceServers = [{ urls: "turn:turn.test:3478", username: "u", credential: "c" }];
+    const iceServers = [
+      {
+        urls: ["turn:turn.test:3478", "stun:stun.test:3478", "stuns:stun.test:5349"],
+        username: "u",
+        credential: "c",
+      },
+    ];
     const { client, events, fetch, peers, videos, present, image } = setup("ios", {
       transport: "http",
       h264Fps: 60,
@@ -619,7 +625,9 @@ describe("WebRTC device streams", () => {
       `${serveSim}/api?device=session-1&hostId=eas`,
       `${serveSim}/helper/session-1/webrtc/offer?hostId=eas`,
     ]);
-    expect(peers[0]?.config).toEqual({ iceServers, iceTransportPolicy: "relay" });
+    expect(peers[0]?.config).toEqual({
+      iceServers: [{ urls: ["stun:stun.test:3478", "stuns:stun.test:5349"] }],
+    });
     peers[0]?.ontrack?.({ streams: [{}], track: {} });
     videos[0]?.callback?.();
     expect(present).toHaveBeenCalledWith(videos[0], 400, 800);

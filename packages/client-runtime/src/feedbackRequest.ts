@@ -36,16 +36,6 @@ export function feedbackRequestDisplay(
   }
 }
 
-/** Exactly what Send sends: the outline, or with the conversation included, its text too. */
-export function feedbackCardPreview(
-  item: Pick<FeedbackRequestItem, "preview" | "conversationTrace">,
-  includeConversation: boolean,
-): AgentFeedbackPreview {
-  return includeConversation && item.conversationTrace !== undefined
-    ? { ...item.preview, trace: item.conversationTrace }
-    : item.preview;
-}
-
 const KIND_LABELS: Record<AgentFeedbackPreview["kind"], string> = {
   bug: msg("Bug"),
   confusing: msg("Confusing"),
@@ -137,17 +127,6 @@ export function feedbackTraceSummary(trace: Trace, resolve: M = mFallback): stri
         other: "",
       },
     )}`,
-  );
-}
-
-/** What the conversation switch adds: the text of the turns the agent said the problem spans. */
-export function feedbackConversationHint(trace: Trace, resolve: M = mFallback): string {
-  const textTurns = textSpan(trace);
-  return resolve(
-    msg`Adds the text of your messages and the agent's replies in the last ${plural(
-      { textTurns },
-      { one: "turn", other: gtPart`${{ textTurns }} turns` },
-    )}.`,
   );
 }
 

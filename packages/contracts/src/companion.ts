@@ -4,7 +4,6 @@ import { ProjectId, ThreadId } from "./baseSchemas.ts";
 
 export const CompanionNote = Schema.Struct({
   id: Schema.String.check(Schema.isMaxLength(120)),
-  projectId: Schema.NullOr(ProjectId),
   text: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(500)),
   diary: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(500))),
   date: Schema.String.check(Schema.isMaxLength(35)),
@@ -13,19 +12,25 @@ export const CompanionNote = Schema.Struct({
   kind: Schema.Literals(["preference", "experience", "work"]),
 });
 export type CompanionNote = typeof CompanionNote.Type;
+export const DEFAULT_COMPANION_DAILY_CALLS = 20;
 export const DEFAULT_COMPANION_DAILY_TOKENS = 40_000;
 export const CompanionPreferences = Schema.Struct({
   automatic: Schema.Boolean,
+  reactionContext: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   reminders: Schema.Boolean,
   quietStart: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 23 })),
   quietEnd: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 23 })),
   intervalMinutes: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 1440 })),
-  dailyCalls: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 500 })),
+  // Older hosts require these fields. A zero in either was an explicit local-only choice.
+  dailyCalls: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 500 })).pipe(
+    Schema.withDecodingDefault(Effect.succeed(DEFAULT_COMPANION_DAILY_CALLS)),
+  ),
   dailyTokens: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 1_000_000 })).pipe(
     Schema.withDecodingDefault(Effect.succeed(DEFAULT_COMPANION_DAILY_TOKENS)),
   ),
 });
 export type CompanionPreferences = typeof CompanionPreferences.Type;
+
 export const CompanionJournalStatus = Schema.Struct({
   preferences: CompanionPreferences,
   calls: Schema.Int,
@@ -48,6 +53,7 @@ export const COMPANION_REACTION_KEYS = ["working", "success", "failed", "happy",
 export type CompanionReaction = (typeof COMPANION_REACTION_KEYS)[number];
 export const CompanionReactionRequest = Schema.Struct({
   mood: Schema.Literals(COMPANION_REACTION_KEYS),
+  threadId: Schema.optionalKey(ThreadId),
   activity: Schema.optionalKey(
     Schema.Literals(["thinking", "reading", "coding", "running", "searching"]),
   ),
@@ -89,7 +95,6 @@ export const CompanionJournalCommand = Schema.Union([
   Schema.Struct({
     type: Schema.Literal("delete"),
     id: Schema.String,
-    projectId: Schema.NullOr(ProjectId),
     revision: Schema.Int,
   }),
   Schema.Struct({

@@ -1,5 +1,13 @@
 import { type UnifiedSettings, UsageLimitSourceId } from "@t3tools/contracts";
 
+export function magpieQuotaUrl(gateway: URL): string {
+  const url = new URL(gateway);
+  const base = url.pathname.replace(/\/+$/, "").replace(/\/v1(?:\/magpie(?:\/quotas)?)?$/, "");
+  url.pathname = base + "/v1/magpie/quotas";
+  url.hash = "";
+  return url.href;
+}
+
 export function sourceIdFromUrl(
   url: string,
   sources: UnifiedSettings["usageLimitSources"],

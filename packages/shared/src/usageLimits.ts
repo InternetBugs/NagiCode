@@ -766,7 +766,10 @@ function compensatedSum(values: readonly number[]): number {
   return sum + correction;
 }
 
-function poolWindows(accounts: readonly LimitAccount[], now: number): readonly LimitPoolWindow[] {
+export function poolWindows(
+  accounts: readonly LimitAccount[],
+  now: number,
+): readonly LimitPoolWindow[] {
   const byKey = new Map<string, LimitPoolMember[]>();
   for (const account of accounts) {
     for (const reported of account.limits.windows) {

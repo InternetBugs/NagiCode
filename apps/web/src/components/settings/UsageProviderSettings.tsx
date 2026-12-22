@@ -35,7 +35,7 @@ export function UsageProviderSettings({
   const gt = useGT();
   const searchableSetting = useSearchableSetting();
   const updateSettings = useUpdateEnvironmentSettings(environmentId);
-  const [adding, setAdding] = useState<"cliproxy" | "http" | null>(null);
+  const [adding, setAdding] = useState<"cliproxy" | "http" | "magpie" | null>(null);
   const entries = Object.entries(sources);
 
   return (
@@ -44,7 +44,11 @@ export function UsageProviderSettings({
         {...searchableSetting("usage-providers")}
         headerAction={
           !readOnly ? (
-            <div className="flex gap-2">
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button size="xs" variant="outline" onClick={() => setAdding("magpie")}>
+                <PlusIcon className="size-3" aria-hidden />
+                {gt`Add ${{ name: "Magpie" }}`}
+              </Button>
               <Button size="xs" variant="outline" onClick={() => setAdding("cliproxy")}>
                 <PlusIcon className="size-3" aria-hidden />
                 <T>Add hub</T>

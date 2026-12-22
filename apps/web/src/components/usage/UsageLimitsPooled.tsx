@@ -1,3 +1,5 @@
+import { ProviderDriverKind } from "@t3tools/contracts";
+import { groupBy } from "effect/Array";
 import {
   CHATGPT_USAGE_URL,
   collectHttpQuotaSources,
@@ -9,6 +11,7 @@ import {
   type LimitPoolMember,
   type LimitPoolWindow,
   paceRemainingPercent,
+  poolWindows,
   remainingPercent,
   usageLimitDisplayPercent,
   type ResetCreditChoice,
@@ -483,11 +486,11 @@ function SegmentTriggers({
         >
           {index}
         </span>
-        <div className="relative hidden h-full min-w-0 items-center gap-1.5 overflow-hidden rounded-md px-2 text-xs @2xl/pool:flex">
+        <div className="@container/segment relative hidden h-full min-w-0 items-center justify-center gap-1.5 overflow-hidden rounded-md px-2 text-xs @2xl/pool:flex">
           {showAccountName ? (
             <AccountName
               account={account}
-              className="min-w-0 truncate font-medium text-foreground"
+              className="hidden min-w-0 truncate font-medium text-foreground @min-[9rem]/segment:inline"
             />
           ) : null}
           {/* A single-account bar repeats the headline percentage. */}
@@ -497,7 +500,7 @@ function SegmentTriggers({
             </span>
           ) : null}
           {resetsIn || credits ? (
-            <span className="ms-auto flex min-w-0 items-center gap-1.5 overflow-hidden rounded-sm bg-background/85 px-1.5 py-0.5 text-2xs whitespace-nowrap text-foreground tabular-nums">
+            <span className="ms-auto hidden min-w-0 items-center gap-1.5 overflow-hidden rounded-sm bg-background/85 px-1.5 py-0.5 text-2xs whitespace-nowrap text-foreground tabular-nums @min-[9rem]/segment:flex">
               {refillIn ?? ""}
               {credits ? (
                 <>
@@ -800,6 +803,37 @@ function PoolSection({
   );
 }
 
+const HTTP_QUOTA_DRIVER = ProviderDriverKind.make("http");
+
+function httpQuotaPools(source: ReturnType<typeof collectHttpQuotaSources>[number], now: number) {
+  const groups = groupBy(source.quotaAccounts ?? [], (account) => account.pool?.id ?? "");
+  const pools = [];
+  for (const accounts of Object.values(groups)) {
+    const group = accounts[0].pool;
+    if (!group) continue;
+    const members = accounts.map((account): LimitAccount => ({
+      key: `http:${source.key}:${account.id}`,
+      driver: HTTP_QUOTA_DRIVER,
+      displayName: account.label,
+      email: undefined,
+      plan: undefined,
+      accentColor: undefined,
+      environments: [],
+      sourceLabel: source.label,
+      redeem: null,
+      limits: { checkedAt: source.checkedAt, windows: account.windows },
+    }));
+    // Unlike native subscriptions, numbered accounts keep their order across resets.
+    pools.push({
+      ...group,
+      driver: HTTP_QUOTA_DRIVER,
+      accounts: members,
+      windows: poolWindows(members, now),
+    });
+  }
+  return { ...source, pools, quotaAccounts: groups[""] ?? [] };
+}
+
 export function UsageLimitsPooled({
   presentations,
   now,
@@ -813,7 +847,9 @@ export function UsageLimitsPooled({
   const [segmentPopover] = useState(() => PopoverCreateHandle<SegmentPayload>());
   const segmentPopoverActions = useRef<PopoverPrimitive.Root.Actions | null>(null);
   const pools = collectLimitPools(collectLimitAccounts(presentations), now);
-  const quotaSources = collectHttpQuotaSources(presentations);
+  const quotaSources = collectHttpQuotaSources(presentations).map((source) =>
+    httpQuotaPools(source, now),
+  );
   const notices = collectLimitNotices(presentations, m);
   const externalLinks = collectExternalUsageLinks(presentations, m);
   const unplacedLinks = externalLinks.filter(
@@ -839,6 +875,42 @@ export function UsageLimitsPooled({
             />
           </Fragment>
         ))}
+        {quotaSources.map((source) => (
+          <section key={source.key} className="space-y-3 rounded-xl border p-4">
+            <h2 className="text-sm font-medium">{source.label}</h2>
+            {source.pools.map((pool) => (
+              <div key={pool.id} className="space-y-3">
+                <h3 className="text-sm font-medium">{pool.label}</h3>
+                {pool.windows.map((window) => (
+                  <PoolWindowCard key={window.id} pool={window} color="var(--primary)" now={now} />
+                ))}
+              </div>
+            ))}
+            {source.quotaAccounts.map((account) => (
+              <div key={account.id} className="space-y-1">
+                <h3 className="text-sm font-medium">{account.label}</h3>
+                {account.windows.map((window) => {
+                  const remaining = remainingPercent(window);
+                  const reset = formatResetsIn(window, now, m);
+                  return (
+                    <div
+                      key={window.id}
+                      className="flex justify-between gap-3 text-sm text-muted-foreground"
+                    >
+                      <span>{window.label}</span>
+                      <span>
+                        {showUsed
+                          ? gt`${{ used: usageLimitDisplayPercent(remaining, true) }}% used`
+                          : gt`${{ remaining }}% left`}
+                        {reset ? ` · ${reset}` : ""}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            ))}
+          </section>
+        ))}
       </SegmentPopoverContext>
       <Popover handle={segmentPopover} actionsRef={segmentPopoverActions}>
         {({ payload }) =>
@@ -847,40 +919,12 @@ export function UsageLimitsPooled({
               handle={segmentPopover}
               actions={segmentPopoverActions}
               payload={payload}
-              pools={pools}
+              pools={[...pools, ...quotaSources.flatMap((source) => source.pools)]}
               now={now}
             />
           ) : null
         }
       </Popover>
-      {quotaSources.map((source) => (
-        <section key={source.key} className="space-y-3 rounded-xl border p-4">
-          <h2 className="text-sm font-medium">{source.label}</h2>
-          {source.quotaAccounts?.map((account) => (
-            <div key={account.id} className="space-y-1">
-              <h3 className="text-sm font-medium">{account.label}</h3>
-              {account.windows.map((window) => {
-                const remaining = remainingPercent(window);
-                const reset = formatResetsIn(window, now, m);
-                return (
-                  <div
-                    key={window.id}
-                    className="flex justify-between gap-3 text-sm text-muted-foreground"
-                  >
-                    <span>{window.label}</span>
-                    <span>
-                      {showUsed
-                        ? gt`${{ used: usageLimitDisplayPercent(remaining, true) }}% used`
-                        : gt`${{ remaining }}% left`}
-                      {reset ? ` · ${reset}` : ""}
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-          ))}
-        </section>
-      ))}
       {unplacedLinks.map((link) => (
         <section
           key={`${link.driver}:${link.url}`}

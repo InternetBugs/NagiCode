@@ -1256,6 +1256,7 @@ const SETTINGS_SEARCH_ITEMS = [
     title: msg("Usage providers"),
     to: "/settings/providers",
     searchTerms: [
+      "Magpie",
       msg(
         "usage sources CLIProxyAPI CLI proxy hub quota subscription limits management key add remove",
       ),

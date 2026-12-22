@@ -15,7 +15,7 @@ import {
   DialogTitle,
 } from "../ui/dialog";
 import { Input } from "../ui/input";
-import { sourceIdFromUrl } from "./AddUsageLimitSourceDialog.logic";
+import { magpieQuotaUrl, sourceIdFromUrl } from "./AddUsageLimitSourceDialog.logic";
 import { SecretSourceInput, useSecretSources } from "./SecretSourceInput";
 import { Label } from "../ui/label";
 
@@ -32,20 +32,21 @@ export function AddUsageLimitSourceDialog({
   readonly onOpenChange: (open: boolean) => void;
   readonly environmentId: EnvironmentId;
   readonly environmentLabel: string;
-  readonly kind?: "cliproxy" | "http";
+  readonly kind?: "cliproxy" | "http" | "magpie";
   readonly sources: UnifiedSettings["usageLimitSources"];
 }) {
   const gt = useGT();
   const formId = useId();
   const updateSettings = useUpdateEnvironmentSettings(environmentId);
-  const [label, setLabel] = useState("");
+  const magpie = kind === "magpie";
+  const [label, setLabel] = useState(magpie ? "Magpie" : "");
   const [url, setUrl] = useState("");
   const secretSources = useSecretSources(environmentId);
   const [keyDraft, setKeyDraft] = useState<string | SecretReference>("");
   const [keyValid, setKeyValid] = useState(true);
   const managementKey = typeof keyDraft === "string" ? keyDraft.trim() : keyDraft;
   const trimmedUrl = url.trim();
-  const http = kind === "http";
+  const http = kind !== "cliproxy";
   const endpoint = parseUrl(trimmedUrl);
   const canSave =
     keyValid &&
@@ -65,13 +66,15 @@ export function AddUsageLimitSourceDialog({
 
   const save = () => {
     if (!canSave) return;
-    const id = sourceIdFromUrl(trimmedUrl, sources, kind);
+    const sourceKind = http ? "http" : "cliproxy";
+    const sourceUrl = magpie && endpoint ? magpieQuotaUrl(endpoint) : trimmedUrl;
+    const id = sourceIdFromUrl(sourceUrl, sources, sourceKind);
     updateSettings({
       usageLimitSources: {
         [id]: {
-          kind,
+          kind: sourceKind,
           ...(label.trim() ? { label: label.trim() } : {}),
-          url: trimmedUrl,
+          url: sourceUrl,
           managementKey,
           enabled: true,
         },
@@ -92,7 +95,13 @@ export function AddUsageLimitSourceDialog({
       <DialogPopup className="max-w-md">
         <DialogHeader>
           <DialogTitle>
-            {http ? <T>Add an HTTP quota source</T> : <T>Add a CLIProxyAPI hub</T>}
+            {magpie ? (
+              gt`Add ${{ name: "Magpie" }}`
+            ) : http ? (
+              <T>Add an HTTP quota source</T>
+            ) : (
+              <T>Add a CLIProxyAPI hub</T>
+            )}
           </DialogTitle>
           <DialogDescription>
             {http ? (
@@ -118,11 +127,13 @@ export function AddUsageLimitSourceDialog({
           >
             <div className="grid gap-1.5">
               <Label htmlFor="usage-source-url">
-                {http ? <T>Endpoint URL</T> : <T>Hub URL</T>}
+                {magpie ? <T>Gateway URL</T> : http ? <T>Endpoint URL</T> : <T>Hub URL</T>}
               </Label>
               <Input
                 id="usage-source-url"
-                placeholder="https://hub.example.ts.net:8318"
+                placeholder={
+                  magpie ? "https://magpie.example.com" : "https://hub.example.ts.net:8318"
+                }
                 value={url}
                 onChange={(event) => setUrl(event.target.value)}
                 autoFocus

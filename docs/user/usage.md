@@ -47,6 +47,12 @@ Usage aggregates history across Codex, Claude Code, Grok Build, OpenCode, Antigr
 
 Open **Settings → Providers → Usage providers → Add hub**, choose the environment, and enter the hub URL and management key. Pools Codex, Claude, and Grok accounts under **Usage → Limits** (including Codex **Use reset**). Configure the provider's endpoint to the same URL if you want threads to display that hub's limits.
 
+## Connect Magpie
+
+In **Settings → Providers → Usage providers**, select **Add Magpie**. Enter the gateway URL as seen from the selected environment and its bearer token if required. You can paste the gateway base URL or the full `/v1/magpie/quotas` endpoint.
+
+Open **Usage → Limits** to see each provider’s quota. On web and desktop, select an account segment to see when it resets. To stop checking the gateway, remove it from **Usage providers**.
+
 ## Connect an HTTP quota source
 
 Open **Settings → Providers → Usage providers → Add HTTP source** with a GET endpoint (and optional bearer token) returning:

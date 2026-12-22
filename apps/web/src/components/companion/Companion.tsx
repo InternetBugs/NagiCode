@@ -1,3 +1,4 @@
+import type { LegendListRef } from "@legendapp/list/react";
 import {
   AuthSettingsWriteScope,
   AuthProvidersManageScope,
@@ -17,6 +18,15 @@ import {
   ImagePlusIcon,
   HeartIcon,
   ZapIcon,
+  BookOpenIcon,
+  CheckIcon,
+  CircleAlertIcon,
+  FilePenLineIcon,
+  MessageCircleIcon,
+  MoonIcon,
+  SearchIcon,
+  TerminalIcon,
+  BrainIcon,
 } from "lucide-react";
 import { createContext, use, useEffect, useState, type CSSProperties, type ReactNode } from "react";
 
@@ -34,7 +44,8 @@ import { Switch } from "../ui/switch";
 import { Sheet, SheetPopup, SheetTitle } from "../ui/sheet";
 import { Dialog, DialogPopup, DialogTitle } from "../ui/dialog";
 import { toastManager } from "../ui/toast";
-import { actions, loadPortraits, saveDisplay, usePortraits, type Action } from "./portraits";
+import { forwardWheelToTimeline } from "../chat/timelineMinimapWheel";
+import { actions, loadPortraits, usePortraits, type Action } from "./portraits";
 import { AppearanceEditor } from "./AppearanceEditor";
 import { Face } from "./Face";
 import { Studio } from "./Studio";
@@ -47,8 +58,23 @@ const CompanionContext = createContext<{
   open: (view: View) => void;
 } | null>(null);
 const ActionContext = createContext<Action>("idle");
-const DockContext = createContext(false);
+const DetailsOpenContext = createContext(false);
 const ReminderContext = createContext(false);
+
+const statusIcons = {
+  idle: ZapIcon,
+  thinking: BrainIcon,
+  reading: BookOpenIcon,
+  coding: FilePenLineIcon,
+  searching: SearchIcon,
+  running: TerminalIcon,
+  waiting: MessageCircleIcon,
+  success: CheckIcon,
+  failed: CircleAlertIcon,
+  happy: HeartIcon,
+  sleepy: MoonIcon,
+  sleeping: MoonIcon,
+};
 
 function usePortraitAction(
   action: Action,
@@ -211,6 +237,7 @@ function ProfilePanel({
   const large = (current === "profile" && view !== "edit") || current === "activity";
   const back = () => changeView("profile");
   const connected = !!profile?.enabled && online;
+  const StatusIcon = connected ? statusIcons[action] : ZapIcon;
   const content = (
     <div data-companion-panel="">
       <div
@@ -224,7 +251,7 @@ function ProfilePanel({
               aria-label={gt`Portraits and layout`}
               onClick={() => changeView("appearance")}
             >
-              <Face key={action} name={profile?.name ?? ""} action={action} size={144} animate />
+              <Face name={profile?.name ?? ""} action={action} size={180} animate full />
             </button>
             <button
               type="button"
@@ -251,13 +278,13 @@ function ProfilePanel({
             data-companion-switch=""
             className="flex items-center gap-1.5 text-sm text-muted-foreground"
           >
-            <ZapIcon
+            <StatusIcon
               className={
-                connected
+                connected && action === "idle"
                   ? "size-4 rounded-full bg-success p-0.5 text-background"
                   : "size-4 text-muted-foreground"
               }
-              fill="currentColor"
+              fill={StatusIcon === ZapIcon ? "currentColor" : "none"}
             />
             {!profile.enabled ? (
               <T>Off</T>
@@ -450,20 +477,9 @@ export function CompanionScope({
   const [view, setView] = useState<View | null>(null);
   const gt = useGT();
   const wide = useMediaQuery("(min-width: 1160px)");
-  const display = usePortraits((state) => state.display);
-  const ready = usePortraits((state) => state.ready);
+  const dockOnWideScreen = usePortraits((state) => state.display.docked);
   const visible = !!profile?.enabled;
-  const canDock = wide && allowDock && ready && visible;
-  const docked = canDock && display.docked && !display.hidden;
-  const activeView = view ?? (docked ? "profile" : null);
-  const open = (next: View | null) => {
-    if (canDock && display.docked && display.hidden !== (next === null)) {
-      void saveDisplay({ ...display, hidden: next === null }).catch(() =>
-        toastManager.add({ type: "error", title: gt`Could not save portrait settings` }),
-      );
-    }
-    setView(next);
-  };
+  const docked = visible && view !== null && wide && allowDock && dockOnWideScreen;
   const action = usePortraitAction(activity, completedAt, threadId, !!visible);
   const manage = useEnvironmentScope(environmentId, AuthProvidersManageScope);
   const write = useEnvironmentScope(environmentId, AuthSettingsWriteScope);
@@ -476,26 +492,26 @@ export function CompanionScope({
       );
   }, [visible, gt]);
   const panel =
-    visible && activeView ? (
+    visible && view ? (
       <ProfilePanel
         key={JSON.stringify([environmentId, threadId])}
         conversation={conversation}
         environmentId={environmentId}
         profile={profile}
         action={action}
-        view={activeView}
+        view={view}
         items={items}
         docked={docked}
-        changeView={open}
+        changeView={setView}
       />
     ) : null;
   return (
-    <CompanionContext value={profile?.enabled ? { profile, open } : null}>
+    <CompanionContext value={profile?.enabled ? { profile, open: setView } : null}>
       <div className={docked ? "flex min-h-0 min-w-0 flex-1 overflow-hidden" : "contents"}>
         <ReminderContext value={!!reminder}>
-          <DockContext value={docked}>
+          <DetailsOpenContext value={panel !== null}>
             <ActionContext value={action}>{children}</ActionContext>
-          </DockContext>
+          </DetailsOpenContext>
         </ReminderContext>
         {docked
           ? panel
@@ -595,54 +611,61 @@ export function CompanionAuthor() {
   );
 }
 
-export function CompanionPortrait() {
+export function CompanionPortrait({ listRef }: { listRef: React.RefObject<LegendListRef | null> }) {
   const context = use(CompanionContext);
   const reminder = use(ReminderContext);
-  const docked = use(DockContext);
+  const detailsOpen = use(DetailsOpenContext);
   const activity = use(ActionContext);
   const showReminder = reminder && ["idle", "sleeping", "sleepy"].includes(activity);
   const action = showReminder ? "happy" : activity;
   const display = usePortraits((state) => state.display);
   const m = useMessages();
-  const gt = useGT();
-  const [collapsed, setCollapsed] = useState(false);
-  if (!context || !display.composer || (docked && !showReminder)) return null;
+  if (!context || !display.floating || detailsOpen) return null;
   const { profile, open } = context;
+  const StatusIcon = statusIcons[action];
+  const wheelTarget = (node: HTMLButtonElement | null) => {
+    if (!node) return;
+    const forward = (event: WheelEvent) => {
+      const timeline = listRef.current?.getScrollableNode();
+      if (timeline) forwardWheelToTimeline(event, timeline);
+    };
+    node.addEventListener("wheel", forward, { passive: false });
+    return () => node.removeEventListener("wheel", forward);
+  };
   return (
     <div
-      className={`group/portrait flex items-center gap-1 pb-1.5 ${display.left ? "justify-start" : "justify-end"}`}
+      data-companion-float=""
+      data-size={display.size}
+      className="pointer-events-none absolute start-(--chat-lane-inset-start) end-(--chat-lane-inset-end) top-2 z-10 flex justify-center"
     >
       <button
+        ref={wheelTarget}
         type="button"
-        className="inline-flex max-w-full cursor-pointer items-center gap-2 rounded-full bg-background/90 text-xs focus-visible:outline-ring"
-        onClick={() => (collapsed ? setCollapsed(false) : open("profile"))}
-        aria-label={`${profile.name} · ${m(actions[action])}`}
+        className="pointer-events-auto flex max-w-[min(16rem,85%)] cursor-pointer flex-col items-center rounded-3xl text-foreground -outline-offset-2 focus-visible:outline-2 focus-visible:outline-ring [-webkit-app-region:no-drag]"
+        onClick={() => open("activity")}
       >
-        {!collapsed && (
-          <span className="ps-3 text-muted-foreground">
-            {showReminder ? <T>Time to stretch and rest your eyes.</T> : m(actions[action])}
-          </span>
-        )}
-        <Face
-          name={profile.name}
-          action={action}
-          size={collapsed ? 28 : display.size}
-          animate={!collapsed}
-          full={!collapsed}
-        />
+        <span data-companion-medallion="" className="relative z-1 block rounded-full bg-background">
+          <Face name={profile.name} action={action} size={display.size} animate />
+        </span>
+        <span
+          data-companion-label=""
+          className="-mt-1.5 flex max-w-full flex-col items-center rounded-3xl bg-background px-3 pt-2 pb-1.5"
+        >
+          <span className="max-w-full truncate text-sm leading-5 font-medium">{profile.name}</span>
+          {action !== "idle" && (
+            <span
+              data-companion-switch=""
+              key={action}
+              className="flex max-w-full items-center gap-1 text-xs leading-4 text-muted-foreground"
+            >
+              <StatusIcon className="size-3.5 shrink-0" />
+              <span className="truncate">
+                {showReminder ? <T>Time to stretch and rest your eyes.</T> : m(actions[action])}
+              </span>
+            </span>
+          )}
+        </span>
       </button>
-      {!collapsed && (
-        <div className="opacity-0 group-hover/portrait:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100">
-          <Button
-            size="icon-xs"
-            variant="ghost"
-            aria-label={gt`Collapse portrait`}
-            onClick={() => setCollapsed(true)}
-          >
-            <XIcon />
-          </Button>
-        </div>
-      )}
     </div>
   );
 }

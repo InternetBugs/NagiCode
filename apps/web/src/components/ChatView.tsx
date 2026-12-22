@@ -4109,6 +4109,9 @@ export default function ChatView(props: ChatViewProps) {
               {...conversationArea}
               className="relative flex min-h-0 flex-1 flex-col bg-background"
             >
+              {!isThreadFindActive && !rightPanelMaximized && (
+                <CompanionPortrait listRef={legendListRef} />
+              )}
               <WorkspaceMutationIdContext value={workspaceMutationId}>
                 <ThreadTimeline
                   pendingApprovals={pendingApprovals}
@@ -4272,7 +4275,6 @@ export default function ChatView(props: ChatViewProps) {
                             : undefined
                         }
                       >
-                        {!embedded && !backgroundThread && <CompanionPortrait />}
                         <DraftHeroHeadline
                           draftId={draftId}
                           activeProjectRef={activeProjectRef}
@@ -4281,7 +4283,6 @@ export default function ChatView(props: ChatViewProps) {
                       </div>
                     </div>
                   ) : null}
-                  {!isDraftHeroState && !embedded && !backgroundThread && <CompanionPortrait />}
                   <div
                     ref={draftHeroComposerAnchorRef}
                     className="relative z-10"

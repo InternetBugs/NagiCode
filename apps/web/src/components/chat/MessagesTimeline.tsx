@@ -185,9 +185,9 @@ function timelineListStateFor(identity: string): {
   };
 }
 
-const TIMELINE_LIST_HEADER = <div className="h-3 sm:h-4" />;
+const TIMELINE_LIST_HEADER = <div className="h-3 min-h-(--companion-headroom) sm:h-4" />;
 const TIMELINE_LIST_FADE_HEADER = (
-  <div className="h-[var(--workspace-titlebar-scroll-fade-height)]" />
+  <div className="h-[var(--workspace-titlebar-scroll-fade-height)] min-h-(--companion-headroom)" />
 );
 function TimelineListFooter({
   composerInset,

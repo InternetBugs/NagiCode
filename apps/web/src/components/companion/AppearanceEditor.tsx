@@ -23,11 +23,10 @@ export function AppearanceEditor({ back }: { back: () => void }) {
   const m = useMessages();
   const options = [
     ["avatar", gt`Message avatar`],
-    ["composer", gt`Above the composer`],
+    ["floating", gt`Floating portrait at the top of chat`],
     ["sidebar", gt`Sidebar`],
     ["panel", gt`Profile panel`],
-    ["docked", gt`Keep the panel open on wide screens`],
-    ["left", gt`Align left`],
+    ["docked", gt`Open details beside the chat on wide screens`],
   ] as const;
 
   const update = async (task: Promise<void>) => {
@@ -53,16 +52,14 @@ export function AppearanceEditor({ back }: { back: () => void }) {
           <Switch
             disabled={!ready || busy}
             checked={display[key]}
-            onCheckedChange={(value) =>
-              change(key === "docked" ? { docked: value, hidden: false } : { [key]: value })
-            }
+            onCheckedChange={(value) => change({ [key]: value })}
           />
         </label>
       ))}
       <div className="flex items-center justify-between gap-2 text-sm">
         <T>Portrait size</T>
         <div className="flex gap-1">
-          {[60, 94, 128].map((size) => (
+          {[48, 64, 80].map((size) => (
             <Button
               key={size}
               size="sm"

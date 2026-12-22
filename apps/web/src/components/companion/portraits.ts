@@ -53,13 +53,11 @@ export function currentAction(input: {
 
 export const defaultDisplay = {
   avatar: true,
-  composer: true,
+  floating: true,
   sidebar: false,
   panel: true,
   docked: true,
-  hidden: false,
-  size: 94,
-  left: false,
+  size: 64,
 };
 
 export type Display = typeof defaultDisplay;
@@ -121,10 +119,18 @@ async function readPortraits() {
   await new Promise<void>((resolve, reject) => {
     transaction.onabort = () => reject(transaction.error);
     transaction.oncomplete = () => {
+      const saved: (Partial<Display> & { composer?: boolean }) | undefined = display.result;
       usePortraits.setState({
         images,
         reference: reference.result,
-        display: { ...defaultDisplay, ...display.result },
+        display: {
+          avatar: saved?.avatar ?? defaultDisplay.avatar,
+          floating: saved?.floating ?? saved?.composer ?? defaultDisplay.floating,
+          panel: saved?.panel ?? defaultDisplay.panel,
+          sidebar: saved?.sidebar ?? defaultDisplay.sidebar,
+          docked: saved?.docked ?? defaultDisplay.docked,
+          size: saved?.size === 48 || saved?.size === 80 ? saved.size : defaultDisplay.size,
+        },
         ready: true,
       });
       resolve();

@@ -23510,9 +23510,7 @@
   "a9de1f058a7e1f55": ["Ausgabe: ", ["tokens"]],
   "eaf3beb8101eccd9": "Nichts ausgewählt",
   "f4fc21cc626456bc": "Message avatar",
-  "d5c344938098ce2b": "Above the composer",
   "2d943c21804a0cbb": "Profile panel",
-  "a6513a124bdb069d": "Align left",
   "fd5260161ea05d4c": "Could not save portrait settings",
   "c67d092e1422a594": "Remove portrait",
   "52d0aad8b2121b6d": "Profile",
@@ -23524,7 +23522,6 @@
   "76c86c7d2c14050a": "Additional preferences",
   "81e0059d3fb83e44": "Could not load portraits",
   "d995f36ed2f1c86f": "Companion",
-  "671beaee2107c4a1": "Collapse portrait",
   "b7423dc76bfb15cc": "Enable companion",
   "7b9faa6526665ac4": "Applies to your conversations across projects on this environment. Profile details are sent to the selected model.",
   "5b80780612465e29": "Companion",
@@ -23603,7 +23600,6 @@
   "f308693963ba4291": "Update this server to check Companion releases.",
   "6631c0161946cfdf": "Could not check Companion releases. Check the connection and try again.",
   "3906f934d011ae53": "Current conversation",
-  "3853f32a28dff03d": "Keep the panel open on wide screens",
   "95acbf14b79f8892": "Select an expression to replace it on this device. A custom idle portrait also covers missing actions. GIF, WebP, PNG or JPEG up to 16 MB.",
   "828d898be0182b97": "Current conversation",
   "0cb609e3debba9c7": "Portraits and layout",
@@ -23620,5 +23616,7 @@
   "adab09fc34c2a50a": "Diary",
   "86c55c05e1ab09d6": "Memories stay on this host. The memory model receives messages and speaking style for diary entries. Search uses messages and notes. Set either budget to zero for local extraction.",
   "548406b09d38444c": "Portrait generation",
-  "c44ff4902c1799a7": "Memory and diary"
+  "c44ff4902c1799a7": "Memory and diary",
+  "7e233e8f2f30d30e": "Schwebendes Porträt oben im Chat",
+  "2b97ea48b40e6818": "Details auf breiten Bildschirmen neben dem Chat öffnen"
 }

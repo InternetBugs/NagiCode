@@ -42,7 +42,9 @@ function selectedThreadKey(state: { readonly index: number; readonly routes: rea
 }
 
 /** The thread list in the workspace's sidebar column. */
-export function WorkspaceThreadSidebar() {
+export function WorkspaceThreadSidebar({
+  drawer,
+}: { readonly drawer?: { readonly width: number; readonly close: () => void } } = {}) {
   const navigation = useNavigation();
   const { layout, setPrimarySidebarSearchQuery, revealPrimarySidebar, openWorkspaceTab } =
     useAdaptiveWorkspaceLayout();
@@ -50,19 +52,25 @@ export function WorkspaceThreadSidebar() {
   const selectDetail = useSelectWorkspaceDetail();
   const openThreadPullRequests = useOpenThreadPullRequests();
   const selectedThread = useNavigationState(selectedThreadKey);
-  const selectThreadRoute = (params: ReactNavigation.RootParamList["Thread"]) =>
+  const selectThreadRoute = (params: ReactNavigation.RootParamList["Thread"]) => {
+    drawer?.close();
     selectDetail({ name: "Thread", params });
+  };
   const { openPendingTask } = usePendingTaskListActions(selectThreadRoute);
   // A retained Android tab pane keeps this list mounted while another tab is shown.
   const tabActive = use(NativeWorkspaceTabActivityContext)?.active ?? true;
   return (
     <ThreadNavigationSidebar
-      width={layout.listPaneWidth ?? 0}
-      visible={panes.primarySidebarVisible && tabActive}
+      compactDrawer={drawer !== undefined}
+      width={drawer?.width ?? layout.listPaneWidth ?? 0}
+      visible={drawer !== undefined || (panes.primarySidebarVisible && tabActive)}
       onRequestVisibility={revealPrimarySidebar}
       selectedThreadKey={selectedThread}
       onOpenSettings={() => openWorkspaceTab("settings")}
-      onOpenEnvironmentSettings={() => openSettings(navigation, "SettingsEnvironments")}
+      onOpenEnvironmentSettings={() => {
+        drawer?.close();
+        openSettings(navigation, "SettingsEnvironments");
+      }}
       onNewThreadInProject={(project: EnvironmentProject) =>
         selectThreadRoute({
           draft: {
@@ -92,7 +100,10 @@ export function WorkspaceThreadSidebar() {
         })
       }
       onOpenThread={selectThreadRoute}
-      onOpenThreadPullRequests={openThreadPullRequests}
+      onOpenThreadPullRequests={(thread, pr) => {
+        drawer?.close();
+        openThreadPullRequests(thread, pr);
+      }}
       onSearchQueryChange={setPrimarySidebarSearchQuery}
       searchQuery={primarySidebarSearchQuery}
     />

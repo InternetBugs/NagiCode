@@ -7,7 +7,7 @@ import { useMemo } from "react";
 import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/preferences";
 import { useAtomCommand } from "../../state/use-atom-command";
 
-export function useThreadListV2ShelfPreferences() {
+export function useThreadListV2ShelfPreferences(groupByProjectByDefault = false) {
   const preferencesResult = useAtomValue(mobilePreferencesAtom);
   const savePreferences = useAtomCommand(saveMobilePreferences);
   const loaded = AsyncResult.isSuccess(preferencesResult);
@@ -18,7 +18,8 @@ export function useThreadListV2ShelfPreferences() {
   const workingShelfEnabled = loaded && preferencesResult.value.workingShelfEnabled !== false;
   const workingShelfExpanded =
     loaded && preferencesResult.value.threadListWorkingShelfExpanded === true;
-  const boringSidebarEnabled = loaded && preferencesResult.value.boringSidebarEnabled === true;
+  const boringSidebarEnabled =
+    loaded && (preferencesResult.value.boringSidebarEnabled ?? groupByProjectByDefault);
   const collapsedFolders = loaded
     ? preferencesResult.value.threadListCollapsedProjectFolders
     : null;

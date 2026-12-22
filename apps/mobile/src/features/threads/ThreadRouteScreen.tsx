@@ -95,6 +95,8 @@ import {
 } from "../terminal/terminalLaunchContext";
 import type { ThreadDetailScreenProps } from "./ThreadDetailScreen";
 import { ThreadScreenBinding, ThreadScreenFallback, ThreadScreenHost } from "./ThreadScreenHost";
+import { PhoneWorkspace } from "./PhoneWorkspace";
+import { resolveThreadListV2RowStatus } from "./threadListV2";
 import { draftRouteIdentity } from "./thread-route-state";
 import { NewTaskDraftRouteScreen, type NewTaskDraftRouteParams } from "./NewTaskDraftRouteScreen";
 import { GitOverviewSheet } from "./git/GitOverviewSheet";
@@ -458,7 +460,8 @@ function ReopenedThreadClose(props: {
 }
 
 export function ThreadRouteScreen(props: ThreadRouteScreenProps) {
-  return (
+  const { layout } = useAdaptiveWorkspaceLayout();
+  const screen = (
     <ThreadScreenHost>
       {props.route.params?.draft ? (
         <NewTaskDraftRouteScreen
@@ -469,6 +472,11 @@ export function ThreadRouteScreen(props: ThreadRouteScreenProps) {
         <LiveThreadRouteController {...props} />
       )}
     </ThreadScreenHost>
+  );
+  return layout.variant === "compact" && !props.inspectorPresentation && !props.onReturnToThread ? (
+    <PhoneWorkspace>{screen}</PhoneWorkspace>
+  ) : (
+    screen
   );
 }
 
@@ -1513,6 +1521,7 @@ function ThreadRouteContent(
         header={
           props.inspectorPresentation ? null : (
             <ThreadRouteHeader
+              status={resolveThreadListV2RowStatus(selectedThread)}
               title={selectedThread.title}
               project={selectedThreadProject}
               statusLabel={threadStatusLabel}

@@ -1,4 +1,8 @@
 import { useGT, useMessages } from "gt-react-native";
+import { use } from "react";
+import { PhoneWorkspaceContext } from "./PhoneWorkspace";
+import { PhoneThreadHeader } from "./PhoneThreadHeader";
+import type { resolveThreadListV2RowStatus } from "./threadListV2";
 import { useAtomValue } from "@effect/atom-react";
 import { AuthOrchestrationOperateScope, EnvironmentId } from "@t3tools/contracts";
 import * as Cause from "effect/Cause";
@@ -25,6 +29,7 @@ import {
 } from "./ThreadGitControls";
 
 export function ThreadHeader(props: {
+  readonly status?: ReturnType<typeof resolveThreadListV2RowStatus>;
   readonly title: string;
   readonly subtitle: string;
   readonly subtitleAccent?: boolean;
@@ -80,6 +85,21 @@ export function ThreadHeader(props: {
     });
   }
   const menus = [gitMenu, terminalMenu].filter((menu): menu is AppBarMenu => menu !== null);
+  const phone = use(PhoneWorkspaceContext);
+  if (phone)
+    return (
+      <PhoneThreadHeader
+        title={props.title}
+        subtitle={props.subtitle}
+        status={props.status}
+        draft={props.draft === true}
+        actions={actions}
+        menus={menus}
+        environmentId={environmentId}
+        onOpenSidebar={phone.open}
+        reading={phone.reading}
+      />
+    );
 
   return (
     <AppBar

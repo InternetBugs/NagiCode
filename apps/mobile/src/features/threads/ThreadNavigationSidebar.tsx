@@ -128,6 +128,7 @@ type SidebarListItem =
     };
 
 interface ThreadNavigationSidebarProps {
+  readonly compactDrawer?: boolean;
   readonly width: number;
   readonly visible: boolean;
   readonly selectedThreadKey: string | null;
@@ -151,9 +152,13 @@ interface ThreadNavigationSidebarProps {
 export function ThreadNavigationSidebar(props: ThreadNavigationSidebarProps) {
   return (
     <ThreadPrDemandProvider visible={props.visible}>
-      <WorkspaceSidebarColumn width={props.width}>
+      {props.compactDrawer ? (
         <ThreadNavigationSidebarPane {...props} />
-      </WorkspaceSidebarColumn>
+      ) : (
+        <WorkspaceSidebarColumn width={props.width}>
+          <ThreadNavigationSidebarPane {...props} />
+        </WorkspaceSidebarColumn>
+      )}
     </ThreadPrDemandProvider>
   );
 }
@@ -333,7 +338,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     toggleSnoozedShelf,
     toggleWorkingShelf,
     toggleProjectFolder,
-  } = useThreadListV2ShelfPreferences();
+  } = useThreadListV2ShelfPreferences(props.compactDrawer);
   const [readListedThreadGroups] = useState(createListedThreadGroupsCache);
   const listedThreadGroups = readListedThreadGroups(launchingThreads);
   const {
@@ -569,7 +574,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
             project={projectByKey.get(pendingScopeKey) ?? null}
             projectIconFallbacks={projectIconFallbacksByKey.get(pendingScopeKey)}
             environmentLabel={
-              environmentLabelsById.size > 1
+              props.compactDrawer || environmentLabelsById.size > 1
                 ? (environmentLabelsById.get(item.pendingTask.environmentId) ?? null)
                 : null
             }
@@ -623,7 +628,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
             providerInstance={resolveProviderInstance(thread)}
             providers={providersByEnvironmentId.get(thread.environmentId)}
             environmentLabel={
-              environmentLabelsById.size > 1
+              props.compactDrawer || environmentLabelsById.size > 1
                 ? (environmentLabelsById.get(thread.environmentId) ?? null)
                 : null
             }
@@ -749,7 +754,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
         );
     }
   };
-  const header = (
+  const header = props.compactDrawer ? null : (
     <WorkspaceListHeader
       accessibilityLabel={gt`${{ appName: "T3 Code" }}, Threads`}
       onOpenEnvironments={props.onOpenEnvironmentSettings}
@@ -855,7 +860,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
                 contentContainerStyle={[
                   styles.threadListContent,
                   {
-                    paddingBottom: iosListPaddingBottom,
+                    paddingBottom: props.compactDrawer ? 8 : iosListPaddingBottom,
                     paddingTop: 6,
                   },
                 ]}
@@ -889,7 +894,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
         className="flex-1"
         style={{
           marginHorizontal: 4,
-          paddingBottom: insets.bottom,
+          paddingBottom: props.compactDrawer ? 0 : insets.bottom,
           backgroundColor: drawerColor,
           borderTopLeftRadius: 28,
           borderTopRightRadius: 28,
@@ -919,7 +924,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
                 keyExtractor={(item) => item.key}
                 renderItem={renderListItem}
                 contentContainerStyle={{
-                  paddingBottom: androidListPaddingBottom,
+                  paddingBottom: props.compactDrawer ? 8 : androidListPaddingBottom,
                   paddingTop: 6,
                 }}
                 keyboardDismissMode="on-drag"

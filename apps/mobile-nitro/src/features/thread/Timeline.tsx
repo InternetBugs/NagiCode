@@ -343,7 +343,7 @@ const ACTIVITY_GROUP_END = { paddingLeft: 20, paddingRight: 16, paddingBottom: 4
 const SENT_MESSAGE_OUTER = { paddingLeft: 16, paddingRight: 16, paddingBottom: 4 } as const;
 
 interface TimelineThemeStyles {
-  readonly userBubble: { readonly background: string; readonly cornerRadius: 20 };
+  readonly userBubble: { readonly background: string; readonly cornerRadius: 23 };
   readonly divider: { readonly background: string };
   readonly skeletonIcon: { readonly background: string; readonly cornerRadius: 4 };
   readonly skeletonBar: { readonly background: string; readonly cornerRadius: 5 };
@@ -353,7 +353,7 @@ function getTimelineThemeStyles(theme: Theme): TimelineThemeStyles {
   let cached = timelineThemeStyles.get(theme);
   if (cached === undefined) {
     cached = {
-      userBubble: { background: theme.userBubble, cornerRadius: 20 },
+      userBubble: { background: theme.userBubble, cornerRadius: 23 },
       divider: { background: theme.borderSubtle },
       skeletonIcon: { background: theme.subtleStrong, cornerRadius: 4 },
       skeletonBar: { background: theme.subtleStrong, cornerRadius: 5 },
@@ -619,30 +619,32 @@ const AssistantMessage = memo(function AssistantMessage(props: {
   if (!hasText && attachments.length === 0) return null;
   return (
     <View layout={props.showMeta ? ASSISTANT_OUTER_META : ASSISTANT_OUTER_COMPACT}>
-      {hasText ? (
-        <MessageMarkdown threadRef={threadRef} text={text} streaming={message.streaming} />
-      ) : null}
-      {attachments.map((attachment) =>
-        isImageAttachment(attachment) ? (
-          <AttachmentImage
-            key={attachment.id}
-            threadRef={threadRef}
-            attachment={attachment}
-            gallery={attachments.filter(isImageAttachment)}
-            views={views}
-            fitWidth={embedWidth}
-            cornerRadius={14}
-            background={theme.subtle}
-          />
-        ) : (
-          <AttachmentFileCard
-            key={attachment.id}
-            threadRef={threadRef}
-            attachment={attachment}
-            maxWidth={embedWidth}
-          />
-        ),
-      )}
+      <View layout={{ padding: 14, gap: 8 }} style={{ background: theme.subtle, cornerRadius: 23 }}>
+        {hasText ? (
+          <MessageMarkdown threadRef={threadRef} text={text} streaming={message.streaming} />
+        ) : null}
+        {attachments.map((attachment) =>
+          isImageAttachment(attachment) ? (
+            <AttachmentImage
+              key={attachment.id}
+              threadRef={threadRef}
+              attachment={attachment}
+              gallery={attachments.filter(isImageAttachment)}
+              views={views}
+              fitWidth={Math.max(0, embedWidth - 28)}
+              cornerRadius={14}
+              background={theme.subtle}
+            />
+          ) : (
+            <AttachmentFileCard
+              key={attachment.id}
+              threadRef={threadRef}
+              attachment={attachment}
+              maxWidth={Math.max(0, embedWidth - 28)}
+            />
+          ),
+        )}
+      </View>
       {props.showMeta ? (
         <View layout={ASSISTANT_META_LAYOUT}>
           <CopyButton text={message.text} size={30} />

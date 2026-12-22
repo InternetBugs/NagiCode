@@ -83,7 +83,7 @@ function Options({
   const gt = useGT();
   const [draft, setDraft] = useState(journal.preferences);
   const fields = [
-    ["dailyCalls", gt`Daily memory and search requests`, 0, 500],
+    ["dailyCalls", gt`Daily memory extraction requests`, 0, 500],
     ["dailyTokens", gt`Daily token budget`, 0, 1_000_000],
     ["intervalMinutes", gt`Break reminder interval (minutes)`, 1, 1440],
     ["quietStart", gt`Quiet hours start (0–23)`, 0, 23],
@@ -273,9 +273,9 @@ export function Journal({
             </summary>
             <p className="text-xs leading-relaxed text-muted-foreground">
               <T>
-                Memories stay on this host. The memory model receives messages and speaking style
-                for diary entries. Search uses messages and notes. Set either budget to zero for
-                local extraction.
+                Memories are stored on this host. The current chat model picks relevant memories and
+                uses your messages and speaking style to write diary entries. Set either budget to
+                zero for local extraction.
               </T>
             </p>
             <Options

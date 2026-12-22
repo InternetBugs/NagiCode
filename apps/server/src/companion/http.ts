@@ -12,7 +12,6 @@ import {
   failEnvironmentInvalidRequest,
   requireEnvironmentScope,
 } from "../auth/http.ts";
-import * as Channels from "./Channels.ts";
 import * as Memory from "./Memory.ts";
 
 const guard = Effect.fnUntraced(function* (name: string) {
@@ -20,12 +19,11 @@ const guard = Effect.fnUntraced(function* (name: string) {
   yield* requireEnvironmentScope(AuthSettingsWriteScope);
   yield* requireEnvironmentScope(AuthProvidersManageScope);
 });
-const fail = (cause: Channels.ChannelError) => failEnvironmentInternal("internal_error", cause);
+
 export const layer = HttpApiBuilder.group(
   EnvironmentHttpApi,
   "companion",
   Effect.fnUntraced(function* (handlers) {
-    const channels = yield* Channels.Channels;
     const memory = yield* Memory.Memory;
     return handlers
       .handle(
@@ -47,28 +45,6 @@ export const layer = HttpApiBuilder.group(
           if (!result) return yield* failEnvironmentInvalidRequest("invalid_command");
           return result;
         }),
-      )
-      .handle(
-        "channels",
-        Effect.fn("environment.companion.channels")(function* ({ endpoint }) {
-          yield* guard(endpoint.identifier);
-          return yield* channels.list().pipe(Effect.catch(fail));
-        }),
-      )
-      .handle(
-        "configure",
-        Effect.fn("environment.companion.configure")(function* ({ endpoint, payload }) {
-          yield* guard(endpoint.identifier);
-          return yield* channels.configure(payload).pipe(
-            Effect.catch(
-              Effect.fnUntraced(function* (cause) {
-                if (cause.reason === "configuration")
-                  return yield* failEnvironmentInvalidRequest("invalid_command");
-                return yield* fail(cause);
-              }),
-            ),
-          );
-        }),
       );
   }),
-).pipe(Layer.provide(Channels.layer), Layer.provide(Memory.layer));
+).pipe(Layer.provide(Memory.layer));

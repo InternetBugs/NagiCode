@@ -14,8 +14,6 @@ import {
   ListChecksIcon,
   FingerprintIcon,
   BookHeartIcon,
-  ChevronRightIcon,
-  Settings2Icon,
   HeartIcon,
   ZapIcon,
   BookOpenIcon,
@@ -49,10 +47,9 @@ import { forwardWheelToTimeline } from "../chat/timelineMinimapWheel";
 import { actions, loadPortraits, usePortraits, type Action } from "./portraits";
 import { AppearanceEditor } from "./AppearanceEditor";
 import { Face } from "./Face";
-import { Studio } from "./Studio";
 import { Journal, useReminder, type Conversation } from "./Journal";
 
-type View = "activity" | "profile" | "edit" | "appearance" | "studio" | "journal";
+type View = "activity" | "profile" | "edit" | "appearance" | "journal";
 
 const CompanionContext = createContext<{
   profile: CompanionProfile;
@@ -237,7 +234,7 @@ function ProfilePanel({
       ? [{ view: "journal" as const, title: gt`Memories and diary`, Icon: BookHeartIcon }]
       : []),
   ];
-  const current = view === "edit" || view === "studio" ? "profile" : view;
+  const current = view === "edit" ? "profile" : view;
   const active = Math.max(
     0,
     tabs.findIndex((tab) => tab.view === current),
@@ -345,8 +342,6 @@ function ProfilePanel({
             address={profile?.address ?? ""}
             back={back}
           />
-        ) : view === "studio" && canWrite && manage ? (
-          <Studio environmentId={environmentId} back={back} />
         ) : view === "appearance" ? (
           <AppearanceEditor back={back} />
         ) : (
@@ -416,13 +411,6 @@ function ProfilePanel({
                   <HeartIcon className="size-5 self-end opacity-70" fill="currentColor" />
                 </button>
               </div>
-            )}
-            {canWrite && manage && (
-              <button type="button" data-companion-row="" onClick={() => changeView("studio")}>
-                <Settings2Icon className="size-4 shrink-0" />
-                <T>Memory and search models</T>
-                <ChevronRightIcon className="ms-auto size-4 shrink-0" />
-              </button>
             )}
           </div>
         )}

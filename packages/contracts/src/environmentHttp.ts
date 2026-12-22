@@ -12,13 +12,7 @@ import {
   SpeechSynthesisTimingsRequest,
 } from "./readAloud.ts";
 import * as Context from "effect/Context";
-import {
-  CompanionChannel,
-  CompanionConfigure,
-  CompanionJournal,
-  CompanionJournalCommand,
-  CompanionPreferences,
-} from "./companion.ts";
+import { CompanionJournal, CompanionJournalCommand, CompanionPreferences } from "./companion.ts";
 import type * as DateTime from "effect/DateTime";
 import * as Schema from "effect/Schema";
 import * as HttpApi from "effect/http-api/HttpApi";
@@ -1281,21 +1275,6 @@ export class EnvironmentCompanionHttpApi extends HttpApiGroup.make("companion")
       headers: OptionalBearerHeaders,
       payload: CompanionJournalCommand,
       success: CompanionJournal,
-      error: [...EnvironmentScopedOperationErrors, EnvironmentRequestInvalidError],
-    }).middleware(EnvironmentAuthenticatedAuth),
-  )
-  .add(
-    HttpApiEndpoint.get("channels", "/api/companion/channels", {
-      headers: OptionalBearerHeaders,
-      success: Schema.Array(CompanionChannel),
-      error: EnvironmentScopedOperationErrors,
-    }).middleware(EnvironmentAuthenticatedAuth),
-  )
-  .add(
-    HttpApiEndpoint.post("configure", "/api/companion/configure", {
-      headers: OptionalBearerHeaders,
-      payload: CompanionConfigure,
-      success: Schema.Array(CompanionChannel),
       error: [...EnvironmentScopedOperationErrors, EnvironmentRequestInvalidError],
     }).middleware(EnvironmentAuthenticatedAuth),
   ) {}

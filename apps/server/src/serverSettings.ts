@@ -1,6 +1,8 @@
 import {
+  activeCompanionId,
   DEFAULT_COMPANION_PROFILE,
   DEFAULT_SERVER_SETTINGS,
+  IROHA_COMPANION_ID,
   type McpServerName,
   type McpServerProjectOverride,
   ModelSelection,
@@ -608,7 +610,8 @@ function readInstanceBinaryPaths(file: unknown): unknown {
 // Earlier versions omitted individual fields equal to the built-in character on disk.
 function readCompanionDefaults(file: unknown) {
   if (!Predicate.isObject(file) || !Predicate.isObject(file.companion)) return file;
-  return { ...file, companion: { ...DEFAULT_COMPANION_PROFILE, ...file.companion } };
+  const { greetings: _greetings, ...defaults } = DEFAULT_COMPANION_PROFILE;
+  return { ...file, companion: { ...defaults, ...file.companion } };
 }
 
 /**
@@ -633,7 +636,7 @@ function decodeSettingsFile(
     : Exit.isFailure(legacy)
       ? legacy.cause
       : undefined;
-  const settings: ServerSettings =
+  let settings: ServerSettings =
     Exit.isSuccess(decoded) && failure === undefined
       ? decoded.value
       : // The file may hold choices we can no longer read, so opt-in behaviour stays off.
@@ -649,6 +652,13 @@ function decodeSettingsFile(
           sidebarAutoSettleOnMerge: false,
           promptSuggestionsEnabled: false,
         };
+  if (
+    settings.companion &&
+    !settings.companion.greetings &&
+    activeCompanionId(settings) === IROHA_COMPANION_ID
+  ) {
+    settings = { ...settings, companion: { ...DEFAULT_COMPANION_PROFILE, ...settings.companion } };
+  }
   return { settings, legacy: Exit.isSuccess(legacy) ? legacy.value : undefined, failure };
 }
 

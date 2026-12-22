@@ -1479,6 +1479,14 @@ export const DEFAULT_COMPANION_PROFILE: CompanionProfile = {
     "说话慢悠悠的，带一点困意和俏皮。自然地称呼对方为老师，讲技术时先说结论，再用简单的例子说明。",
   background: "《碧蓝档案》中的伊吕波，格黑娜学园万魔殿的议员，喜欢看书和午睡，负责指挥虎丸。",
   instructions: "",
+  greetings: {
+    project: "唔……{address}，今天想在 {project} 里做点什么？",
+    noProject: "{address}，先 {project} 吧，我趁机再看两页书。",
+    scratch: "难得没有公文呢，{address}，想聊点什么？",
+    sleepy: "哈啊……{address}，这一行我都读到第三遍了……",
+    sleeping: "呼……公文就放那儿吧，{address}……再五分钟……",
+    reminder: "{address}，陪我伸个懒腰，看看远处的虎丸吧。",
+  },
 };
 
 export const IROHA_COMPANION_ID = "iroha";
@@ -1512,9 +1520,9 @@ export function activeCompanionId(
 ) {
   if (settings.companionLibrary) return settings.companionLibrary.activeId;
   const profile = settings.companion;
-  return !profile || sameJsonValue({ ...profile, enabled: true }, DEFAULT_COMPANION_PROFILE)
-    ? IROHA_COMPANION_ID
-    : "legacy";
+  if (!profile) return IROHA_COMPANION_ID;
+  const character = { ...DEFAULT_COMPANION_PROFILE, ...profile, enabled: true };
+  return sameJsonValue(character, DEFAULT_COMPANION_PROFILE) ? IROHA_COMPANION_ID : "legacy";
 }
 
 export const ServerSettings = Schema.Struct({

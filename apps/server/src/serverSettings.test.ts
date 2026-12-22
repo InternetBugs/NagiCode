@@ -121,6 +121,17 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
         const config = yield* ServerConfig.ServerConfig;
         const fs = yield* FileSystem.FileSystem;
         const service = yield* ServerSettingsModule.ServerSettingsService;
+        const readSettings = ServerSettingsModule.readServerSettingsFromDisk.pipe(
+          Effect.provide(ManagedPolicy.layerTest()),
+        );
+        yield* fs.writeFileString(
+          config.settingsPath,
+          JSON.stringify({ companion: { enabled: false } }),
+        );
+        assert.deepEqual((yield* readSettings).companion, {
+          ...DEFAULT_COMPANION_PROFILE,
+          enabled: false,
+        });
         const previous = { enabled: false, name: "Nova", greetings: { sleepy: "Rest?" } };
         yield* fs.writeFileString(config.settingsPath, JSON.stringify({ companion: previous }));
         yield* service.start;
@@ -150,16 +161,15 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
           ["Ivy", "Nova"],
         );
         yield* service.updateSettings({ companionLibrary: { type: "select", id } });
+        const { greetings: _cleared, ...withoutGreetings } = profile;
         yield* service.updateSettings({
           companionLibrary: {
             type: "edit",
             id,
-            profile: { ...DEFAULT_COMPANION_PROFILE, name: "Ivy" },
+            profile: withoutGreetings,
           },
         });
-        const edited = yield* decodeServerSettingsJson(
-          yield* fs.readFileString(config.settingsPath),
-        );
+        const edited = yield* readSettings;
         assert.isUndefined(edited.companion?.greetings);
         const removed = yield* service.updateSettings({ companionLibrary: { type: "delete", id } });
         assert.deepEqual(removed.companion, { ...DEFAULT_COMPANION_PROFILE, enabled: false });

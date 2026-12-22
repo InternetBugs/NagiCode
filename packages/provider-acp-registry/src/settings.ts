@@ -2,6 +2,18 @@ import { CustomModelSetting, TrimmedString, makeProviderSettingsSchema } from "@
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
+export const ohMyPiPreset = {
+  id: "ohMyPi",
+  label: "Oh My Pi",
+  commandPath: "omp",
+  commandArgs: ["acp"],
+  iconUrl: "https://omp.sh/favicon.svg",
+} as const;
+
+export function localAcpIconUrl(preset: unknown): string | undefined {
+  return preset === ohMyPiPreset.id ? ohMyPiPreset.iconUrl : undefined;
+}
+
 export const AcpRegistryDistributionPreference = Schema.Literals(["auto", "binary", "npx", "uvx"]);
 export type AcpRegistryDistributionPreference = typeof AcpRegistryDistributionPreference.Type;
 
@@ -31,6 +43,9 @@ export const AcpRegistrySettings = makeProviderSettingsSchema(
         description: "Agent identifier from the official ACP Registry, for example 'devin'.",
         providerSettingsForm: { placeholder: "devin", clearWhenEmpty: "persist" },
       }),
+    ),
+    localPreset: Schema.optionalKey(TrimmedString).pipe(
+      Schema.annotateKey({ providerSettingsForm: { hidden: true } }),
     ),
     commandPath: TrimmedString.pipe(
       Schema.withDecodingDefault(Effect.succeed("")),

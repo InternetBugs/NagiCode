@@ -1,4 +1,5 @@
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
+import { ohMyPiPreset } from "@t3tools/client-runtime/provider-clients";
 import { m as resolveMessage } from "~/i18n/messages";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
 
@@ -66,12 +67,19 @@ import { ProviderEnvironmentSection } from "./ProviderInstanceCard";
 import { useSecretSources } from "./SecretSourceInput";
 
 const INSTANCE_ID_PATTERN = /^[a-zA-Z][a-zA-Z0-9_-]*$/;
-const DEFAULT_DRIVER_KIND = ProviderDriverKind.make("codex");
 const ACP_REGISTRY_DRIVER_KIND = ProviderDriverKind.make("acpRegistry");
-const DEFAULT_DRIVER_OPTION = providerClients.definitions[0]!;
-const DRIVER_OPTIONS = providerClients.definitions.filter(
-  (option) => option.driverKind !== ACP_REGISTRY_DRIVER_KIND,
-);
+const ACP_REGISTRY_OPTION = providerClients.get(ACP_REGISTRY_DRIVER_KIND)!;
+const OH_MY_PI = { ...ACP_REGISTRY_OPTION, ...ohMyPiPreset };
+const DRIVER_OPTIONS = [
+  ...providerClients.definitions.filter((option) => option.driverKind !== ACP_REGISTRY_DRIVER_KIND),
+  OH_MY_PI,
+];
+
+// The preset and the manual ACP wizard run the same driver but have independent drafts.
+function optionId(option: ProviderClientDefinition): string {
+  return option === OH_MY_PI ? OH_MY_PI.id : option.driverKind;
+}
+
 const FEATURED_DRIVER_OPTIONS = DRIVER_OPTIONS.filter((option) => option.featured !== false);
 const MORE_DRIVER_OPTIONS = DRIVER_OPTIONS.filter((option) => option.featured === false);
 const EMPTY_CONFIG_DRAFT: Record<string, unknown> = {};
@@ -99,7 +107,7 @@ function ProviderOptionGrid({
   ...labelProps
 }: {
   readonly options: ReadonlyArray<ProviderClientDefinition>;
-  readonly value: ProviderDriverKind;
+  readonly value: string;
   readonly disabled: boolean;
   readonly onValueChange: (value: string) => void;
   readonly "aria-label"?: string;
@@ -115,13 +123,14 @@ function ProviderOptionGrid({
     >
       {options.map((option) => (
         <RadioPrimitive.Root
-          key={option.driverKind}
-          value={option.driverKind}
+          key={optionId(option)}
+          value={optionId(option)}
           className="relative flex cursor-pointer items-center gap-3 rounded-lg bg-card px-3 py-3 text-left text-muted-foreground outline-none ring-1 ring-black/5 hover:bg-muted focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring data-checked:bg-primary/8 data-checked:text-foreground data-checked:ring-2 data-checked:ring-inset data-checked:ring-primary data-checked:hover:bg-primary/8 dark:bg-white/3 dark:ring-white/5 dark:hover:bg-white/5 dark:data-checked:bg-primary/15 dark:data-checked:ring-primary dark:data-checked:hover:bg-primary/15"
         >
           <ProviderInstanceIcon
             driverKind={option.driverKind}
             displayName={option.label}
+            acpRegistryIconUrl={option === OH_MY_PI ? OH_MY_PI.iconUrl : undefined}
             iconClassName="size-4"
           />
           <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">
@@ -176,18 +185,23 @@ export function AddProviderInstanceDialog({
   const [addingChatGptAccount, setAddingChatGptAccount] = useState(false);
   // Drivers the administrator's policy leaves out are not offered at all.
   const managedPolicy = useManagedPolicy(environmentId);
-  const featuredDriverOptions = FEATURED_DRIVER_OPTIONS.filter((option) =>
-    isManagedDriverAllowed(managedPolicy, option.driverKind),
+  const acpLocks = managedInstanceLocks(managedPolicy, ACP_REGISTRY_DRIVER_KIND, m);
+  const featuredDriverOptions = FEATURED_DRIVER_OPTIONS.filter(
+    (option) =>
+      isManagedDriverAllowed(managedPolicy, option.driverKind) &&
+      (option !== OH_MY_PI ||
+        (!acpLocks?.configKeys.has("commandPath") && !acpLocks?.configKeys.has("commandArgs"))),
   );
   const moreDriverOptions = MORE_DRIVER_OPTIONS.filter((option) =>
     isManagedDriverAllowed(managedPolicy, option.driverKind),
   );
   const acpRegistryAllowed = isManagedDriverAllowed(managedPolicy, ACP_REGISTRY_DRIVER_KIND);
-  const [driver, setDriver] = useState<ProviderDriverKind>(
-    () =>
-      (featuredDriverOptions[0] ?? moreDriverOptions[0])?.driverKind ??
-      (acpRegistryAllowed ? ACP_REGISTRY_DRIVER_KIND : DEFAULT_DRIVER_KIND),
+  const [driverOption, setDriverOption] = useState<ProviderClientDefinition>(
+    () => featuredDriverOptions[0] ?? moreDriverOptions[0] ?? ACP_REGISTRY_OPTION,
   );
+  const driver = driverOption.driverKind;
+  const selectedId = optionId(driverOption);
+  const isOhMyPi = driverOption === OH_MY_PI;
   const [identityByDriver, setIdentityByDriver] = useState<Record<string, ProviderIdentityDraft>>(
     {},
   );
@@ -210,8 +224,7 @@ export function AddProviderInstanceDialog({
     ...Object.keys(settings.providerInstances ?? {}),
   ]);
 
-  const driverOption = providerClients.get(driver) ?? DEFAULT_DRIVER_OPTION;
-  const isAcpRegistry = driver === ACP_REGISTRY_DRIVER_KIND;
+  const isAcpRegistry = driverOption === ACP_REGISTRY_OPTION;
   const showRegistrySearch =
     !createdInstanceId &&
     !addingChatGptAccount &&
@@ -225,14 +238,15 @@ export function AddProviderInstanceDialog({
     accentColor: "",
     instanceIdOverride: null,
   };
-  const { label, accentColor, instanceIdOverride } = identityByDriver[driver] ?? defaultIdentity;
+  const { label, accentColor, instanceIdOverride } =
+    identityByDriver[selectedId] ?? defaultIdentity;
   const instanceId =
     instanceIdOverride ??
     deriveAvailableInstanceId(
       (candidateLabel) => {
-        const fallback = isAcpRegistry ? `${driver}_custom` : driver;
+        const fallback = isAcpRegistry ? `${driver}_custom` : selectedId;
         if (candidateLabel === driverOption.label) return fallback;
-        return deriveInstanceId(driver, candidateLabel) || fallback;
+        return deriveInstanceId(selectedId, candidateLabel) || fallback;
       },
       label,
       existingIds,
@@ -243,7 +257,7 @@ export function AddProviderInstanceDialog({
   const identityStep = 1;
   const previewLabel = label.trim() || gt`${{ provider: driverOption.label }} Workspace`;
 
-  const configDraft = configByDriver[driver] ?? EMPTY_CONFIG_DRAFT;
+  const configDraft = configByDriver[selectedId] ?? EMPTY_CONFIG_DRAFT;
   const isLocalAcp = isAcpRegistry && isManualAcpConfiguration && configDraft.source === "local";
   const localCommandPath =
     typeof configDraft.commandPath === "string" ? configDraft.commandPath.trim() : "";
@@ -266,22 +280,24 @@ export function AddProviderInstanceDialog({
     setConfigByDriver((existing) => {
       const next = { ...existing };
       if (config === undefined || Object.keys(config).length === 0) {
-        delete next[driver];
+        delete next[selectedId];
       } else {
-        next[driver] = config;
+        next[selectedId] = config;
       }
       return next;
     });
   };
   const selectDriver = (value: string) => {
-    setDriver(ProviderDriverKind.make(value));
+    const option = DRIVER_OPTIONS.find((candidate) => optionId(candidate) === value);
+    if (!option) return;
+    setDriverOption(option);
     setIsManualAcpConfiguration(false);
     setHasAttemptedSubmit(false);
   };
   const setIdentityDraft = (update: Partial<ProviderIdentityDraft>) => {
     setIdentityByDriver((existing) => ({
       ...existing,
-      [driver]: { ...(existing[driver] ?? defaultIdentity), ...update },
+      [selectedId]: { ...(existing[selectedId] ?? defaultIdentity), ...update },
     }));
   };
 
@@ -316,7 +332,7 @@ export function AddProviderInstanceDialog({
   };
 
   const handleAcpPrepared = (agent: AcpRegistrySearchAgent) => {
-    setDriver(ACP_REGISTRY_DRIVER_KIND);
+    setDriverOption(ACP_REGISTRY_OPTION);
     const nextLabel = agent.name;
     const registryIconUrl = resolveOfficialAcpRegistryIconUrl(agent.icon);
     const nextInstanceId = deriveAvailableInstanceId(
@@ -345,7 +361,7 @@ export function AddProviderInstanceDialog({
   };
 
   const handleManualAcpConfiguration = () => {
-    setDriver(ACP_REGISTRY_DRIVER_KIND);
+    setDriverOption(ACP_REGISTRY_OPTION);
     setSelectedAcp(null);
     setIsManualAcpConfiguration(true);
     setConfigByDriver((existing) => {
@@ -363,7 +379,7 @@ export function AddProviderInstanceDialog({
   };
 
   const handleLocalAcpConfiguration = () => {
-    setDriver(ACP_REGISTRY_DRIVER_KIND);
+    setDriverOption(ACP_REGISTRY_OPTION);
     setSelectedAcp(null);
     setIsManualAcpConfiguration(true);
     setConfigByDriver((existing) => ({
@@ -392,8 +408,15 @@ export function AddProviderInstanceDialog({
 
     const config =
       driver === "codex"
-        ? { ...configByDriver[driver], setupMode: "existing" }
-        : (configByDriver[driver] ?? {});
+        ? { ...configDraft, setupMode: "existing" }
+        : isOhMyPi
+          ? {
+              source: "local",
+              localPreset: OH_MY_PI.id,
+              commandPath: localCommandPath || OH_MY_PI.commandPath,
+              commandArgs: OH_MY_PI.commandArgs,
+            }
+          : configDraft;
     const hasConfig = Object.keys(config).length > 0;
     const normalizedAccentColor = normalizeProviderAccentColor(accentColor);
 
@@ -506,7 +529,7 @@ export function AddProviderInstanceDialog({
                 </div>
                 <ProviderOptionGrid
                   options={featuredDriverOptions}
-                  value={driver}
+                  value={selectedId}
                   disabled={isPreparingRegistryAgent}
                   onValueChange={selectDriver}
                   aria-labelledby="add-instance-driver-label"
@@ -542,7 +565,7 @@ export function AddProviderInstanceDialog({
                     <div className="space-y-4 pt-4">
                       <ProviderOptionGrid
                         options={moreDriverOptions}
-                        value={driver}
+                        value={selectedId}
                         disabled={isPreparingRegistryAgent}
                         onValueChange={selectDriver}
                         aria-label={gt`More providers`}
@@ -720,7 +743,7 @@ export function AddProviderInstanceDialog({
                       }
                       size="sm"
                       className="w-full @min-[32rem]/settings-row:w-56"
-                      placeholder={`${driver}_work`}
+                      placeholder={`${selectedId}_work`}
                       value={instanceId}
                       onChange={(event) => {
                         setIdentityDraft({ instanceIdOverride: event.target.value });
@@ -744,7 +767,33 @@ export function AddProviderInstanceDialog({
                 />
               </SettingsGroup>
 
-              {!isAcpRegistry && driverSettingsFields.length > 0 ? (
+              {isOhMyPi ? (
+                wizardStep === 2 ? (
+                  <SettingsGroup variant="plain">
+                    <SettingsRow
+                      title={
+                        <label htmlFor="add-provider-ohMyPi-commandPath">{gt`Executable`}</label>
+                      }
+                      description={gt`Executable name or path on this environment.`}
+                      control={
+                        <Input
+                          id="add-provider-ohMyPi-commandPath"
+                          size="sm"
+                          className="w-full @min-[32rem]/settings-row:w-56"
+                          value={
+                            typeof configDraft.commandPath === "string"
+                              ? configDraft.commandPath
+                              : ""
+                          }
+                          placeholder={OH_MY_PI.commandPath}
+                          spellCheck={false}
+                          onChange={(event) => setConfigDraft({ commandPath: event.target.value })}
+                        />
+                      }
+                    />
+                  </SettingsGroup>
+                ) : null
+              ) : !isAcpRegistry && driverSettingsFields.length > 0 ? (
                 <SettingsGroup variant="plain" className={cn(wizardStep !== 2 && "hidden")}>
                   <ProviderSettingsForm
                     definition={driverOption}

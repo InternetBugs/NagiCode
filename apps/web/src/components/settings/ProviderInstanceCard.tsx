@@ -1,4 +1,5 @@
 import { Spinner } from "~/components/ui/spinner";
+import { localAcpIconUrl } from "@t3tools/client-runtime/provider-clients";
 
 import {
   AlertTriangleIcon,
@@ -1075,7 +1076,7 @@ export function ProviderInstanceCard({
       }
       acpRegistryIconUrl={
         readConfigString(instance.config, "source") === "local"
-          ? undefined
+          ? localAcpIconUrl(readConfigString(instance.config, "localPreset"))
           : (readConfigString(instance.config, "registryIconUrl") ?? undefined)
       }
       showBadge={Boolean(accentColor)}

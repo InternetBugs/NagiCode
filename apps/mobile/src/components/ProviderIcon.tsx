@@ -16,6 +16,8 @@ import { cn } from "../lib/cn";
 import {
   elevenLabsIcon,
   getProviderClient,
+  ohMyPiIcon,
+  ohMyPiPreset,
   openRouterIcon,
   xaiIcon,
 } from "@t3tools/client-runtime/provider-clients";
@@ -91,7 +93,8 @@ export function ProviderIcon(props: ProviderIconProps) {
       />
     );
   }
-  if (props.provider === "acpRegistry") {
+  const isOhMyPi = props.provider === "acpRegistry" && props.iconUrl === ohMyPiPreset.iconUrl;
+  if (props.provider === "acpRegistry" && !isOhMyPi) {
     return <AcpRegistryProviderIcon color={mono} iconUrl={props.iconUrl} size={size} />;
   }
 
@@ -106,8 +109,9 @@ export function ProviderIcon(props: ProviderIconProps) {
     );
   }
 
-  const packageIcon =
-    props.provider === "openrouter"
+  const packageIcon = isOhMyPi
+    ? ohMyPiIcon
+    : props.provider === "openrouter"
       ? openRouterIcon
       : props.provider === "xai" || props.provider === "grok"
         ? xaiIcon

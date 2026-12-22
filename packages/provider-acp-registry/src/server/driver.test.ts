@@ -400,6 +400,26 @@ describe("acpRegistrySnapshotReadiness", () => {
     expect(snapshot.models[0]?.isDefault).toBe(true);
   });
 
+  it("keeps the Oh My Pi mark on a local ACP snapshot", () => {
+    const snapshot = buildCheckedAcpRegistrySnapshot({
+      ...identity,
+      settings: decodeSettings({
+        source: "local",
+        localPreset: "ohMyPi",
+        commandPath: "omp",
+      }),
+      checkedAt: "2026-08-13T10:00:00.000Z",
+      inspection: {
+        status: "ready",
+        agentId: "omp",
+        version: null,
+        distribution: "local",
+      },
+    });
+
+    expect(snapshot.iconUrl).toBe("https://omp.sh/favicon.svg");
+  });
+
   it.each(["registry", "local"] as const)(
     "reports failed authentication after successful %s inspection",
     (source) => {

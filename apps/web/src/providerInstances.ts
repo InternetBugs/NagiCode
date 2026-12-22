@@ -1,4 +1,5 @@
 import { pipe } from "effect/Function";
+import { localAcpIconUrl } from "@t3tools/client-runtime/provider-clients";
 import {
   DEFAULT_MODEL_BY_PROVIDER,
   defaultInstanceIdForDriver,
@@ -171,7 +172,11 @@ function applyProviderInstanceBranding(
       ? (explicitInstance.config as Readonly<Record<string, unknown>>)
       : null;
   if (config?.source === "local") {
-    return { ...entry, acpRegistryAgentId: undefined, acpRegistryIconUrl: undefined };
+    return {
+      ...entry,
+      acpRegistryAgentId: undefined,
+      acpRegistryIconUrl: localAcpIconUrl(config.localPreset),
+    };
   }
   const agentId = config?.agentId;
   const iconUrl = config?.registryIconUrl;

@@ -15,6 +15,30 @@ import { museClient } from "@t3tools/provider-muse/client";
 import { openCodeClient } from "@t3tools/provider-opencode/client";
 import { piClient } from "@t3tools/provider-pi/client";
 
+export { localAcpIconUrl, ohMyPiPreset } from "@t3tools/provider-acp-registry/settings";
+
+// The foreground mark from https://omp.sh/favicon.svg, with a transparent background.
+export const ohMyPiIcon: ProviderIcon = {
+  viewBox: "10 12.5 45 45",
+  fill: { light: "#9362f4", dark: "#9362f4" },
+  paths: [
+    {
+      d: "M10 14h45v9h-9v33h-9V23h-9v22h-9V23h-9z",
+      gradient: {
+        x1: 10,
+        y1: 14,
+        x2: 55,
+        y2: 56,
+        stops: [
+          { offset: 0, color: "#f84fcc" },
+          { offset: 0.5, color: "#9362f4" },
+          { offset: 1, color: "#00dbe4" },
+        ],
+      },
+    },
+  ],
+};
+
 // OpenRouter's Ink and Cloud glyphs from https://openrouter.ai/brand.
 export const openRouterIcon: ProviderIcon = {
   viewBox: "0 0 1024 730",

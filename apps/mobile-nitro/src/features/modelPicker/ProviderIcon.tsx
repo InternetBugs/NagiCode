@@ -4,6 +4,7 @@ import {
   providerInstanceInitials,
 } from "@t3tools/client-runtime/state/provider-instance-display";
 import { resolveOfficialAcpRegistryIconUrl } from "@t3tools/contracts";
+import { ohMyPiPreset } from "@t3tools/client-runtime/provider-clients";
 import { memo } from "react";
 import { Image, type ImageStyleProps, Text, View } from "nitro-ui-renderer";
 
@@ -85,7 +86,12 @@ export const ProviderIcon = memo(function ProviderIcon(props: {
       />
     );
   }
-  const icon = providerIcons[props.driver];
+  const icon =
+    providerIcons[
+      props.driver === "acpRegistry" && props.iconUrl === ohMyPiPreset.iconUrl
+        ? ohMyPiPreset.id
+        : props.driver
+    ];
   if (icon === undefined) {
     return <Icon name="cpu" size={props.size} color={theme.secondary} opacity={props.opacity} />;
   }

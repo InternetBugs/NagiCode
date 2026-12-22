@@ -1,8 +1,11 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
-import { ConnectionCatalogDocument } from "@t3tools/client-runtime/platform";
-import { EnvironmentId, type PersistedSavedEnvironmentRecord } from "@t3tools/contracts";
+import {
+  ConnectionCatalogDocument,
+  EMPTY_CONNECTION_CATALOG_DOCUMENT,
+} from "@t3tools/client-runtime/platform";
+import { EnvironmentId } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Base64 from "effect/encoding/Base64";
 import * as FileSystem from "effect/FileSystem";
@@ -105,17 +108,14 @@ const withStore = <A, E, R>(
   }).pipe(Effect.provide(NodeServices.layer));
 
 describe("DesktopConnectionCatalogStore", () => {
-  const emptyCatalog =
-    '{"schemaVersion":1,"targets":[],"profiles":[],"credentials":[],"remoteDpopTokens":[],"disabledEnvironmentIds":[]}';
+  const emptyCatalog = JSON.stringify(EMPTY_CONNECTION_CATALOG_DOCUMENT);
 
   it.effect("persists and reads an encrypted connection catalog", () =>
     withStore(
       Effect.gen(function* () {
         const store = yield* DesktopConnectionCatalogStore.DesktopConnectionCatalogStore;
-        const catalog = '{"schemaVersion":1,"targets":[]}';
-
-        assert.isTrue(yield* store.set(catalog));
-        assert.deepStrictEqual(yield* store.get, Option.some(catalog));
+        assert.isTrue(yield* store.set(emptyCatalog));
+        assert.deepStrictEqual(yield* store.get, Option.some(emptyCatalog));
       }),
     ),
   );
@@ -131,13 +131,13 @@ describe("DesktopConnectionCatalogStore", () => {
     ),
   );
 
-  it.effect("migrates legacy relay, SSH, bearer profile, and credential data", () =>
+  it.effect("migrates SSH, bearer and self-hosted Relay but skips managed routes", () =>
     withStore(
       Effect.gen(function* () {
         const store = yield* DesktopConnectionCatalogStore.DesktopConnectionCatalogStore;
         const environment = yield* DesktopEnvironment.DesktopEnvironment;
         const fileSystem = yield* FileSystem.FileSystem;
-        const records: readonly PersistedSavedEnvironmentRecord[] = [
+        const records = [
           {
             environmentId: EnvironmentId.make("relay-environment"),
             label: "Relay",
@@ -146,6 +146,7 @@ describe("DesktopConnectionCatalogStore", () => {
             createdAt: "2026-06-01T00:00:00.000Z",
             lastConnectedAt: null,
             relayManaged: { relayUrl: "https://relay-control.example.com/" },
+            encryptedBearerToken: "invalid-token-must-be-ignored",
           },
           {
             environmentId: EnvironmentId.make("ssh-environment"),
@@ -162,12 +163,22 @@ describe("DesktopConnectionCatalogStore", () => {
             },
           },
           {
+            environmentId: EnvironmentId.make("self-relay"),
+            label: "Self-hosted Relay",
+            httpBaseUrl: "https://relay.example.com/r/rt-abcdefghijklmnop/",
+            wsBaseUrl: "wss://relay.example.com/r/rt-abcdefghijklmnop/",
+            createdAt: "2026-06-02T12:00:00.000Z",
+            lastConnectedAt: null,
+            encryptedBearerToken: Base64.encode(textEncoder.encode("encrypted:self-hosted-token")),
+          },
+          {
             environmentId: EnvironmentId.make("bearer-environment"),
             label: "Bearer",
             httpBaseUrl: "https://bearer.example.com/",
             wsBaseUrl: "wss://bearer.example.com/",
             createdAt: "2026-06-03T00:00:00.000Z",
             lastConnectedAt: null,
+            encryptedBearerToken: Base64.encode(textEncoder.encode("encrypted:legacy-token")),
           },
         ];
         yield* fileSystem.makeDirectory(environment.stateDir, { recursive: true });
@@ -175,16 +186,7 @@ describe("DesktopConnectionCatalogStore", () => {
           environment.savedEnvironmentRegistryPath,
           yield* encodeLegacySavedEnvironments({
             version: 1,
-            records: records.map((record) =>
-              record.environmentId === "bearer-environment"
-                ? {
-                    ...record,
-                    encryptedBearerToken: Base64.encode(
-                      textEncoder.encode("encrypted:legacy-token"),
-                    ),
-                  }
-                : record,
-            ),
+            records,
           }),
         );
 
@@ -195,16 +197,18 @@ describe("DesktopConnectionCatalogStore", () => {
         }
         const catalog = yield* decodeConnectionCatalog(migrated.value);
 
+        assert.equal(catalog.targets.length, 3);
         assert.deepInclude(catalog.targets[0], {
-          _tag: "RelayConnectionTarget",
-          environmentId: EnvironmentId.make("relay-environment"),
-          label: "Relay",
-        });
-        assert.deepInclude(catalog.targets[1], {
           _tag: "SshConnectionTarget",
           environmentId: EnvironmentId.make("ssh-environment"),
           label: "SSH",
           connectionId: "ssh:ssh-environment",
+        });
+        assert.deepInclude(catalog.targets[1], {
+          _tag: "BearerConnectionTarget",
+          environmentId: EnvironmentId.make("self-relay"),
+          label: "Self-hosted Relay",
+          connectionId: "bearer:self-relay",
         });
         assert.deepInclude(catalog.targets[2], {
           _tag: "BearerConnectionTarget",
@@ -226,18 +230,31 @@ describe("DesktopConnectionCatalogStore", () => {
         });
         assert.deepInclude(catalog.profiles[1], {
           _tag: "BearerConnectionProfile",
+          connectionId: "bearer:self-relay",
+          environmentId: EnvironmentId.make("self-relay"),
+          label: "Self-hosted Relay",
+          httpBaseUrl: "https://relay.example.com/r/rt-abcdefghijklmnop/",
+          wsBaseUrl: "wss://relay.example.com/r/rt-abcdefghijklmnop/",
+        });
+        assert.deepInclude(catalog.profiles[2], {
+          _tag: "BearerConnectionProfile",
           connectionId: "bearer:bearer-environment",
           environmentId: EnvironmentId.make("bearer-environment"),
           label: "Bearer",
           httpBaseUrl: "https://bearer.example.com/",
           wsBaseUrl: "wss://bearer.example.com/",
         });
-        assert.equal(catalog.credentials.length, 1);
-        assert.equal(catalog.credentials[0]?.connectionId, "bearer:bearer-environment");
-        assert.equal(catalog.credentials[0]?.credential._tag, "BearerConnectionCredential");
-        if (catalog.credentials[0]?.credential._tag === "BearerConnectionCredential") {
-          assert.equal(catalog.credentials[0].credential.token, "legacy-token");
-        }
+        assert.equal(catalog.credentials.length, 2);
+        assert.equal(catalog.credentials[0]?.connectionId, "bearer:self-relay");
+        assert.deepInclude(catalog.credentials[0]?.credential, {
+          _tag: "BearerConnectionCredential",
+          token: "self-hosted-token",
+        });
+        assert.equal(catalog.credentials[1]?.connectionId, "bearer:bearer-environment");
+        assert.deepInclude(catalog.credentials[1]?.credential, {
+          _tag: "BearerConnectionCredential",
+          token: "legacy-token",
+        });
 
         yield* fileSystem.writeFileString(
           environment.savedEnvironmentRegistryPath,
@@ -261,7 +278,7 @@ describe("DesktopConnectionCatalogStore", () => {
       );
       const stateDir = path.join(baseDir, "userdata");
       const catalogPath = path.join(stateDir, "connection-catalog.json");
-      assert.isTrue(yield* store.set('{"schemaVersion":1,"targets":[]}'));
+      assert.isTrue(yield* store.set(emptyCatalog));
       const original = yield* fileSystem.readFileString(catalogPath);
       yield* Ref.set(key, "regenerated-key");
 
@@ -282,9 +299,8 @@ describe("DesktopConnectionCatalogStore", () => {
       });
       assert.equal((yield* findBackups).length, 1);
 
-      const fresh = '{"schemaVersion":1,"targets":[],"profiles":[]}';
-      assert.isTrue(yield* store.set(fresh));
-      assert.deepStrictEqual(yield* store.get, Option.some(fresh));
+      assert.isTrue(yield* store.set(emptyCatalog));
+      assert.deepStrictEqual(yield* store.get, Option.some(emptyCatalog));
       assert.equal((yield* findBackups).length, 1);
     }).pipe(Effect.provide(NodeServices.layer)),
   );
@@ -311,7 +327,10 @@ describe("DesktopConnectionCatalogStore", () => {
         const catalogPath = path.join(environment.stateDir, "connection-catalog.json");
         assert.isTrue(
           yield* store.set(
-            '{"schemaVersion":1,"targets":[{"_tag":"FutureConnectionTarget","environmentId":"remote"}],"profiles":[],"credentials":[],"remoteDpopTokens":[],"disabledEnvironmentIds":[]}',
+            JSON.stringify({
+              ...EMPTY_CONNECTION_CATALOG_DOCUMENT,
+              targets: [{ _tag: "FutureConnectionTarget", environmentId: "remote" }],
+            }),
           ),
         );
         const original = yield* fileSystem.readFileString(catalogPath);

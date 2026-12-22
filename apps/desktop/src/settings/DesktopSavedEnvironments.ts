@@ -1,4 +1,7 @@
-import { EnvironmentId, type PersistedSavedEnvironmentRecord } from "@t3tools/contracts";
+import {
+  PersistedSavedEnvironmentRecordSchema,
+  type PersistedSavedEnvironmentRecord,
+} from "@t3tools/contracts";
 import { fromLenientJson } from "@t3tools/shared/schemaJson";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -11,46 +14,18 @@ import * as Schema from "effect/Schema";
 import * as DesktopEnvironment from "../app/DesktopEnvironment.ts";
 import * as ElectronSafeStorage from "../electron/ElectronSafeStorage.ts";
 
-type PersistedSavedEnvironmentDesktopSsh = NonNullable<
-  PersistedSavedEnvironmentRecord["desktopSsh"]
->;
-
-interface PersistedSavedEnvironmentStorageRecord extends Omit<
-  PersistedSavedEnvironmentRecord,
-  "desktopSsh"
-> {
-  readonly desktopSsh?: PersistedSavedEnvironmentDesktopSsh;
-  readonly encryptedBearerToken?: string;
-}
+const PersistedSavedEnvironmentStorageRecordSchema = Schema.Struct({
+  ...PersistedSavedEnvironmentRecordSchema.fields,
+  relayManaged: Schema.optionalKey(Schema.Unknown),
+  encryptedBearerToken: Schema.optionalKey(Schema.String),
+});
+type PersistedSavedEnvironmentStorageRecord =
+  typeof PersistedSavedEnvironmentStorageRecordSchema.Type;
 
 interface SavedEnvironmentRegistryDocument {
   readonly version: number;
   readonly records: readonly PersistedSavedEnvironmentStorageRecord[];
 }
-
-interface SavedEnvironmentRegistryStorageDocument {
-  readonly version?: number;
-  readonly records?: readonly PersistedSavedEnvironmentStorageRecord[];
-}
-
-const DesktopSshTargetSchema = Schema.Struct({
-  alias: Schema.String,
-  hostname: Schema.String,
-  username: Schema.NullOr(Schema.String),
-  port: Schema.NullOr(Schema.Number),
-});
-
-const PersistedSavedEnvironmentStorageRecordSchema = Schema.Struct({
-  environmentId: EnvironmentId,
-  label: Schema.String,
-  httpBaseUrl: Schema.String,
-  wsBaseUrl: Schema.String,
-  createdAt: Schema.String,
-  lastConnectedAt: Schema.NullOr(Schema.String),
-  desktopSsh: Schema.optionalKey(DesktopSshTargetSchema),
-  relayManaged: Schema.optionalKey(Schema.Struct({ relayUrl: Schema.String })),
-  encryptedBearerToken: Schema.optionalKey(Schema.String),
-});
 
 const SavedEnvironmentRegistryDocumentSchema = Schema.Struct({
   version: Schema.optionalKey(Schema.Number),
@@ -147,27 +122,24 @@ export class DesktopSavedEnvironments extends Context.Service<
 function toPersistedSavedEnvironmentRecord(
   record: PersistedSavedEnvironmentStorageRecord,
 ): PersistedSavedEnvironmentRecord {
-  const nextRecord = {
+  return {
     environmentId: record.environmentId,
     label: record.label,
     httpBaseUrl: record.httpBaseUrl,
     wsBaseUrl: record.wsBaseUrl,
     createdAt: record.createdAt,
     lastConnectedAt: record.lastConnectedAt,
-  };
-  return {
-    ...nextRecord,
     ...(record.desktopSsh ? { desktopSsh: record.desktopSsh } : {}),
-    ...(record.relayManaged ? { relayManaged: record.relayManaged } : {}),
   };
 }
 
 function normalizeSavedEnvironmentRegistryDocument(
-  document: SavedEnvironmentRegistryStorageDocument,
+  document: typeof SavedEnvironmentRegistryDocumentSchema.Type,
 ): SavedEnvironmentRegistryDocument {
   return {
     version: document.version ?? 1,
-    records: document.records ?? [],
+    // A retired managed route must never become a direct connection with a bearer token.
+    records: document.records?.filter((record) => record.relayManaged === undefined) ?? [],
   };
 }
 

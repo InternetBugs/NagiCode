@@ -178,6 +178,17 @@ export const make = Effect.gen(function* () {
         service.generateCompanionMemory(input),
       );
     }),
+    generateCompanionGreetings: Effect.fn("TextGeneration.generateCompanionGreetings")(
+      function (input) {
+        return generate(
+          "generateCompanionGreetings",
+          input.modelSelection,
+          null,
+          (service, modelSelection) =>
+            service.generateCompanionGreetings({ ...input, modelSelection }),
+        );
+      },
+    ),
     generateCommitMessage: Effect.fn("TextGeneration.generateCommitMessage")(function (input) {
       return generate(
         "generateCommitMessage",

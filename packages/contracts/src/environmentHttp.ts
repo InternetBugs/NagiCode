@@ -12,7 +12,18 @@ import {
   SpeechSynthesisTimingsRequest,
 } from "./readAloud.ts";
 import * as Context from "effect/Context";
-import { CompanionJournal, CompanionJournalCommand, CompanionPreferences } from "./companion.ts";
+import {
+  CompanionGreetings,
+  CompanionGreetingsRequest,
+  CompanionJournal,
+  CompanionJournalCommand,
+  CompanionPortraitCompanionParams,
+  CompanionPortraitLibrary,
+  CompanionPortraitMetadata,
+  CompanionPortraitParams,
+  CompanionPortraitUpload,
+  CompanionPreferences,
+} from "./companion.ts";
 import type * as DateTime from "effect/DateTime";
 import * as Schema from "effect/Schema";
 import * as HttpApi from "effect/http-api/HttpApi";
@@ -309,7 +320,10 @@ export class EnvironmentInternalError extends Schema.TaggedError<EnvironmentInte
   }
 }
 
-export const EnvironmentResourceNotFoundReason = Schema.Literals(["thread_not_found"]);
+export const EnvironmentResourceNotFoundReason = Schema.Literals([
+  "thread_not_found",
+  "portrait_not_found",
+]);
 export type EnvironmentResourceNotFoundReason = typeof EnvironmentResourceNotFoundReason.Type;
 
 export class EnvironmentResourceNotFoundError extends Schema.TaggedError<EnvironmentResourceNotFoundError>()(
@@ -902,6 +916,11 @@ export class EnvironmentVoiceBodyLimit extends HttpApiMiddleware.Service<Environ
   { error: EnvironmentRequestInvalidError },
 ) {}
 
+export class EnvironmentPortraitBodyLimit extends HttpApiMiddleware.Service<EnvironmentPortraitBodyLimit>()(
+  "EnvironmentPortraitBodyLimit",
+  { error: EnvironmentRequestInvalidError },
+) {}
+
 export class EnvironmentVoiceHttpApi extends HttpApiGroup.make("voice")
   .add(
     HttpApiEndpoint.get("synthesisModels", "/api/voice/synthesis/:provider/models", {
@@ -1275,6 +1294,55 @@ export class EnvironmentCompanionHttpApi extends HttpApiGroup.make("companion")
       headers: OptionalBearerHeaders,
       payload: CompanionJournalCommand,
       success: CompanionJournal,
+      error: [...EnvironmentScopedOperationErrors, EnvironmentRequestInvalidError],
+    }).middleware(EnvironmentAuthenticatedAuth),
+  )
+  .add(
+    HttpApiEndpoint.post("greetings", "/api/companion/greetings", {
+      headers: OptionalBearerHeaders,
+      payload: CompanionGreetingsRequest,
+      success: CompanionGreetings,
+      error: [...EnvironmentScopedOperationErrors, EnvironmentRequestInvalidError],
+    }).middleware(EnvironmentAuthenticatedAuth),
+  )
+  .add(
+    HttpApiEndpoint.get("portraits", "/api/companion/portraits", {
+      headers: OptionalBearerHeaders,
+      success: CompanionPortraitLibrary,
+      error: EnvironmentScopedOperationErrors,
+    }).middleware(EnvironmentAuthenticatedAuth),
+  )
+  .add(
+    HttpApiEndpoint.get("portrait", "/api/companion/portraits/:companionId/:action", {
+      headers: OptionalBearerHeaders,
+      params: CompanionPortraitParams,
+      success: Schema.Uint8Array.pipe(HttpApiSchema.asUint8Array()),
+      error: [...EnvironmentScopedOperationErrors, EnvironmentResourceNotFoundError],
+    }).middleware(EnvironmentAuthenticatedAuth),
+  )
+  .add(
+    HttpApiEndpoint.post("uploadPortrait", "/api/companion/portraits", {
+      headers: OptionalBearerHeaders,
+      payload: CompanionPortraitUpload,
+      success: CompanionPortraitMetadata,
+      error: [...EnvironmentScopedOperationErrors, EnvironmentRequestInvalidError],
+    })
+      .middleware(EnvironmentAuthenticatedAuth)
+      .middleware(EnvironmentPortraitBodyLimit),
+  )
+  .add(
+    HttpApiEndpoint.delete("deletePortrait", "/api/companion/portraits/:companionId/:action", {
+      headers: OptionalBearerHeaders,
+      params: CompanionPortraitParams,
+      success: HttpApiSchema.NoContent,
+      error: [...EnvironmentScopedOperationErrors, EnvironmentRequestInvalidError],
+    }).middleware(EnvironmentAuthenticatedAuth),
+  )
+  .add(
+    HttpApiEndpoint.delete("deletePortraits", "/api/companion/portraits/:companionId", {
+      headers: OptionalBearerHeaders,
+      params: CompanionPortraitCompanionParams,
+      success: HttpApiSchema.NoContent,
       error: [...EnvironmentScopedOperationErrors, EnvironmentRequestInvalidError],
     }).middleware(EnvironmentAuthenticatedAuth),
   ) {}

@@ -133,12 +133,27 @@ export const CompanionMemoryOutput = Schema.Struct({
   ).check(Schema.isMaxLength(3)),
 });
 
+export const CompanionGreetingsOutput = Schema.Struct({
+  project: Schema.String.check(Schema.isMaxLength(160)),
+  scratch: Schema.String.check(Schema.isMaxLength(160)),
+  noProject: Schema.String.check(Schema.isMaxLength(160)),
+  sleepy: Schema.String.check(Schema.isMaxLength(160)),
+  sleeping: Schema.String.check(Schema.isMaxLength(160)),
+  reminder: Schema.String.check(Schema.isMaxLength(160)),
+});
+
 export interface ProviderTextGeneration {
   readonly generateCompanionMemory: (input: {
     cwd: string;
     prompt: string;
     modelSelection: ModelSelection;
   }) => Effect.Effect<typeof CompanionMemoryOutput.Type, TextGenerationError>;
+
+  readonly generateCompanionGreetings: (input: {
+    cwd: string;
+    prompt: string;
+    modelSelection: ModelSelection;
+  }) => Effect.Effect<typeof CompanionGreetingsOutput.Type, TextGenerationError>;
 
   readonly generateTranscriptionPostProcessing: (
     input: TranscriptionPostProcessingInput,

@@ -114,53 +114,60 @@ function strictSecretReferencePaths(
 }
 
 it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings", (it) => {
-  it.effect("keeps legacy and custom companions across switches and reloads", () =>
-    Effect.gen(function* () {
-      const config = yield* ServerConfig.ServerConfig;
-      const fs = yield* FileSystem.FileSystem;
-      const service = yield* ServerSettingsModule.ServerSettingsService;
-      const previous = { enabled: false, name: "Nova" };
-      yield* fs.writeFileString(config.settingsPath, JSON.stringify({ companion: previous }));
-      yield* service.start;
-      const id = "de809897-8629-40bb-8632-59c9fb1bb075";
-      const profile = {
-        ...DEFAULT_COMPANION_PROFILE,
-        name: "Ivy",
-      };
-      const created = yield* service.updateSettings(
-        yield* decodeServerSettingsPatch({ companionLibrary: { type: "create", id, profile } }),
-      );
-      assert.deepEqual(created.companion, { ...profile, enabled: false });
-      const restored = yield* service.updateSettings({
-        companionLibrary: { type: "select", id: "legacy" },
-      });
-      assert.deepEqual(restored.companion, { ...DEFAULT_COMPANION_PROFILE, ...previous });
-      yield* service.updateSettings({
-        companionLibrary: { type: "select", id: IROHA_COMPANION_ID },
-      });
-      const saved = yield* decodeServerSettingsJson(yield* fs.readFileString(config.settingsPath));
-      assert.deepEqual(saved.companion, { ...DEFAULT_COMPANION_PROFILE, enabled: false });
-      assert.deepEqual(
-        saved.companionLibrary?.inactive.map((entry) => entry.profile.name),
-        ["Ivy", "Nova"],
-      );
-      yield* service.updateSettings({ companionLibrary: { type: "select", id } });
-      yield* service.updateSettings({
-        companionLibrary: {
-          type: "edit",
-          id,
-          profile: { ...DEFAULT_COMPANION_PROFILE, name: "Ivy" },
-        },
-      });
-      const edited = yield* decodeServerSettingsJson(yield* fs.readFileString(config.settingsPath));
-      assert.equal(edited.companion?.name, "Ivy");
-      const removed = yield* service.updateSettings({ companionLibrary: { type: "delete", id } });
-      assert.deepEqual(removed.companion, { ...DEFAULT_COMPANION_PROFILE, enabled: false });
-      assert.deepEqual(
-        removed.companionLibrary?.inactive.map((entry) => entry.id),
-        ["legacy"],
-      );
-    }).pipe(Effect.provide(layerServerSettings())),
+  it.effect(
+    "keeps a legacy companion and independent opening lines across switches and reloads",
+    () =>
+      Effect.gen(function* () {
+        const config = yield* ServerConfig.ServerConfig;
+        const fs = yield* FileSystem.FileSystem;
+        const service = yield* ServerSettingsModule.ServerSettingsService;
+        const previous = { enabled: false, name: "Nova", greetings: { sleepy: "Rest?" } };
+        yield* fs.writeFileString(config.settingsPath, JSON.stringify({ companion: previous }));
+        yield* service.start;
+        const id = "de809897-8629-40bb-8632-59c9fb1bb075";
+        const profile = {
+          ...DEFAULT_COMPANION_PROFILE,
+          name: "Ivy",
+          greetings: { scratch: "Hello" },
+        };
+        const created = yield* service.updateSettings(
+          yield* decodeServerSettingsPatch({ companionLibrary: { type: "create", id, profile } }),
+        );
+        assert.deepEqual(created.companion, { ...profile, enabled: false });
+        const restored = yield* service.updateSettings({
+          companionLibrary: { type: "select", id: "legacy" },
+        });
+        assert.deepEqual(restored.companion, { ...DEFAULT_COMPANION_PROFILE, ...previous });
+        yield* service.updateSettings({
+          companionLibrary: { type: "select", id: IROHA_COMPANION_ID },
+        });
+        const saved = yield* decodeServerSettingsJson(
+          yield* fs.readFileString(config.settingsPath),
+        );
+        assert.deepEqual(saved.companion, { ...DEFAULT_COMPANION_PROFILE, enabled: false });
+        assert.deepEqual(
+          saved.companionLibrary?.inactive.map((entry) => entry.profile.name),
+          ["Ivy", "Nova"],
+        );
+        yield* service.updateSettings({ companionLibrary: { type: "select", id } });
+        yield* service.updateSettings({
+          companionLibrary: {
+            type: "edit",
+            id,
+            profile: { ...DEFAULT_COMPANION_PROFILE, name: "Ivy" },
+          },
+        });
+        const edited = yield* decodeServerSettingsJson(
+          yield* fs.readFileString(config.settingsPath),
+        );
+        assert.isUndefined(edited.companion?.greetings);
+        const removed = yield* service.updateSettings({ companionLibrary: { type: "delete", id } });
+        assert.deepEqual(removed.companion, { ...DEFAULT_COMPANION_PROFILE, enabled: false });
+        assert.deepEqual(
+          removed.companionLibrary?.inactive.map((entry) => entry.id),
+          ["legacy"],
+        );
+      }).pipe(Effect.provide(layerServerSettings())),
   );
 
   it.effect("persists and broadcasts model preferences to other connected clients", () =>

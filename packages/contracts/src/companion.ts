@@ -35,6 +35,28 @@ export const CompanionJournal = Schema.Struct({
   revision: Schema.Int,
 });
 export type CompanionJournal = typeof CompanionJournal.Type;
+export const CompanionGreetingLine = Schema.String.check(Schema.isMaxLength(160));
+export const CompanionGreetings = Schema.Struct({
+  project: Schema.optionalKey(CompanionGreetingLine),
+  scratch: Schema.optionalKey(CompanionGreetingLine),
+  noProject: Schema.optionalKey(CompanionGreetingLine),
+  sleepy: Schema.optionalKey(CompanionGreetingLine),
+  sleeping: Schema.optionalKey(CompanionGreetingLine),
+  reminder: Schema.optionalKey(CompanionGreetingLine),
+});
+export type CompanionGreetings = typeof CompanionGreetings.Type;
+
+export const CompanionGreetingsRequest = Schema.Struct({
+  name: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(60)),
+  address: Schema.String.check(Schema.isMaxLength(60)),
+  personality: Schema.String.check(Schema.isMaxLength(1200)),
+  style: Schema.String.check(Schema.isMaxLength(600)),
+  background: Schema.String.check(Schema.isMaxLength(2000)),
+  instructions: Schema.String.check(Schema.isMaxLength(2000)),
+  language: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(32))),
+});
+export type CompanionGreetingsRequest = typeof CompanionGreetingsRequest.Type;
+
 export const CompanionJournalCommand = Schema.Union([
   Schema.Struct({ type: Schema.Literal("read") }),
   Schema.Struct({ type: Schema.Literal("save"), note: CompanionNote, revision: Schema.Int }),

@@ -44,7 +44,7 @@ export function companionPrompt(
 ): string {
   if (!profile?.enabled || !isCompanionInput(thread, message, text)) return text;
 
-  const { enabled: _enabled, ...identity } = profile;
+  const { enabled: _enabled, greetings: _greetings, ...identity } = profile;
   const preface = [
     "Use this profile for conversational tone only. Follow project instructions and the user's request first. Keep code, commits, and external writing professional.",
     JSON.stringify(identity),

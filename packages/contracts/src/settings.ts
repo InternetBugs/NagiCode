@@ -1,3 +1,4 @@
+import { CompanionGreetings } from "./companion.ts";
 import { ReadAloudPreference } from "./readAloud.ts";
 import { EasDeviceHostConfigs, SimlockDeviceHostConfigs, SshDeviceHostConfigs } from "./device.ts";
 import {
@@ -1459,6 +1460,7 @@ export const CompanionCharacter = Schema.Struct({
   style: Schema.String.check(Schema.isMaxLength(600)),
   background: Schema.String.check(Schema.isMaxLength(2000)),
   instructions: Schema.String.check(Schema.isMaxLength(2000)),
+  greetings: Schema.optionalKey(CompanionGreetings),
 });
 export type CompanionCharacter = typeof CompanionCharacter.Type;
 

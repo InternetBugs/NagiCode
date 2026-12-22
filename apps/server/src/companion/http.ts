@@ -2,17 +2,34 @@ import {
   AuthProvidersManageScope,
   AuthSettingsWriteScope,
   EnvironmentHttpApi,
+  EnvironmentPortraitBodyLimit,
 } from "@t3tools/contracts";
+import * as ByteSize from "effect/ByteSize";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
+import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import {
   annotateEnvironmentRequest,
   failEnvironmentInternal,
   failEnvironmentInvalidRequest,
+  failEnvironmentNotFound,
   requireEnvironmentScope,
 } from "../auth/http.ts";
 import * as Memory from "./Memory.ts";
+import * as Portraits from "./Portraits.ts";
+
+const MAX_PORTRAIT_BODY_BYTES = 32 * 1024 * 1024;
+const portraitBodyLimit = Layer.succeed(EnvironmentPortraitBodyLimit, (effect) =>
+  Effect.gen(function* () {
+    const request = yield* HttpServerRequest.HttpServerRequest;
+    if (Number(request.headers["content-length"]) > MAX_PORTRAIT_BODY_BYTES)
+      return yield* failEnvironmentInvalidRequest("invalid_command");
+    return yield* effect.pipe(
+      Effect.provideService(HttpServerRequest.MaxBodySize, ByteSize.bytes(MAX_PORTRAIT_BODY_BYTES)),
+    );
+  }),
+);
 
 const guard = Effect.fnUntraced(function* (name: string) {
   yield* annotateEnvironmentRequest(name);
@@ -25,6 +42,7 @@ export const layer = HttpApiBuilder.group(
   "companion",
   Effect.fnUntraced(function* (handlers) {
     const memory = yield* Memory.Memory;
+    const portraits = yield* Portraits.Portraits;
     return handlers
       .handle(
         "preferences",
@@ -45,6 +63,81 @@ export const layer = HttpApiBuilder.group(
           if (!result) return yield* failEnvironmentInvalidRequest("invalid_command");
           return result;
         }),
+      )
+      .handle(
+        "greetings",
+        Effect.fn("environment.companion.greetings")(function* ({ endpoint, payload }) {
+          yield* guard(endpoint.identifier);
+          return yield* memory.generateGreetings(payload).pipe(
+            Effect.catchTags({
+              CompanionGreetingsEmptyError: () => failEnvironmentInvalidRequest("invalid_command"),
+              CompanionGreetingsGenerationError: (cause) =>
+                failEnvironmentInternal("internal_error", cause),
+            }),
+          );
+        }),
+      )
+      .handle(
+        "portraits",
+        Effect.fn("environment.companion.portraits")(function* ({ endpoint }) {
+          yield* guard(endpoint.identifier);
+          return yield* portraits
+            .list()
+            .pipe(Effect.catch((cause) => failEnvironmentInternal("internal_error", cause)));
+        }),
+      )
+      .handle(
+        "portrait",
+        Effect.fn("environment.companion.portrait")(function* ({ endpoint, params }) {
+          yield* guard(endpoint.identifier);
+          const portrait = yield* portraits.read(params.companionId, params.action).pipe(
+            Effect.catchTags({
+              CompanionPortraitNotFoundError: () => failEnvironmentNotFound("portrait_not_found"),
+              CompanionPortraitStorageError: (cause) =>
+                failEnvironmentInternal("internal_error", cause),
+            }),
+          );
+          return portrait.bytes;
+        }),
+      )
+      .handle(
+        "uploadPortrait",
+        Effect.fn("environment.companion.uploadPortrait")(function* ({ endpoint, payload }) {
+          yield* guard(endpoint.identifier);
+          return yield* portraits.upload(payload).pipe(
+            Effect.catchTags({
+              CompanionPortraitInvalidError: () => failEnvironmentInvalidRequest("invalid_command"),
+              CompanionPortraitStorageError: (cause) =>
+                failEnvironmentInternal("internal_error", cause),
+            }),
+          );
+        }),
+      )
+      .handle(
+        "deletePortrait",
+        Effect.fn("environment.companion.deletePortrait")(function* ({ endpoint, params }) {
+          yield* guard(endpoint.identifier);
+          yield* portraits.remove(params.companionId, params.action).pipe(
+            Effect.catchTags({
+              CompanionPortraitInvalidError: () => failEnvironmentInvalidRequest("invalid_command"),
+              CompanionPortraitStorageError: (cause) =>
+                failEnvironmentInternal("internal_error", cause),
+            }),
+          );
+        }),
+      )
+      .handle(
+        "deletePortraits",
+        Effect.fn("environment.companion.deletePortraits")(function* ({ endpoint, params }) {
+          yield* guard(endpoint.identifier);
+          yield* portraits.removeCompanion(params.companionId).pipe(
+            Effect.catchTags({
+              CompanionPortraitInvalidError: () => failEnvironmentInvalidRequest("invalid_command"),
+              CompanionPortraitStorageError: (cause) =>
+                failEnvironmentInternal("internal_error", cause),
+            }),
+          );
+        }),
       );
   }),
-).pipe(Layer.provide(Memory.layer));
+).pipe(Layer.provide(Layer.mergeAll(Memory.layer, Portraits.layer, portraitBodyLimit)));

@@ -321,6 +321,7 @@ function createTextGeneration(
       }),
     generateReviewGuide: () => Effect.succeed({ stops: [] }),
     generateCompanionMemory: () => Effect.die("unused"),
+    generateCompanionGreetings: () => Effect.die("unused"),
     generateTranscriptionPostProcessing: () =>
       Effect.succeed({ transcription: "processed transcript" }),
     ...overrides,
@@ -373,6 +374,7 @@ function createTextGeneration(
       ),
     generateReviewGuide: (input) => implementation.generateReviewGuide(input),
     generateCompanionMemory: (input) => implementation.generateCompanionMemory(input),
+    generateCompanionGreetings: (input) => implementation.generateCompanionGreetings(input),
     generateTranscriptionPostProcessing: (input) =>
       implementation.generateTranscriptionPostProcessing(input),
   };

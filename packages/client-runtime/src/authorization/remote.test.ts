@@ -11,6 +11,7 @@ import {
   exchangeRemoteDpopAccessToken,
   issueRemoteDpopWebSocketTicket,
   issueRemoteWebSocketTicket,
+  resolveDirectBearerWebSocketConnection,
   resolveRemoteDpopWebSocketConnectionUrl,
   resolveRemoteWebSocketConnectionUrl,
 } from "./remote.ts";
@@ -78,6 +79,20 @@ const expectFetchCall = (
 };
 
 describe("remote environment authorization", () => {
+  it.effect("keeps each paired computer's socket under its own self-hosted relay route", () =>
+    Effect.gen(function* () {
+      for (const route of ["rt-abcdefghijklmnop", "rt-ponmlkjihgfedcba"]) {
+        const base = `wss://cdn.example.com/r/${route}`;
+        const socket = yield* resolveDirectBearerWebSocketConnection({
+          wsBaseUrl: `${base}/`,
+          bearerToken: "paired-token",
+        });
+        expect(socket.socketUrl).toBe(`${base}/ws`);
+        expect(socket.socketHeaders).toEqual({ authorization: "Bearer paired-token" });
+      }
+    }),
+  );
+
   it.effect("exchanges managed credentials and admits websocket requests with DPoP", () =>
     Effect.gen(function* () {
       const fetch = recordedFetch(
@@ -214,9 +229,7 @@ describe("remote environment authorization", () => {
         },
         { method: "GET", url: "https://remote.example.com/ws", accessToken: "ws-ticket" },
       ]);
-      expect(url).toBe(
-        "wss://remote.example.com/ws?wsTicket=ws-ticket&dpop=proof-2&connectionMethod=relay",
-      );
+      expect(url).toBe("wss://remote.example.com/ws?wsTicket=ws-ticket&dpop=proof-2");
     }),
   );
 

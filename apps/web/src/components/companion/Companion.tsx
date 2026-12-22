@@ -43,6 +43,7 @@ import { Switch } from "../ui/switch";
 import { Sheet, SheetPopup, SheetTitle } from "../ui/sheet";
 import { Dialog, DialogPopup, DialogTitle } from "../ui/dialog";
 import { toastManager } from "../ui/toast";
+import { useChatCanvas } from "../chat/ChatCanvasContext";
 import { forwardWheelToTimeline } from "../chat/timelineMinimapWheel";
 import { actions, loadPortraits, usePortraits, type Action } from "./portraits";
 import { AppearanceEditor } from "./AppearanceEditor";
@@ -576,17 +577,153 @@ export function CompanionAuthor() {
   );
 }
 
-export function CompanionPortrait({ listRef }: { listRef: React.RefObject<LegendListRef | null> }) {
+const FIGURE_ASPECT_RATIO = 360 / 544;
+const GUTTER_MARGIN_LEFT = 16;
+const GUTTER_MARGIN_RIGHT = 20;
+const GUTTER_MIN_FIGURE_WIDTH = 92;
+const GUTTER_MIN_FIGURE_HEIGHT = 110;
+const GUTTER_BOTTOM_INSET = 24;
+const GUTTER_TOP_CLEARANCE = 16;
+const GUTTER_LABEL_ALLOWANCE = 44;
+
+function resolveDisplayedAction(
+  activity: Action,
+  reminder: boolean,
+): {
+  action: Action;
+  showReminder: boolean;
+} {
+  const showReminder = reminder && ["idle", "sleeping", "sleepy"].includes(activity);
+  return {
+    action: showReminder ? "happy" : activity,
+    showReminder,
+  };
+}
+
+function resolveMedallionSize(size: number): 64 | 80 | 96 {
+  if (size <= 180) return 64;
+  if (size >= 300) return 96;
+  return 80;
+}
+
+type GutterPlacement =
+  | { kind: "gutter"; slotLeft: number; slotWidth: number; figureHeight: number }
+  | { kind: "narrow" }
+  | { kind: "none" };
+
+function resolveGutterPlacement(
+  canvas: NonNullable<ReturnType<typeof useChatCanvas>>,
+  desiredSize: number,
+): GutterPlacement {
+  const { container, layout, detailsCardPlacement, detailsCardOccupiedBottom = 0 } = canvas;
+  if (container.width <= 0 || container.height <= 0) return { kind: "none" };
+
+  const chatRight = layout.chat.left + layout.chat.width;
+  const hasInlineDetailsCard = detailsCardPlacement !== null && detailsCardOccupiedBottom > 0;
+  const zoneLeft = hasInlineDetailsCard
+    ? Math.max(chatRight + GUTTER_MARGIN_LEFT, detailsCardPlacement.x)
+    : chatRight + GUTTER_MARGIN_LEFT;
+  const zoneRight = hasInlineDetailsCard
+    ? detailsCardPlacement.x + detailsCardPlacement.width
+    : container.width - GUTTER_MARGIN_RIGHT;
+  const usableWidth = zoneRight - zoneLeft;
+  if (usableWidth < GUTTER_MIN_FIGURE_WIDTH) {
+    return hasInlineDetailsCard ? { kind: "none" } : { kind: "narrow" };
+  }
+
+  const topCeiling = hasInlineDetailsCard
+    ? detailsCardOccupiedBottom + GUTTER_TOP_CLEARANCE
+    : GUTTER_TOP_CLEARANCE;
+  const availableHeight = container.height - GUTTER_BOTTOM_INSET - topCeiling;
+  const maxFigureHeight = availableHeight - GUTTER_LABEL_ALLOWANCE;
+  if (maxFigureHeight < GUTTER_MIN_FIGURE_HEIGHT) return { kind: "none" };
+
+  const desiredHeight = Math.min(desiredSize, maxFigureHeight);
+  const desiredWidth = Math.round(desiredHeight * FIGURE_ASPECT_RATIO);
+  const figureWidth = Math.min(desiredWidth, usableWidth);
+  const figureHeight = Math.round(figureWidth / FIGURE_ASPECT_RATIO);
+  if (figureHeight < GUTTER_MIN_FIGURE_HEIGHT) return { kind: "none" };
+
+  const slotWidth = hasInlineDetailsCard
+    ? usableWidth
+    : Math.min(usableWidth, Math.max(figureWidth, 148));
+  const laneBand = hasInlineDetailsCard ? usableWidth : Math.min(usableWidth, 260);
+  const slotLeft = Math.round(zoneLeft + Math.max(0, (laneBand - slotWidth) / 2));
+  const slotHeight = figureHeight + GUTTER_LABEL_ALLOWANCE;
+  const slotTop = container.height - GUTTER_BOTTOM_INSET - slotHeight;
+
+  const previewFrame = layout.frame;
+  if (
+    previewFrame &&
+    previewFrame.x < slotLeft + slotWidth &&
+    previewFrame.x + previewFrame.width > slotLeft &&
+    previewFrame.y < slotTop + slotHeight &&
+    previewFrame.y + previewFrame.height > slotTop
+  ) {
+    return { kind: "none" };
+  }
+
+  return { kind: "gutter", slotLeft, slotWidth, figureHeight };
+}
+
+export function CompanionDraftHero() {
   const context = use(CompanionContext);
   const reminder = use(ReminderContext);
   const detailsOpen = use(DetailsOpenContext);
   const activity = use(ActionContext);
-  const showReminder = reminder && ["idle", "sleeping", "sleepy"].includes(activity);
-  const action = showReminder ? "happy" : activity;
   const display = usePortraits((state) => state.display);
   const m = useMessages();
   if (!context || !display.floating || detailsOpen) return null;
   const { profile, open } = context;
+  const { action, showReminder } = resolveDisplayedAction(activity, reminder);
+  const StatusIcon = statusIcons[action];
+  return (
+    <div
+      data-companion-hero=""
+      className="chat-composer-lane pointer-events-none flex w-full flex-col items-center justify-end"
+    >
+      <button
+        type="button"
+        aria-label={profile.name}
+        className="pointer-events-auto flex min-h-0 max-w-full cursor-pointer flex-col items-center justify-end rounded-2xl text-foreground focus-visible:outline-2 focus-visible:outline-ring [-webkit-app-region:no-drag]"
+        onClick={() => open("activity")}
+      >
+        <Face name={profile.name} action={action} animate frameless />
+        {(showReminder || action !== "idle") && (
+          <span
+            data-companion-switch=""
+            key={action}
+            className="mt-1 flex max-w-full shrink-0 items-center gap-1 rounded-full bg-background/85 px-2.5 py-0.5 text-xs leading-4 text-muted-foreground backdrop-blur-sm"
+          >
+            <StatusIcon className="size-3.5 shrink-0" />
+            <span className="truncate">
+              {showReminder ? <T>Time to stretch and rest your eyes.</T> : m(actions[action])}
+            </span>
+          </span>
+        )}
+      </button>
+    </div>
+  );
+}
+
+export function CompanionPortrait({
+  listRef,
+  rightPanelOpen,
+}: {
+  listRef: React.RefObject<LegendListRef | null>;
+  rightPanelOpen: boolean;
+}) {
+  const context = use(CompanionContext);
+  const reminder = use(ReminderContext);
+  const detailsOpen = use(DetailsOpenContext);
+  const activity = use(ActionContext);
+  const display = usePortraits((state) => state.display);
+  const m = useMessages();
+  const canvas = useChatCanvas();
+  if (!context || !display.floating || detailsOpen) return null;
+
+  const { profile, open } = context;
+  const { action, showReminder } = resolveDisplayedAction(activity, reminder);
   const StatusIcon = statusIcons[action];
   const wheelTarget = (node: HTMLButtonElement | null) => {
     if (!node) return;
@@ -597,33 +734,85 @@ export function CompanionPortrait({ listRef }: { listRef: React.RefObject<Legend
     node.addEventListener("wheel", forward, { passive: false });
     return () => node.removeEventListener("wheel", forward);
   };
+
+  const placement =
+    rightPanelOpen || !canvas
+      ? rightPanelOpen
+        ? ({ kind: "narrow" } as const)
+        : ({ kind: "none" } as const)
+      : resolveGutterPlacement(canvas, display.size);
+
+  if (placement.kind === "none") return null;
+
+  if (placement.kind === "narrow") {
+    const medallionSize = resolveMedallionSize(display.size);
+    return (
+      <div
+        data-companion-float=""
+        data-size={medallionSize}
+        className="pointer-events-none absolute start-(--chat-lane-inset-start) end-(--chat-lane-inset-end) top-2 z-10 flex justify-center"
+      >
+        <button
+          ref={wheelTarget}
+          type="button"
+          className="pointer-events-auto flex max-w-[min(16rem,85%)] cursor-pointer flex-col items-center rounded-3xl text-foreground -outline-offset-2 focus-visible:outline-2 focus-visible:outline-ring [-webkit-app-region:no-drag]"
+          onClick={() => open("activity")}
+        >
+          <span
+            data-companion-medallion=""
+            className="relative z-1 block rounded-full bg-background"
+          >
+            <Face name={profile.name} action={action} size={medallionSize} animate full />
+          </span>
+          <span
+            data-companion-label=""
+            className="-mt-1.5 flex max-w-full flex-col items-center rounded-3xl bg-background px-3 pt-2 pb-1.5"
+          >
+            <span className="max-w-full truncate text-sm leading-5 font-medium">
+              {profile.name}
+            </span>
+            {(showReminder || action !== "idle") && (
+              <span
+                data-companion-switch=""
+                key={action}
+                className="flex max-w-full items-center gap-1 text-xs leading-4 text-muted-foreground"
+              >
+                <StatusIcon className="size-3.5 shrink-0" />
+                <span className="truncate">
+                  {showReminder ? <T>Time to stretch and rest your eyes.</T> : m(actions[action])}
+                </span>
+              </span>
+            )}
+          </span>
+        </button>
+      </div>
+    );
+  }
+
   return (
     <div
-      data-companion-float=""
-      data-size={display.size}
-      className="pointer-events-none absolute start-(--chat-lane-inset-start) end-(--chat-lane-inset-end) top-2 z-10 flex justify-center"
+      data-companion-gutter=""
+      style={{ left: placement.slotLeft, width: placement.slotWidth }}
+      className="pointer-events-none absolute bottom-6 z-10 flex justify-center"
     >
       <button
         ref={wheelTarget}
         type="button"
-        className="pointer-events-auto flex max-w-[min(16rem,85%)] cursor-pointer flex-col items-center rounded-3xl text-foreground -outline-offset-2 focus-visible:outline-2 focus-visible:outline-ring [-webkit-app-region:no-drag]"
+        className="pointer-events-auto flex max-w-full cursor-pointer flex-col items-center rounded-2xl text-foreground focus-visible:outline-2 focus-visible:outline-ring [-webkit-app-region:no-drag]"
         onClick={() => open("activity")}
       >
-        <span data-companion-medallion="" className="relative z-1 block rounded-full bg-background">
-          <Face name={profile.name} action={action} size={display.size} animate full />
-        </span>
-        <span
-          data-companion-label=""
-          className="-mt-1.5 flex max-w-full flex-col items-center rounded-3xl bg-background px-3 pt-2 pb-1.5"
-        >
-          <span className="max-w-full truncate text-sm leading-5 font-medium">{profile.name}</span>
-          {action !== "idle" && (
+        <Face name={profile.name} action={action} size={placement.figureHeight} animate frameless />
+        <span className="mt-1 flex max-w-full flex-col items-center px-1.5 text-center">
+          <span className="max-w-full truncate text-xs leading-4 font-medium text-foreground/85">
+            {profile.name}
+          </span>
+          {(showReminder || action !== "idle") && (
             <span
               data-companion-switch=""
               key={action}
-              className="flex max-w-full items-center gap-1 text-xs leading-4 text-muted-foreground"
+              className="mt-0.5 flex max-w-full items-center gap-1 text-2xs leading-4 text-muted-foreground"
             >
-              <StatusIcon className="size-3.5 shrink-0" />
+              <StatusIcon className="size-3 shrink-0" />
               <span className="truncate">
                 {showReminder ? <T>Time to stretch and rest your eyes.</T> : m(actions[action])}
               </span>

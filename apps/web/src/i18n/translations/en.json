@@ -23216,9 +23216,9 @@
   "eba0952029b22fe8": "Memories",
   "adab09fc34c2a50a": "Diary",
   "cda1752fc959b6e4": "Memories are stored on this host. The current chat model picks relevant memories and uses your messages and speaking style to write diary entries. Set either budget to zero for local extraction.",
-  "7e233e8f2f30d30e": "Floating portrait at the top of chat",
   "2b97ea48b40e6818": "Open details beside the chat on wide screens",
   "936a3faf7b45d5d7": "Could not save this file. Check the format and available storage.",
-  "d7071532ba4afdc6": "Upload MP4 or image",
-  "8bac371c3270fbc6": "Select an action below. MP4 videos loop silently on this device. GIF, WebP, PNG and JPEG images up to 16 MB are also supported. A custom idle portrait covers missing actions."
+  "2b174384226b1f3d": "Full portrait in chat",
+  "8a0ee8ea9879faab": "Upload video or image",
+  "c68bc12ddda71c51": "Select an action below. MP4 and WebM videos loop silently on this device. GIF, WebP, PNG and JPEG images up to 16 MB are also supported. A custom idle portrait covers missing actions."
 }

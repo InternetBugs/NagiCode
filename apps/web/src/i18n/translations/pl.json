@@ -25170,9 +25170,9 @@
   "eba0952029b22fe8": "Memories",
   "adab09fc34c2a50a": "Diary",
   "cda1752fc959b6e4": "Wspomnienia są przechowywane na tym hoście. Model bieżącej rozmowy wybiera pasujące wspomnienia i tworzy wpisy w dzienniku na podstawie wiadomości i stylu wypowiedzi. Ustaw dowolny z dwóch limitów na zero, aby wyodrębniać wspomnienia lokalnie.",
-  "7e233e8f2f30d30e": "Pływający portret u góry czatu",
   "2b97ea48b40e6818": "Otwieraj szczegóły obok czatu na szerokich ekranach",
   "936a3faf7b45d5d7": "Nie udało się zapisać pliku. Sprawdź format i ilość wolnego miejsca.",
-  "d7071532ba4afdc6": "Dodaj MP4 lub obraz",
-  "8bac371c3270fbc6": "Wybierz akcję. Filmy MP4 są zapętlane bez dźwięku na tym urządzeniu. Możesz też wybrać GIF, WebP, PNG lub JPEG do 16 MB. Własny portret bezczynności zastępuje brakujące akcje."
+  "2b174384226b1f3d": "Pełny portret na czacie",
+  "8a0ee8ea9879faab": "Prześlij wideo lub obraz",
+  "c68bc12ddda71c51": "Wybierz akcję poniżej. Filmy MP4 i WebM zapętlają się bez dźwięku na tym urządzeniu. Obsługiwane są też obrazy GIF, WebP, PNG i JPEG do 16 MB. Własny portret spoczynkowy zastępuje brakujące akcje."
 }

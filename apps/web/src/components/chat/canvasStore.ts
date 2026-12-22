@@ -195,6 +195,8 @@ export function resolveChatCanvasModel({
     topInset: detailsCardTopInset,
   });
   const detailsCardMode: ThreadPanelPresentation = detailsCardPlacement ? "inline" : "popover";
+  const detailsCardOccupiedBottom =
+    detailsCardInlineOpen && detailsCardPlacement && detailsCard ? detailsCard.bottom : 0;
   return {
     container,
     lane,
@@ -202,6 +204,7 @@ export function resolveChatCanvasModel({
     detailsCardTopInset,
     preferredDetailsCard,
     detailsCardPlacement,
+    detailsCardOccupiedBottom,
     detailsCardMode,
   };
 }

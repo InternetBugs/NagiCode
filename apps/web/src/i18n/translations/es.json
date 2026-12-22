@@ -23516,9 +23516,9 @@
   "eba0952029b22fe8": "Memories",
   "adab09fc34c2a50a": "Diary",
   "cda1752fc959b6e4": "Los recuerdos se guardan en este equipo. El modelo del chat actual elige los recuerdos pertinentes y usa tus mensajes y el estilo de conversación para escribir el diario. Pon cualquiera de los dos límites a cero para extraer los recuerdos localmente.",
-  "7e233e8f2f30d30e": "Retrato flotante en la parte superior del chat",
   "2b97ea48b40e6818": "Abrir los detalles junto al chat en pantallas anchas",
   "936a3faf7b45d5d7": "No se pudo guardar el archivo. Comprueba el formato y el espacio disponible.",
-  "d7071532ba4afdc6": "Subir MP4 o imagen",
-  "8bac371c3270fbc6": "Elige una acción. Los vídeos MP4 se repiten sin sonido en este dispositivo. Se admiten imágenes GIF, WebP, PNG y JPEG de hasta 16 MB. Se usa el retrato en reposo personalizado para las acciones sin imagen."
+  "2b174384226b1f3d": "Retrato completo en el chat",
+  "8a0ee8ea9879faab": "Subir video o imagen",
+  "c68bc12ddda71c51": "Selecciona una acción abajo. Los videos MP4 y WebM se reproducen en bucle sin sonido en este dispositivo. También se admiten imágenes GIF, WebP, PNG y JPEG de hasta 16 MB. Un retrato de reposo personalizado cubre las acciones faltantes."
 }

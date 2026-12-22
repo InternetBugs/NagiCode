@@ -7,6 +7,7 @@ import { toastManager } from "../ui/toast";
 import { Face } from "./Face";
 import {
   actions,
+  portraitSizes,
   usePortraits,
   saveDisplay,
   savePortrait,
@@ -24,20 +25,18 @@ export function AppearanceEditor({ back }: { back: () => void }) {
   const m = useMessages();
   const options = [
     ["avatar", gt`Message avatar`],
-    ["floating", gt`Floating portrait at the top of chat`],
+    ["floating", gt`Full portrait in chat`],
     ["panel", gt`Profile panel`],
     ["docked", gt`Open details beside the chat on wide screens`],
   ] as const;
 
-  const update = async (task: Promise<void>, error = gt`Could not save portrait settings`) => {
+  const defaultSaveError = gt`Could not save portrait settings`;
+  const update = async (task: Promise<void>, error?: string) => {
     setBusy(true);
-    try {
-      await task;
-    } catch {
-      toastManager.add({ type: "error", title: error });
-    } finally {
-      setBusy(false);
-    }
+    await task.catch(() => {
+      toastManager.add({ type: "error", title: error ?? defaultSaveError });
+    });
+    setBusy(false);
   };
   const change = (next: Partial<Display>) => void update(saveDisplay({ ...display, ...next }));
   return (
@@ -60,21 +59,22 @@ export function AppearanceEditor({ back }: { back: () => void }) {
             }}
           >
             <UploadIcon />
-            <T>Upload MP4 or image</T>
+            <T>Upload video or image</T>
           </Button>
         </div>
       </div>
       <p className="text-xs leading-relaxed text-muted-foreground">
         <T>
-          Select an action below. MP4 videos loop silently on this device. GIF, WebP, PNG and JPEG
-          images up to 16 MB are also supported. A custom idle portrait covers missing actions.
+          Select an action below. MP4 and WebM videos loop silently on this device. GIF, WebP, PNG
+          and JPEG images up to 16 MB are also supported. A custom idle portrait covers missing
+          actions.
         </T>
       </p>
       <input
         ref={upload}
         type="file"
         hidden
-        accept=".mp4,video/mp4,image/gif,image/png,image/jpeg,image/webp"
+        accept=".mp4,.webm,video/mp4,video/webm,image/gif,image/png,image/jpeg,image/webp"
         onChange={(event) => {
           const file = event.target.files?.[0];
           event.target.value = "";
@@ -136,7 +136,7 @@ export function AppearanceEditor({ back }: { back: () => void }) {
       <div className="flex items-center justify-between gap-2 text-sm">
         <T>Portrait size</T>
         <div className="flex gap-1">
-          {[48, 64, 80].map((size) => (
+          {portraitSizes.map((size) => (
             <Button
               key={size}
               size="sm"

@@ -1,11 +1,11 @@
 [data-companion-float] ~ * {
+  --companion-headroom: calc(80px + 4rem);
+}
+[data-companion-float][data-size="64"] ~ * {
   --companion-headroom: calc(64px + 4rem);
 }
-[data-companion-float][data-size="48"] ~ * {
-  --companion-headroom: calc(48px + 4rem);
-}
-[data-companion-float][data-size="80"] ~ * {
-  --companion-headroom: calc(80px + 4rem);
+[data-companion-float][data-size="96"] ~ * {
+  --companion-headroom: calc(96px + 4rem);
 }
 [data-companion-medallion],
 [data-companion-label] {
@@ -17,9 +17,38 @@
   overflow: hidden;
   outline: 1px solid color-mix(in oklab, var(--foreground) 6%, transparent);
 }
+[data-companion-medallion] [data-companion-portrait] {
+  background: transparent;
+}
 [data-companion-float] img,
+[data-companion-hero] img,
+[data-companion-gutter] img,
 [data-companion-face] img {
   -webkit-user-drag: none;
+}
+[data-chat-composer-overlay="true"]:has([data-companion-hero]) {
+  padding-bottom: 0.75rem;
+}
+[data-chat-composer-overlay="true"]:has([data-companion-hero])::before {
+  display: none;
+}
+[data-chat-composer-overlay="true"] > [data-companion-hero] {
+  flex: 1 1 0%;
+  min-height: 0;
+  padding-top: 0.5rem;
+  padding-bottom: 5.75rem;
+}
+[data-companion-hero] > button {
+  height: 100%;
+  min-height: 0;
+}
+[data-companion-hero] [data-companion-portrait="figure"] {
+  flex: 0 1 auto;
+  height: 100%;
+  max-height: 44rem;
+  width: auto;
+  max-width: 100%;
+  min-height: 0;
 }
 [data-companion-portrait] {
   display: block;
@@ -27,33 +56,48 @@
   overflow: hidden;
   flex: none;
   border-radius: 50%;
-  background: white;
+  background: color-mix(in oklab, var(--foreground) 4%, var(--background));
 }
 [data-companion-portrait] :is(img, video) {
   position: absolute;
   display: block;
   left: 50%;
   top: 50%;
-  translate: -50% -36%;
-  width: 108%;
+  translate: -50% -34%;
+  width: 112%;
   max-width: none;
   height: auto;
   pointer-events: none;
 }
 [data-companion-portrait="avatar"][data-pose="wide"] :is(img, video) {
-  width: 106%;
-  translate: -50% -44%;
+  width: 110%;
+  translate: -50% -39%;
 }
 [data-companion-portrait="full"] :is(img, video) {
-  width: 66%;
-  translate: -50% -51%;
+  width: 61%;
+  translate: -50% -50%;
 }
 [data-companion-portrait="full"][data-pose="wide"] :is(img, video) {
-  width: 77%;
+  width: 68%;
 }
 [data-companion-portrait="small"] :is(img, video) {
-  width: 200%;
-  translate: -46% -33%;
+  width: 192%;
+  translate: -47% -31%;
+}
+[data-companion-portrait="figure"] {
+  width: auto;
+  height: var(--companion-figure-height, 200px);
+  aspect-ratio: 360 / 544;
+  border-radius: 0;
+  background: transparent;
+  overflow: visible;
+}
+[data-companion-portrait="figure"] :is(img, video) {
+  position: static;
+  width: 100%;
+  height: 100%;
+  translate: none;
+  object-fit: contain;
 }
 [data-companion-portrait][data-pose="custom"] :is(img, video) {
   width: 100%;
@@ -63,6 +107,18 @@
   object-position: 50% 20%;
 }
 [data-companion-portrait="full"][data-pose="custom"] :is(img, video) {
+  object-fit: contain;
+  object-position: center;
+}
+[data-companion-portrait="figure"][data-pose="custom"] {
+  border-radius: 1rem;
+  overflow: hidden;
+}
+[data-companion-portrait="figure"][data-pose="custom"] :is(img, video) {
+  position: static;
+  width: 100%;
+  height: 100%;
+  translate: none;
   object-fit: contain;
   object-position: center;
 }
@@ -231,7 +287,9 @@
   background: var(--muted);
 }
 @media (prefers-reduced-motion: no-preference) {
-  [data-companion-float] > button {
+  [data-companion-float] > button,
+  [data-companion-hero] > button,
+  [data-companion-gutter] > button {
     animation: companion-pop 0.28s ease-out;
     transition: transform 0.2s ease-out;
   }
@@ -240,6 +298,14 @@
   }
   [data-companion-float] > button:active {
     transform: scale(0.97);
+  }
+  [data-companion-hero] > button:hover,
+  [data-companion-gutter] > button:hover {
+    transform: translateY(-2px) scale(1.02);
+  }
+  [data-companion-hero] > button:active,
+  [data-companion-gutter] > button:active {
+    transform: scale(0.98);
   }
   [data-companion-dock] {
     animation: companion-slide 0.32s cubic-bezier(0.16, 1, 0.3, 1);

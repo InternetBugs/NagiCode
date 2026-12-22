@@ -51,12 +51,14 @@ export function currentAction(input: {
   }
 }
 
+export const portraitSizes = [180, 240, 300] as const;
+
 export const defaultDisplay = {
   avatar: true,
   floating: true,
   panel: true,
   docked: true,
-  size: 80,
+  size: 240,
 };
 
 export type Display = typeof defaultDisplay;
@@ -126,7 +128,12 @@ async function readPortraits() {
           floating: saved?.floating ?? saved?.composer ?? defaultDisplay.floating,
           panel: saved?.panel ?? defaultDisplay.panel,
           docked: saved?.docked ?? defaultDisplay.docked,
-          size: saved?.size === 48 || saved?.size === 64 ? saved.size : defaultDisplay.size,
+          size:
+            saved?.size === 180 || saved?.size === 240 || saved?.size === 300
+              ? saved.size
+              : saved?.size === 48 || saved?.size === 160
+                ? 180
+                : defaultDisplay.size,
         },
         ready: true,
       });
@@ -210,8 +217,13 @@ async function videoPortrait(file: Blob): Promise<Portrait> {
 }
 
 async function importPortrait(file: File): Promise<Portrait> {
-  if (file.type === "video/mp4" || (!file.type && /\.mp4$/i.test(file.name))) {
-    return videoPortrait(file.slice(0, file.size, "video/mp4"));
+  if (
+    file.type === "video/mp4" ||
+    file.type === "video/webm" ||
+    (!file.type && /\.(?:mp4|webm)$/i.test(file.name))
+  ) {
+    const mime = file.type || (/\.webm$/i.test(file.name) ? "video/webm" : "video/mp4");
+    return videoPortrait(file.slice(0, file.size, mime));
   }
   const url = await readImage(file);
   const bitmap = await createImageBitmap(file);

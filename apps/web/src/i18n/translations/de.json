@@ -23587,9 +23587,9 @@
   "eba0952029b22fe8": "Memories",
   "adab09fc34c2a50a": "Diary",
   "cda1752fc959b6e4": "Erinnerungen werden auf diesem Host gespeichert. Das aktuelle Chatmodell wählt passende Erinnerungen aus und schreibt anhand deiner Nachrichten und des Sprachstils Tagebucheinträge. Setze eines der beiden Budgets auf null, um Erinnerungen lokal zu erfassen.",
-  "7e233e8f2f30d30e": "Schwebendes Porträt oben im Chat",
   "2b97ea48b40e6818": "Details auf breiten Bildschirmen neben dem Chat öffnen",
   "936a3faf7b45d5d7": "Die Datei konnte nicht gespeichert werden. Prüfe Format und freien Speicherplatz.",
-  "d7071532ba4afdc6": "MP4 oder Bild hochladen",
-  "8bac371c3270fbc6": "Wähle unten eine Aktion. MP4-Videos werden auf diesem Gerät lautlos wiederholt. GIF, WebP, PNG und JPEG bis 16 MB werden unterstützt. Das eigene Ruhebild gilt auch für fehlende Aktionen."
+  "2b174384226b1f3d": "Ganzkörperporträt im Chat",
+  "8a0ee8ea9879faab": "Video oder Bild hochladen",
+  "c68bc12ddda71c51": "Wähle unten eine Aktion. MP4- und WebM-Videos laufen auf diesem Gerät lautlos in Schleife. GIF-, WebP-, PNG- und JPEG-Bilder bis 16 MB werden ebenfalls unterstützt. Ein eigenes Ruheporträt deckt fehlende Aktionen ab."
 }

@@ -23624,9 +23624,9 @@
   "eba0952029b22fe8": "Memories",
   "adab09fc34c2a50a": "Diary",
   "cda1752fc959b6e4": "Les souvenirs sont stockés sur cet hôte. Le modèle de la conversation en cours sélectionne les souvenirs pertinents et rédige le journal à partir de vos messages et du style de conversation. Réglez l’un des deux budgets sur zéro pour extraire les souvenirs localement.",
-  "7e233e8f2f30d30e": "Portrait flottant en haut de la discussion",
   "2b97ea48b40e6818": "Ouvrir les détails à côté de la discussion sur les écrans larges",
   "936a3faf7b45d5d7": "Impossible d’enregistrer le fichier. Vérifiez le format et l’espace disponible.",
-  "d7071532ba4afdc6": "Importer un MP4 ou une image",
-  "8bac371c3270fbc6": "Sélectionnez une action. Les vidéos MP4 tournent en boucle sans son sur cet appareil. Les images GIF, WebP, PNG et JPEG de 16 Mo ou moins sont acceptées. Le portrait au repos personnalisé remplace les actions manquantes."
+  "2b174384226b1f3d": "Portrait complet dans la discussion",
+  "8a0ee8ea9879faab": "Importer une vidéo ou une image",
+  "c68bc12ddda71c51": "Sélectionnez une action ci-dessous. Les vidéos MP4 et WebM tournent en boucle sans son sur cet appareil. Les images GIF, WebP, PNG et JPEG jusqu’à 16 Mo sont aussi prises en charge. Un portrait de repos personnalisé couvre les actions manquantes."
 }

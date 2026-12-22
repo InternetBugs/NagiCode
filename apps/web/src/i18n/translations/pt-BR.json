@@ -23525,9 +23525,9 @@
   "eba0952029b22fe8": "Memories",
   "adab09fc34c2a50a": "Diary",
   "cda1752fc959b6e4": "As memórias ficam armazenadas neste host. O modelo da conversa atual seleciona as memórias relevantes e usa suas mensagens e o estilo de fala para escrever o diário. Defina um dos limites como zero para extrair memórias localmente.",
-  "7e233e8f2f30d30e": "Retrato flutuante no topo da conversa",
   "2b97ea48b40e6818": "Abrir detalhes ao lado da conversa em telas largas",
   "936a3faf7b45d5d7": "Não foi possível salvar o arquivo. Confira o formato e o espaço disponível.",
-  "d7071532ba4afdc6": "Enviar MP4 ou imagem",
-  "8bac371c3270fbc6": "Escolha uma ação. Vídeos MP4 se repetem sem som neste dispositivo. Imagens GIF, WebP, PNG e JPEG de até 16 MB também são aceitas. O retrato em repouso personalizado substitui ações ausentes."
+  "2b174384226b1f3d": "Retrato completo no chat",
+  "8a0ee8ea9879faab": "Enviar vídeo ou imagem",
+  "c68bc12ddda71c51": "Selecione uma ação abaixo. Vídeos MP4 e WebM ficam em loop silencioso neste dispositivo. Imagens GIF, WebP, PNG e JPEG de até 16 MB também são aceitas. Um retrato inativo personalizado cobre ações ausentes."
 }

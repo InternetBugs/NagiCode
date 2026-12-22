@@ -2,7 +2,7 @@ import { m } from "../i18n/messages";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { useGT, useMessages, plural, part as gtPart } from "gt-react";
 import { ChildThreadApprovals } from "./chat/ChildThreadApprovals";
-import { CompanionScope, CompanionPortrait } from "./companion/Companion";
+import { CompanionDraftHero, CompanionPortrait, CompanionScope } from "./companion/Companion";
 import { currentAction } from "./companion/portraits";
 import {
   draftRuntimeModeLimitsInstance,
@@ -4109,8 +4109,8 @@ export default function ChatView(props: ChatViewProps) {
               {...conversationArea}
               className="relative flex min-h-0 flex-1 flex-col bg-background"
             >
-              {!isThreadFindActive && !rightPanelMaximized && (
-                <CompanionPortrait listRef={legendListRef} />
+              {!isDraftHeroState && !isThreadFindActive && !rightPanelMaximized && (
+                <CompanionPortrait listRef={legendListRef} rightPanelOpen={rightPanelOpen} />
               )}
               <WorkspaceMutationIdContext value={workspaceMutationId}>
                 <ThreadTimeline
@@ -4259,6 +4259,7 @@ export default function ChatView(props: ChatViewProps) {
                   : "pointer-events-none absolute inset-x-0 bottom-0 z-20 pt-1.5 sm:pt-2"
               }
             >
+              {isDraftHeroState ? <CompanionDraftHero /> : null}
               <div ref={draftHeroTransitionGroupRef} className="chat-composer-lane w-full">
                 <div
                   data-chat-composer-stack="true"

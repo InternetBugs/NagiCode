@@ -23361,9 +23361,9 @@
   "eba0952029b22fe8": "Memories",
   "adab09fc34c2a50a": "Diary",
   "cda1752fc959b6e4": "Minnen sparas på den här värden. Den aktuella chattmodellen väljer relevanta minnen och skriver dagboksanteckningar utifrån dina meddelanden och samtalsstilen. Sätt någon av gränserna till noll för att extrahera minnen lokalt.",
-  "7e233e8f2f30d30e": "Flytande porträtt överst i chatten",
   "2b97ea48b40e6818": "Öppna detaljer bredvid chatten på breda skärmar",
   "936a3faf7b45d5d7": "Filen kunde inte sparas. Kontrollera formatet och tillgängligt utrymme.",
-  "d7071532ba4afdc6": "Lägg till MP4 eller bild",
-  "8bac371c3270fbc6": "Välj en åtgärd nedan. MP4 spelas upp i en tyst slinga på den här enheten. GIF, WebP, PNG och JPEG på högst 16 MB stöds också. Ett eget viloporträtt används för åtgärder utan bild."
+  "2b174384226b1f3d": "Helporträtt i chatten",
+  "8a0ee8ea9879faab": "Ladda upp video eller bild",
+  "c68bc12ddda71c51": "Välj en åtgärd nedan. MP4- och WebM-videor loopar ljudlöst på den här enheten. GIF-, WebP-, PNG- och JPEG-bilder upp till 16 MB stöds också. Ett eget viloporträtt täcker saknade åtgärder."
 }

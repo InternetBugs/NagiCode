@@ -1,3 +1,3 @@
 The portraits of Natsume Iroha are from _Blue Archive_. Artwork © NEXON Games Co., Ltd. and the respective rights holders. The project's MIT license covers the code only.
 
-The MP4 animations and WebP stills are AI-generated fan artwork made with Gemini using the supplied visual references. The video loops are edited and encoded for local playback.
+The transparent WebM animations and WebP stills are AI-generated fan artwork made with Gemini using the supplied visual references. The video loops are edited and encoded for local playback.

@@ -104,10 +104,7 @@ export const connectOverRoutes = Effect.fn("ConnectionDriver.connectOverRoutes")
   const routes = usableRoutes(entry);
   const attemptScope = yield* Scope.Scope;
   let transient: ConnectionAttemptError | undefined;
-  // Kept when `transient` is set aside below, so a relay refusal never ends retries.
-  let firstTransient: ConnectionAttemptError | undefined;
   let blocked: ConnectionAttemptError | undefined;
-  let relayRefused: ConnectionAttemptError | undefined;
   const refusedRouteIds: Array<string> = [];
   // Each route gets its own scope so a half-open session closes before the next try.
   const attempt = Effect.fnUntraced(function* (route: ConnectionRoute) {
@@ -120,12 +117,7 @@ export const connectOverRoutes = Effect.fn("ConnectionDriver.connectOverRoutes")
     if (result._tag === "Failure") {
       if (result.failure._tag === "ConnectionTransientError") {
         transient ??= result.failure;
-        firstTransient ??= result.failure;
-      }
-      // A T3 Connect refusal cannot explain why a direct route failed.
-      else if (result.failure.hop === "relay" || result.failure.hop === "tunnel")
-        relayRefused ??= result.failure;
-      else blocked ??= result.failure;
+      } else blocked ??= result.failure;
       if (isHostCredentialRefusal(result.failure))
         refusedRouteIds.push(connectionRouteId(route.target));
     }
@@ -184,13 +176,11 @@ export const connectOverRoutes = Effect.fn("ConnectionDriver.connectOverRoutes")
     if (result._tag === "Success") return { ...result.success, refusedRouteIds };
     if (result.failure.reason === "unsupported") return yield* result.failure;
     // A route that never answered cannot explain why a host that answered refused.
-    if ((blocked ?? relayRefused) !== undefined) transient = undefined;
+    if (blocked !== undefined) transient = undefined;
   }
   return yield* (
     transient ??
     blocked ??
-    firstTransient ??
-    relayRefused ??
     new ConnectionTransientError({
       reason: "endpoint-unavailable",
       ...translatableDetail(
@@ -284,12 +274,7 @@ export const make = Effect.gen(function* () {
       use: "rpc",
       timeoutMs: ROUTE_CHECK_TIMEOUT_MS,
     }).pipe(
-      Effect.mapError((error) =>
-        mapRemoteEnvironmentError(
-          error,
-          prepared.target._tag === "SshConnectionTarget" ? "ssh" : "direct",
-        ),
-      ),
+      Effect.mapError((error) => mapRemoteEnvironmentError(error)),
       Effect.provideService(HttpClient.HttpClient, httpClient),
       Effect.matchEffect({
         onSuccess: () => Effect.fail(transportError),
@@ -344,11 +329,8 @@ export const make = Effect.gen(function* () {
         if (prepared.httpAuthorization?._tag === "Dpop") {
           yield* remote
             .renewDpopBeforeExpiry({
-              expectedEnvironmentId: prepared.environmentId,
               expiresAtEpochMs: prepared.httpAuthorization.expiresAtEpochMs,
-              ...(prepared.httpAuthorization.directConnection
-                ? { directConnection: prepared.httpAuthorization.directConnection }
-                : {}),
+              directConnection: prepared.httpAuthorization.directConnection,
             })
             .pipe(
               Effect.catch((error) =>

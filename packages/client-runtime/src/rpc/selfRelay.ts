@@ -2,7 +2,7 @@ import type { SelfRelayConfigureRequest } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as RemoteEnvironmentAuthorization from "../authorization/service.ts";
 import type { PreparedConnection } from "../connection/model.ts";
-import * as ManagedRelay from "../relay/managedRelay.ts";
+import { DpopSigner } from "../authorization/dpopProof.ts";
 import { executeAuthenticatedEnvironmentHttpRequest } from "../state/environmentHttpAuth.ts";
 import type {
   makeEnvironmentHttpApiGroupClient,
@@ -24,7 +24,7 @@ export function selfRelayApi(prepared: PreparedConnection) {
       group: "selfRelay",
       prepared,
       method,
-      signer: yield* Effect.serviceOption(ManagedRelay.ManagedRelayDpopSigner),
+      signer: yield* Effect.serviceOption(DpopSigner),
       remoteAuthorization: yield* Effect.serviceOption(
         RemoteEnvironmentAuthorization.RemoteEnvironmentAuthorization,
       ),

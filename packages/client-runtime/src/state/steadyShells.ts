@@ -46,7 +46,7 @@ export interface SteadyShellInput {
   readonly generation: number;
   /**
    * The connection is opening or open, on any attempt, so fresh rows can come soon. Not while
-   * a retry waits out its delay, the device is offline, or the host has not approved it.
+   * a retry waits out its delay or the device is offline.
    */
   readonly active: boolean;
   /** While a retry waits out its delay: when it connects again. Null otherwise. */
@@ -459,7 +459,6 @@ export function stepSteadyShells(
  */
 function activeConnection(connection: SupervisorConnectionState, alwaysOn: boolean): boolean {
   if (connection === AVAILABLE_CONNECTION_STATE) return alwaysOn;
-  if (connection.lastFailure?.reason === "approval-pending") return false;
   return connection.phase === "connected" || (connection.phase === "connecting" && alwaysOn);
 }
 
@@ -471,29 +470,24 @@ function activeConnection(connection: SupervisorConnectionState, alwaysOn: boole
 function checkingIn(connection: SupervisorConnectionState): boolean {
   return (
     connection.phase === "connected" ||
-    (connection.phase === "connecting" &&
-      connection.attempt <= 1 &&
-      connection.lastFailure?.reason !== "approval-pending")
+    (connection.phase === "connecting" && connection.attempt <= 1)
   );
 }
 
 /**
  * The connection is checking in or retrying, so rows it has not refreshed can be out of date.
- * Offline, blocked and approval-pending hosts keep their own statuses.
+ * Offline and blocked hosts keep their own statuses.
  */
 function refreshing(connection: SupervisorConnectionState): boolean {
   return (
     connection.phase === "connected" ||
-    ((connection.phase === "connecting" || connection.phase === "backoff") &&
-      connection.lastFailure?.reason !== "approval-pending")
+    connection.phase === "connecting" ||
+    connection.phase === "backoff"
   );
 }
 
-/** When a retry that waits out its delay connects again. Not for a host that must approve it. */
 function retryingAt(connection: SupervisorConnectionState): number | null {
-  return connection.phase === "backoff" && connection.lastFailure?.reason !== "approval-pending"
-    ? connection.retryAt
-    : null;
+  return connection.phase === "backoff" ? connection.retryAt : null;
 }
 
 /**
@@ -691,7 +685,7 @@ export function createSteadyShellAtoms<E>(input: {
     latestRequestsAtom,
     /**
      * Environments whose listed rows may be out of date while the host checks in or retries. A
-     * shell error, offline, blocked or approval-pending host ends it. Empty until that lasts
+     * shell error or an offline or blocked host ends it. Empty until that lasts
      * `SYNCING_SHOW_DELAY_MS`, so a quick resume shows nothing. Rows read this.
      */
     staleRowEnvironmentIdsAtom,

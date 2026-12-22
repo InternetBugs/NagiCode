@@ -16,7 +16,6 @@ import {
   resolveRemoteWebSocketConnectionUrl,
 } from "./remote.ts";
 import { fetchRemoteEnvironmentDescriptor } from "../environment/descriptor.ts";
-import * as ClientCapabilities from "../platform/capabilities.ts";
 import * as RpcHttp from "../rpc/http.ts";
 
 const isEnvironmentAuthInvalidError = Schema.is(EnvironmentAuthInvalidError);
@@ -89,11 +88,26 @@ describe("remote environment authorization", () => {
         });
         expect(socket.socketUrl).toBe(`${base}/ws`);
         expect(socket.socketHeaders).toEqual({ authorization: "Bearer paired-token" });
+
+        const fetch = recordedFetch(
+          Response.json({ ticket: "rpc-ticket", expiresAt: "2026-05-01T12:05:00.000Z" }),
+        );
+        const httpBaseUrl = `https://cdn.example.com/r/${route}`;
+        const url = yield* resolveRemoteWebSocketConnectionUrl({
+          wsBaseUrl: base,
+          httpBaseUrl,
+          bearerToken: "paired-token",
+        }).pipe(provideRemoteHttp(fetch.fetchFn));
+        expectFetchCall(fetch.calls, 1, {
+          url: `${httpBaseUrl}/api/auth/websocket-ticket/rpc`,
+          method: "POST",
+        });
+        expect(url).toBe(`${base}/ws?wsTicket=rpc-ticket`);
       }
     }),
   );
 
-  it.effect("exchanges managed credentials and admits websocket requests with DPoP", () =>
+  it.effect("exchanges pairing credentials and admits websocket requests with DPoP", () =>
     Effect.gen(function* () {
       const fetch = recordedFetch(
         Response.json({
@@ -274,35 +288,6 @@ describe("remote environment authorization", () => {
       });
       expect(new URL(url).searchParams.get("wsTicket")).toBe("old-ticket");
       expect(new URL(url).searchParams.get("dpop")).toBe("proof-3");
-    }),
-  );
-
-  it.effect("omits account and device identifiers from the WebSocket URL when signed in", () =>
-    Effect.gen(function* () {
-      const fetch = recordedFetch(
-        Response.json({ ticket: "ws-ticket", expiresAt: "2026-05-01T12:05:00.000Z" }),
-      );
-
-      const url = new URL(
-        yield* resolveRemoteWebSocketConnectionUrl({
-          wsBaseUrl: "wss://remote.example.com/",
-          httpBaseUrl: "https://remote.example.com/",
-          bearerToken: "bearer-token",
-        }).pipe(
-          provideRemoteHttp(fetch.fetchFn),
-          Effect.provideService(
-            ClientCapabilities.CloudSession,
-            ClientCapabilities.CloudSession.of({
-              identity: Effect.succeedSome({ accountId: "user_connect" }),
-              clerkToken: Effect.succeed("clerk-token"),
-            }),
-          ),
-        ),
-      );
-
-      expect(url.searchParams.has("clientOwner")).toBe(false);
-      expect(url.searchParams.has("clientDevice")).toBe(false);
-      expect(url.toString()).not.toContain("user_connect");
     }),
   );
 

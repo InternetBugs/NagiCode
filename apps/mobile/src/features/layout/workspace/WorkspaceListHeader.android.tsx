@@ -71,6 +71,11 @@ export function WorkspaceListHeader(props: WorkspaceListHeaderProps) {
   return (
     <AppBar
       title="T3 Code"
+      actions={
+        props.onOpenSettings
+          ? [{ icon: "gearshape", accessibilityLabel: gt`Settings`, onPress: props.onOpenSettings }]
+          : undefined
+      }
       titleContent={
         <WorkspaceBrandTitle
           accessibilityLabel={props.accessibilityLabel}

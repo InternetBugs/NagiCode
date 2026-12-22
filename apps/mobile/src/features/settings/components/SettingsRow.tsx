@@ -9,6 +9,7 @@ import { cn } from "../../../lib/cn";
 import type { SettingsLegalDocumentTarget, SettingsPageTarget } from "./settings-page-targets";
 import { SettingsSidebarContext } from "./SettingsSection";
 import { openSettings } from "../settings-navigation";
+import { useAdaptiveWorkspaceLayout } from "../../layout/adaptive-workspace-context";
 
 export function SettingsRow(props: {
   readonly disabled?: boolean;
@@ -22,6 +23,7 @@ export function SettingsRow(props: {
 }) {
   const navigation = useNavigation();
   const sidebar = use(SettingsSidebarContext);
+  const { layout } = useAdaptiveWorkspaceLayout();
   // The Settings list opens pages in place of the detail column; a page's own rows push below.
   const inList = ["Home", "Settings"].includes(useRoute().name);
   const valueBelow =
@@ -36,7 +38,7 @@ export function SettingsRow(props: {
   };
   const onPress = () => {
     if (props.target) {
-      if (inList) openSettings(navigation, props.target);
+      if (inList && layout.variant !== "compact") openSettings(navigation, props.target);
       else navigation.navigate(props.target);
     } else if (props.fullScreenTarget) {
       navigation.navigate(props.fullScreenTarget);

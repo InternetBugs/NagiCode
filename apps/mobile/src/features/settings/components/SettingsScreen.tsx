@@ -1,4 +1,5 @@
 import { useRoute } from "@react-navigation/native";
+import { useAdaptiveWorkspaceLayout } from "../../layout/adaptive-workspace-context";
 import type { ReactNode } from "react";
 import { View } from "react-native";
 
@@ -32,7 +33,10 @@ export function SettingsScreen(
   const back = useSettingsPageBack();
   const cover = deviceType === "duo-folded";
   // Opened as a workspace tab, the Settings list has nothing to go back to.
-  const workspaceRoot = props.workspaceRoot || (workspace !== null && route.name === "Settings");
+  const { layout } = useAdaptiveWorkspaceLayout();
+  const workspaceRoot =
+    props.workspaceRoot ||
+    (layout.usesSplitView && workspace !== null && route.name === "Settings");
 
   const surfaceClassName = workspaceRoot || cover ? "bg-screen" : "bg-sheet";
 

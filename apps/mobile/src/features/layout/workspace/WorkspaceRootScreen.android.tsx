@@ -46,6 +46,7 @@ function WorkspaceRoot() {
   const { layout, startNewTask, workspacePageWidth } = useAdaptiveWorkspaceLayout();
   const controls = useWorkspaceTabControls()!;
   const tab = useWorkspaceTabsSelector((state) => state.selectedTab)!;
+  const hideTabs = layout.usesSplitView || (layout.variant === "compact" && tab === "threads");
   const searchResting = useWorkspaceTabsSelector(
     (state) => state.tabs[state.selectedTab].searchMode === "resting",
   );
@@ -53,8 +54,8 @@ function WorkspaceRoot() {
   const insets = useSafeAreaInsets();
   const { fabClearance, fabSize } = useAndroidControlSizing();
   const paneInsets = useMemo(
-    () => (layout.usesSplitView || floatingTabsEnabled ? insets : { ...insets, bottom: 0 }),
-    [layout.usesSplitView, floatingTabsEnabled, insets],
+    () => (hideTabs || floatingTabsEnabled ? insets : { ...insets, bottom: 0 }),
+    [hideTabs, floatingTabsEnabled, insets],
   );
   // Keep context references stable across tab switches so hidden panes do not re-render.
   const paneContext = useMemo(() => {
@@ -147,7 +148,7 @@ function WorkspaceRoot() {
             </SafeAreaInsetsContext>
           </WorkspaceAppBarScope>
         )}
-        {layout.usesSplitView ? null : floatingTabsEnabled ? (
+        {hideTabs ? null : floatingTabsEnabled ? (
           <FloatingWorkspaceTabs fillWidth onNewThread={startNewTask} />
         ) : (
           <AndroidWorkspaceNavigation onNewThread={startNewTask} />

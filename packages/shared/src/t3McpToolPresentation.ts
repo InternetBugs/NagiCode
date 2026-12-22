@@ -442,6 +442,14 @@ const T3_MCP_TOOLS: Readonly<Record<string, T3McpToolDefinition>> = {
   ),
   t3_theme_read: tool(["Read", "Reading", "Read", "themes"], "theme-read"),
   t3_theme_set: tool(["Set", "Setting", "Set", "the theme"], "theme-set"),
+  nagicode_persona_skill: tool(
+    ["Read", "Reading", "Read", "the persona skill"],
+    "environment-read",
+  ),
+  nagicode_persona_create: tool(
+    ["Create", "Creating", "Created", "a companion"],
+    "environment-update",
+  ),
   t3_mcp_servers_read: tool(["List", "Listing", "Listed", "MCP servers"], "mcp-server-list"),
   t3_mcp_server_update: tool(
     ["Set up", "Setting up", "Set up", "an MCP server"],

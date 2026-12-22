@@ -1,3 +1,5 @@
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
+import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
 import {
   CALM_HOST_PRESSURE,
@@ -7,12 +9,14 @@ import {
   ProjectId,
   ProviderInstanceId,
   SecretRef,
+  type ServerSettings,
   type ServerSettingsPatch,
   ThreadId,
 } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Stream from "effect/Stream";
+import { applyServerSettingsPatch } from "@t3tools/shared/serverSettings";
 
 import * as Environment from "../../../environment/ServerEnvironment.ts";
 import * as HostResources from "../../../resourceTelemetry/HostResources.ts";
@@ -103,6 +107,62 @@ const layerEnvironment = (overrides: {
       readPressure: Effect.succeed({ ...CALM_HOST_PRESSURE, memory: "severe", cpu: "elevated" }),
     }),
   );
+
+it.effect(
+  "only a full-access caller can save a persona, preserving the previous character and off switch",
+  () => {
+    const previous = {
+      name: "Nia",
+      address: "",
+      personality: "",
+      style: "",
+      background: "",
+      instructions: "",
+    };
+    const profile = { ...previous, name: "Lin", style: "Explain each change with an example." };
+    let settings: ServerSettings = {
+      ...DEFAULT_SERVER_SETTINGS,
+      companion: { ...previous, enabled: false },
+    };
+    let supervised = true;
+    return Effect.gen(function* () {
+      const toolkit = yield* EnvironmentToolkit;
+      const create = toolkit
+        .handle("nagicode_persona_create", profile)
+        .pipe(Stream.unwrap, Stream.runCollect);
+      const read = yield* toolkit
+        .handle("nagicode_persona_skill", {})
+        .pipe(Stream.unwrap, Stream.runCollect);
+      expect(read.at(-1)?.result).toMatchObject({ skill: expect.any(String) });
+      expect((yield* create).at(-1)?.result).toMatchObject({ code: "capability_denied" });
+      expect(settings.companionLibrary).toBeNull();
+      supervised = false;
+      expect((yield* create).at(-1)?.result).toEqual({ name: "Lin", enabled: false });
+      expect(settings.companion).toEqual({ ...profile, enabled: false });
+      expect(settings.companionLibrary?.inactive).toEqual([{ id: "legacy", profile: previous }]);
+    }).pipe(
+      Effect.provide(
+        McpToolAccess.HandlersLayer.layer(EnvironmentHandlers.layer).pipe(
+          Layer.provideMerge(
+            layerEnvironment({
+              getThreadShell: () =>
+                Effect.succeed(
+                  liveThreadShell(threadId, { runtimeMode: supervised ? "auto" : "full-access" }),
+                ),
+              updateSettings: (patch) =>
+                Effect.sync(() => {
+                  settings = applyServerSettingsPatch(settings, patch);
+                  return settings;
+                }),
+            }),
+          ),
+          Layer.provideMerge(NodeServices.layer),
+          Layer.provideMerge(NodeCrypto.layer),
+        ),
+      ),
+    );
+  },
+);
 
 it.effect("t3_mcp_server_update saves a secretRef as a secret and never shows it back", () => {
   const ref = SecretRef.make("secret-ref:linear");

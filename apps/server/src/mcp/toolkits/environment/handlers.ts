@@ -6,9 +6,12 @@ import {
   type ProjectId,
   type SecretRef,
   type ServerSettings,
+  type ServerSettingsPatch,
 } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
+import * as SecureRandom from "effect/crypto/SecureRandom";
+import { readPersonaSkill } from "../../../companion/personaSkill.ts";
 import * as Environment from "../../../environment/ServerEnvironment.ts";
 import * as HostResources from "../../../resourceTelemetry/HostResources.ts";
 import * as ThreadCommandExecutor from "../../../orchestration-v2/ThreadCommandExecutor.ts";
@@ -301,6 +304,24 @@ const access = Effect.gen(function* () {
     });
   return { ...context, descriptor, settings: yield* Settings.ServerSettingsService };
 });
+
+const updateSettings = Effect.fn("EnvironmentToolkit.updateSettings")(function* (
+  patch: ServerSettingsPatch,
+  check: ReturnType<typeof readCaller>,
+) {
+  const scope = yield* McpInvocationContext.McpInvocationContext;
+  const executor = yield* ThreadCommandExecutor.ThreadCommandExecutor;
+  const update = Effect.gen(function* () {
+    // The turn may have ended, or the thread's modes changed, while this waited for the lock.
+    yield* check;
+    const { settings } = yield* access;
+    return yield* settings.updateSettings(patch).pipe(Effect.mapError(unavailable));
+  });
+  return yield* scope.thread === undefined
+    ? update
+    : executor.withLock(scope.thread.threadId, update);
+});
+
 export const layer = McpToolAccess.toLayer(EnvironmentToolkit, {
   t3_environment_read: McpToolAccess.reads(() =>
     Effect.gen(function* () {
@@ -317,20 +338,25 @@ export const layer = McpToolAccess.toLayer(EnvironmentToolkit, {
     }),
   ),
   t3_environment_preferences_update: McpToolAccess.writesEnvironment((patch, check) =>
+    updateSettings(patch, check).pipe(Effect.map(preferences)),
+  ),
+  nagicode_persona_skill: McpToolAccess.reads(() =>
+    readPersonaSkill.pipe(
+      Effect.map((skill) => ({ skill })),
+      Effect.mapError(unavailable),
+    ),
+  ),
+  nagicode_persona_create: McpToolAccess.writesEnvironment((profile, check) =>
     Effect.gen(function* () {
-      const scope = yield* McpInvocationContext.McpInvocationContext;
-      const executor = yield* ThreadCommandExecutor.ThreadCommandExecutor;
-      const update = Effect.gen(function* () {
-        // The turn may have ended, or the thread's modes changed, while this waited for the lock.
-        yield* check;
-        const { settings } = yield* access;
-        return preferences(
-          yield* settings.updateSettings(patch).pipe(Effect.mapError(unavailable)),
-        );
-      });
-      return yield* scope.thread === undefined
-        ? update
-        : executor.withLock(scope.thread.threadId, update);
+      const id = yield* (yield* SecureRandom.SecureRandom)
+        .uuidV4()
+        .pipe(Effect.mapError(unavailable));
+      const saved = yield* updateSettings(
+        { companionLibrary: { type: "create", id, profile } },
+        check,
+      );
+      if (saved.companionLibrary?.activeId !== id || !saved.companion) return yield* unavailable();
+      return { name: saved.companion.name, enabled: saved.companion.enabled };
     }),
   ),
   t3_mcp_servers_read: McpToolAccess.reads(({ projectId }) =>

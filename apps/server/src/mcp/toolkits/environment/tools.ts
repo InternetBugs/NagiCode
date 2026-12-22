@@ -1,6 +1,7 @@
 import {
   BackgroundActivityProfile,
   BackgroundActivityProfileSelection,
+  CompanionCharacter,
   ExecutionEnvironmentDescriptor,
   HostPressureLevel,
   McpServerName,
@@ -13,6 +14,9 @@ import {
   TrimmedNonEmptyString,
 } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
+import * as FileSystem from "effect/FileSystem";
+import * as Path from "effect/Path";
+import * as SecureRandom from "effect/crypto/SecureRandom";
 import { Tool, Toolkit } from "effect/ai";
 import * as ServerEnvironment from "../../../environment/ServerEnvironment.ts";
 import * as McpSignIn from "../../../mcpApps/McpSignIn.ts";
@@ -96,6 +100,25 @@ const EnvironmentPreferencesTool = Tool.make("t3_environment_preferences_update"
   }),
   success: Schema.Struct(PreferenceFields),
 }).annotate(Tool.Destructive, true);
+const PersonaSkillTool = Tool.make("nagicode_persona_skill", {
+  ...shared,
+  dependencies: [...shared.dependencies, FileSystem.FileSystem, Path.Path],
+  description:
+    "Load the built-in skill for designing your own NagiCode companion persona and trying its voice.",
+  success: Schema.Struct({ skill: Schema.String }),
+})
+  .annotate(Tool.Readonly, true)
+  .annotate(Tool.Destructive, false);
+
+const PersonaCreateTool = Tool.make("nagicode_persona_create", {
+  ...shared,
+  dependencies: [...shared.dependencies, SecureRandom.SecureRandom],
+  description:
+    "Save and select a new NagiCode companion across this environment's projects only when asked. For drafts use nagicode_persona_skill. Requires full access in default mode.",
+  parameters: CompanionCharacter,
+  success: Schema.Struct({ name: Schema.String, enabled: Schema.Boolean }),
+}).annotate(Tool.Destructive, true);
+
 // A secret is never a plain value: settings.json holds plain values as written.
 const McpValueRead = Schema.Union([Schema.String, Schema.Struct({ stored: Schema.Boolean })]);
 const McpValueWrite = Schema.Union([
@@ -153,6 +176,8 @@ const McpServerUpdateTool = Tool.make("t3_mcp_server_update", {
 export const EnvironmentToolkit = Toolkit.make(
   EnvironmentReadTool,
   EnvironmentPreferencesTool,
+  PersonaSkillTool,
+  PersonaCreateTool,
   McpServersReadTool,
   McpServerUpdateTool,
 );

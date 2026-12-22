@@ -6,7 +6,7 @@ import { type ChatAttachment, type ModelSelection, TextGenerationError } from "@
 import { formatGeneratedBranchName, sanitizeFeatureBranchName } from "@t3tools/shared/git";
 import { extractJsonObject } from "@t3tools/shared/schemaJson";
 
-import type { ProviderTextGeneration } from "./textGeneration.ts";
+import { CompanionMemoryOutput, type ProviderTextGeneration } from "./textGeneration.ts";
 import {
   buildBranchNamePrompt,
   buildCommitMessagePrompt,
@@ -131,6 +131,16 @@ export function fromRunner(
     ? runner
     : (request) => runner(request).pipe(timeoutResponse(request));
 
+  const generateCompanionMemory: ProviderTextGeneration["generateCompanionMemory"] = Effect.fn(
+    `${name}.generateCompanionMemory`,
+  )(function* (input) {
+    return yield* run({
+      operation: "generateCompanionMemory",
+      ...input,
+      outputSchema: CompanionMemoryOutput,
+    });
+  });
+
   const generateCommitMessage: ProviderTextGeneration["generateCommitMessage"] = Effect.fn(
     `${name}.generateCommitMessage`,
   )(function* (input) {
@@ -245,6 +255,7 @@ export function fromRunner(
   });
 
   return {
+    generateCompanionMemory,
     generateCommitMessage,
     generatePrContent,
     generateBranchName,

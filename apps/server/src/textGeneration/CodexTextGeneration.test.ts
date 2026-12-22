@@ -651,6 +651,11 @@ it.effect.each(PREFLIGHT_PRIMARY_STATES)("text generation preflight: %s", (prima
           generatePrContent: () => Effect.die("unused"),
           generateBranchName: () => Effect.die("unused"),
           generateReviewGuide: () => Effect.die("unused"),
+          generateCompanionMemory: (input) =>
+            Effect.sync(() => {
+              calls.push(input.modelSelection);
+              return { notes: [] };
+            }),
           generateTranscriptionPostProcessing: () => Effect.die("unused"),
           generateThreadTitle: (input) =>
             Effect.sync(() => {
@@ -692,6 +697,16 @@ it.effect.each(PREFLIGHT_PRIMARY_STATES)("text generation preflight: %s", (prima
         ),
       ),
     );
+    const memory = yield* service
+      .generateCompanionMemory({
+        cwd: "/tmp",
+        prompt: "Private preferences",
+        modelSelection: selection,
+      })
+      .pipe(Effect.exit);
+    const available = primaryState === "ready" || primaryState === "pending";
+    expect(Exit.isSuccess(memory)).toBe(available);
+    expect(calls.splice(0)).toEqual(available ? [selection] : []);
     const generated = yield* service
       .generateThreadTitle({
         cwd: "/tmp",
@@ -763,6 +778,7 @@ it.effect.each(["openrouter", "opencode"] as const)(
           generatePrContent: () => Effect.die("unused"),
           generateBranchName: () => Effect.die("unused"),
           generateThreadTitle: () => Effect.die("unused"),
+          generateCompanionMemory: () => Effect.die("unused"),
           generateTranscriptionPostProcessing: () => Effect.die("unused"),
           generateReviewGuide: (input) =>
             Effect.sync(() => {

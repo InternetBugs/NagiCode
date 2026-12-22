@@ -8,6 +8,7 @@ import type {
 } from "@t3tools/contracts";
 import type * as Duration from "effect/Duration";
 import type * as Effect from "effect/Effect";
+import * as Schema from "effect/Schema";
 
 import type { TextGenerationPolicy } from "./textGenerationPolicy.ts";
 import type { ChangeProducer, ThreadTitleForkSource } from "./textGenerationPrompts.ts";
@@ -121,7 +122,24 @@ export interface TranscriptionPostProcessingResult {
   transcription: string;
 }
 
+export const CompanionMemoryOutput = Schema.Struct({
+  notes: Schema.Array(
+    Schema.Struct({
+      text: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(500)),
+      kind: Schema.Literals(["preference", "experience", "work"]),
+      topic: Schema.String.check(Schema.isMaxLength(50)),
+      diary: Schema.String.check(Schema.isMaxLength(500)),
+    }),
+  ).check(Schema.isMaxLength(3)),
+});
+
 export interface ProviderTextGeneration {
+  readonly generateCompanionMemory: (input: {
+    cwd: string;
+    prompt: string;
+    modelSelection: ModelSelection;
+  }) => Effect.Effect<typeof CompanionMemoryOutput.Type, TextGenerationError>;
+
   readonly generateTranscriptionPostProcessing: (
     input: TranscriptionPostProcessingInput,
   ) => Effect.Effect<TranscriptionPostProcessingResult, TextGenerationError>;

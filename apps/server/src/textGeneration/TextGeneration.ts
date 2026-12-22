@@ -41,17 +41,9 @@ export class TextGeneration extends Context.Service<TextGeneration, ProviderText
   "t3/textGeneration/TextGeneration",
 ) {}
 
-type TextGenerationOp =
-  | "generateCommitMessage"
-  | "generatePrContent"
-  | "generateBranchName"
-  | "generateThreadTitle"
-  | "generateReviewGuide"
-  | "generateTranscriptionPostProcessing";
-
 const resolveInstance = (
   registry: ProviderInstanceRegistry.ProviderInstanceRegistry["Service"],
-  operation: TextGenerationOp,
+  operation: TextGenerationOperations.Operation,
   instanceId: ProviderInstanceId,
 ): Effect.Effect<ProviderInstance["textGeneration"], TextGenerationError> =>
   registry.getInstance(instanceId).pipe(
@@ -75,7 +67,7 @@ export const make = Effect.gen(function* () {
   const installationGate = yield* ProviderInstallationGate.ProviderInstallationGate;
   const textGenerators = yield* TextGenerators.TextGenerators;
   const generate = Effect.fn("TextGeneration.generate")(function* <A>(
-    operation: TextGenerationOp,
+    operation: TextGenerationOperations.Operation,
     selection: ModelSelection,
     projectId: ProjectId | null | undefined,
     invoke: (
@@ -116,6 +108,13 @@ export const make = Effect.gen(function* () {
           (selected.status === "error" &&
             (!selected.installed || selected.auth.status === "unauthenticated"))));
     if (unusable || exhaustedUsageWindow(selected, now, selection.model)) {
+      // Personal memories stay with the provider chosen for this turn.
+      if (operation === "generateCompanionMemory") {
+        return yield* new TextGenerationError({
+          operation,
+          detail: "The conversation model is unavailable for memory extraction.",
+        });
+      }
       const settings = yield* serverSettings.getSettings.pipe(
         Effect.mapError(
           (cause) =>
@@ -174,6 +173,11 @@ export const make = Effect.gen(function* () {
     );
   });
   return TextGeneration.of({
+    generateCompanionMemory: Effect.fn("TextGeneration.generateCompanionMemory")(function (input) {
+      return generate("generateCompanionMemory", input.modelSelection, null, (service) =>
+        service.generateCompanionMemory(input),
+      );
+    }),
     generateCommitMessage: Effect.fn("TextGeneration.generateCommitMessage")(function (input) {
       return generate(
         "generateCommitMessage",

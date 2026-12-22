@@ -211,6 +211,11 @@ function selectOpenCodeRuntimeTextGeneration(
   v2: ProviderTextGeneration,
 ): ProviderTextGeneration {
   return {
+    generateCompanionMemory: (input) =>
+      byOpenCodeRuntime(resolve, {
+        v1: v1.generateCompanionMemory(input),
+        v2: v2.generateCompanionMemory(input),
+      }),
     generateCommitMessage: (input) =>
       byOpenCodeRuntime(resolve, {
         v1: v1.generateCommitMessage(input),

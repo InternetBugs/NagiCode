@@ -22,7 +22,10 @@ import {
 } from "./sdk.ts";
 import { museModelCapabilities, resolveMuseReasoningEffort } from "./modelCatalog.ts";
 import { isMuseUsageLimitFailure } from "./usageLimits.ts";
-import type { ProviderTextGeneration } from "@t3tools/provider-core/server/textGeneration";
+import {
+  CompanionMemoryOutput,
+  type ProviderTextGeneration,
+} from "@t3tools/provider-core/server/textGeneration";
 import {
   generatedThreadTitle,
   investigationUnsupported,
@@ -398,6 +401,12 @@ export const makeMuseTextGeneration = Effect.fn("makeMuseTextGeneration")(functi
   const generateReviewGuide: ProviderTextGeneration["generateReviewGuide"] = () =>
     Effect.fail(investigationUnsupported("generateReviewGuide", "Muse Code"));
   return {
+    generateCompanionMemory: (input) =>
+      runMuseJson({
+        operation: "generateCompanionMemory",
+        ...input,
+        outputSchema: CompanionMemoryOutput,
+      }),
     generateCommitMessage,
     generatePrContent,
     generateBranchName,

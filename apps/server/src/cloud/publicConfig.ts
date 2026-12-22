@@ -87,7 +87,7 @@ export function resolveRelayClientTracingConfig(
   env: Readonly<Record<string, string | undefined>> = process.env,
   fallback = buildTimeRelayClientTracing,
 ) {
-  if (!isRelayTracingEnabled(env)) {
+  if (env.T3CODE_DESKTOP_SHELL_DISCOVERY_PENDING !== "1" && !isRelayTracingEnabled(env)) {
     return null;
   }
 

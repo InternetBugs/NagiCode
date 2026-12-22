@@ -145,7 +145,7 @@ export function AddEnvironmentScreen() {
   const light = theme.appearance === "light";
   const overlay = light ? "rgba(0, 0, 0, 0.7)" : "rgba(255, 255, 255, 0.8)";
 
-  const scanHint = m(msg`On desktop, open Sharing & access or run ${{ command: "t3 pair" }}.`);
+  const scanHint = m(msg("Scan the QR code in Relay or Sharing & access on your computer."));
   const signIn = showSignIn ? (
     <View key="sign-in" layout={{ gap: 8 }}>
       <Button
@@ -298,11 +298,7 @@ export function AddEnvironmentScreen() {
             layout={{ paddingLeft: 16, paddingRight: 16 }}
           >
             {error ??
-              m(
-                msg(
-                  "For machines on your local network or tailnet. The machine keeps its own provider credentials.",
-                ),
-              )}
+              m(msg("Paste the full Relay pairing link or enter an address and pairing code."))}
           </Text>
         </View>
 

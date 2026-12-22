@@ -62,6 +62,7 @@ import {
   TurnItemId,
 } from "./baseSchemas.ts";
 import { SecretSourceCheckResult } from "./settingsSecretValue.ts";
+import { CompanionJournalStatus, CompanionJournalStreamError } from "./companion.ts";
 import { SecretReference } from "./secretReference.ts";
 import {
   ProviderAuthCancelInput,
@@ -790,6 +791,7 @@ export const WS_METHODS = {
   subscribeServerConfig: "subscribeServerConfig",
   subscribeServerLifecycle: "subscribeServerLifecycle",
   subscribeAuthAccess: "subscribeAuthAccess",
+  subscribeCompanionJournal: "subscribeCompanionJournal",
   subscribeResourceTelemetry: "subscribeResourceTelemetry",
 } as const;
 
@@ -2686,6 +2688,13 @@ const WsScheduledTasksGetWebhookDeliveryRpc = Rpc.make(
   },
 );
 
+const WsSubscribeCompanionJournalRpc = Rpc.make(WS_METHODS.subscribeCompanionJournal, {
+  payload: Schema.Struct({}),
+  success: CompanionJournalStatus,
+  error: Schema.Union([CompanionJournalStreamError, EnvironmentAuthorizationError]),
+  stream: true,
+});
+
 const WsSubscribeAuthAccessRpc = Rpc.make(WS_METHODS.subscribeAuthAccess, {
   payload: Schema.Struct({}),
   success: AuthAccessStreamEvent,
@@ -2957,6 +2966,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsSubscribeServerConfigRpc,
   WsSubscribeServerLifecycleRpc,
   WsSubscribeAuthAccessRpc,
+  WsSubscribeCompanionJournalRpc,
   WsSubscribeResourceTelemetryRpc,
   WsOrchestrationV2DispatchCommandRpc,
   WsOrchestrationV2GetWorkflowScriptRpc,

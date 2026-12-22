@@ -1,5 +1,6 @@
 import {
   CompanionJournal,
+  type CompanionJournalStatus,
   DEFAULT_COMPANION_DAILY_TOKENS,
   type CompanionGreetings,
   type CompanionGreetingsRequest,
@@ -17,8 +18,10 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as PubSub from "effect/PubSub";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
+import * as Stream from "effect/Stream";
 import * as Secrets from "../auth/ServerSecretStore.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import { isCompanionInput } from "../orchestration-v2/companion.ts";
@@ -29,6 +32,15 @@ import { localNotes, mergeNotes, privateText, recall } from "./recall.ts";
 const key = "companion-journal";
 const Store = Schema.Struct({ ...CompanionJournal.fields, processed: Schema.Array(Schema.String) });
 type Store = typeof Store.Type;
+function journalStatus({
+  revision,
+  preferences,
+  day,
+  calls,
+  tokens,
+}: Store): CompanionJournalStatus {
+  return { revision, preferences, day, calls, tokens };
+}
 const codec = Schema.fromJsonString(Store);
 const decode = Schema.decodeUnknownEffect(codec);
 const encode = Schema.encodeEffect(codec);
@@ -82,6 +94,7 @@ const make = Effect.gen(function* () {
   const fileSystem = yield* FileSystem.FileSystem;
   const scope = yield* Effect.scope;
   const writes = yield* Semaphore.make(1);
+  const updates = yield* PubSub.sliding<CompanionJournalStatus>(1);
   const tasks = yield* Semaphore.make(1);
   const read = Effect.fn("CompanionMemory.read")(function* () {
     const bytes = yield* secrets.get(key);
@@ -91,6 +104,13 @@ const make = Effect.gen(function* () {
     const day = DateTime.formatIsoDate(yield* DateTime.now);
     return day === state.day ? state : { ...state, day, calls: 0, tokens: 0 };
   }, Effect.mapError(failure));
+  const journalChanges = Stream.unwrap(
+    Effect.gen(function* () {
+      const subscription = yield* PubSub.subscribe(updates);
+      const snapshot = journalStatus(yield* read());
+      return Stream.concat(Stream.make(snapshot), Stream.fromSubscription(subscription));
+    }).pipe(writes.withPermits(1)),
+  );
   const update = Effect.fn("CompanionMemory.update")(
     function* (apply: (state: Store) => Store) {
       const state = yield* read();
@@ -101,7 +121,14 @@ const make = Effect.gen(function* () {
         Number(next.notes !== state.notes || next.preferences !== state.preferences);
       const saved = { ...next, revision };
       const data = yield* encode(saved);
-      yield* secrets.set(key, new TextEncoder().encode(data));
+      const changed =
+        revision !== state.revision || saved.calls !== state.calls || saved.tokens !== state.tokens;
+      yield* secrets
+        .set(key, new TextEncoder().encode(data))
+        .pipe(
+          Effect.andThen(changed ? PubSub.publish(updates, journalStatus(saved)) : Effect.void),
+          Effect.uninterruptible,
+        );
       return saved;
     },
     Effect.mapError(failure),
@@ -338,6 +365,7 @@ const make = Effect.gen(function* () {
   return {
     context,
     journal,
+    journalChanges,
     generateGreetings,
     preferences: read().pipe(Effect.map((state) => state.preferences)),
   };

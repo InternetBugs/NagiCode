@@ -26,13 +26,15 @@ export function resolveThreadDetailsCardLayout({
   narrowestWidth?: number;
   /** The measured --thread-details-panel-width, which scales with the interface font size. */
   width: number;
-  lane: { padding: number; minChatWidth: number };
+  lane: { padding: number; minChatWidth: number; maxWidth: number };
   frame: PreviewMiniPlayerFrame | null;
   overlapsDetailsCard?: boolean;
   topInset?: number;
 }) {
   const gap = THREAD_DETAILS_CARD_GAP;
-  const x = container.width - width - gap;
+  const sideSpace = (container.width - lane.maxWidth) / 2;
+  const right = Math.max(gap, sideSpace - DETAILS_CARD_CLEARANCE - width);
+  const x = container.width - width - right;
   // The transition ends are sampled once, so a resize mid-animation can leave them
   // wider than the container is now.
   const fitWidth = Math.min(narrowestWidth, container.width);
@@ -46,7 +48,7 @@ export function resolveThreadDetailsCardLayout({
   if (height < 160) return null;
   return {
     x,
-    right: gap,
+    right,
     width,
     y,
     height,

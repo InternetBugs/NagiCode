@@ -1,5 +1,6 @@
 import { useGT } from "gt-react";
 import { useChatCanvas } from "./ChatCanvasContext";
+import { DETAILS_CARD_CLEARANCE } from "./chatCanvasLayout";
 import { ThreadDetailsTasks } from "./ThreadDetailsTasks";
 import { THREAD_DETAILS_CARD_GAP } from "./threadDetailsCardLayout";
 import type { ThreadTasks } from "./threadTasks";
@@ -18,13 +19,13 @@ function taskCardPlacement(canvas: NonNullable<ReturnType<typeof useChatCanvas>>
   const gap = THREAD_DETAILS_CARD_GAP;
   // Leave the minimap's hit strip and wide inline previews clear of the card.
   const leftEdge = 76;
-  const rightEdge = layout.htmlPreview.left - gap;
+  const rightEdge = layout.htmlPreview.left - DETAILS_CARD_CLEARANCE;
   const width = Math.min(canvas.preferredDetailsCard?.width ?? 256, rightEdge - leftEdge);
   const top = detailsCardTopInset + gap;
   const bottom = layout.frame && layout.frame.x < rightEdge ? layout.frame.y : container.height;
   const maxHeight = bottom - top - gap;
   if (width < 148 || maxHeight < 156) return null;
-  return { left: Math.max(leftEdge, (layout.htmlPreview.left - width) / 2), top, width, maxHeight };
+  return { left: rightEdge - width, top, width, maxHeight };
 }
 
 export function ThreadTaskCard({

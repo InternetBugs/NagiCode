@@ -83,7 +83,14 @@ export function useReminder(environmentId: EnvironmentId, threadId: string, enab
   }, [enabled, prepared, live, cached, environmentId]);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Own the reminder and dismissal timers for the current thread only.
   useEffect(() => {
-    if (!enabled || !reminders || !intervalMinutes || quietStart === undefined || quietEnd === undefined) return;
+    if (
+      !enabled ||
+      !reminders ||
+      !intervalMinutes ||
+      quietStart === undefined ||
+      quietEnd === undefined
+    )
+      return;
     let dismiss: number | undefined;
     const timer = window.setInterval(() => {
       const hour = new Date().getHours();
@@ -140,7 +147,10 @@ function Options({
   const draft = { ...journal.preferences, ...changes };
   const dirty = Object.keys(changes).length > 0;
   const discard = () => setChanges({});
-  const change = <K extends keyof CompanionPreferences>(field: K, value: CompanionPreferences[K]) => {
+  const change = <K extends keyof CompanionPreferences>(
+    field: K,
+    value: CompanionPreferences[K],
+  ) => {
     const next = { ...changes, [field]: value };
     if (value === journal.preferences[field]) delete next[field];
     setChanges(next);
@@ -210,13 +220,7 @@ function Options({
         </div>
         <div className="flex items-center gap-2">
           {dirty && (
-            <Button
-              size="sm"
-              type="button"
-              variant="ghost"
-              disabled={disabled}
-              onClick={discard}
-            >
+            <Button size="sm" type="button" variant="ghost" disabled={disabled} onClick={discard}>
               <T>Discard</T>
             </Button>
           )}
@@ -282,7 +286,8 @@ export function Journal({
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Only fetch entries for an open journal whose snapshot is behind the host.
   useEffect(() => {
-    if (!prepared || pending || (journal && (!status || status.revision <= journal.revision))) return;
+    if (!prepared || pending || (journal && (!status || status.revision <= journal.revision)))
+      return;
     const task = new AbortController();
     void runEnvironmentRequest(companionApi(prepared).journal({ type: "read" }), {
       signal: task.signal,
@@ -307,7 +312,10 @@ export function Journal({
     void runJournalCommand(prepared, command).then((outcome) => {
       setPending(false);
       if (!outcome.ok) {
-        const stale = "revision" in command && outcome.refreshed && outcome.refreshed.revision !== command.revision;
+        const stale =
+          "revision" in command &&
+          outcome.refreshed &&
+          outcome.refreshed.revision !== command.revision;
         toastManager.add({ type: "error", title: stale ? conflict : error });
         if (outcome.refreshed) setJournal(outcome.refreshed);
         return;
@@ -329,10 +337,15 @@ export function Journal({
   const revision = journal?.revision ?? 0;
   const save = (note: CompanionNote, onSaved?: () => void) =>
     execute({ type: "save", note, revision }, onSaved);
-  const current = editing && journal?.notes.find(
-    (note) => note.id === editing.id && note.projectId === editing.projectId,
-  );
-  const editConflict = editing && (!current || current.locked || current.text !== editing.text || current.diary !== editing.diary);
+  const current =
+    editing &&
+    journal?.notes.find((note) => note.id === editing.id && note.projectId === editing.projectId);
+  const editConflict =
+    editing &&
+    (!current ||
+      current.locked ||
+      current.text !== editing.text ||
+      current.diary !== editing.diary);
 
   const visible = (journal?.notes ?? []).filter((note) =>
     conversation && scopeFilter === "project"
@@ -604,7 +617,9 @@ export function Journal({
         <Options
           journal={status?.revision === revision && status.day >= journal.day ? status : journal}
           disabled={pending}
-          save={(preferences, onSaved) => execute({ type: "settings", preferences, revision }, onSaved)}
+          save={(preferences, onSaved) =>
+            execute({ type: "settings", preferences, revision }, onSaved)
+          }
         />
       </SettingsSection>
 

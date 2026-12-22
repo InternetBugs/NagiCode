@@ -1999,6 +1999,11 @@ export function createServerEnvironmentAtoms<R, E>(
       tag: WS_METHODS.serverReclaimDatabaseSpace,
       concurrency: { mode: "singleFlight", key: ({ environmentId }) => environmentId },
     }),
+    companionJournal: createEnvironmentRpcSubscriptionAtomFamily(runtime, {
+      label: "environment-data:companion:journal",
+      tag: WS_METHODS.subscribeCompanionJournal,
+      idleTtlMs: 0,
+    }),
     storageCleanupReport: createEnvironmentRpcSubscriptionAtomFamily(runtime, {
       label: "environment-data:server:storage-cleanup-report",
       tag: WS_METHODS.serverGetStorageCleanupReport,

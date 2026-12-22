@@ -26,13 +26,21 @@ export const CompanionPreferences = Schema.Struct({
   ),
 });
 export type CompanionPreferences = typeof CompanionPreferences.Type;
-export const CompanionJournal = Schema.Struct({
-  notes: Schema.Array(CompanionNote),
+export const CompanionJournalStatus = Schema.Struct({
   preferences: CompanionPreferences,
   calls: Schema.Int,
   tokens: Schema.Int.pipe(Schema.withDecodingDefault(Effect.succeed(0))),
   day: Schema.String,
   revision: Schema.Int,
+});
+export type CompanionJournalStatus = typeof CompanionJournalStatus.Type;
+export class CompanionJournalStreamError extends Schema.TaggedError<CompanionJournalStreamError>()(
+  "CompanionJournalStreamError",
+  {},
+) {}
+export const CompanionJournal = Schema.Struct({
+  ...CompanionJournalStatus.fields,
+  notes: Schema.Array(CompanionNote),
 });
 export type CompanionJournal = typeof CompanionJournal.Type;
 export const CompanionGreetingLine = Schema.String.check(Schema.isMaxLength(160));

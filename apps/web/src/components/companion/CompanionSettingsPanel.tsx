@@ -3,7 +3,6 @@ import {
   activeCompanionId,
   AuthProvidersManageScope,
   AuthSettingsWriteScope,
-  COMPANION_REACTION_KEYS,
   DEFAULT_COMPANION_PROFILE,
   IROHA_COMPANION_ID,
   type CompanionCharacter,
@@ -41,7 +40,6 @@ import { AppearanceEditor } from "./AppearanceEditor";
 import type { CompanionSettingsTab } from "./Companion";
 import { CompanionPicker } from "./CompanionPicker";
 import { Face } from "./Face";
-import { presetReactions } from "./iroha/reactions";
 import { Journal, type Conversation } from "./Journal";
 import { deletePortraits, PortraitContext, usePortraitLibrary } from "./portraits";
 
@@ -52,7 +50,6 @@ const greetingFields = [
   "sleepy",
   "sleeping",
   "reminder",
-  ...COMPANION_REACTION_KEYS,
 ] as const;
 
 function normalizeGreetings(greetings?: CompanionGreetings): CompanionGreetings | undefined {
@@ -118,14 +115,6 @@ function ProfileFields({
     ["sleeping", gt`Resting`, gt`Shown after a longer pause`],
     ["reminder", gt`Break reminder`, gt`Shown when reminding you to rest`],
   ] as const;
-  const reactionLabels = {
-    working: gt`Long task`,
-    success: gt`Completed`,
-    failed: gt`Failed`,
-    happy: gt`After praise`,
-    idle: gt`Idle`,
-  };
-
   const setGreetingField = (key: (typeof greetingFields)[number], value: string) => {
     const { greetings: prev, ...base } = draft;
     const next = { ...prev, [key]: value };
@@ -151,7 +140,7 @@ function ProfileFields({
         setDraft((current) => ({ ...current, greetings: generated }));
         toastManager.add({
           type: "success",
-          title: gt`Opening lines and reactions generated`,
+          title: gt`Opening lines generated`,
           description: gt`Review them and click Save to apply.`,
         });
       },
@@ -159,7 +148,7 @@ function ProfileFields({
         setGenerationStartedAt(null);
         toastManager.add({
           type: "error",
-          title: gt`Could not generate opening lines and reactions`,
+          title: gt`Could not generate opening lines`,
           description: gt`Make sure a text generation model is available and try again.`,
         });
       },
@@ -211,10 +200,10 @@ function ProfileFields({
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="min-w-0 space-y-0.5">
             <div className="text-sm font-medium text-foreground">
-              <T>Opening lines and reactions</T>
+              <T>Opening lines</T>
             </div>
             <p className="text-xs text-muted-foreground">
-              <T>Leave opening lines blank to use the defaults in new chats.</T>
+              <T>Shown in the new-chat speech bubble. Leave blank to use the default lines.</T>
             </p>
           </div>
           {canWrite && (
@@ -277,24 +266,6 @@ function ProfileFields({
                 value={draft.greetings?.[key] ?? ""}
                 maxLength={160}
                 placeholder={placeholder}
-                disabled={!canWrite || pending || generating}
-                onChange={(event) => setGreetingField(key, event.target.value)}
-              />
-            </label>
-          ))}
-        </div>
-        <p className="text-xs text-muted-foreground">
-          {gt`Chat reactions appear beside the portrait. Enter one option per line and use {address} for your preferred name.`}
-        </p>
-        <div className="grid gap-3 sm:grid-cols-2">
-          {COMPANION_REACTION_KEYS.map((key) => (
-            <label key={key} className="grid gap-1.5 text-xs font-medium text-muted-foreground">
-              <span>{reactionLabels[key]}</span>
-              <Textarea
-                rows={2}
-                maxLength={160}
-                value={draft.greetings?.[key] ?? ""}
-                placeholder={presetReactions(draft, key)}
                 disabled={!canWrite || pending || generating}
                 onChange={(event) => setGreetingField(key, event.target.value)}
               />

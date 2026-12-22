@@ -741,8 +741,8 @@ export function CompanionPortrait({
 
   const speech = !showReminder && (
     <CompanionSpeech
-      key={JSON.stringify([portrait.key, context.conversation.threadId, profile.address])}
-      profile={profile}
+      key={JSON.stringify([portrait.key, context.conversation.threadId, profile])}
+      environmentId={context.environmentId}
       action={activity}
       position={placement.kind === "narrow" ? "beside" : placement.speechAbove ? "above" : "below"}
     />

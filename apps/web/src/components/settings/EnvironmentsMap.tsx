@@ -207,6 +207,8 @@ function routeKindLabel(kind: ConnectionRouteKind, gt: GT): string {
   switch (kind) {
     case "relay":
       return "T3 Connect";
+    case "self-relay":
+      return gt`Self-hosted relay`;
     case "loopback":
       return gt`This device`;
     case "lan":

@@ -12,6 +12,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
+import * as Stream from "effect/Stream";
 import { HttpClient } from "effect/http";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as NodeNet from "node:net";
@@ -25,6 +26,7 @@ import {
 } from "@t3tools/shared/hostClassification";
 
 import * as ServerConfig from "../config.ts";
+import * as SelfRelayService from "../selfRelay/SelfRelayService.ts";
 import * as ServerEnvironment from "./ServerEnvironment.ts";
 import {
   isLoopbackHost,
@@ -43,6 +45,7 @@ export class DirectEndpoints extends Context.Service<
   {
     readonly resolveAvailable: () => Effect.Effect<ReadonlyArray<ServerDirectEndpoint>>;
     readonly resolve: () => Effect.Effect<ReadonlyArray<ServerDirectEndpoint>>;
+    readonly changes?: Stream.Stream<ReadonlyArray<ServerDirectEndpoint>>;
   }
 >()("t3/environment/DirectEndpoints") {}
 
@@ -178,6 +181,7 @@ export const make = Effect.gen(function* () {
   const platform = yield* HostProcess.Platform;
   const fileSystem = yield* FileSystem.FileSystem;
   const environmentId = yield* (yield* ServerEnvironment.ServerEnvironment).getEnvironmentId;
+  const selfRelay = yield* Effect.serviceOption(SelfRelayService.SelfRelayService);
   // Only the service default listens on every interface without being asked,
   // so only it checks once whether it runs in a cloud. The check starts now so
   // the first client does not wait for its timeout.
@@ -216,9 +220,20 @@ export const make = Effect.gen(function* () {
       latestBoundCapture !== null && captureSeq < latestBoundCapture.seq
         ? latestBoundCapture.endpoints
         : (latestBoundCapture = { seq: captureSeq, endpoints: bound }).endpoints;
-    return Option.isSome(servedUrl)
+    const withTailscale = Option.isSome(servedUrl)
       ? [...endpoints, { kind: "tailnet" as const, httpBaseUrl: servedUrl.value }]
       : endpoints;
+    if (Option.isNone(selfRelay)) return withTailscale;
+    const relayStatus = yield* selfRelay.value.getStatus.pipe(Effect.orElseSucceed(() => null));
+    if (
+      relayStatus === null ||
+      !relayStatus.enabled ||
+      !relayStatus.publicUrl ||
+      withTailscale.some((endpoint) => endpoint.httpBaseUrl === relayStatus.publicUrl)
+    ) {
+      return withTailscale;
+    }
+    return [...withTailscale, { kind: "self-relay" as const, httpBaseUrl: relayStatus.publicUrl }];
   });
 
   const resolve = Effect.gen(function* () {
@@ -252,6 +267,13 @@ export const make = Effect.gen(function* () {
     resolve: Effect.fn("DirectEndpoints.resolve")(function () {
       return resolve;
     }),
+    ...(Option.isSome(selfRelay)
+      ? {
+          changes: selfRelay.value.streamRouteChanges.pipe(
+            Stream.mapEffect(() => resolveAvailable()),
+          ),
+        }
+      : {}),
   });
 });
 

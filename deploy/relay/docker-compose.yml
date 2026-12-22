@@ -1,0 +1,20 @@
+services:
+  nagic-relay:
+    # Published automatically by .github/workflows/relay-image.yml (multi-arch amd64 + arm64).
+    image: ghcr.io/internetbugs/nagic-relay:latest
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8787:8787"
+    environment:
+      NAGIC_RELAY_HOST: "0.0.0.0"
+      NAGIC_RELAY_PORT: "8787"
+      NAGIC_RELAY_DATA_DIR: "/data"
+      # Optional shared access token; must match Settings -> Sharing & access -> Access token.
+      NAGIC_RELAY_TOKEN: "${NAGIC_RELAY_TOKEN:-}"
+      # Optional wildcard subdomain base, e.g. relay.example.com
+      NAGIC_RELAY_SUBDOMAIN_BASE: "${NAGIC_RELAY_SUBDOMAIN_BASE:-}"
+    volumes:
+      - nagic-relay-data:/data
+
+volumes:
+  nagic-relay-data:

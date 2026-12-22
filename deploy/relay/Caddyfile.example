@@ -1,0 +1,6 @@
+# Single-domain reverse proxy (works behind Cloudflare / EdgeOne / CloudFront with no wildcard DNS).
+relay.example.com {
+    reverse_proxy 127.0.0.1:8787 {
+        flush_interval -1
+    }
+}

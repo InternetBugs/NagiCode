@@ -1,0 +1,117 @@
+name: Build & Publish NagiCode Relay Image
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Optional extra image tag (e.g. v1.0.0)"
+        required: false
+        type: string
+      publish_latest:
+        description: "Also tag and push :latest to GHCR"
+        required: false
+        default: true
+        type: boolean
+      include_web:
+        description: "Bundle the built NagiCode web app inside the relay image"
+        required: false
+        default: true
+        type: boolean
+  push:
+    branches:
+      - main
+    tags:
+      - "relay-v*"
+    paths:
+      - "apps/server/src/selfRelay/**"
+      - "packages/shared/src/selfRelay.ts"
+      - "packages/shared/src/advertisedEndpoint.ts"
+      - "packages/contracts/src/selfRelay.ts"
+      - "deploy/relay/**"
+      - "scripts/build-relay.ts"
+      - ".github/workflows/relay-image.yml"
+  release:
+    types:
+      - published
+
+concurrency:
+  group: relay-image-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Vite+ & workspace dependencies
+        uses: ./.github/actions/setup-ci-deps
+
+      - name: Build hosted web UI
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.include_web }}
+        run: vp run --filter @t3tools/web build
+
+      - name: Build standalone nagic-relay.mjs bundle
+        run: |
+          if [[ "${{ github.event_name }}" == "workflow_dispatch" && "${{ inputs.include_web }}" == "false" ]]; then
+            vp run build:relay --no-web
+          else
+            vp run build:relay
+          fi
+
+      - name: Smoke test standalone nagic-relay.mjs
+        run: node deploy/relay/dist/nagic-relay.mjs --help
+
+      - name: Upload standalone nagic-relay.mjs artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: nagic-relay-standalone
+          path: deploy/relay/dist/nagic-relay.mjs
+          retention-days: 30
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v3
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Resolve image metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository_owner }}/nagic-relay
+          labels: |
+            org.opencontainers.image.title=NagiCode Relay
+            org.opencontainers.image.description=Lightweight zero-account self-hosted relay for NagiCode
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.licenses=MIT
+          tags: |
+            type=raw,value=latest,enable=${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'release' || startsWith(github.ref, 'refs/tags/relay-v') || (github.event_name == 'workflow_dispatch' && inputs.publish_latest) }}
+            type=semver,pattern={{version}},enable=${{ startsWith(github.ref, 'refs/tags/v') }}
+            type=match,pattern=relay-(v.*),group=1,enable=${{ startsWith(github.ref, 'refs/tags/relay-v') }}
+            type=sha,prefix=sha-
+            type=raw,value=${{ inputs.tag }},enable=${{ inputs.tag != '' }}
+
+      - name: Build & push multi-arch Docker image
+        uses: docker/build-push-action@v6
+        with:
+          context: deploy/relay/dist
+          file: deploy/relay/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

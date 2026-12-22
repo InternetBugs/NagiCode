@@ -55,6 +55,11 @@ const RELAY: ConnectionRoute = {
 const LAN = direct("lan", "http://192.168.1.10:3773/");
 const TAILNET = direct("tailnet", "https://desk.tail1234.ts.net/");
 const PUBLIC = direct("public", "https://desk.example.com/");
+const SELF_RELAY = direct("self-relay", "https://relay.example.com/r/rt-abcdefghijklmnop/");
+const SELF_RELAY_SUBDOMAIN = direct(
+  "self-relay-sub",
+  "https://rt-abcdefghijklmnop.relay.example.com/",
+);
 
 function learned(id: string, httpBaseUrl: string): ConnectionRoute {
   const route = direct(id, httpBaseUrl);
@@ -121,6 +126,18 @@ describe("connection routes", () => {
     expect(insertRoute([LAN, RELAY], TAILNET)).toEqual([LAN, TAILNET, RELAY]);
     expect(insertRoute([TAILNET], LAN)).toEqual([LAN, TAILNET]);
     expect(insertRoute([LAN, TAILNET], RELAY)).toEqual([LAN, TAILNET, RELAY]);
+    expect(insertRoute([SELF_RELAY], LAN)).toEqual([LAN, SELF_RELAY]);
+    expect(insertRoute([LAN], SELF_RELAY)).toEqual([LAN, SELF_RELAY]);
+    expect(insertRoute([SELF_RELAY_SUBDOMAIN], PUBLIC)).toEqual([PUBLIC, SELF_RELAY_SUBDOMAIN]);
+    expect(insertRoute([RELAY], SELF_RELAY)).toEqual([SELF_RELAY, RELAY]);
+    expect(connectionRouteKind(SELF_RELAY)).toBe("self-relay");
+    expect(connectionRouteKind(SELF_RELAY_SUBDOMAIN)).toBe("self-relay");
+    expect(
+      isDirectUploadConnection(
+        { target: LAN.target, httpBaseUrl: "http://127.0.0.1:8787/r/rt-abcdefghijklmnop/" },
+        true,
+      ),
+    ).toBe(false);
   });
 
   it("puts a newly paired route ahead of saved routes of the same kind", () => {
@@ -341,6 +358,61 @@ describe("learned routes", () => {
     expect(pullRequestRoutingConnectionKey(withLearned)).toBe(
       pullRequestRoutingConnectionKey(relayOnly),
     );
+  });
+
+  it("learns a self-hosted relay endpoint behind LAN as a fallback route", () => {
+    const entry: ConnectionCatalogEntry = {
+      ...relayOnly,
+      target: LAN.target,
+      profile: LAN.profile,
+    };
+    const routes = mergeLearnedRoutes({
+      entry,
+      activeRoute: LAN,
+      reported: [
+        { kind: "lan", httpBaseUrl: "http://192.168.1.10:3773/" },
+        { kind: "self-relay", httpBaseUrl: "https://relay.example.com/r/rt-abcdefghijklmnop/" },
+      ],
+      allowInsecure: true,
+    })!;
+    expect(ids(routes)).toEqual([
+      "lan",
+      `learned:${ENVIRONMENT_ID}:https://relay.example.com/r/rt-abcdefghijklmnop@lan`,
+    ]);
+    expect(routes.map((route) => connectionRouteKind(route))).toEqual(["lan", "self-relay"]);
+  });
+
+  it("learns LAN ahead of a DPoP-bound self-hosted relay route, but keeps static HTTPS bearer off plain HTTP", () => {
+    const dpopSelfRelayProfile = new BearerConnectionProfile({
+      ...(Option.getOrThrow(SELF_RELAY.profile) as BearerConnectionProfile),
+      credentialBinding: "dpop",
+    });
+    const dpopSelfRelay: ConnectionRoute = {
+      target: SELF_RELAY.target,
+      profile: Option.some(dpopSelfRelayProfile),
+    };
+    const dpopRoutes = mergeLearnedRoutes({
+      entry: { ...dpopSelfRelay, enabled: true },
+      activeRoute: dpopSelfRelay,
+      reported: [
+        { kind: "lan", httpBaseUrl: "http://192.168.1.10:3773/" },
+        { kind: "self-relay", httpBaseUrl: "https://relay.example.com/r/rt-abcdefghijklmnop/" },
+      ],
+      allowInsecure: true,
+    })!;
+    expect(ids(dpopRoutes)).toEqual([
+      `learned:${ENVIRONMENT_ID}:http://192.168.1.10:3773@self-relay`,
+      "self-relay",
+    ]);
+    expect(dpopRoutes.map((route) => connectionRouteKind(route))).toEqual(["lan", "self-relay"]);
+
+    const staticBearerRoutes = mergeLearnedRoutes({
+      entry: { ...SELF_RELAY, enabled: true },
+      activeRoute: SELF_RELAY,
+      reported: [{ kind: "lan", httpBaseUrl: "http://192.168.1.10:3773/" }],
+      allowInsecure: true,
+    });
+    expect(staticBearerRoutes).toBeNull();
   });
 
   it("keeps the T3 Connect credential when learning over a learned T3 Connect route", () => {

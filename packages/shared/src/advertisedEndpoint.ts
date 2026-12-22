@@ -20,6 +20,37 @@ export interface CreateAdvertisedEndpointInput {
   readonly description?: string;
 }
 
+export const RELAY_ROUTE_ID_PATTERN = /^rt-[a-z2-7]{16,64}$/;
+const RELAY_BASE_PATH_PATTERN = /^(\/r\/rt-[a-z2-7]{16,64})(?:\/|$)/;
+
+/** Preserves `/r/rt-...` path prefixes used by single-domain self-hosted relays. */
+export function extractRelayBasePath(pathname: string): string {
+  const match = RELAY_BASE_PATH_PATTERN.exec(pathname);
+  return match?.[1] ?? "";
+}
+
+/** Matches either `/r/rt-...` path-prefix or `rt-....<domain>` subdomain self-hosted relay endpoints. */
+export function isSelfRelayEndpointUrl(rawValue: string): boolean {
+  try {
+    const url = new URL(rawValue);
+    if (extractRelayBasePath(url.pathname) !== "") return true;
+    const firstLabel = url.hostname.toLowerCase().split(".")[0] ?? "";
+    return RELAY_ROUTE_ID_PATTERN.test(firstLabel);
+  } catch {
+    return false;
+  }
+}
+
+export function joinEndpointPath(baseUrl: string, pathname: string): string {
+  const url = new URL(baseUrl);
+  const prefix = extractRelayBasePath(url.pathname);
+  const target = new URL(pathname.startsWith("/") ? pathname : `/${pathname}`, "http://local.t3");
+  url.pathname = `${prefix}${target.pathname}`;
+  url.search = target.search;
+  url.hash = target.hash;
+  return url.toString();
+}
+
 export function normalizeHttpBaseUrl(rawValue: string): string {
   const url = new URL(rawValue);
   if (url.protocol === "ws:") {
@@ -32,7 +63,8 @@ export function normalizeHttpBaseUrl(rawValue: string): string {
     throw new Error(`Endpoint must use HTTP or HTTPS. Received ${url.protocol}`);
   }
 
-  url.pathname = "/";
+  const prefix = extractRelayBasePath(url.pathname);
+  url.pathname = prefix ? `${prefix}/` : "/";
   url.search = "";
   url.hash = "";
   return url.toString();

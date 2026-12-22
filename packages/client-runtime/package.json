@@ -254,6 +254,10 @@
       "types": "./src/rpc/companion.ts",
       "default": "./src/rpc/companion.ts"
     },
+    "./self-relay": {
+      "types": "./src/rpc/selfRelay.ts",
+      "default": "./src/rpc/selfRelay.ts"
+    },
     "./voice-input": {
       "types": "./src/voice-input/index.ts",
       "default": "./src/voice-input/index.ts"

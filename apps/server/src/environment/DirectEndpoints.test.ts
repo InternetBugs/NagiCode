@@ -10,6 +10,7 @@ import * as Deferred from "effect/Deferred";
 import * as Fiber from "effect/Fiber";
 import * as Ref from "effect/Ref";
 import * as Layer from "effect/Layer";
+import * as PubSub from "effect/PubSub";
 import * as Sink from "effect/Sink";
 import * as Stream from "effect/Stream";
 import * as HttpClient from "effect/http/HttpClient";
@@ -28,6 +29,7 @@ vi.mock("node:os", async (importOriginal) => {
 });
 
 import * as ServerConfig from "../config.ts";
+import * as SelfRelayService from "../selfRelay/SelfRelayService.ts";
 import * as DirectEndpoints from "./DirectEndpoints.ts";
 import * as ServerEnvironment from "./ServerEnvironment.ts";
 import { resolveBoundEndpoints } from "./DirectEndpoints.ts";
@@ -406,6 +408,93 @@ describe("DirectEndpoints Tailscale Serve", () => {
 
         yield* Deferred.succeed(finishOlderResolveBridge, undefined);
         expect(yield* Fiber.join(olderResolve)).toEqual(expectedThird);
+      }),
+  );
+
+  effectIt.effect(
+    "appends enabled self-hosted relay endpoints after LAN and emits updates on route changes",
+    () =>
+      Effect.gen(function* () {
+        const routeChanges = yield* PubSub.unbounded<void>();
+        const relayPublicUrl = yield* Ref.make<string | null>(
+          "https://relay.example.com/r/rt-abcdefghijklmnop/",
+        );
+        const relayEnabled = yield* Ref.make(true);
+        const mockSelfRelay = {
+          start: () => Effect.void,
+          getStatus: Effect.gen(function* () {
+            const enabled = yield* Ref.get(relayEnabled);
+            const publicUrl = yield* Ref.get(relayPublicUrl);
+            return {
+              enabled,
+              relayUrl: "https://relay.example.com",
+              publicRelayUrl: "",
+              hasAccessToken: false,
+              useSubdomain: false,
+              phase: enabled ? ("connected" as const) : ("disabled" as const),
+              routeId: "rt-abcdefghijklmnop",
+              publicUrl,
+              hostedAppUrl: "https://relay.example.com",
+              connectedAt: null,
+              lastError: null,
+              companionSync: {
+                enabled: false,
+                hasSyncKey: false,
+                vaultId: null,
+                phase: "disabled" as const,
+                lastSyncedAt: null,
+                lastError: null,
+              },
+            };
+          }),
+          streamRouteChanges: Stream.fromPubSub(routeChanges),
+          awaitConnected: Effect.die("unused"),
+          configure: () => Effect.die("unused"),
+          syncNow: () => Effect.die("unused"),
+          generateSyncKey: () => Effect.die("unused"),
+          rotateRoute: () => Effect.die("unused"),
+        } satisfies SelfRelayService.SelfRelayService["Service"];
+
+        const service = yield* DirectEndpoints.make.pipe(
+          Effect.provide(
+            Layer.mergeAll(
+              layerServeConfig("192.168.1.10"),
+              NodeFileSystem.layer,
+              layerTailscaleUp,
+              Layer.succeed(SelfRelayService.SelfRelayService, mockSelfRelay),
+              Layer.succeed(
+                HttpClient.HttpClient,
+                HttpClient.make((request) => Effect.succeed(serveProbeResponse(request, 502))),
+              ),
+            ),
+          ),
+        );
+
+        expect(yield* service.resolveAvailable()).toEqual([
+          { kind: "lan", httpBaseUrl: "http://192.168.1.10:3773/" },
+          { kind: "self-relay", httpBaseUrl: "https://relay.example.com/r/rt-abcdefghijklmnop/" },
+        ]);
+
+        const nextChange = yield* service.changes!.pipe(Stream.runHead, Effect.forkScoped);
+        yield* Effect.yieldNow;
+        yield* Ref.set(relayPublicUrl, "https://relay.example.com/r/rt-ponmlkjihgfedcba/");
+        yield* PubSub.publish(routeChanges, undefined);
+        const updated = yield* Fiber.join(nextChange);
+        expect(updated._tag).toBe("Some");
+        if (updated._tag === "Some") {
+          expect(updated.value).toEqual([
+            { kind: "lan", httpBaseUrl: "http://192.168.1.10:3773/" },
+            {
+              kind: "self-relay",
+              httpBaseUrl: "https://relay.example.com/r/rt-ponmlkjihgfedcba/",
+            },
+          ]);
+        }
+
+        yield* Ref.set(relayEnabled, false);
+        expect(yield* service.resolveAvailable()).toEqual([
+          { kind: "lan", httpBaseUrl: "http://192.168.1.10:3773/" },
+        ]);
       }),
   );
 });

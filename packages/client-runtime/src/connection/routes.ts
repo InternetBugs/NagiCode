@@ -5,7 +5,11 @@ import {
   isTailnetHost,
 } from "@t3tools/shared/hostClassification";
 import type { DesktopSshEnvironmentTarget } from "@t3tools/contracts";
-import { deriveWsBaseUrl, extractRelayBasePath } from "@t3tools/shared/advertisedEndpoint";
+import {
+  deriveWsBaseUrl,
+  extractRelayBasePath,
+  isSelfRelayEndpointUrl,
+} from "@t3tools/shared/advertisedEndpoint";
 import * as Option from "effect/Option";
 
 import {
@@ -26,6 +30,7 @@ import type { M } from "gt-i18n";
 
 export type ConnectionRouteKind =
   | "relay"
+  | "self-relay"
   | "loopback"
   | "lan"
   | "tailnet"
@@ -136,6 +141,8 @@ export function connectionRouteKind(route: ConnectionRoute): ConnectionRouteKind
       return "ssh";
     case "PrimaryConnectionTarget":
     case "BearerConnectionTarget": {
+      const httpBaseUrl = routeHttpBaseUrl(route);
+      if (httpBaseUrl !== null && isSelfRelayEndpointUrl(httpBaseUrl)) return "self-relay";
       const hostname = routeHostname(route);
       if (hostname === null) return "public";
       const profile = Option.getOrNull(route.profile);
@@ -171,6 +178,7 @@ export function isDirectUploadConnection(
 ): boolean {
   const tag = connection?.target._tag;
   if (tag !== "PrimaryConnectionTarget" && tag !== "BearerConnectionTarget") return false;
+  if (isSelfRelayEndpointUrl(connection!.httpBaseUrl)) return false;
   try {
     const kind = directAddressKind(new URL(connection!.httpBaseUrl).hostname, tailscalePeer);
     return kind === "loopback" || kind === "tailnet" || kind === "vpn";
@@ -181,6 +189,7 @@ export function isDirectUploadConnection(
 
 /** A loopback or LAN host answers within a few seconds or is not there. */
 export function isNearbyAddress(httpBaseUrl: string): boolean {
+  if (isSelfRelayEndpointUrl(httpBaseUrl)) return false;
   try {
     const kind = directAddressKind(new URL(httpBaseUrl).hostname);
     return kind === "loopback" || kind === "lan";
@@ -196,7 +205,8 @@ const ROUTE_KIND_RANK: Record<ConnectionRouteKind, number> = {
   vpn: 2,
   public: 3,
   ssh: 4,
-  relay: 5,
+  "self-relay": 5,
+  relay: 6,
 };
 
 export function insertRoute(
@@ -254,6 +264,8 @@ export function connectionRouteLabelText(route: ConnectionRoute, resolve: M = mF
   switch (connectionRouteKind(route)) {
     case "relay":
       return T3_CONNECT_NAME;
+    case "self-relay":
+      return resolve(msg("Self-hosted relay"));
     case "loopback":
       return resolve(msg("This device"));
     case "lan":
@@ -402,16 +414,25 @@ export function mergeLearnedRoutes(input: {
   return signature(saved) === signature(next) ? null : next;
 }
 
-// A paired token goes to a plain HTTP address outside the tailnet only when
-// it was paired that way, so a token paired over HTTPS, loopback, or the
-// tailnet keeps to the transports it was issued for.
+// A paired token goes to a plain HTTP address outside the tailnet when it was
+// paired over plain HTTP, or when it is a key-bound DPoP token paired over a
+// self-hosted relay (so LAN direct can preempt the relay without sending a
+// replayable static bearer token in the clear).
 function tokenAllowsPlainHttp(
   routes: ReadonlyArray<ConnectionRoute>,
   credentialId: string,
 ): boolean {
   const credentialRoute = routes.find((route) => connectionRouteId(route.target) === credentialId);
+  if (credentialRoute === undefined) return false;
+  const profile = Option.getOrNull(credentialRoute.profile);
+  if (
+    connectionRouteKind(credentialRoute) === "self-relay" &&
+    profile?._tag === "BearerConnectionProfile" &&
+    profile.credentialBinding === "dpop"
+  ) {
+    return true;
+  }
   return (
-    credentialRoute !== undefined &&
     routeHttpBaseUrl(credentialRoute)?.startsWith("http:") === true &&
     (connectionRouteKind(credentialRoute) === "lan" ||
       connectionRouteKind(credentialRoute) === "public")
@@ -467,6 +488,9 @@ function withNetwork(route: ConnectionRoute, tailscale: boolean): ConnectionRout
         wsBaseUrl: profile.wsBaseUrl,
         ...(profile.learned === undefined ? {} : { learned: profile.learned }),
         ...(profile.authorization === undefined ? {} : { authorization: profile.authorization }),
+        ...(profile.credentialBinding === undefined
+          ? {}
+          : { credentialBinding: profile.credentialBinding }),
         ...(tailscale ? { network: "tailscale" as const } : {}),
         ...(profile.pairedOver === undefined ? {} : { pairedOver: profile.pairedOver }),
       }),

@@ -14,10 +14,14 @@ import {
   ThreadId,
 } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import * as Path from "effect/Path";
 import * as Stream from "effect/Stream";
 import { applyServerSettingsPatch } from "@t3tools/shared/serverSettings";
 
+import * as Portraits from "../../../companion/Portraits.ts";
+import * as ServerConfig from "../../../config.ts";
 import * as Environment from "../../../environment/ServerEnvironment.ts";
 import * as HostResources from "../../../resourceTelemetry/HostResources.ts";
 import * as ThreadCommandExecutor from "../../../orchestration-v2/ThreadCommandExecutor.ts";
@@ -137,7 +141,12 @@ it.effect(
       expect((yield* create).at(-1)?.result).toMatchObject({ code: "capability_denied" });
       expect(settings.companionLibrary).toBeNull();
       supervised = false;
-      expect((yield* create).at(-1)?.result).toEqual({ name: "Lin", enabled: false });
+      const created = (yield* create).at(-1)?.result;
+      expect(created).toEqual({
+        id: settings.companionLibrary?.activeId,
+        name: "Lin",
+        enabled: false,
+      });
       expect(settings.companion).toEqual({ ...profile, enabled: false });
       expect(settings.companionLibrary?.inactive).toEqual([{ id: "legacy", profile: previous }]);
     }).pipe(
@@ -156,6 +165,103 @@ it.effect(
                 }),
             }),
           ),
+          Layer.provideMerge(NodeServices.layer),
+          Layer.provideMerge(NodeCrypto.layer),
+        ),
+      ),
+    );
+  },
+);
+
+it.effect(
+  "portrait updates require full access and bind the poster and motion to the captured character",
+  () => {
+    let supervised = true;
+    return Effect.gen(function* () {
+      const toolkit = yield* EnvironmentToolkit;
+      const library = yield* Portraits.Portraits;
+      const fs = yield* FileSystem.FileSystem;
+      const file = (yield* Path.Path).join(
+        (yield* ServerConfig.ServerConfig).baseDir,
+        "portrait.png",
+      );
+      const png =
+        "iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAIAAAAmkwkpAAAACXBIWXMAAAABAAAAAQBPJcTWAAAAD0lEQVR4nGNgqKtHIOI4AJNzD9EJ/0k7AAAAAElFTkSuQmCC";
+      yield* fs.writeFile(file, Buffer.from(png, "base64"));
+      const read = toolkit
+        .handle("nagicode_persona_skill", { portrait: true })
+        .pipe(Stream.unwrap, Stream.runCollect);
+      const apply = toolkit
+        .handle("nagicode_portrait_set", {
+          id: "legacy",
+          path: file,
+          posterPath: file,
+          sheet: true,
+        })
+        .pipe(Stream.unwrap, Stream.runCollect);
+      expect((yield* read).at(-1)?.result).toMatchObject({ code: "capability_denied" });
+      expect((yield* apply).at(-1)?.result).toMatchObject({ code: "capability_denied" });
+      supervised = false;
+      expect((yield* read).at(-1)?.result).toMatchObject({
+        character: {
+          id: "legacy",
+          name: "Nova",
+          personality: "Gentle",
+          background: "Lighthouse keeper",
+          style: "Quiet",
+          enabled: false,
+        },
+      });
+      expect(JSON.stringify((yield* read).at(-1)?.result)).not.toContain("Private preference");
+      const stale = yield* toolkit
+        .handle("nagicode_portrait_set", { id: "iroha", path: file })
+        .pipe(Stream.unwrap, Stream.runCollect);
+      expect(stale.at(-1)?.result).toMatchObject({ code: "invalid_request" });
+      expect((yield* library.list()).portraits).toHaveLength(0);
+      expect((yield* apply).at(-1)?.result).toEqual({
+        id: "legacy",
+        action: "idle",
+        enabled: false,
+        reset: false,
+      });
+      const saved = yield* library.read("legacy", "idle");
+      expect(saved.metadata).toMatchObject({
+        sheet: true,
+        preview: `data:image/png;base64,${png}`,
+      });
+      yield* fs.writeFileString(file, "bad media");
+      expect((yield* apply).at(-1)?.result).toMatchObject({ code: "invalid_request" });
+      expect(yield* library.read("legacy", "idle")).toEqual(saved);
+      const reset = yield* toolkit
+        .handle("nagicode_portrait_set", { id: "legacy", path: null })
+        .pipe(Stream.unwrap, Stream.runCollect);
+      expect(reset.at(-1)?.result).toMatchObject({ reset: true });
+      expect((yield* library.list()).portraits).toHaveLength(0);
+    }).pipe(
+      Effect.provide(
+        McpToolAccess.HandlersLayer.layer(EnvironmentHandlers.layer).pipe(
+          Layer.provideMerge(
+            layerEnvironment({
+              getThreadShell: () =>
+                Effect.succeed(
+                  liveThreadShell(threadId, { runtimeMode: supervised ? "auto" : "full-access" }),
+                ),
+              settings: {
+                ...DEFAULT_SERVER_SETTINGS,
+                companion: {
+                  enabled: false,
+                  name: "Nova",
+                  address: "",
+                  personality: "Gentle",
+                  style: "Quiet",
+                  background: "Lighthouse keeper",
+                  instructions: "Private preference",
+                },
+              },
+            }),
+          ),
+          Layer.provideMerge(Portraits.layer),
+          Layer.provideMerge(ServerConfig.layerTest(process.cwd(), { prefix: "nagi-portrait-" })),
           Layer.provideMerge(NodeServices.layer),
           Layer.provideMerge(NodeCrypto.layer),
         ),

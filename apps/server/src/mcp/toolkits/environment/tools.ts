@@ -2,6 +2,8 @@ import {
   BackgroundActivityProfile,
   BackgroundActivityProfileSelection,
   CompanionCharacter,
+  CompanionPortraitAction,
+  CompanionPortraitId,
   ExecutionEnvironmentDescriptor,
   HostPressureLevel,
   McpServerName,
@@ -18,6 +20,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import { Tool, Toolkit } from "effect/ai";
+import { Portraits } from "../../../companion/Portraits.ts";
 import * as ServerEnvironment from "../../../environment/ServerEnvironment.ts";
 import * as McpSignIn from "../../../mcpApps/McpSignIn.ts";
 import * as HostResources from "../../../resourceTelemetry/HostResources.ts";
@@ -104,8 +107,21 @@ const PersonaSkillTool = Tool.make("nagicode_persona_skill", {
   ...shared,
   dependencies: [...shared.dependencies, FileSystem.FileSystem, Path.Path],
   description:
-    "Load the built-in skill for designing your own NagiCode companion persona and trying its voice.",
-  success: Schema.Struct({ skill: Schema.String }),
+    "Load the NagiCode persona and portrait skill. Use portrait: true for the active character's design and id before generating or applying artwork.",
+  parameters: Schema.Struct({ portrait: Schema.optionalKey(Schema.Boolean) }),
+  success: Schema.Struct({
+    skill: Schema.String,
+    character: Schema.optionalKey(
+      Schema.Struct({
+        id: CompanionPortraitId,
+        name: Schema.String,
+        personality: Schema.String,
+        style: Schema.String,
+        background: Schema.String,
+        enabled: Schema.Boolean,
+      }),
+    ),
+  }),
 })
   .annotate(Tool.Readonly, true)
   .annotate(Tool.Destructive, false);
@@ -116,7 +132,27 @@ const PersonaCreateTool = Tool.make("nagicode_persona_create", {
   description:
     "Save and select a new NagiCode companion across this environment's projects only when asked. For drafts use nagicode_persona_skill. Requires full access in default mode.",
   parameters: CompanionCharacter,
-  success: Schema.Struct({ name: Schema.String, enabled: Schema.Boolean }),
+  success: Schema.Struct({ id: CompanionPortraitId, name: Schema.String, enabled: Schema.Boolean }),
+}).annotate(Tool.Destructive, true);
+
+const PortraitSetTool = Tool.make("nagicode_portrait_set", {
+  ...shared,
+  dependencies: [...shared.dependencies, Portraits, FileSystem.FileSystem, Path.Path],
+  description:
+    "Apply a generated NagiCode portrait to the active character by id from nagicode_persona_skill or nagicode_persona_create. Give an absolute local image or MP4/WebM path (16 MiB), or null to reset. sheet means a 2×2 animation. Requires full access.",
+  parameters: Schema.Struct({
+    id: CompanionPortraitId,
+    action: Schema.optionalKey(CompanionPortraitAction),
+    path: Schema.NullOr(TrimmedNonEmptyString),
+    sheet: Schema.optionalKey(Schema.Boolean),
+    posterPath: Schema.optionalKey(TrimmedNonEmptyString),
+  }),
+  success: Schema.Struct({
+    id: CompanionPortraitId,
+    action: CompanionPortraitAction,
+    enabled: Schema.Boolean,
+    reset: Schema.Boolean,
+  }),
 }).annotate(Tool.Destructive, true);
 
 // A secret is never a plain value: settings.json holds plain values as written.
@@ -178,6 +214,7 @@ export const EnvironmentToolkit = Toolkit.make(
   EnvironmentPreferencesTool,
   PersonaSkillTool,
   PersonaCreateTool,
+  PortraitSetTool,
   McpServersReadTool,
   McpServerUpdateTool,
 );

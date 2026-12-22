@@ -450,6 +450,10 @@ const T3_MCP_TOOLS: Readonly<Record<string, T3McpToolDefinition>> = {
     ["Create", "Creating", "Created", "a companion"],
     "environment-update",
   ),
+  nagicode_portrait_set: tool(
+    ["Set", "Setting", "Set", "a companion portrait"],
+    "environment-update",
+  ),
   t3_mcp_servers_read: tool(["List", "Listing", "Listed", "MCP servers"], "mcp-server-list"),
   t3_mcp_server_update: tool(
     ["Set up", "Setting up", "Set up", "an MCP server"],

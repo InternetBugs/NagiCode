@@ -1,4 +1,6 @@
 import {
+  activeCompanionId,
+  DEFAULT_COMPANION_PROFILE,
   type McpServerConfig,
   type McpServerProjectOverride,
   type McpServerVariable,
@@ -12,6 +14,8 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import { readPersonaSkill } from "../../../companion/personaSkill.ts";
+import { readGeneratedPortrait } from "../../../companion/portraitImport.ts";
+import { Portraits } from "../../../companion/Portraits.ts";
 import * as Environment from "../../../environment/ServerEnvironment.ts";
 import * as HostResources from "../../../resourceTelemetry/HostResources.ts";
 import * as ThreadCommandExecutor from "../../../orchestration-v2/ThreadCommandExecutor.ts";
@@ -21,7 +25,8 @@ import * as SecretRequests from "../../../secrets/SecretRequests.ts";
 import * as Settings from "../../../serverSettings.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
-import { readCaller, unavailable } from "../../threadAccess.ts";
+import { assertNotLinked } from "../../linkOrigin.ts";
+import { assertFullAccess, readCaller, unavailable } from "../../threadAccess.ts";
 import { EnvironmentToolkit } from "./tools.ts";
 
 const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
@@ -305,9 +310,11 @@ const access = Effect.gen(function* () {
   return { ...context, descriptor, settings: yield* Settings.ServerSettingsService };
 });
 
-const updateSettings = Effect.fn("EnvironmentToolkit.updateSettings")(function* (
-  patch: ServerSettingsPatch,
+const withSettings = Effect.fn("EnvironmentToolkit.withSettings")(function* <A, R>(
   check: ReturnType<typeof readCaller>,
+  write: (
+    settings: Settings.ServerSettingsService["Service"],
+  ) => Effect.Effect<A, OrchestratorMcpFailure, R>,
 ) {
   const scope = yield* McpInvocationContext.McpInvocationContext;
   const executor = yield* ThreadCommandExecutor.ThreadCommandExecutor;
@@ -315,12 +322,17 @@ const updateSettings = Effect.fn("EnvironmentToolkit.updateSettings")(function* 
     // The turn may have ended, or the thread's modes changed, while this waited for the lock.
     yield* check;
     const { settings } = yield* access;
-    return yield* settings.updateSettings(patch).pipe(Effect.mapError(unavailable));
+    return yield* write(settings);
   });
   return yield* scope.thread === undefined
     ? update
     : executor.withLock(scope.thread.threadId, update);
 });
+
+const updateSettings = (patch: ServerSettingsPatch, check: ReturnType<typeof readCaller>) =>
+  withSettings(check, (settings) =>
+    settings.updateSettings(patch).pipe(Effect.mapError(unavailable)),
+  );
 
 export const layer = McpToolAccess.toLayer(EnvironmentToolkit, {
   t3_environment_read: McpToolAccess.reads(() =>
@@ -340,11 +352,28 @@ export const layer = McpToolAccess.toLayer(EnvironmentToolkit, {
   t3_environment_preferences_update: McpToolAccess.writesEnvironment((patch, check) =>
     updateSettings(patch, check).pipe(Effect.map(preferences)),
   ),
-  nagicode_persona_skill: McpToolAccess.reads(() =>
-    readPersonaSkill.pipe(
-      Effect.map((skill) => ({ skill })),
-      Effect.mapError(unavailable),
-    ),
+  nagicode_persona_skill: McpToolAccess.reads(({ portrait }) =>
+    Effect.gen(function* () {
+      const skill = yield* readPersonaSkill.pipe(Effect.mapError(unavailable));
+      if (!portrait) return { skill };
+      const caller = yield* access;
+      yield* assertNotLinked(caller, "read this environment's character profile");
+      yield* assertFullAccess(caller, "Reading the character for a portrait requires full access.");
+      const current = yield* caller.settings.getSettings.pipe(Effect.mapError(unavailable));
+      const { name, personality, style, background } =
+        current.companion ?? DEFAULT_COMPANION_PROFILE;
+      return {
+        skill,
+        character: {
+          id: activeCompanionId(current),
+          name,
+          personality,
+          style,
+          background,
+          enabled: current.companion?.enabled ?? false,
+        },
+      };
+    }),
   ),
   nagicode_persona_create: McpToolAccess.writesEnvironment((profile, check) =>
     Effect.gen(function* () {
@@ -356,8 +385,47 @@ export const layer = McpToolAccess.toLayer(EnvironmentToolkit, {
         check,
       );
       if (saved.companionLibrary?.activeId !== id || !saved.companion) return yield* unavailable();
-      return { name: saved.companion.name, enabled: saved.companion.enabled };
+      return { id, name: saved.companion.name, enabled: saved.companion.enabled };
     }),
+  ),
+  nagicode_portrait_set: McpToolAccess.writesEnvironment(
+    ({ id, action = "idle", path, sheet, posterPath }, check) =>
+      Effect.gen(function* () {
+        const portraits = yield* Portraits;
+        if (path === null && (sheet || posterPath))
+          return yield* invalid("Reset takes only id, action and path: null.");
+        yield* access;
+        const art =
+          path === null
+            ? null
+            : yield* readGeneratedPortrait(path, sheet ?? false, posterPath).pipe(
+                Effect.mapError((error) => invalid(error.message)),
+              );
+        return yield* withSettings(check, (settings) =>
+          Effect.gen(function* () {
+            const current = yield* settings.getSettings.pipe(Effect.mapError(unavailable));
+            if (activeCompanionId(current) !== id) {
+              return yield* invalid(
+                "The active character changed. Select the original character before retrying.",
+              );
+            }
+            if (art) {
+              const { bytes, ...metadata } = art;
+              yield* portraits
+                .save({ companionId: id, action, ...metadata }, bytes)
+                .pipe(Effect.mapError(unavailable));
+            } else {
+              yield* portraits.remove(id, action).pipe(Effect.mapError(unavailable));
+            }
+            return {
+              id,
+              action,
+              enabled: current.companion?.enabled ?? false,
+              reset: art === null,
+            };
+          }),
+        );
+      }),
   ),
   t3_mcp_servers_read: McpToolAccess.reads(({ projectId }) =>
     Effect.gen(function* () {

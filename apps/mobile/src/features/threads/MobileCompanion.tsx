@@ -28,16 +28,26 @@ const stills = {
 };
 const largeIdle = require("../../../../web/src/components/companion/iroha/large/idle.webp");
 
+const portraitOwner = Atom.family((environmentId: EnvironmentId) =>
+  Atom.map(serverEnvironment.settingsValueAtom(environmentId), (settings) =>
+    settings && settings.companion?.enabled !== false ? activeCompanionId(settings) : null,
+  ),
+);
+
 const previews = Atom.family((environmentId: EnvironmentId) =>
   connectionAtomRuntime
     .atom((get) => {
+      const owner = get(portraitOwner(environmentId));
+      if (!owner) return Effect.never;
       const prepared = Option.getOrNull(
         get(environmentSession.preparedConnectionValueAtom(environmentId)),
       );
       if (!prepared) return Effect.never;
       return companionApi(prepared)
         .portraits()
-        .pipe(Effect.map((library) => library.portraits));
+        .pipe(
+          Effect.map((library) => library.portraits.filter((item) => item.companionId === owner)),
+        );
     })
     .pipe(Atom.setIdleTTL(60_000)),
 );

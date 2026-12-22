@@ -27,24 +27,54 @@
   overflow: hidden;
   flex: none;
   border-radius: 50%;
-  background: color-mix(in oklab, var(--background) 94%, #ec8eab);
+  background: white;
 }
-[data-companion-portrait] img {
+[data-companion-sprite] {
+  display: block;
   position: absolute;
+  width: 112%;
+  left: -6%;
+  top: -4%;
+  transform-origin: 50% 82%;
+}
+[data-pose="laptop"] [data-companion-sprite] {
+  width: 90%;
+  left: 5%;
+  top: -1.5%;
+}
+[data-companion-portrait="full"] [data-companion-sprite] {
+  width: 59%;
+  left: 20.5%;
+  top: 1%;
+}
+[data-pose="standing"] [data-companion-sprite] {
   width: 140%;
-  max-width: none;
   left: -19%;
   top: 0;
 }
-[data-companion-portrait="small"] img {
+[data-companion-portrait="small"] [data-companion-sprite] {
   width: 230%;
   left: -58%;
   top: -34%;
 }
-[data-companion-portrait="bust"] {
-  border-radius: 0;
-  background: transparent;
-  mask-image: linear-gradient(black 88%, transparent);
+[data-companion-sprite] img {
+  display: block;
+  width: 100%;
+}
+[data-companion-eyes],
+[data-companion-hand] {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+}
+[data-companion-eyes] {
+  clip-path: inset(29% 40% 62% 37%);
+}
+[data-pose="standing"] [data-companion-eyes] {
+  clip-path: inset(19% 47% 76% 33%);
+}
+[data-companion-hand] {
+  clip-path: inset(54% 57% 34% 23%);
 }
 [data-companion-chat] [data-user-message-bubble].bg-message {
   background-color: color-mix(in oklab, var(--background) 72%, #da7c96);
@@ -211,6 +241,15 @@
   background: var(--muted);
 }
 @media (prefers-reduced-motion: no-preference) {
+  [data-companion-gesture] [data-companion-sprite] {
+    animation: companion-breathe 2.75s ease-in-out;
+  }
+  [data-companion-gesture] [data-companion-eyes] {
+    animation: companion-blink 2.75s steps(1, end);
+  }
+  [data-companion-gesture] [data-companion-hand] {
+    animation: companion-type 2.75s steps(1, end);
+  }
   [data-companion-float] > button {
     animation: companion-pop 0.28s ease-out;
     transition: transform 0.2s ease-out;
@@ -227,7 +266,7 @@
   [data-companion-switch] {
     animation: companion-reveal 0.22s ease-out;
   }
-  [data-companion-face] > button:first-child > :is(picture, span) {
+  [data-companion-face] > button:first-child > span {
     display: block;
     animation: companion-pop 0.42s cubic-bezier(0.16, 1, 0.3, 1);
   }
@@ -255,6 +294,33 @@
     transform: scale(0.97);
   }
 }
+@keyframes companion-breathe {
+  48% {
+    transform: translateY(-1.35%) rotate(-0.8deg);
+  }
+}
+@keyframes companion-blink {
+  40% {
+    opacity: 1;
+  }
+  46% {
+    opacity: 0;
+  }
+}
+@keyframes companion-type {
+  7%,
+  26%,
+  64%,
+  81% {
+    opacity: 1;
+  }
+  15%,
+  33%,
+  70%,
+  90% {
+    opacity: 0;
+  }
+}
 @keyframes companion-slide {
   from {
     opacity: 0;
@@ -280,7 +346,7 @@
   [data-companion-identity] {
     padding: 0.25rem 0 1rem;
   }
-  [data-companion-face] > button:first-child :is(picture img, [data-companion-portrait]) {
+  [data-companion-face] > button:first-child > span > :is(img, [data-companion-portrait]) {
     max-width: 6.25rem;
     max-height: 6.25rem;
   }

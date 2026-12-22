@@ -31,6 +31,7 @@ import {
 import { createContext, use, useEffect, useState, type CSSProperties, type ReactNode } from "react";
 
 import { useEnvironmentSettings, useUpdateEnvironmentSettings } from "~/hooks/useSettings";
+import { useOwnerWindow } from "~/lib/ownerWindow";
 import "./companion.css";
 import { Activity, type ActivityRows } from "./Activity";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
@@ -82,7 +83,12 @@ function usePortraitAction(
   threadId: string,
   enabled: boolean,
 ) {
-  const [rest, setRest] = useState<{ threadId: string; action: Action }>();
+  const view = useOwnerWindow();
+  const [rest, setRest] = useState<{
+    threadId: string;
+    completedAt: string | null;
+    action: Action;
+  }>();
   const resting =
     action === "idle" || action === "success" || action === "failed" || action === "happy";
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Short reactions and inactivity timers belong only to the visible conversation.
@@ -92,16 +98,18 @@ function usePortraitAction(
       ? Math.min(8_000, Date.parse(completedAt) + 8_000 - Date.now())
       : 0;
     const schedule = (next: Action, delay: number) =>
-      window.setTimeout(() => setRest({ threadId, action: next }), delay);
+      view.setTimeout(() => setRest({ threadId, completedAt, action: next }), delay);
     const timers = [
-      schedule(remaining > 0 ? action : "idle", 0),
       schedule("idle", Math.max(0, remaining)),
       schedule("sleepy", 5 * 60_000),
       schedule("sleeping", 15 * 60_000),
     ];
-    return () => timers.forEach((timer) => window.clearTimeout(timer));
-  }, [action, enabled, threadId, completedAt, resting]);
-  return resting ? (rest?.threadId === threadId ? rest.action : "idle") : action;
+    if (remaining > 0) timers.push(schedule(action, 0));
+    return () => timers.forEach((timer) => view.clearTimeout(timer));
+  }, [action, enabled, threadId, completedAt, resting, view]);
+  if (!resting) return action;
+  if (rest?.threadId !== threadId) return "idle";
+  return rest.completedAt === completedAt ? rest.action : action;
 }
 
 function ProfileEditor({

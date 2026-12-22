@@ -2,9 +2,15 @@
 
 NagiCode includes a zero-account self-hosted relay inspired by `paseo-relay`'s cryptographic preimage routing, extended with multiplexed HTTP + WebSocket reverse tunneling and an end-to-end encrypted companion sync vault.
 
-No Tailscale, Clerk, PlanetScale, or Cloudflare account is required.
+## Cloudflare Workers
 
-## Deployment options (pick the lightest one for your VPS)
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/InternetBugs/t3code/tree/main/deploy/relay-worker)
+
+Choose a random `NAGIC_RELAY_TOKEN` in the deployment form. Cloudflare creates a Worker and two SQLite-backed Durable Object classes. Each computer gets a separate tunnel. Computers with the same sync key share an encrypted vault.
+
+Use the HTTPS Worker URL and the token in **Self-hosted relay**. Keep path routing enabled. Browser pairing loads the web client from the connected computer, which needs to serve the bundled web app. [Setup and local deployment](../../deploy/relay-worker/README.md)
+
+## VPS deployment options
 
 ### Option 1: Pull lightweight Docker image from GHCR (recommended)
 

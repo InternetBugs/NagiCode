@@ -1,3 +1,4 @@
+// oxlint-disable effecttsgo/crypto-random-uuid, effecttsgo/global-date -- The standalone Worker uses the runtime clock for Durable Object alarms and Web Crypto for subscriber IDs.
 import { DurableObject } from "cloudflare:workers";
 import { decoder, encoder, NO_STORE, problem, type VaultUpdate } from "./protocol";
 

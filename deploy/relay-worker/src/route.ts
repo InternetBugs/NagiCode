@@ -1,3 +1,4 @@
+// oxlint-disable effecttsgo/crypto-random-uuid, effecttsgo/global-timers -- This standalone template runs on workerd with native socket timers and Web Crypto.
 import { DurableObject } from "cloudflare:workers";
 import {
   decoder,

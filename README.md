@@ -17,10 +17,16 @@ It works with Claude Code, Codex, OpenCode, Grok Build, Antigravity, Kiro, Pi, M
 - **Your subscriptions.** NagiCode does not resell tokens. It drives the agents you are already signed in to.
 - **Every agent in one place.** Change models in the middle of a thread. Let Claude hand a task to Codex.
 - **Desktop, web, and phone.** One server, and every client shows the same threads. There are apps for iOS and Android.
-- **Remote ready.** Run agents on any machine. Connect over your local network, Tailscale, or [T3 Connect](./docs/user/remote-access.md).
+- **Remote ready.** Connect over your local network, Tailscale, or a [self-hosted relay](./docs/operations/self-hosted-relay.md).
 - **Git built in.** Each thread can work in its own worktree. Review the diff, then commit, push, and open a pull request with one button.
 - **Fast.** Performance is a feature here. We measure it, and we treat a dropped frame as a bug.
 - **Open.** Source code is MIT licensed. If you don't like something, fork it under your own branding (see [Trademarks and forks](#trademarks-and-forks)).
+
+## Deploy a relay on Cloudflare Workers
+
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/InternetBugs/t3code/tree/main/deploy/relay-worker)
+
+Set `NAGIC_RELAY_TOKEN` during setup. In **Settings → Sharing & access → Self-hosted relay**, enter the Worker URL and the same access token, then enable the tunnel and save. [Pair a device](./deploy/relay-worker/README.md)
 
 ## Install
 

@@ -36,7 +36,7 @@ import "./companion.css";
 import { Activity, type ActivityRows } from "./Activity";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { useMediaQuery } from "~/hooks/useMediaQuery";
-import { useEnvironment, usePrimaryEnvironment } from "~/state/environments";
+import { useEnvironment } from "~/state/environments";
 import { useEnvironmentScope } from "~/state/session";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
@@ -529,24 +529,15 @@ export function CompanionScope({
   );
 }
 
-export function CompanionEntry({
-  environmentId,
-  sidebar = false,
-}: {
-  environmentId: EnvironmentId;
-  sidebar?: boolean;
-}) {
+export function CompanionEntry({ environmentId }: { environmentId: EnvironmentId }) {
   const profile = useEnvironmentSettings(environmentId, (settings) => settings.companion);
-  const sidebarEnabled = usePortraits((store) => store.display.sidebar);
-  const Overlay = sidebar ? Sheet : Dialog;
   const [view, setView] = useState<View | null>(null);
   const gt = useGT();
-  if (sidebar && (!sidebarEnabled || !profile?.enabled)) return null;
   return (
     <>
       <Button
-        variant={sidebar ? "ghost" : "outline"}
-        size={sidebar ? "icon-sm" : "sm"}
+        variant="outline"
+        size="sm"
         aria-label={gt`Companion`}
         onClick={() => {
           void loadPortraits().catch(() =>
@@ -555,14 +546,10 @@ export function CompanionEntry({
           setView(profile ? "profile" : "edit");
         }}
       >
-        {sidebar && profile ? (
-          <Face action="idle" name={profile.name} size={24} />
-        ) : (
-          profile?.name || <T>Create profile</T>
-        )}
+        {profile?.name || <T>Create profile</T>}
       </Button>
       {view && (
-        <Overlay
+        <Dialog
           open
           onOpenChange={(open) => {
             if (!open) setView(null);
@@ -573,23 +560,14 @@ export function CompanionEntry({
             environmentId={environmentId}
             profile={profile}
             action="idle"
-            inSettings={!sidebar}
+            inSettings
             view={view}
             changeView={setView}
           />
-        </Overlay>
+        </Dialog>
       )}
     </>
   );
-}
-
-export function CompanionSidebar() {
-  const environment = usePrimaryEnvironment();
-  return environment ? (
-    <div className="empty:hidden [-webkit-app-region:no-drag]">
-      <CompanionEntry environmentId={environment.environmentId} sidebar />
-    </div>
-  ) : null;
 }
 
 export function CompanionAuthor() {
@@ -644,7 +622,7 @@ export function CompanionPortrait({ listRef }: { listRef: React.RefObject<Legend
         onClick={() => open("activity")}
       >
         <span data-companion-medallion="" className="relative z-1 block rounded-full bg-background">
-          <Face name={profile.name} action={action} size={display.size} animate />
+          <Face name={profile.name} action={action} size={display.size} animate full />
         </span>
         <span
           data-companion-label=""

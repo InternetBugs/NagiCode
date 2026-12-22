@@ -54,10 +54,9 @@ export function currentAction(input: {
 export const defaultDisplay = {
   avatar: true,
   floating: true,
-  sidebar: false,
   panel: true,
   docked: true,
-  size: 64,
+  size: 80,
 };
 
 export type Display = typeof defaultDisplay;
@@ -126,9 +125,8 @@ async function readPortraits() {
           avatar: saved?.avatar ?? defaultDisplay.avatar,
           floating: saved?.floating ?? saved?.composer ?? defaultDisplay.floating,
           panel: saved?.panel ?? defaultDisplay.panel,
-          sidebar: saved?.sidebar ?? defaultDisplay.sidebar,
           docked: saved?.docked ?? defaultDisplay.docked,
-          size: saved?.size === 48 || saved?.size === 80 ? saved.size : defaultDisplay.size,
+          size: saved?.size === 48 || saved?.size === 64 ? saved.size : defaultDisplay.size,
         },
         ready: true,
       });

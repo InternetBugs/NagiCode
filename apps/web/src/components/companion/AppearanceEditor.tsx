@@ -25,7 +25,6 @@ export function AppearanceEditor({ back }: { back: () => void }) {
   const options = [
     ["avatar", gt`Message avatar`],
     ["floating", gt`Floating portrait at the top of chat`],
-    ["sidebar", gt`Sidebar`],
     ["panel", gt`Profile panel`],
     ["docked", gt`Open details beside the chat on wide screens`],
   ] as const;

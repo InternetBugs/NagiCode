@@ -1452,14 +1452,19 @@ export const CloudSpeechCredentials = Schema.Struct({
   elevenlabs: CloudSpeechCredential,
 });
 
-export const CompanionProfile = Schema.Struct({
-  enabled: Schema.Boolean,
+export const CompanionCharacter = Schema.Struct({
   name: TrimmedNonEmptyString.check(Schema.isMaxLength(60)),
   address: Schema.String.check(Schema.isMaxLength(60)),
   personality: Schema.String.check(Schema.isMaxLength(1200)),
   style: Schema.String.check(Schema.isMaxLength(600)),
   background: Schema.String.check(Schema.isMaxLength(2000)),
   instructions: Schema.String.check(Schema.isMaxLength(2000)),
+});
+export type CompanionCharacter = typeof CompanionCharacter.Type;
+
+export const CompanionProfile = Schema.Struct({
+  enabled: Schema.Boolean,
+  ...CompanionCharacter.fields,
 });
 export type CompanionProfile = typeof CompanionProfile.Type;
 
@@ -1474,7 +1479,46 @@ export const DEFAULT_COMPANION_PROFILE: CompanionProfile = {
   instructions: "",
 };
 
+export const IROHA_COMPANION_ID = "iroha";
+const CustomCompanionId = Schema.Union([
+  Schema.Literal("legacy"),
+  Schema.String.check(Schema.isUUID()),
+]);
+const CompanionId = Schema.Union([Schema.Literal(IROHA_COMPANION_ID), CustomCompanionId]);
+const SavedCompanion = Schema.Struct({ id: CustomCompanionId, profile: CompanionCharacter });
+
+// Keep the active character in `companion` for existing clients and model requests.
+const CompanionLibrary = Schema.Struct({
+  activeId: CompanionId,
+  inactive: Schema.Array(SavedCompanion),
+});
+export const CompanionLibraryChange = Schema.Union([
+  Schema.Struct({
+    type: Schema.Literal("create"),
+    id: Schema.String.check(Schema.isUUID()),
+    profile: CompanionCharacter,
+  }),
+  Schema.Struct({ type: Schema.Literal("edit"), ...SavedCompanion.fields }),
+  Schema.Struct({ type: Schema.Literal("select"), id: CompanionId }),
+  Schema.Struct({ type: Schema.Literal("delete"), id: CustomCompanionId }),
+  Schema.Struct({ type: Schema.Literal("enable"), enabled: Schema.Boolean }),
+]);
+export type CompanionLibraryChange = typeof CompanionLibraryChange.Type;
+
+export function activeCompanionId(
+  settings: Pick<ServerSettings, "companion" | "companionLibrary">,
+) {
+  if (settings.companionLibrary) return settings.companionLibrary.activeId;
+  const profile = settings.companion;
+  return !profile || sameJsonValue({ ...profile, enabled: true }, DEFAULT_COMPANION_PROFILE)
+    ? IROHA_COMPANION_ID
+    : "legacy";
+}
+
 export const ServerSettings = Schema.Struct({
+  companionLibrary: Schema.NullOr(CompanionLibrary).pipe(
+    Schema.withDecodingDefault(Effect.succeed(null)),
+  ),
   companion: Schema.NullOr(CompanionProfile).pipe(
     Schema.withDecodingDefault(Effect.succeed(DEFAULT_COMPANION_PROFILE)),
   ),
@@ -2207,6 +2251,7 @@ const ModelSelectionPatch = Schema.Struct({
 });
 
 export const ServerSettingsPatch = Schema.Struct({
+  companionLibrary: Schema.optionalKey(CompanionLibraryChange),
   companion: Schema.optionalKey(Schema.NullOr(CompanionProfile)),
   setModelFavorites: Schema.optionalKey(
     Schema.Array(Schema.Struct({ ...ModelFavorite.fields, favorite: Schema.Boolean })),

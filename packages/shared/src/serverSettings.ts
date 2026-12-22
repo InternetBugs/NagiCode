@@ -1,5 +1,9 @@
 import type { ModelPreferences } from "@t3tools/contracts/settings";
 import {
+  activeCompanionId,
+  DEFAULT_COMPANION_PROFILE,
+  IROHA_COMPANION_ID,
+  type CompanionLibraryChange,
   DEFAULT_MODEL_BY_PROVIDER,
   DEFAULT_TEXT_GENERATION_MODEL,
   DEFAULT_TEXT_GENERATION_MODEL_BY_PROVIDER,
@@ -397,6 +401,59 @@ export function setProjectMcpServer(
   };
 }
 
+function applyCompanionChange(current: ServerSettings, change: CompanionLibraryChange) {
+  const { enabled, ...profile } = current.companion ?? {
+    ...DEFAULT_COMPANION_PROFILE,
+    enabled: false,
+  };
+  const activeId = activeCompanionId(current);
+  const inactive = current.companionLibrary?.inactive ?? [];
+
+  switch (change.type) {
+    case "enable":
+      return { companion: { ...profile, enabled: change.enabled } };
+    case "delete":
+      return change.id === activeId
+        ? {
+            companion: { ...DEFAULT_COMPANION_PROFILE, enabled },
+            companionLibrary: { activeId: IROHA_COMPANION_ID, inactive },
+          }
+        : {
+            companionLibrary: { activeId, inactive: inactive.filter(({ id }) => id !== change.id) },
+          };
+    case "edit":
+      return change.id === activeId
+        ? { companion: { ...change.profile, enabled }, companionLibrary: { activeId, inactive } }
+        : {
+            companionLibrary: {
+              activeId,
+              inactive: inactive.map((entry) =>
+                entry.id === change.id ? { id: entry.id, profile: change.profile } : entry,
+              ),
+            },
+          };
+    case "create":
+    case "select": {
+      if (change.id === activeId) return {};
+      const saved = inactive.find(({ id }) => id === change.id);
+      if (change.type === "create" && saved) return {};
+      const selected =
+        change.type === "create"
+          ? change.profile
+          : change.id === IROHA_COMPANION_ID
+            ? DEFAULT_COMPANION_PROFILE
+            : saved?.profile;
+      if (!selected) return {};
+      const others = inactive.filter(({ id }) => id !== change.id);
+      if (activeId !== IROHA_COMPANION_ID) others.push({ id: activeId, profile });
+      return {
+        companion: { ...selected, enabled },
+        companionLibrary: { activeId: change.id, inactive: others },
+      };
+    }
+  }
+}
+
 export function applyServerSettingsPatch(
   current: ServerSettings,
   rawPatch: ServerSettingsPatch,
@@ -404,6 +461,8 @@ export function applyServerSettingsPatch(
   const patch = translateLegacyProjectOverridePatch(current, rawPatch);
   const selectionPatch = patch.textGenerationModelSelection;
   const {
+    companion,
+    companionLibrary,
     migrateModelPreferences,
     setModelFavorites,
     setModelsHidden,
@@ -522,6 +581,11 @@ export function applyServerSettingsPatch(
   const disabled = next.disabledAgentMcpServers;
   const nextWithReplacementsBase = {
     ...next,
+    ...(companionLibrary
+      ? applyCompanionChange(current, companionLibrary)
+      : companion === undefined
+        ? {}
+        : { companion }),
     disabledAgentMcpServers:
       !setAgentMcpServerOff ||
       disabled.includes(setAgentMcpServerOff.name) === setAgentMcpServerOff.off

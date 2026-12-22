@@ -400,6 +400,7 @@
       "types": "./src/relayTracing.ts",
       "import": "./src/relayTracing.ts"
     },
+    "./previewCdpRelay": "./src/previewCdpRelay.ts",
     "./preview": {
       "types": "./src/preview.ts",
       "import": "./src/preview.ts"

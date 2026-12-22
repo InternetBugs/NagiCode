@@ -1,4 +1,4 @@
-// Electron allows one debugger per webContents; share the manager's attachment.
+// Electron and chrome.debugger expose one attachment per tab. Playwright expects multiple sessions.
 
 export interface CdpRelayTarget {
   readonly send: (

@@ -43,7 +43,6 @@ import { forwardWheelToTimeline } from "../chat/timelineMinimapWheel";
 import { Button } from "../ui/button";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
-import { Switch } from "../ui/switch";
 import { Textarea } from "../ui/textarea";
 import { toastManager } from "../ui/toast";
 import "./companion.css";
@@ -85,7 +84,7 @@ export const statusIcons = {
   sleeping: MoonIcon,
 };
 
-const WORK_ACTION_DELAY_MS = 650;
+const WORK_ACTION_DELAY_MS = 1_500;
 
 function usePortraitAction(
   action: Action,
@@ -159,7 +158,6 @@ function CompanionQuickCard({ onClose }: { onClose: () => void }) {
   const gt = useGT();
   const m = useMessages();
   const [draft, setDraft] = useState("");
-  const [projectOnly, setProjectOnly] = useState(true);
   const [pending, setPending] = useState(false);
 
   const environmentId = context?.environmentId ?? null;
@@ -210,15 +208,13 @@ function CompanionQuickCard({ onClose }: { onClose: () => void }) {
     const text = draft.trim();
     if (!prepared || !text || pending) return;
     setPending(true);
-    const projectId = projectOnly ? conversation.projectId : null;
     const note: CompanionNote = {
       id: randomUUID(),
       text,
       date: new Date().toISOString(),
       favorite: false,
       locked: false,
-      kind: projectId ? "work" : "preference",
-      projectId,
+      kind: "preference",
     };
     void persistQuickMemory(prepared, note).then(
       (outcome) => {
@@ -259,7 +255,7 @@ function CompanionQuickCard({ onClose }: { onClose: () => void }) {
         className="flex items-center gap-3 border-b border-border/60 px-3.5 py-3"
       >
         <div className="shrink-0 rounded-full bg-background/80 ring-1 ring-border/70">
-          <Face name={profile.name} action={action} size={40} animate />
+          <Face name={profile.name} action={action} size={40} />
         </div>
         <div className="min-w-0 flex-1">
           <div className="text-sm">
@@ -351,13 +347,7 @@ function CompanionQuickCard({ onClose }: { onClose: () => void }) {
               }
             }}
           />
-          <div className="mt-2 flex items-center justify-between gap-2">
-            <label className="flex cursor-pointer items-center gap-2 text-xs text-muted-foreground">
-              <Switch checked={projectOnly} onCheckedChange={setProjectOnly} disabled={pending} />
-              <span>
-                <T>This project only</T>
-              </span>
-            </label>
+          <div className="mt-2 flex items-center justify-end gap-2">
             <Button size="xs" type="submit" disabled={pending || !draft.trim()}>
               <T>Remember</T>
             </Button>
@@ -703,20 +693,30 @@ function CompanionLabel({
   );
 }
 
-export function CompanionPortrait({
+function CompanionPortraitSlot({
   listRef,
-  rightPanelOpen,
+  kind,
+  medallionSize,
+  slotLeft,
+  slotWidth,
+  slotBottom,
+  figureHeight,
+  speechAbove,
 }: {
   listRef: React.RefObject<LegendListRef | null>;
-  rightPanelOpen: boolean;
+  kind: "narrow" | "gutter";
+  medallionSize: 64 | 80 | 96;
+  slotLeft: number;
+  slotWidth: number;
+  slotBottom: number;
+  figureHeight: number;
+  speechAbove: boolean;
 }) {
   const context = use(CompanionContext);
   const reminder = use(ReminderContext);
   const activity = use(ActionContext);
-  const display = usePortraits((state) => state.display);
-  const canvas = useChatCanvas();
   const portrait = use(PortraitContext);
-  if (!context || !display.floating) return null;
+  if (!context) return null;
 
   const { profile } = context;
   const { action, showReminder } = resolveDisplayedAction(activity, reminder);
@@ -730,26 +730,17 @@ export function CompanionPortrait({
     return () => node.removeEventListener("wheel", forward);
   };
 
-  const placement =
-    rightPanelOpen || !canvas
-      ? rightPanelOpen
-        ? ({ kind: "narrow" } as const)
-        : ({ kind: "none" } as const)
-      : resolveGutterPlacement(canvas, display.size);
-
-  if (placement.kind === "none") return null;
-
   const speech = !showReminder && (
     <CompanionSpeech
       key={JSON.stringify([portrait.key, context.conversation.threadId, profile])}
       environmentId={context.environmentId}
+      threadId={context.conversation.threadId}
       action={activity}
-      position={placement.kind === "narrow" ? "beside" : placement.speechAbove ? "above" : "below"}
+      position={kind === "narrow" ? "beside" : speechAbove ? "above" : "below"}
     />
   );
 
-  if (placement.kind === "narrow") {
-    const medallionSize = resolveMedallionSize(display.size);
+  if (kind === "narrow") {
     return (
       <div
         data-companion-float=""
@@ -790,11 +781,11 @@ export function CompanionPortrait({
     <div
       data-companion-gutter=""
       style={{
-        left: placement.slotLeft,
-        width: placement.slotWidth,
-        bottom: placement.slotBottom,
+        left: slotLeft,
+        width: slotWidth,
+        bottom: slotBottom,
       }}
-      className="@container/portrait pointer-events-none absolute z-10 flex justify-center [&:has([data-companion-speech=below])_[data-companion-label]]:opacity-0"
+      className="@container/portrait pointer-events-none absolute z-10 flex justify-center"
     >
       {speech}
       <CompanionPopoverTrigger
@@ -807,13 +798,7 @@ export function CompanionPortrait({
             type="button"
             className="pointer-events-auto flex max-w-full cursor-pointer flex-col items-center rounded-2xl text-foreground focus-visible:outline-2 focus-visible:outline-ring [-webkit-app-region:no-drag]"
           >
-            <Face
-              name={profile.name}
-              action={action}
-              size={placement.figureHeight}
-              animate
-              frameless
-            />
+            <Face name={profile.name} action={action} size={figureHeight} animate frameless />
             <CompanionLabel
               name={profile.name}
               action={action}
@@ -824,5 +809,40 @@ export function CompanionPortrait({
         }
       />
     </div>
+  );
+}
+
+export function CompanionPortrait({
+  listRef,
+  rightPanelOpen,
+}: {
+  listRef: React.RefObject<LegendListRef | null>;
+  rightPanelOpen: boolean;
+}) {
+  const context = use(CompanionContext);
+  const display = usePortraits((state) => state.display);
+  const canvas = useChatCanvas();
+  if (!context || !display.floating) return null;
+
+  const placement =
+    rightPanelOpen || !canvas
+      ? rightPanelOpen
+        ? ({ kind: "narrow" } as const)
+        : ({ kind: "none" } as const)
+      : resolveGutterPlacement(canvas, display.size);
+
+  if (placement.kind === "none") return null;
+
+  return (
+    <CompanionPortraitSlot
+      listRef={listRef}
+      kind={placement.kind}
+      medallionSize={resolveMedallionSize(display.size)}
+      slotLeft={placement.kind === "gutter" ? placement.slotLeft : 0}
+      slotWidth={placement.kind === "gutter" ? placement.slotWidth : 0}
+      slotBottom={placement.kind === "gutter" ? placement.slotBottom : 0}
+      figureHeight={placement.kind === "gutter" ? placement.figureHeight : 0}
+      speechAbove={placement.kind === "gutter" ? placement.speechAbove : false}
+    />
   );
 }

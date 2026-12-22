@@ -129,8 +129,10 @@ function openLibrary(originalKey: string) {
   }));
 }
 
+const PASSIVE_SYNC_COOLDOWN_MS = 5_000;
 const readers = new Map<string, { count: number; stop: () => void }>();
 const syncQueues = new Map<string, Promise<void>>();
+const lastSyncedAt = new Map<string, number>();
 
 function parseKey(key: string): { environmentId: EnvironmentId; companionId: string } | null {
   try {
@@ -195,7 +197,9 @@ export function usePortraitLibrary(environmentId: EnvironmentId, enabled = true)
         })
         .catch(() => toastManager.add({ type: "error", title: gt`Could not load portraits` }));
       const sync = () => {
-        if (!readers.has(key)) return;
+        if (!readers.has(key) || syncQueues.has(key)) return;
+        const last = lastSyncedAt.get(key) ?? 0;
+        if (Date.now() - last < PASSIVE_SYNC_COOLDOWN_MS) return;
         void enqueueSync(key, () => syncPortraits(key, originalKey)).catch(() => undefined);
       };
       const onVisibility = () => {
@@ -220,7 +224,9 @@ export function usePortraitLibrary(environmentId: EnvironmentId, enabled = true)
       if (reader.count > 0) return;
       reader.stop();
       readers.delete(key);
-      const { [key]: _released, ...images } = usePortraits.getState().images;
+      lastSyncedAt.delete(key);
+      const images = { ...usePortraits.getState().images };
+      delete images[key];
       usePortraits.setState({ images });
     };
   }, [key, originalKey, enabled, gt]);
@@ -353,16 +359,34 @@ async function uploadPortraitToServer(key: string, action: Action, portrait: Por
   } satisfies Portrait;
 }
 
+async function readPortraitEntry(
+  key: string,
+  originalKey: string,
+  action: Action,
+): Promise<Portrait | undefined> {
+  const database = await openLibrary(originalKey);
+  return new Promise<Portrait | undefined>((resolve, reject) => {
+    const transaction = database.transaction(storeName);
+    const read = transaction.objectStore(storeName).get([key, action]);
+    read.onsuccess = () => resolve(read.result as Portrait | undefined);
+    transaction.onabort = () => reject(transaction.error);
+  });
+}
+
 async function syncPortraits(key: string, originalKey: string) {
+  if (!readers.has(key)) return;
   const connection = connectionFor(key);
   if (!connection) return;
   const library = await runEnvironmentRequest(connection.api.portraits());
+  lastSyncedAt.set(key, Date.now());
+  if (!readers.has(key)) return;
   const remote = new Map(
     library.portraits
       .filter((portrait) => portrait.companionId === connection.companionId)
       .map((portrait) => [portrait.action, portrait]),
   );
-  const { images: local } = await loadPortraits(key, originalKey);
+  const local =
+    usePortraits.getState().images[key] ?? (await loadPortraits(key, originalKey)).images;
   for (const action of Object.keys(actions) as Action[]) {
     const localPortrait = local[action];
     const serverPortrait = remote.get(action);
@@ -377,6 +401,12 @@ async function syncPortraits(key: string, originalKey: string) {
       }
       if (serverPortrait) {
         if (localPortrait?.version === serverPortrait.version) continue;
+        // Another tab on this origin may have already written the updated entry to IndexedDB.
+        const stored = await readPortraitEntry(key, originalKey, action);
+        if (stored?.version === serverPortrait.version) {
+          updatePortraitState(key, action, stored);
+          continue;
+        }
         const downloaded = await downloadPortrait(key, serverPortrait);
         await writeEntries((store) => store.put(downloaded, [key, action]));
         updatePortraitState(key, action, downloaded);

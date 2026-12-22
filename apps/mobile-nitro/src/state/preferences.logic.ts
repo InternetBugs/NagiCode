@@ -286,7 +286,6 @@ const Preferences = Schema.Struct({
   navigationTabOrder: Schema.Array(NavigationTabSchema),
   hiddenNavigationTabs: Schema.Array(NavigationTabSchema),
   threadRowLayout: ThreadRowLayoutSchema,
-  connectionTracesOptIn: Schema.Boolean,
   threadListWorkingShelfExpanded: Schema.Boolean,
   threadListCollapsedProjectFolders: Schema.Array(Schema.String),
   threadListSnoozedShelfExpanded: Schema.Boolean,
@@ -347,7 +346,6 @@ export const DEFAULT_PREFERENCES: Preferences = {
   hiddenNavigationTabs: [],
   threadRowLayout: {},
   // Older files stored the previous default as true even without a user choice.
-  connectionTracesOptIn: false,
   threadListWorkingShelfExpanded: false,
   threadListCollapsedProjectFolders: [],
   threadListSnoozedShelfExpanded: false,
@@ -491,11 +489,6 @@ export function decodePreferences(raw: string | undefined): Preferences {
     navigationTabOrder: decodeNavigationTabs(record.navigationTabOrder),
     hiddenNavigationTabs: decodeNavigationTabs(record.hiddenNavigationTabs),
     threadRowLayout: decodeThreadRowLayout(record.threadRowLayout),
-    connectionTracesOptIn: fieldOr(
-      Schema.Boolean,
-      record.connectionTracesOptIn,
-      DEFAULT_PREFERENCES.connectionTracesOptIn,
-    ),
     threadListWorkingShelfExpanded: fieldOr(
       Schema.Boolean,
       record.threadListWorkingShelfExpanded,

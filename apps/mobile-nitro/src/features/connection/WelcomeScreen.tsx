@@ -1,6 +1,7 @@
 import { msg } from "gt-i18n";
 import { ScrollView, ScrollViewContent, Text, useRootContext, View } from "nitro-ui-renderer";
 
+import { T3_CONNECT_ENABLED } from "../../cloud/config.ts";
 import { WelcomeIntro } from "./WelcomeIntro.tsx";
 import { useMessages } from "../../i18n/messages.ts";
 import { useViewControllerSize } from "../../navigation/createSheetStackNavigator.tsx";
@@ -70,34 +71,59 @@ export function WelcomeScreen(props: {
           >
             {m(msg("Sign in once to connect to all your computers."))}
           </Text>
-          <Pressable
-            onPress={props.onSignIn}
-            layout={{
-              marginTop: 36,
-              ...buttonLayout,
-            }}
-            style={{ background: "#ffffff", cornerRadius: 18 }}
-          >
-            <Text
-              fontSize={17}
-              fontWeight="bold"
-              color="#000000"
-              numberOfLines={0}
-              textAlign="center"
-              layout={{ flexShrink: 1 }}
+          {T3_CONNECT_ENABLED ? (
+            <>
+              <Pressable
+                onPress={props.onSignIn}
+                layout={{
+                  marginTop: 36,
+                  ...buttonLayout,
+                }}
+                style={{ background: "#ffffff", cornerRadius: 18 }}
+              >
+                <Text
+                  fontSize={17}
+                  fontWeight="bold"
+                  color="#000000"
+                  numberOfLines={0}
+                  textAlign="center"
+                  layout={{ flexShrink: 1 }}
+                >
+                  {m(msg`Sign in to ${{ product: "T3 Connect" }}`)}
+                </Text>
+                <Icon name="arrow.right" size={17} color="#000000" />
+              </Pressable>
+              <Pressable onPress={props.onPair} layout={{ ...buttonLayout, marginTop: 6 }}>
+                <View layout={{ maxWidth: "100%" }}>
+                  <Text fontSize={15} color="#aaa9b2" numberOfLines={0} textAlign="center">
+                    {m(msg("Connect locally instead"))}
+                  </Text>
+                  <View layout={{ height: 1 }} style={{ background: "#626168" }} />
+                </View>
+              </Pressable>
+            </>
+          ) : (
+            <Pressable
+              onPress={props.onPair}
+              layout={{
+                marginTop: 36,
+                ...buttonLayout,
+              }}
+              style={{ background: "#ffffff", cornerRadius: 18 }}
             >
-              {m(msg`Sign in to ${{ product: "T3 Connect" }}`)}
-            </Text>
-            <Icon name="arrow.right" size={17} color="#000000" />
-          </Pressable>
-          <Pressable onPress={props.onPair} layout={{ ...buttonLayout, marginTop: 6 }}>
-            <View layout={{ maxWidth: "100%" }}>
-              <Text fontSize={15} color="#aaa9b2" numberOfLines={0} textAlign="center">
-                {m(msg("Connect locally instead"))}
+              <Text
+                fontSize={17}
+                fontWeight="bold"
+                color="#000000"
+                numberOfLines={0}
+                textAlign="center"
+                layout={{ flexShrink: 1 }}
+              >
+                {m(msg("Add environment"))}
               </Text>
-              <View layout={{ height: 1 }} style={{ background: "#626168" }} />
-            </View>
-          </Pressable>
+              <Icon name="arrow.right" size={17} color="#000000" />
+            </Pressable>
+          )}
         </WelcomeIntro>
       </ScrollViewContent>
     </ScrollView>

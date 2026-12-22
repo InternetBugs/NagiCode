@@ -1,9 +1,11 @@
 import { companionApi } from "@t3tools/client-runtime/companion";
 import {
+  AuthOrchestrationReadScope,
   AuthProvidersManageScope,
   AuthSettingsWriteScope,
   type CompanionReaction,
   type EnvironmentId,
+  type ThreadId,
 } from "@t3tools/contracts";
 import * as Option from "effect/Option";
 import { useLocale } from "gt-react";
@@ -41,10 +43,12 @@ function firstDelay(mood: CompanionReaction) {
 
 export function CompanionSpeech({
   environmentId,
+  threadId,
   action,
   position,
 }: {
   environmentId: EnvironmentId;
+  threadId: ThreadId | null;
   action: Action;
   position: "above" | "below" | "beside";
 }) {
@@ -52,6 +56,7 @@ export function CompanionSpeech({
   const language = useLocale();
   const hidden = use(HiddenThreadContext);
   const prepared = Option.getOrNull(usePreparedConnection(environmentId));
+  const canReadThread = useEnvironmentScope(environmentId, AuthOrchestrationReadScope);
   const canManageProviders = useEnvironmentScope(environmentId, AuthProvidersManageScope);
   const canWriteSettings = useEnvironmentScope(environmentId, AuthSettingsWriteScope);
   const visible = useSyncExternalStore(
@@ -92,6 +97,7 @@ export function CompanionSpeech({
       const activity = latestActivity();
       const request = companionApi(prepared).reaction({
         mood,
+        ...(threadId && canReadThread && { threadId }),
         language,
         ...(activity && { activity }),
         ...(previous.current && { previous: previous.current }),
@@ -116,7 +122,7 @@ export function CompanionSpeech({
       view.clearTimeout(timer);
       view.clearTimeout(dismiss);
     };
-  }, [mood, prepared, view, language]);
+  }, [mood, prepared, view, language, threadId, canReadThread]);
 
   if (!line) return null;
   return (

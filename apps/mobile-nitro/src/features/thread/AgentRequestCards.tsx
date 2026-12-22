@@ -1,7 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
 import {
-  feedbackCardPreview,
-  feedbackConversationHint,
   feedbackPreviewFields,
   feedbackRequestDisplay,
   feedbackRequestFailureMessage,
@@ -54,17 +52,9 @@ import { Icon } from "../../ui/Icon.tsx";
 import { Pressable } from "../../ui/Pressable.tsx";
 import { useTheme } from "../../ui/theme.ts";
 import { promptSecrets } from "../../ui/uikit.ts";
-import { Switch } from "../settings/controls.tsx";
 import { HandoffRequestCard } from "./HandoffRequestCard.tsx";
 import { LinkRequestCard } from "./LinkRequestCard.tsx";
-import {
-  Card,
-  RequestError,
-  RequestField,
-  RequestNote,
-  RequestOutcome,
-  RequestTitle,
-} from "./RequestCards.tsx";
+import { Card, RequestError, RequestField, RequestOutcome, RequestTitle } from "./RequestCards.tsx";
 
 type ActivityGroup = Extract<ThreadFeedEntry, { type: "activity-group" }>;
 
@@ -393,12 +383,11 @@ function PendingFeedbackRequest(props: {
   );
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [includeConversation, setIncludeConversation] = useState(false);
   // Two taps can land before a re-render; this guard is synchronous.
   const inFlight = useRef(false);
   const disabled = submitting || !canAnswer;
 
-  const send = async (reply: "send" | "decline") => {
+  const decline = async () => {
     if (inFlight.current) return;
     inFlight.current = true;
     setSubmitting(true);
@@ -411,8 +400,7 @@ function PendingFeedbackRequest(props: {
         input: {
           threadId: props.item.threadId,
           turnItemId: props.item.id,
-          answer: reply,
-          includeConversation,
+          answer: "decline",
         },
       },
       { reportFailure: false },
@@ -428,52 +416,17 @@ function PendingFeedbackRequest(props: {
     <Card>
       <View layout={{ gap: 4 }}>
         <Text fontSize={16} fontWeight="bold" color={theme.foreground}>
-          {m(msg("Send this report to the T3 team?"))}
+          {m(FEEDBACK_TITLE)}
         </Text>
-        <RequestNote>
-          {m(
-            msg(
-              "This is everything that leaves your machine. Nothing is sent unless you tap Send.",
-            ),
-          )}
-        </RequestNote>
       </View>
-      {props.item.conversationTrace !== undefined ? (
-        <View layout={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-          <View layout={{ flex: 1, gap: 2 }}>
-            <Text fontSize={14} color={theme.foreground}>
-              {m(msg("Include the conversation"))}
-            </Text>
-            <RequestNote>{feedbackConversationHint(props.item.conversationTrace, m)}</RequestNote>
-          </View>
-          <Switch
-            value={includeConversation}
-            disabled={disabled}
-            onChange={setIncludeConversation}
-          />
-        </View>
-      ) : null}
-      <FeedbackPreview preview={feedbackCardPreview(props.item, includeConversation)} />
-      {error !== null ? (
-        <RequestError message={error} />
-      ) : !canAnswer ? (
-        <RequestNote>
-          {m(msg("Only someone who can run agents on this machine can send or decline it."))}
-        </RequestNote>
-      ) : null}
-      <Button
-        label={m(msg("Send"))}
-        tone="primary"
-        fullWidth
-        disabled={disabled}
-        onPress={() => void send("send")}
-      />
+      <FeedbackPreview preview={props.item.preview} />
+      {error !== null ? <RequestError message={error} /> : null}
       <Button
         label={m(msg("Don't send"))}
         tone="text"
         fullWidth
         disabled={disabled}
-        onPress={() => void send("decline")}
+        onPress={() => void decline()}
       />
     </Card>
   );

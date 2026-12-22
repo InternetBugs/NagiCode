@@ -12,8 +12,10 @@ import {
 } from "@t3tools/contracts";
 import * as Option from "effect/Option";
 import { T, useGT, useLocale } from "gt-react";
+import { Link } from "@tanstack/react-router";
 import {
   BookHeartIcon,
+  CloudIcon,
   FingerprintIcon,
   ImagesIcon,
   MessageSquareTextIcon,
@@ -451,16 +453,26 @@ function CompanionEditor({
               )}
             </p>
           </div>
-          <label className="flex shrink-0 cursor-pointer items-center gap-2.5 text-sm font-medium text-foreground">
-            <span>
-              <T>Enable companion</T>
-            </span>
-            <Switch
-              checked={enabled}
-              disabled={!canWrite || busy}
-              onCheckedChange={(enabled) => save({ type: "enable", enabled })}
-            />
-          </label>
+          <div className="flex items-center gap-2">
+            <Button
+              size="xs"
+              variant="outline"
+              render={<Link to="/settings/access" hash="companion-sync" />}
+            >
+              <CloudIcon className="size-3.5" />
+              <T>Sync across hosts</T>
+            </Button>
+            <label className="flex shrink-0 cursor-pointer items-center gap-2.5 text-sm font-medium text-foreground">
+              <span>
+                <T>Enable companion</T>
+              </span>
+              <Switch
+                checked={enabled}
+                disabled={!canWrite || busy}
+                onCheckedChange={(enabled) => save({ type: "enable", enabled })}
+              />
+            </label>
+          </div>
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -531,7 +543,6 @@ function CompanionEditor({
             environmentId={environmentId}
             conversation={conversation}
             projectLabel={projectLabel}
-            address={profile.address}
           />
         )}
       </SettingsPageContainer>

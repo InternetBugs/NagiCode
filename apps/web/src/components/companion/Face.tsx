@@ -1,52 +1,54 @@
 import { IROHA_COMPANION_ID } from "@t3tools/contracts";
-import { use, useEffect, useRef, useState, type CSSProperties } from "react";
+import { use, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { useMediaQuery } from "~/hooks/useMediaQuery";
+import { getDocumentActivity, subscribeDocumentActivity } from "~/lib/documentActivity";
 import { useOwnerWindow } from "~/lib/ownerWindow";
 import { HiddenThreadContext } from "../chat/backgroundThread";
 import { PortraitContext, usePortraits, type Action, type Portrait } from "./portraits";
-import idleVideo from "./iroha/idle.webm";
+import { createPackedAlphaRenderer, type PackedAlphaRenderer } from "./packedAlphaVideo";
+import idleVideo from "./iroha/idle.mp4";
 import idlePoster from "./iroha/idle.webp";
-import laptopVideo from "./iroha/laptop.webm";
+import laptopVideo from "./iroha/laptop.mp4";
 import laptopPoster from "./iroha/laptop.webp";
-import thinkingVideo from "./iroha/thinking.webm";
+import thinkingVideo from "./iroha/thinking.mp4";
 import thinkingPoster from "./iroha/thinking.webp";
-import waitingVideo from "./iroha/waiting.webm";
+import waitingVideo from "./iroha/waiting.mp4";
 import waitingPoster from "./iroha/waiting.webp";
-import successVideo from "./iroha/success.webm";
+import successVideo from "./iroha/success.mp4";
 import successPoster from "./iroha/success.webp";
-import failedVideo from "./iroha/failed.webm";
+import failedVideo from "./iroha/failed.mp4";
 import failedPoster from "./iroha/failed.webp";
-import happyVideo from "./iroha/happy.webm";
+import happyVideo from "./iroha/happy.mp4";
 import happyPoster from "./iroha/happy.webp";
-import sleepyVideo from "./iroha/sleepy.webm";
+import sleepyVideo from "./iroha/sleepy.mp4";
 import sleepyPoster from "./iroha/sleepy.webp";
-import sleepingVideo from "./iroha/sleeping.webm";
+import sleepingVideo from "./iroha/sleeping.mp4";
 import sleepingPoster from "./iroha/sleeping.webp";
-import idleLargeVideo from "./iroha/large/idle.webm";
+import idleLargeVideo from "./iroha/large/idle.mp4";
 import idleLargePoster from "./iroha/large/idle.webp";
-import laptopLargeVideo from "./iroha/large/laptop.webm";
+import laptopLargeVideo from "./iroha/large/laptop.mp4";
 import laptopLargePoster from "./iroha/large/laptop.webp";
-import thinkingLargeVideo from "./iroha/large/thinking.webm";
+import thinkingLargeVideo from "./iroha/large/thinking.mp4";
 import thinkingLargePoster from "./iroha/large/thinking.webp";
-import waitingLargeVideo from "./iroha/large/waiting.webm";
+import waitingLargeVideo from "./iroha/large/waiting.mp4";
 import waitingLargePoster from "./iroha/large/waiting.webp";
-import successLargeVideo from "./iroha/large/success.webm";
+import successLargeVideo from "./iroha/large/success.mp4";
 import successLargePoster from "./iroha/large/success.webp";
-import failedLargeVideo from "./iroha/large/failed.webm";
+import failedLargeVideo from "./iroha/large/failed.mp4";
 import failedLargePoster from "./iroha/large/failed.webp";
-import happyLargeVideo from "./iroha/large/happy.webm";
+import happyLargeVideo from "./iroha/large/happy.mp4";
 import happyLargePoster from "./iroha/large/happy.webp";
-import sleepyLargeVideo from "./iroha/large/sleepy.webm";
+import sleepyLargeVideo from "./iroha/large/sleepy.mp4";
 import sleepyLargePoster from "./iroha/large/sleepy.webp";
-import sleepingLargeVideo from "./iroha/large/sleeping.webm";
+import sleepingLargeVideo from "./iroha/large/sleeping.mp4";
 import sleepingLargePoster from "./iroha/large/sleeping.webp";
 
-type BuiltInPortrait = { video: string; preview: string };
+type BuiltInPortrait = { video: string; preview: string; packedAlpha: true };
 
 function builtIn(video: string, preview: string, largeVideo: string, largePreview: string) {
   return {
-    compact: { video, preview },
-    figure: { video: largeVideo, preview: largePreview },
+    compact: { video, preview, packedAlpha: true as const },
+    figure: { video: largeVideo, preview: largePreview, packedAlpha: true as const },
   };
 }
 
@@ -75,34 +77,283 @@ type FaceProps = {
   frameless?: boolean;
 };
 
-function PortraitVideo({ source, poster }: { source: Blob | string; poster: string }) {
+const COMPACT_PORTRAIT_HEIGHT = 544;
+
+interface DevicePixelRatioState {
+  readonly listeners: Set<() => void>;
+  ratio: number;
+  media: MediaQueryList | null;
+  readonly handleChange: () => void;
+}
+
+const dprStates = new WeakMap<Window, DevicePixelRatioState>();
+const noopSubscribe = () => () => {};
+const unitRatio = () => 1;
+
+function readDevicePixelRatio(view: Window) {
+  return view.devicePixelRatio || 1;
+}
+
+function bindDevicePixelRatioMedia(view: Window, state: DevicePixelRatioState) {
+  state.media?.removeEventListener("change", state.handleChange);
+  const media = view.matchMedia(`(resolution: ${state.ratio}dppx)`);
+  media.addEventListener("change", state.handleChange, { once: true });
+  state.media = media;
+}
+
+function devicePixelRatioState(view: Window): DevicePixelRatioState {
+  const existing = dprStates.get(view);
+  if (existing) return existing;
+  const state: DevicePixelRatioState = {
+    listeners: new Set(),
+    ratio: readDevicePixelRatio(view),
+    media: null,
+    handleChange: () => {
+      state.ratio = readDevicePixelRatio(view);
+      if (state.listeners.size > 0) bindDevicePixelRatioMedia(view, state);
+      for (const listener of state.listeners) listener();
+    },
+  };
+  dprStates.set(view, state);
+  return state;
+}
+
+function getDevicePixelRatio(view: Window) {
+  const state = devicePixelRatioState(view);
+  if (state.listeners.size === 0) state.ratio = readDevicePixelRatio(view);
+  return state.ratio;
+}
+
+function subscribeDevicePixelRatio(view: Window, listener: () => void) {
+  const state = devicePixelRatioState(view);
+  if (state.listeners.size === 0) {
+    state.ratio = readDevicePixelRatio(view);
+    bindDevicePixelRatioMedia(view, state);
+  }
+  state.listeners.add(listener);
+  return () => {
+    if (!state.listeners.delete(listener) || state.listeners.size > 0) return;
+    state.media?.removeEventListener("change", state.handleChange);
+    state.media = null;
+  };
+}
+
+function useFigureNeedsLarge(view: Window, frameless: boolean, size: number | undefined) {
+  const track = frameless && size !== undefined;
+  const dpr = useSyncExternalStore(
+    track ? (notify) => subscribeDevicePixelRatio(view, notify) : noopSubscribe,
+    track ? () => getDevicePixelRatio(view) : unitRatio,
+  );
+  return frameless && (size === undefined || size * dpr > COMPACT_PORTRAIT_HEIGHT);
+}
+
+function PackedAlphaPortraitVideo({
+  source,
+  poster,
+  playing,
+}: {
+  source: string;
+  poster: string;
+  playing: boolean;
+}) {
+  const view = useOwnerWindow();
+  const canvasRef = useRef<HTMLCanvasElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- keeps the video element's source in sync with the portrait and revokes object URLs
+  const rendererRef = useRef<PackedAlphaRenderer | null>(null);
+  const loadedSourceRef = useRef<string | null>(null);
+  const [readySource, setReadySource] = useState<string | null>(null);
+  const ready = readySource === source;
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Owns the WebGL context and releases both GPU resources and the decoder on unmount.
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    const video = videoRef.current;
+    const renderer = canvas
+      ? createPackedAlphaRenderer(canvas, () => {
+          if (video) renderer?.draw(video);
+        })
+      : null;
+    rendererRef.current = renderer;
+    return () => {
+      rendererRef.current = null;
+      renderer?.dispose();
+      loadedSourceRef.current = null;
+      if (video) {
+        video.pause();
+        video.removeAttribute("src");
+        video.load();
+      }
+    };
+  }, []);
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Drives hardware-decoded playback and per-video-frame WebGL draws without tearing down the decoder on pause.
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video || !rendererRef.current) return;
+    if (!playing) {
+      video.pause();
+      return;
+    }
+
+    if (loadedSourceRef.current !== source) {
+      loadedSourceRef.current = source;
+      video.muted = true;
+      video.src = source;
+    } else {
+      rendererRef.current.draw(video);
+    }
+
+    void video.play().catch(() => undefined);
+
+    let active = true;
+    const paintFrame = () => {
+      if (!active) return;
+      if (loadedSourceRef.current === source && rendererRef.current?.draw(video)) {
+        setReadySource(source);
+      }
+    };
+
+    if (typeof video.requestVideoFrameCallback === "function") {
+      let handle = 0;
+      const onVideoFrame = () => {
+        paintFrame();
+        if (active) handle = video.requestVideoFrameCallback(onVideoFrame);
+      };
+      handle = video.requestVideoFrameCallback(onVideoFrame);
+      return () => {
+        active = false;
+        video.cancelVideoFrameCallback(handle);
+      };
+    }
+
+    let raf = 0;
+    let lastTime = -1;
+    const tick = () => {
+      if (!active) return;
+      if (video.currentTime !== lastTime) {
+        lastTime = video.currentTime;
+        paintFrame();
+      }
+      raf = view.requestAnimationFrame(tick);
+    };
+    raf = view.requestAnimationFrame(tick);
+    return () => {
+      active = false;
+      view.cancelAnimationFrame(raf);
+    };
+  }, [source, playing, view]);
+
+  return (
+    <>
+      {!ready && (
+        <span className="pointer-events-none absolute inset-0 block size-full">
+          <img src={poster} alt="" />
+        </span>
+      )}
+      <canvas
+        ref={canvasRef}
+        width={360}
+        height={544}
+        className={ready ? undefined : "opacity-0"}
+        aria-hidden="true"
+      />
+      <video
+        ref={videoRef}
+        data-companion-video-source=""
+        loop
+        muted
+        playsInline
+        disablePictureInPicture
+        tabIndex={-1}
+        aria-hidden="true"
+        onLoadStart={() => setReadySource(null)}
+        onLoadedData={() => {
+          const video = videoRef.current;
+          if (video && loadedSourceRef.current === source && rendererRef.current?.draw(video)) {
+            setReadySource(source);
+          }
+        }}
+      />
+    </>
+  );
+}
+
+function PortraitVideo({
+  source,
+  poster,
+  playing,
+}: {
+  source: Blob | string;
+  poster: string;
+  playing: boolean;
+}) {
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const loadedRef = useRef<{ source: Blob | string; objectUrl: string | null } | null>(null);
+  const [readySource, setReadySource] = useState<Blob | string | null>(null);
+  const ready = readySource === source;
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Synchronizes the reused video element's source and playback state without tearing down the decoder on pause.
   useEffect(() => {
     const video = videoRef.current;
     if (!video) return;
-    const url = typeof source === "string" ? source : URL.createObjectURL(source);
-    video.muted = true;
-    video.src = url;
-    void video.play().catch(() => undefined);
-    return () => {
+    if (!playing) {
       video.pause();
-      video.removeAttribute("src");
-      video.load();
-      if (typeof source !== "string") URL.revokeObjectURL(url);
+      return;
+    }
+    const current = loadedRef.current;
+    if (current?.source !== source) {
+      if (current?.objectUrl) URL.revokeObjectURL(current.objectUrl);
+      let url: string;
+      let objectUrl: string | null = null;
+      if (typeof source === "string") {
+        url = source;
+      } else {
+        objectUrl = URL.createObjectURL(source);
+        url = objectUrl;
+      }
+      loadedRef.current = { source, objectUrl };
+      video.muted = true;
+      video.src = url;
+    }
+    void video.play().catch(() => undefined);
+  }, [source, playing]);
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Releases the media decoder and any blob URL when the portrait unmounts.
+  useEffect(() => {
+    const video = videoRef.current;
+    return () => {
+      const current = loadedRef.current;
+      loadedRef.current = null;
+      if (video) {
+        video.pause();
+        video.removeAttribute("src");
+        video.load();
+      }
+      if (current?.objectUrl) URL.revokeObjectURL(current.objectUrl);
     };
-  }, [source]);
+  }, []);
+
   return (
-    <video
-      ref={videoRef}
-      autoPlay
-      loop
-      muted
-      playsInline
-      disablePictureInPicture
-      aria-hidden="true"
-      poster={poster}
-    />
+    <>
+      {!ready && (
+        <span className="pointer-events-none absolute inset-0 block size-full">
+          <img src={poster} alt="" />
+        </span>
+      )}
+      <video
+        ref={videoRef}
+        className={ready ? undefined : "opacity-0"}
+        loop
+        muted
+        playsInline
+        disablePictureInPicture
+        aria-hidden="true"
+        onLoadStart={() => setReadySource(null)}
+        onLoadedData={() => {
+          if (loadedRef.current?.source === source) setReadySource(source);
+        }}
+      />
+    </>
   );
 }
 
@@ -116,8 +367,16 @@ function AnimatedPortrait({
   const view = useOwnerWindow();
   const hiddenThread = use(HiddenThreadContext);
   const reduced = useMediaQuery("(prefers-reduced-motion: reduce)");
+  const active = useSyncExternalStore(
+    (notify) => subscribeDocumentActivity(notify, view),
+    () => {
+      const activity = getDocumentActivity(view);
+      return activity.visible && activity.focused;
+    },
+  );
   const target = useRef<HTMLSpanElement>(null);
-  const [visible, setVisible] = useState(false);
+  const [inView, setInView] = useState(false);
+  const [activated, setActivated] = useState(false);
   const [frame, setFrame] = useState(0);
   const [shown, setShown] = useState({ portrait, wide });
   const [leaving, setLeaving] = useState<{
@@ -125,35 +384,32 @@ function AnimatedPortrait({
     wide: boolean;
   } | null>(null);
   const [version, setVersion] = useState(0);
-  const moving = visible && !reduced && !hiddenThread;
+  const playing = inView && active && !reduced && !hiddenThread;
+  if (playing && !activated) setActivated(true);
+  if (reduced && activated) setActivated(false);
   if (shown.portrait !== portrait || shown.wide !== wide) {
-    setLeaving(moving ? shown : null);
+    setLeaving(playing ? shown : null);
     setShown({ portrait, wide });
     setVersion((count) => count + 1);
+  } else if (!playing && leaving !== null) {
+    setLeaving(null);
   }
   const frames = "frames" in shown.portrait ? shown.portrait.frames : undefined;
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- The portrait can scroll out of its panel or live in a hidden pop-out.
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Tracks whether the portrait is inside the viewport so off-screen animations pause.
   useEffect(() => {
     const node = target.current;
     if (!node) return;
-    let inView = false;
-    const update = () => setVisible(inView && view.document.visibilityState === "visible");
     const observer = new IntersectionObserver(([entry]) => {
-      inView = !!entry?.isIntersecting;
-      update();
+      setInView(!!entry?.isIntersecting);
     });
     observer.observe(node);
-    view.document.addEventListener("visibilitychange", update);
-    return () => {
-      observer.disconnect();
-      view.document.removeEventListener("visibilitychange", update);
-    };
-  }, [view]);
+    return () => observer.disconnect();
+  }, []);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Older imports store a four-frame sequence instead of a video.
   useEffect(() => {
-    if (!moving || !frames) return;
+    if (!playing || !frames) return;
     let timer: number;
     let step = 0;
     const sequence = [0, 1, 2, 3, 2, 1, 0];
@@ -164,7 +420,9 @@ function AnimatedPortrait({
     };
     play();
     return () => view.clearTimeout(timer);
-  }, [moving, frames, view]);
+  }, [playing, frames, view]);
+
+  const enterState = leaving ? (version % 2 === 0 ? "entering-a" : "entering-b") : undefined;
 
   return (
     <span ref={target} className="relative block size-full">
@@ -180,15 +438,26 @@ function AnimatedPortrait({
         </span>
       ) : null}
       <span
-        key={`show-${version}`}
-        className="block size-full"
-        data-companion-portrait-state={version > 0 ? "entering" : undefined}
+        className="relative block size-full"
+        data-companion-portrait-state={enterState}
         data-companion-wide={shown.wide || undefined}
       >
-        {!moving ? (
+        {!activated ? (
           <img src={shown.portrait.preview} alt="" />
         ) : shown.portrait.video !== undefined ? (
-          <PortraitVideo source={shown.portrait.video} poster={shown.portrait.preview} />
+          "packedAlpha" in shown.portrait ? (
+            <PackedAlphaPortraitVideo
+              source={shown.portrait.video}
+              poster={shown.portrait.preview}
+              playing={playing}
+            />
+          ) : (
+            <PortraitVideo
+              source={shown.portrait.video}
+              poster={shown.portrait.preview}
+              playing={playing}
+            />
+          )
         ) : (
           <img src={frames?.[frame] ?? shown.portrait.url} alt="" />
         )}
@@ -198,13 +467,15 @@ function AnimatedPortrait({
 }
 
 export function Face({ action, name, size, full, frameless, animate }: FaceProps) {
+  const view = useOwnerWindow();
+  const useLarge = useFigureNeedsLarge(view, !!frameless, size);
   const { key, id } = use(PortraitContext);
   const custom = usePortraits(
     (library) => library.images[key]?.[action] ?? library.images[key]?.idle,
   );
   const placeholder = !custom && id !== IROHA_COMPANION_ID && id !== "legacy";
   const preset = defaults[action];
-  const portrait = custom ?? (frameless ? preset.figure : preset.compact);
+  const portrait = custom ?? (useLarge ? preset.figure : preset.compact);
   const wide = !custom && (preset === laptop || preset === defaults.waiting);
   const resolvedSize = size ?? 28;
   const mode = frameless ? "figure" : resolvedSize <= 32 ? "small" : full ? "full" : "avatar";

@@ -1,8 +1,6 @@
-import { T, msg, useMessages, useGT } from "gt-react-native";
+import { msg, useMessages, useGT } from "gt-react-native";
 import { pipe } from "effect/Function";
 import {
-  feedbackCardPreview,
-  feedbackConversationHint,
   feedbackPreviewFields,
   feedbackRequestDisplay,
   feedbackRequestFailureMessage,
@@ -26,7 +24,6 @@ import { Pressable, View, type ColorValue } from "react-native";
 import { SymbolView, type AppSymbolName } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
-import { ThemedSwitch } from "../../components/ui/ThemedSwitch";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 
@@ -85,11 +82,10 @@ function PendingFeedbackRequest(props: {
   );
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [includeConversation, setIncludeConversation] = useState(false);
   // Two taps can land before a re-render; this guard is synchronous.
   const inFlight = useRef(false);
 
-  const send = async (reply: "send" | "decline") => {
+  const decline = async () => {
     if (inFlight.current) return;
     inFlight.current = true;
     setSubmitting(true);
@@ -99,8 +95,7 @@ function PendingFeedbackRequest(props: {
       input: {
         threadId: props.item.threadId,
         turnItemId: props.item.id,
-        answer: reply,
-        includeConversation,
+        answer: "decline",
       },
     }).finally(() => {
       inFlight.current = false;
@@ -117,53 +112,19 @@ function PendingFeedbackRequest(props: {
   return (
     <View className="mb-3 gap-3 rounded-[20px] border border-border bg-card-alt p-4">
       <View className="gap-1">
-        <Text className="font-t3-bold text-base text-foreground">
-          <T>Send this report to the T3 team?</T>
-        </Text>
-        <Text className="font-sans text-xs text-foreground-muted">
-          <T>This is everything that leaves your machine. Nothing is sent unless you tap Send.</T>
-        </Text>
+        <Text className="font-t3-bold text-base text-foreground">{m(TITLE)}</Text>
       </View>
-      {props.item.conversationTrace !== undefined ? (
-        <View className="flex-row items-center gap-3">
-          <View className="flex-1 gap-0.5">
-            <Text className="font-sans text-sm text-foreground">
-              <T>Include the conversation</T>
-            </Text>
-            <Text className="font-sans text-xs text-foreground-muted">
-              {feedbackConversationHint(props.item.conversationTrace, m)}
-            </Text>
-          </View>
-          <ThemedSwitch
-            accessibilityLabel={gt`Include the conversation`}
-            disabled={submitting || !canAnswer}
-            onValueChange={setIncludeConversation}
-            value={includeConversation}
-          />
-        </View>
-      ) : null}
-      <FeedbackPreview preview={feedbackCardPreview(props.item, includeConversation)} />
+      <FeedbackPreview preview={props.item.preview} />
       {error !== null ? (
         <Text accessibilityRole="alert" className="font-sans text-sm text-danger-foreground">
           {error}
         </Text>
-      ) : !canAnswer ? (
-        <Text className="font-sans text-xs text-foreground-muted">
-          <T>Only someone who can run agents on this machine can send or decline it.</T>
-        </Text>
       ) : null}
-      <Button
-        label={gt`Send`}
-        tone="primary"
-        fullWidth
-        disabled={submitting || !canAnswer}
-        onPress={() => void send("send")}
-      />
       <Button
         label={gt`Don't send`}
         tone="text"
         disabled={submitting || !canAnswer}
-        onPress={() => void send("decline")}
+        onPress={() => void decline()}
       />
     </View>
   );

@@ -50,7 +50,7 @@ const idleStatus = Atom.make(AsyncResult.initial<CompanionJournalStatus>());
 
 // The settings route unmounts the journal while the environment reconnects.
 const memoryDraftAtom = Atom.family((_key: string) =>
-  Atom.make<{ text: string; editing?: CompanionNote; projectOnly?: boolean }>({ text: "" }).pipe(
+  Atom.make<{ text: string; editing?: CompanionNote }>({ text: "" }).pipe(
     Atom.setIdleTTL(5 * 60_000),
   ),
 );
@@ -164,8 +164,6 @@ function Options({
   };
 
   const numericFields = [
-    ["dailyCalls", gt`Daily memory extraction requests`, 0, 500],
-    ["dailyTokens", gt`Daily token budget`, 0, 1_000_000],
     ["intervalMinutes", gt`Break reminder interval (minutes)`, 1, 1440],
     ["quietStart", gt`Quiet hours start (0–23)`, 0, 23],
     ["quietEnd", gt`Quiet hours end (0–23)`, 0, 23],
@@ -180,12 +178,23 @@ function Options({
     >
       <SettingsRow
         title={gt`Automatic memory`}
-        description={gt`Let the active chat model extract durable preferences and write short diary notes.`}
+        description={gt`As you chat, the text generation model decides what to remember and writes short diary entries in your companion’s voice.`}
         control={
           <Switch
             disabled={disabled}
             checked={draft.automatic}
             onCheckedChange={(automatic) => change("automatic", automatic)}
+          />
+        }
+      />
+      <SettingsRow
+        title={gt`Use recent conversation context`}
+        description={gt`Let the companion read the last few exchanges when generating chat reactions.`}
+        control={
+          <Switch
+            disabled={disabled}
+            checked={draft.reactionContext}
+            onCheckedChange={(reactionContext) => change("reactionContext", reactionContext)}
           />
         }
       />
@@ -262,12 +271,10 @@ export function Journal({
   environmentId,
   conversation,
   projectLabel,
-  address,
 }: {
   environmentId: EnvironmentId;
   conversation?: Conversation | undefined;
   projectLabel?: string | undefined;
-  address: string;
 }) {
   const prepared = Option.getOrNull(usePreparedConnection(environmentId));
   const gt = useGT();
@@ -278,14 +285,9 @@ export function Journal({
   const [day, setDay] = useState("");
   const [favorites, setFavorites] = useState(false);
   const [diary, setDiary] = useState(false);
-  const [scopeFilter, setScopeFilter] = useState<"project" | "all">(
-    conversation ? "project" : "all",
-  );
   const sessionId = useEnvironmentSessionId(environmentId);
-  const [entry, setEntry] = useAtom(
-    memoryDraftAtom(JSON.stringify([environmentId, sessionId, conversation?.projectId ?? null])),
-  );
-  const { editing, text: draft, projectOnly = !!conversation } = entry;
+  const [entry, setEntry] = useAtom(memoryDraftAtom(JSON.stringify([environmentId, sessionId])));
+  const { editing, text: draft } = entry;
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [wholeProject, setWholeProject] = useState(!conversation?.threadId);
@@ -321,7 +323,7 @@ export function Journal({
     return () => task.abort();
   }, [prepared, pending, loadedRevision, remoteRevision, error]);
 
-  const reset = () => setEntry({ text: "", projectOnly });
+  const reset = () => setEntry({ text: "" });
 
   const execute = (command: CompanionJournalCommand, onSaved?: () => void) => {
     if (!prepared || pending) return;
@@ -345,7 +347,9 @@ export function Journal({
         return;
       }
       onSaved?.();
-      if (command.type === "import" || command.type === "history") {
+      if (command.type === "history") {
+        toastManager.add({ type: "info", title: gt`Looking for memories in your chat history…` });
+      } else if (command.type === "import") {
         toastManager.add({ type: "success", title: gt`Import complete` });
       }
     });
@@ -354,9 +358,7 @@ export function Journal({
   const revision = loadedRevision ?? 0;
   const save = (note: CompanionNote, onSaved?: () => void) =>
     execute({ type: "save", note, revision }, onSaved);
-  const current =
-    editing &&
-    journal?.notes.find((note) => note.id === editing.id && note.projectId === editing.projectId);
+  const current = editing && journal?.notes.find((note) => note.id === editing.id);
   const editConflict =
     editing &&
     (!current ||
@@ -364,14 +366,11 @@ export function Journal({
       current.text !== editing.text ||
       current.diary !== editing.diary);
 
-  const visible = (journal?.notes ?? []).filter((note) =>
-    conversation && scopeFilter === "project"
-      ? note.projectId === null || note.projectId === conversation.projectId
-      : true,
-  );
+  const visible = journal?.notes ?? [];
   const filtered = visible
     .filter(
       (note) =>
+        (!diary || note.diary?.trim()) &&
         (!favorites || note.favorite) &&
         (!day || localDate(new Date(note.date)) === day) &&
         (note.text.toLowerCase().includes(search.toLowerCase()) ||
@@ -419,15 +418,13 @@ export function Journal({
               onSubmit={(event) => {
                 event.preventDefault();
                 if (!draft.trim() || editConflict) return;
-                const projectId = projectOnly && conversation ? conversation.projectId : null;
                 save(
                   {
                     ...(current ?? {
                       id: randomUUID(),
                       favorite: false,
                       locked: false,
-                      kind: projectId ? "work" : "preference",
-                      projectId,
+                      kind: "preference",
                     }),
                     text: draft.trim(),
                     date: new Date().toISOString(),
@@ -449,21 +446,6 @@ export function Journal({
                 </p>
               )}
               <div className="flex flex-wrap items-center justify-end gap-2">
-                {conversation && !editing && (
-                  <label className="me-auto flex cursor-pointer items-center gap-2 text-xs text-muted-foreground">
-                    <Switch
-                      checked={projectOnly}
-                      onCheckedChange={(checked) => setEntry({ ...entry, projectOnly: checked })}
-                    />
-                    <span>
-                      {projectLabel ? (
-                        gt`Only for ${{ project: projectLabel }}`
-                      ) : (
-                        <T>This project only</T>
-                      )}
-                    </span>
-                  </label>
-                )}
                 {editing && (
                   <Button size="sm" type="button" variant="ghost" onClick={reset}>
                     <T>Cancel</T>
@@ -504,28 +486,11 @@ export function Journal({
               <HeartIcon />
               <T>Favorites</T>
             </Button>
-            {conversation && (
-              <ToggleGroup
-                aria-label={gt`Memory scope`}
-                variant="segmented"
-                value={[scopeFilter]}
-                onValueChange={(next) => {
-                  if (next[0] === "project" || next[0] === "all") setScopeFilter(next[0]);
-                }}
-              >
-                <Toggle value="project">
-                  <T>This project</T>
-                </Toggle>
-                <Toggle value="all">
-                  <T>All</T>
-                </Toggle>
-              </ToggleGroup>
-            )}
           </div>
 
           {filtered.length === 0 ? (
             <p className="py-6 text-center text-sm text-muted-foreground">
-              <T>No memories here yet</T>
+              {diary ? <T>No diary entries yet</T> : <T>No memories here yet</T>}
             </p>
           ) : (
             <div className="space-y-4">
@@ -537,24 +502,16 @@ export function Journal({
                       data-companion-diary-card=""
                       className="space-y-3 rounded-xl p-4 text-sm leading-7 text-foreground/95"
                     >
-                      {notes?.toReversed().map((note, index) => (
-                        <p
-                          className="whitespace-pre-wrap wrap-anywhere"
-                          key={JSON.stringify([note.projectId, note.id])}
-                        >
-                          {note.diary ||
-                            (index > 0
-                              ? gt`I also noted “${{ memory: note.text }}”`
-                              : address
-                                ? gt`Today ${{ address }} told me, “${{ memory: note.text }}”`
-                                : gt`I want to remember this today. “${{ memory: note.text }}”`)}
+                      {notes?.toReversed().map((note) => (
+                        <p className="whitespace-pre-wrap wrap-anywhere" key={note.id}>
+                          {note.diary}
                         </p>
                       ))}
                     </article>
                   ) : (
                     notes?.map((note) => (
                       <article
-                        key={JSON.stringify([note.projectId, note.id])}
+                        key={note.id}
                         className="space-y-2 rounded-xl border border-border/70 bg-background/80 p-3.5 text-sm"
                       >
                         <p className="leading-relaxed whitespace-pre-wrap wrap-anywhere text-foreground">
@@ -562,8 +519,8 @@ export function Journal({
                         </p>
                         <div className="flex items-center justify-end gap-1">
                           <span className="me-auto text-xs text-muted-foreground">
-                            {note.projectId ? (
-                              <T>Project</T>
+                            {note.kind === "work" ? (
+                              <T>Work</T>
                             ) : note.kind === "experience" ? (
                               <T>Shared experience</T>
                             ) : (
@@ -592,9 +549,7 @@ export function Journal({
                             variant="ghost-muted"
                             disabled={note.locked}
                             aria-label={gt`Edit memory`}
-                            onClick={() =>
-                              setEntry({ editing: note, text: note.text, projectOnly })
-                            }
+                            onClick={() => setEntry({ editing: note, text: note.text })}
                           >
                             <PencilIcon />
                           </Button>
@@ -608,7 +563,6 @@ export function Journal({
                                 {
                                   type: "delete",
                                   id: note.id,
-                                  projectId: note.projectId,
                                   revision,
                                 },
                                 current === note ? reset : undefined,
@@ -631,7 +585,7 @@ export function Journal({
       <SettingsSection
         id="companion-reminders"
         title={gt`Memory and reminder settings`}
-        description={gt`Memories and diary entries sync across devices connected to this environment. The current chat model picks relevant memories and uses your messages and speaking style to write diary entries. Set either budget to zero for local extraction.`}
+        description={gt`Memories and diary entries sync across devices connected to this environment. Your chat model selects relevant memories for each reply.`}
       >
         <Options
           journal={status?.revision === revision && status.day >= journal.day ? status : journal}
@@ -693,9 +647,12 @@ export function Journal({
               </h3>
               <p className="text-xs text-muted-foreground">
                 {projectLabel ? (
-                  gt`Scan past messages in ${{ project: projectLabel }} and add durable memories.`
+                  gt`Ask the text generation model to extract memories from your past messages in ${{ project: projectLabel }}.`
                 ) : (
-                  <T>Scan past messages in this project and add durable memories.</T>
+                  <T>
+                    Ask the text generation model to extract memories from your past messages in
+                    this project.
+                  </T>
                 )}
               </p>
             </div>

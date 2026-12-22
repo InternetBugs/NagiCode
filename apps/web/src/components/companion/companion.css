@@ -7,6 +7,14 @@
 [data-companion-float][data-size="96"] ~ * {
   --companion-headroom: calc(96px + 4rem);
 }
+[data-companion-gutter],
+[data-companion-float] {
+  contain: layout style;
+  isolation: isolate;
+}
+[data-companion-gutter] > [data-companion-speech="below"] + * [data-companion-label] {
+  opacity: 0;
+}
 [data-companion-medallion],
 [data-companion-label] {
   outline: 1px solid color-mix(in oklab, var(--foreground) 6%, transparent);
@@ -56,8 +64,9 @@
   flex: none;
   border-radius: 50%;
   background: color-mix(in oklab, var(--foreground) 4%, var(--background));
+  contain: layout style paint;
 }
-[data-companion-portrait] :is(img, video) {
+[data-companion-portrait] :is(img, video:not([data-companion-video-source]), canvas) {
   position: absolute;
   display: block;
   left: 50%;
@@ -68,18 +77,29 @@
   height: auto;
   pointer-events: none;
 }
-[data-companion-portrait="avatar"][data-pose="wide"] :is(img, video) {
+[data-companion-portrait] video[data-companion-video-source] {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+[data-companion-portrait="avatar"][data-pose="wide"]
+  :is(img, video:not([data-companion-video-source]), canvas) {
   width: 110%;
   translate: -50% -39%;
 }
-[data-companion-portrait="full"] :is(img, video) {
+[data-companion-portrait="full"] :is(img, video:not([data-companion-video-source]), canvas) {
   width: 61%;
   translate: -50% -50%;
 }
-[data-companion-portrait="full"][data-pose="wide"] :is(img, video) {
+[data-companion-portrait="full"][data-pose="wide"]
+  :is(img, video:not([data-companion-video-source]), canvas) {
   width: 68%;
 }
-[data-companion-portrait="small"] :is(img, video) {
+[data-companion-portrait="small"] :is(img, video:not([data-companion-video-source]), canvas) {
   width: 192%;
   translate: -47% -31%;
 }
@@ -89,9 +109,8 @@
   aspect-ratio: 360 / 544;
   border-radius: 0;
   background: transparent;
-  overflow: visible;
 }
-[data-companion-portrait="figure"] :is(img, video) {
+[data-companion-portrait="figure"] :is(img, video:not([data-companion-video-source]), canvas) {
   position: static;
   width: 100%;
   height: 100%;
@@ -99,16 +118,26 @@
   object-fit: contain;
 }
 /* The laptop and waiting loops frame Iroha about 11% smaller than the other poses. */
-[data-companion-portrait="figure"] [data-companion-wide] :is(img, video) {
+[data-companion-portrait="figure"]
+  [data-companion-wide]
+  :is(img, video:not([data-companion-video-source]), canvas) {
   transform: scale(1.115);
 }
-[data-companion-portrait-state="entering"] {
-  animation: companion-portrait-in 0.18s ease-out;
+[data-companion-portrait-state="entering-a"] {
+  animation: companion-portrait-in-a 0.18s ease-out;
+}
+[data-companion-portrait-state="entering-b"] {
+  animation: companion-portrait-in-b 0.18s ease-out;
 }
 [data-companion-portrait-state="leaving"] {
   animation: companion-portrait-out 0.18s ease-out forwards;
 }
-@keyframes companion-portrait-in {
+@keyframes companion-portrait-in-a {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes companion-portrait-in-b {
   from {
     opacity: 0;
   }

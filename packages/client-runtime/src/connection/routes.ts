@@ -5,6 +5,7 @@ import {
   isTailnetHost,
 } from "@t3tools/shared/hostClassification";
 import type { DesktopSshEnvironmentTarget } from "@t3tools/contracts";
+import { deriveWsBaseUrl, extractRelayBasePath } from "@t3tools/shared/advertisedEndpoint";
 import * as Option from "effect/Option";
 
 import {
@@ -333,8 +334,9 @@ export function mergeLearnedRoutes(input: {
     if (url.protocol === "http:" && !input.allowInsecure) continue;
     // A loopback address names whichever device opens it, never the server.
     if (isLocalLoopbackHost(url.hostname)) continue;
-    reported.set(url.origin, url);
-    if (endpoint.kind === "tailnet") tailscaleOrigins.add(url.origin);
+    const address = url.origin + extractRelayBasePath(url.pathname);
+    reported.set(address, url);
+    if (endpoint.kind === "tailnet") tailscaleOrigins.add(address);
   }
   const normalized = (url: string) => url.replace(/\/+$/, "");
   const known = new Set(
@@ -358,22 +360,18 @@ export function mergeLearnedRoutes(input: {
     return [withNetwork(route, tailscaleOrigins.has(normalized(url)))];
   });
   let next: ReadonlyArray<ConnectionRoute> = kept;
-  for (const url of reported.values()) {
-    if (known.has(url.origin)) continue;
+  for (const [address, url] of reported) {
+    if (known.has(address)) continue;
     if (
       url.protocol === "http:" &&
       sharedCredential !== undefined &&
-      !tailscaleOrigins.has(url.origin) &&
+      !tailscaleOrigins.has(address) &&
       !tokenAllowsPlainHttp(saved, sharedCredential)
     ) {
       continue;
     }
-    const httpBaseUrl = `${url.origin}/`;
-    const connectionId = learnedConnectionId(
-      entry.target.environmentId,
-      url.origin,
-      sharedCredential,
-    );
+    const httpBaseUrl = `${address}/`;
+    const connectionId = learnedConnectionId(entry.target.environmentId, address, sharedCredential);
     next = insertRoute(next, {
       target: new BearerConnectionTarget({
         environmentId: entry.target.environmentId,
@@ -386,10 +384,10 @@ export function mergeLearnedRoutes(input: {
           environmentId: entry.target.environmentId,
           label: entry.target.label,
           httpBaseUrl,
-          wsBaseUrl: `${url.protocol === "https:" ? "wss:" : "ws:"}//${url.host}/`,
+          wsBaseUrl: deriveWsBaseUrl(httpBaseUrl),
           learned: true,
           ...(authorization === undefined ? {} : { authorization }),
-          ...(tailscaleOrigins.has(url.origin) ? { network: "tailscale" as const } : {}),
+          ...(tailscaleOrigins.has(address) ? { network: "tailscale" as const } : {}),
         }),
       ),
     });

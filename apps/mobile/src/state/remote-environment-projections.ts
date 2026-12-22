@@ -4,6 +4,7 @@ import type {
 } from "@t3tools/client-runtime/connection";
 import { connectionCatalogDisplayUrl } from "@t3tools/client-runtime/connection";
 import type { EnvironmentId, ServerConfig } from "@t3tools/contracts";
+import { extractRelayBasePath } from "@t3tools/shared/advertisedEndpoint";
 import * as Option from "effect/Option";
 import { Atom } from "effect/reactivity";
 
@@ -44,13 +45,10 @@ export function createRemoteEnvironmentProjectionAtoms(input: {
 
       const displayUrl = connectionCatalogDisplayUrl(presentation.entry) ?? "";
       const httpBaseUrl = prepared?.httpBaseUrl ?? displayUrl;
-      const socketUrl = prepared?.socketUrl ?? "";
-      const wsBaseUrl =
-        socketUrl === ""
-          ? displayUrl.startsWith("https://")
-            ? displayUrl.replace(/^https:/, "wss:")
-            : displayUrl.replace(/^http:/, "ws:")
-          : new URL(socketUrl).origin;
+      const socket = prepared?.socketUrl ? new URL(prepared.socketUrl) : null;
+      const wsBaseUrl = socket
+        ? socket.origin + extractRelayBasePath(socket.pathname)
+        : displayUrl.replace(/^http:/, "ws:").replace(/^https:/, "wss:");
       const authorization = prepared?.httpAuthorization ?? null;
       // Credentials follow the route in use, which may not be the preferred one.
       const relayManaged = prepared

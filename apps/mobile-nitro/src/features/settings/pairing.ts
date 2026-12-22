@@ -1,4 +1,5 @@
-import { readHostedPairingRequest } from "@t3tools/shared/remote";
+import { extractRelayBasePath } from "@t3tools/shared/advertisedEndpoint";
+import { readHostedPairingRequest, readPairingAppLink } from "@t3tools/shared/remote";
 import { msg } from "gt-i18n";
 
 import { m } from "../../i18n/messages.ts";
@@ -41,7 +42,7 @@ export function parsePairingUrl(url: string): { host: string; code: string } {
   const trimmed = url.trim();
   if (!trimmed) return { host: "", code: "" };
   try {
-    const parsed = new URL(trimmed);
+    const parsed = new URL(readPairingAppLink(trimmed) ?? trimmed);
     const hosted = readHostedPairingRequest(parsed);
     if (hosted) return { host: hosted.host.replace(/\/$/, ""), code: hosted.token };
     const hashToken = new URLSearchParams(parsed.hash.slice(1)).get("token");
@@ -49,7 +50,7 @@ export function parsePairingUrl(url: string): { host: string; code: string } {
     const code = hashToken || queryToken || "";
     parsed.hash = "";
     parsed.search = "";
-    parsed.pathname = "/";
+    parsed.pathname = extractRelayBasePath(parsed.pathname) || "/";
     return { host: parsed.toString().replace(/\/$/, ""), code };
   } catch {
     return { host: trimmed, code: "" };

@@ -80,6 +80,22 @@ function makeHarness() {
 }
 
 describe("remote environment projections", () => {
+  it("keeps the active relay prefix without the WebSocket path or credentials", () => {
+    const harness = makeHarness();
+    const base = "cdn.example.com/r/rt-abcdefghijklmnop";
+    harness.registry.set(
+      harness.preparedConnectionAtom(ENVIRONMENT_ID),
+      Option.some({
+        ...prepared(ENVIRONMENT_ID, "desk", "test-token"),
+        httpBaseUrl: "https://" + base + "/",
+        socketUrl: "wss://" + base + "/ws?token=redacted",
+      }),
+    );
+    expect(
+      harness.registry.get(harness.projections.savedConnectionAtom(ENVIRONMENT_ID))?.wsBaseUrl,
+    ).toBe("wss://" + base);
+  });
+
   it("shares each environment projection and invalidates only changed inputs", () => {
     const harness = makeHarness();
     const firstConsumer = Atom.make((get) =>

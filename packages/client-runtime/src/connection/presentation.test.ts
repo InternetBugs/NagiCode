@@ -85,6 +85,10 @@ describe("connection presentation", () => {
       "http://100.115.1.44:3773/mcp",
     );
     expect(environmentMcpUrl({ entry })).toBe("http://192.168.4.53:3773/mcp");
+    const relay = route("desk", "https://cdn.example.test/r/rt-abcdefghijklmnop/");
+    expect(environmentMcpUrl({ entry: { ...entry, ...relay } })).toBe(
+      "https://cdn.example.test/r/rt-abcdefghijklmnop/mcp",
+    );
     expect(
       environmentMcpUrl({
         entry,

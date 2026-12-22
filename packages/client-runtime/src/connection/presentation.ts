@@ -1,5 +1,6 @@
 import type { ServerConfig } from "@t3tools/contracts";
 import { isLocalLoopbackHost } from "@t3tools/shared/hostClassification";
+import { joinEndpointPath } from "@t3tools/shared/advertisedEndpoint";
 import * as Option from "effect/Option";
 import { mFallback, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
@@ -190,16 +191,11 @@ function isAgentSignInMcpUrl(mcpUrl: string): boolean {
 }
 
 function mcpUrlFromBase(httpBaseUrl: string): string | null {
-  let url: URL;
   try {
-    url = new URL(httpBaseUrl);
+    return joinEndpointPath(httpBaseUrl, "/mcp");
   } catch {
     return null;
   }
-  url.pathname = "/mcp";
-  url.search = "";
-  url.hash = "";
-  return url.toString();
 }
 
 export function connectionCatalogDisplayUrl(entry: ConnectionCatalogEntry): string | null {

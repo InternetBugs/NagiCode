@@ -1,4 +1,4 @@
-import { resolveRemotePairingTarget } from "@t3tools/shared/remote";
+import { buildPairingAppLink, resolveRemotePairingTarget } from "@t3tools/shared/remote";
 import { describe, expect, it } from "vite-plus/test";
 
 import { buildPairingUrl, extractPairingUrlFromQrPayload, parsePairingUrl } from "./pairing";
@@ -42,6 +42,26 @@ describe("extractPairingUrlFromQrPayload", () => {
 });
 
 describe("parsePairingUrl", () => {
+  it("keeps the self-hosted relay route through scan, paste and form submission", () => {
+    const host = "https://cdn.example.com/r/rt-abcdefghijklmnop";
+    const link = host + "/pair#token=pairing-token";
+    const wrapped = buildPairingAppLink(link);
+    const hosted =
+      "https://cdn.example.com/pair?host=" +
+      encodeURIComponent(host + "/") +
+      "#token=pairing-token";
+    for (const value of [link, wrapped, extractPairingUrlFromQrPayload(wrapped), hosted]) {
+      const fields = parsePairingUrl(value);
+      expect(fields).toEqual({ host, code: "pairing-token" });
+      const pairingUrl = buildPairingUrl(fields.host, fields.code);
+      expect(resolveRemotePairingTarget({ pairingUrl })).toEqual({
+        credential: "pairing-token",
+        httpBaseUrl: host + "/",
+        wsBaseUrl: "wss://cdn.example.com/r/rt-abcdefghijklmnop/",
+      });
+    }
+  });
+
   it("reads hosted pairing links into backend host fields", () => {
     expect(
       parsePairingUrl(

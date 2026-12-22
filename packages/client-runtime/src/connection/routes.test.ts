@@ -139,6 +139,27 @@ describe("learned routes", () => {
     routes?.map((route) => connectionRouteId(route.target)) ?? null;
   const profileOf = (route: ConnectionRoute) => Option.getOrThrow(route.profile);
 
+  it("retains distinct relay routes on a shared CDN hostname across reconnects", () => {
+    const first = direct("desk", "https://cdn.example.com/r/rt-abcdefghijklmnop/");
+    const other = "https://cdn.example.com/r/rt-ponmlkjihgfedcba/";
+    const entry = { ...first, enabled: true };
+    const reported = [
+      { httpBaseUrl: "https://cdn.example.com/r/rt-abcdefghijklmnop/" },
+      { httpBaseUrl: other },
+    ];
+    const input = { entry, activeRoute: first, reported, allowInsecure: false };
+    const routes = mergeLearnedRoutes(input)!;
+    expect(routes).toHaveLength(2);
+    const learnedRoute = routes.find((route) => route.target !== first.target)!;
+    expect(profileOf(learnedRoute)).toMatchObject({
+      httpBaseUrl: other,
+      wsBaseUrl: "wss://cdn.example.com/r/rt-ponmlkjihgfedcba/",
+    });
+    expect(
+      mergeLearnedRoutes({ ...input, entry: { ...entry, alternateRoutes: [learnedRoute] } }),
+    ).toBeNull();
+  });
+
   it("learns a LAN address over T3 Connect, ahead of it, using the T3 Connect credential", () => {
     const routes = mergeLearnedRoutes({
       entry: relayOnly,

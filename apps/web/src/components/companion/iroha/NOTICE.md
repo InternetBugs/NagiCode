@@ -1,13 +1,3 @@
 The portraits of Natsume Iroha are from _Blue Archive_. Artwork © NEXON Games Co., Ltd. and the respective rights holders. The project's MIT license covers the code only.
 
-The book and laptop WebP frames are AI-generated fan artwork based on the supplied visual references and the [character illustration](https://schaledb.com/images/student/portrait/20016.webp).
-
-PNG expressions from the [Blue Archive Wiki gallery](https://bluearchive.wiki/wiki/Iroha/gallery), at 300 px width.
-
-- [idle.png](https://static.wikitide.net/bluearchivewiki/thumb/8/85/Iroha_03.png/300px-Iroha_03.png)
-- [waiting.png](https://static.wikitide.net/bluearchivewiki/thumb/6/6e/Iroha_09.png/300px-Iroha_09.png)
-- [success.png](https://static.wikitide.net/bluearchivewiki/thumb/6/6b/Iroha_18.png/300px-Iroha_18.png)
-- [failed.png](https://static.wikitide.net/bluearchivewiki/thumb/7/79/Iroha_15.png/300px-Iroha_15.png)
-- [happy.png](https://static.wikitide.net/bluearchivewiki/thumb/3/35/Iroha_19.png/300px-Iroha_19.png)
-- [sleepy.png](https://static.wikitide.net/bluearchivewiki/thumb/d/d2/Iroha_06.png/300px-Iroha_06.png)
-- [sleeping.png](https://static.wikitide.net/bluearchivewiki/thumb/3/3b/Iroha_17.png/300px-Iroha_17.png)
+The MP4 animations and WebP stills are AI-generated fan artwork made with Gemini using the supplied visual references. The video loops are edited and encoded for local playback.

@@ -2,31 +2,40 @@ import { useEffect, useRef, useState } from "react";
 import { useMediaQuery } from "~/hooks/useMediaQuery";
 import { useOwnerWindow } from "~/lib/ownerWindow";
 import { usePortraits, type Action, type Portrait } from "./portraits";
-import book from "./iroha/book.webp";
-import bookMotion from "./iroha/book-motion.webp";
-import laptop from "./iroha/laptop.webp";
-import laptopMotion from "./iroha/laptop-motion.webp";
-import idle from "./iroha/idle.png";
-import waiting from "./iroha/waiting.png";
-import success from "./iroha/success.png";
-import failed from "./iroha/failed.png";
-import happy from "./iroha/happy.png";
-import sleepy from "./iroha/sleepy.png";
-import sleeping from "./iroha/sleeping.png";
+import idleVideo from "./iroha/idle.mp4";
+import idlePoster from "./iroha/idle.webp";
+import laptopVideo from "./iroha/laptop.mp4";
+import laptopPoster from "./iroha/laptop.webp";
+import thinkingVideo from "./iroha/thinking.mp4";
+import thinkingPoster from "./iroha/thinking.webp";
+import waitingVideo from "./iroha/waiting.mp4";
+import waitingPoster from "./iroha/waiting.webp";
+import successVideo from "./iroha/success.mp4";
+import successPoster from "./iroha/success.webp";
+import failedVideo from "./iroha/failed.mp4";
+import failedPoster from "./iroha/failed.webp";
+import happyVideo from "./iroha/happy.mp4";
+import happyPoster from "./iroha/happy.webp";
+import sleepyVideo from "./iroha/sleepy.mp4";
+import sleepyPoster from "./iroha/sleepy.webp";
+import sleepingVideo from "./iroha/sleeping.mp4";
+import sleepingPoster from "./iroha/sleeping.webp";
 
-const expressions: Record<Action, string> = {
-  idle: book,
-  thinking: laptop,
-  reading: book,
+type BuiltInPortrait = { video: string; preview: string };
+const laptop = { video: laptopVideo, preview: laptopPoster };
+const defaults: Record<Action, BuiltInPortrait> = {
+  idle: { video: idleVideo, preview: idlePoster },
+  thinking: { video: thinkingVideo, preview: thinkingPoster },
+  reading: laptop,
   coding: laptop,
   searching: laptop,
   running: laptop,
-  waiting,
-  success,
-  failed,
-  happy,
-  sleepy,
-  sleeping,
+  waiting: { video: waitingVideo, preview: waitingPoster },
+  success: { video: successVideo, preview: successPoster },
+  failed: { video: failedVideo, preview: failedPoster },
+  happy: { video: happyVideo, preview: happyPoster },
+  sleepy: { video: sleepyVideo, preview: sleepyPoster },
+  sleeping: { video: sleepingVideo, preview: sleepingPoster },
 };
 
 type FaceProps = {
@@ -37,17 +46,7 @@ type FaceProps = {
   full?: boolean;
 };
 
-function PortraitVideo({
-  source,
-  poster,
-  className,
-  size,
-}: {
-  source: Blob | string;
-  poster: string;
-  className: string;
-  size: number;
-}) {
+function PortraitVideo({ source, poster }: { source: Blob | string; poster: string }) {
   const attach = (video: HTMLVideoElement | null) => {
     if (!video) return;
     const url = typeof source === "string" ? source : URL.createObjectURL(source);
@@ -69,79 +68,19 @@ function PortraitVideo({
       playsInline
       disablePictureInPicture
       aria-hidden="true"
-      width={size}
-      height={size}
       poster={poster}
-      className={className}
     />
   );
 }
 
-function Artwork({
-  action,
-  name,
-  size = 28,
-  full,
-  portrait,
-  frame,
-}: FaceProps & { portrait: Portrait | undefined; frame?: number | undefined }) {
-  if (portrait) {
-    const className = full
-      ? "aspect-square rounded-full bg-white object-contain"
-      : "aspect-square rounded-full object-cover object-top";
-    if (portrait.video && frame !== undefined) {
-      return (
-        <PortraitVideo
-          source={portrait.video}
-          poster={portrait.preview}
-          size={size}
-          className={className}
-        />
-      );
-    }
-    return (
-      <img
-        src={
-          frame === undefined || portrait.video
-            ? portrait.preview
-            : (portrait.frames?.[frame] ?? portrait.url)
-        }
-        alt=""
-        width={size}
-        height={size}
-        className={className}
-      />
-    );
-  }
-  const src = size <= 32 && action === "idle" ? idle : expressions[action];
-  const pose = src === laptop ? "laptop" : src === book ? "book" : "standing";
-  const motion = pose === "laptop" ? laptopMotion : pose === "book" ? bookMotion : src;
-  const blink = action === "waiting" || action === "failed";
-  return (
-    <span
-      data-companion-portrait={size <= 32 ? "small" : full ? "full" : "avatar"}
-      data-pose={pose}
-      data-action={action}
-      style={{ width: size, height: size }}
-    >
-      <span data-companion-sprite="">
-        <img src={frame === undefined ? src : motion} alt={name} aria-hidden="true" />
-        {frame !== undefined && blink && <img src={sleeping} alt="" data-companion-eyes="" />}
-      </span>
-    </span>
-  );
-}
-
-function AnimatedFace(props: FaceProps & { portrait: Portrait | undefined }) {
+function AnimatedPortrait({ portrait }: { portrait: Portrait | BuiltInPortrait }) {
   const view = useOwnerWindow();
   const reduced = useMediaQuery("(prefers-reduced-motion: reduce)");
   const target = useRef<HTMLSpanElement>(null);
   const [visible, setVisible] = useState(false);
   const [frame, setFrame] = useState(0);
-  const frames = props.portrait?.frames;
+  const frames = "frames" in portrait ? portrait.frames : undefined;
   const moving = visible && !reduced;
-  const expression = expressions[props.action];
-  const gesture = !props.portrait && expression !== book && expression !== laptop;
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- The portrait can scroll out of its panel or live in a hidden pop-out.
   useEffect(() => {
@@ -161,45 +100,50 @@ function AnimatedFace(props: FaceProps & { portrait: Portrait | undefined }) {
     };
   }, [view]);
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Replay short gestures with a quiet interval between them.
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Older imports store a four-frame sequence instead of a video.
   useEffect(() => {
-    const node = target.current;
-    if (!node || !moving || (!gesture && !frames)) return;
+    if (!moving || !frames) return;
     let timer: number;
     let step = 0;
     const sequence = [0, 1, 2, 3, 2, 1, 0];
     const play = () => {
-      if (frames) {
-        setFrame(sequence[step] ?? 0);
-        step = (step + 1) % sequence.length;
-        timer = view.setTimeout(play, step === 0 ? 2300 : 220);
-        return;
-      }
-      node.toggleAttribute("data-companion-gesture");
-      timer = view.setTimeout(
-        play,
-        node.hasAttribute("data-companion-gesture") ? 2900 : 900 + Math.random() * 1600,
-      );
+      setFrame(sequence[step] ?? 0);
+      step = (step + 1) % sequence.length;
+      timer = view.setTimeout(play, step === 0 ? 2300 : 220);
     };
     play();
-    return () => {
-      view.clearTimeout(timer);
-      node.removeAttribute("data-companion-gesture");
-    };
-  }, [moving, frames, view, gesture]);
+    return () => view.clearTimeout(timer);
+  }, [moving, frames, view]);
 
   return (
-    <span ref={target} className="block">
-      <Artwork {...props} frame={moving ? frame : undefined} />
+    <span ref={target} className="block size-full">
+      {!moving ? (
+        <img src={portrait.preview} alt="" />
+      ) : portrait.video !== undefined ? (
+        <PortraitVideo source={portrait.video} poster={portrait.preview} />
+      ) : (
+        <img src={frames?.[frame] ?? portrait.url} alt="" />
+      )}
     </span>
   );
 }
 
-export function Face(props: FaceProps) {
-  const portrait = usePortraits((library) => library.images[props.action] ?? library.images.idle);
-  return props.animate ? (
-    <AnimatedFace {...props} portrait={portrait} />
-  ) : (
-    <Artwork {...props} portrait={portrait} />
+export function Face({ action, name, size = 28, full, animate }: FaceProps) {
+  const custom = usePortraits((library) => library.images[action] ?? library.images.idle);
+  const portrait = custom ?? defaults[action];
+  const wide = portrait === laptop || portrait === defaults.waiting;
+  return (
+    <span
+      data-companion-portrait={size <= 32 ? "small" : full ? "full" : "avatar"}
+      data-pose={custom ? "custom" : wide ? "wide" : "standard"}
+      style={{ width: size, height: size }}
+      aria-hidden="true"
+    >
+      {animate ? (
+        <AnimatedPortrait portrait={portrait} />
+      ) : (
+        <img src={portrait.preview} alt={name} />
+      )}
+    </span>
   );
 }

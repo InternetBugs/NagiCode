@@ -36,7 +36,7 @@ export const personaSkill = Effect.gen(function* () {
   return {
     name,
     path,
-    description: "Design and try your NagiCode persona.",
+    description: "Design your NagiCode persona and generate still or animated portraits.",
     scope: "system",
     enabled: true,
   } satisfies ServerProviderSkill;

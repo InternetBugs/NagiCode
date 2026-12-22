@@ -243,6 +243,7 @@ import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderS
 import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretResolver";
 import * as ManagedProviders from "./policy/managedProviders.ts";
 import * as ServerSettings from "./serverSettings.ts";
+import { makePersonaSkillCatalog } from "./companion/personaSkill.ts";
 import { invalidateSettingsSecrets } from "./sourceControl/sourceControlHostSecrets.ts";
 import * as DatabaseStorage from "./persistence/DatabaseStorage.ts";
 import * as StorageCleanup from "./storageCleanup.ts";
@@ -2148,6 +2149,7 @@ export const layerWsRpc = (
       const previewManager = yield* PreviewManager.PreviewManager;
       const portDiscovery = yield* PortScanner.PortDiscovery;
       const providerRegistry = yield* ProviderRegistry.ProviderRegistry;
+      const withBuiltInSkills = makePersonaSkillCatalog(providerRegistry.personaSkill);
       const providerInstances = yield* ProviderInstanceRegistry.ProviderInstanceRegistry;
       const acpRegistryCatalog = yield* AcpRegistrySupport.AcpRegistryCatalog;
       const acpRegistryRuntimeCoordinator =
@@ -2485,9 +2487,11 @@ export const layerWsRpc = (
           },
           { concurrency: "unbounded" },
         );
-        const commandProviders = options.usageLimitsCommand
-          ? withUsageLimitsCommands(currentProviders, yield* usageLimitSources.current)
-          : currentProviders;
+        const commandProviders = withBuiltInSkills(
+          options.usageLimitsCommand
+            ? withUsageLimitsCommands(currentProviders, yield* usageLimitSources.current)
+            : currentProviders,
+        );
         const providers = options.workspaceSnapshotsOnDemand
           ? withoutWorkspaceSnapshots(
               commandProviders,
@@ -3451,6 +3455,7 @@ export const layerWsRpc = (
             if (input.omitProviders === true && (instanceId === undefined || cwd === undefined)) {
               return { providers: [] };
             }
+            providers = withBuiltInSkills(providers);
             if (input.workspaceSnapshotsOnDemand !== true) return { providers };
             const commandProviders =
               input.usageLimitsCommand === true
@@ -3693,7 +3698,7 @@ export const layerWsRpc = (
             settings: yield* serverSettings.getSettings,
             projectId,
             overrides: thread?.toolOverrides,
-            providers: yield* providerRegistry.getProviders,
+            providers: withBuiltInSkills(yield* providerRegistry.getProviders),
             cwd,
           });
         }),
@@ -4519,7 +4524,9 @@ export const layerWsRpc = (
                   ),
                 ),
                 (providers, sources) =>
-                  usageLimitsCommand ? withUsageLimitsCommands(providers, sources) : providers,
+                  withBuiltInSkills(
+                    usageLimitsCommand ? withUsageLimitsCommands(providers, sources) : providers,
+                  ),
               ).pipe(
                 (updates) =>
                   canManageProviders

@@ -85,6 +85,7 @@ import {
 import { isProviderCommand, outputInstructions } from "./runOutput.ts";
 import { companionPrompt, isCompanionInput } from "./companion.ts";
 import { Memory } from "../companion/Memory.ts";
+import { invokesPersonaSkill, readPersonaSkill } from "../companion/personaSkill.ts";
 import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import { restartSteerPrompt } from "./restartSteerPrompt.ts";
@@ -483,6 +484,11 @@ export const layer: Layer.Layer<
     const backgroundCompactions = yield* BackgroundCompactionService.BackgroundCompactions;
     const serverSettings = yield* ServerSettings.ServerSettingsService;
     const memory = Option.getOrNull(yield* Effect.serviceOption(Memory));
+    const personaInstructions = readPersonaSkill.pipe(
+      Effect.provideService(FileSystem.FileSystem, fileSystem),
+      Effect.provideService(Path.Path, path),
+      Effect.orElseSucceed(() => null),
+    );
 
     // Build draining callbacks outside startup scope so they cannot retain full thread history.
     const makeRunControls = (input: {
@@ -1763,14 +1769,22 @@ export const layer: Layer.Layer<
         if (run.outputSchema !== undefined) {
           userText = `${promptText}\n\n${outputInstructions(run.outputSchema)}`;
         } else if (!manualResume && !slashCommand) {
-          const profile = yield* serverSettings.getSettings.pipe(
-            Effect.map((settings) => settings.companion),
-            Effect.orElseSucceed(() => null),
-          );
+          const settings = yield* serverSettings.getSettings.pipe(Effect.orElseSucceed(() => null));
+          const profile = settings?.companion;
+          const directInput = isCompanionInput(projection.thread, providerMessage, promptText);
           if (
-            profile?.enabled &&
-            isCompanionInput(projection.thread, providerMessage, promptText)
+            directInput &&
+            settings &&
+            invokesPersonaSkill(promptText, settings, projection.thread)
           ) {
+            const skill = yield* personaInstructions;
+            if (
+              skill &&
+              skill.length + promptText.length + 2 <= PROVIDER_SEND_TURN_MAX_INPUT_CHARS
+            ) {
+              userText = [skill, promptText].join("\n\n");
+            }
+          } else if (directInput && profile?.enabled) {
             const history = memory
               ? yield* memory
                   .context(

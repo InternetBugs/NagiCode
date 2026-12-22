@@ -57,12 +57,14 @@ import {
   latestProviderVersionCacheKeys,
 } from "@t3tools/provider-core/server/maintenanceResolver";
 import type { ProviderSnapshotSource } from "./builtInProviderCatalog.ts";
+import { personaSkill } from "../companion/personaSkill.ts";
 
 export type ProviderMaintenanceActionKind = "update";
 
 export class ProviderRegistry extends Context.Service<
   ProviderRegistry,
   {
+    readonly personaSkill?: ServerProvider["skills"][number] | undefined;
     readonly getProviders: Effect.Effect<ReadonlyArray<ServerProvider>>;
 
     readonly refresh: (
@@ -1647,6 +1649,7 @@ export const layer = Layer.effect(
     });
 
     return {
+      personaSkill: yield* personaSkill,
       getProviders: Ref.get(providersRef),
       refresh: (provider?: ProviderDriverKind) =>
         refresh(provider).pipe(Effect.catchCause(recoverRefreshFailure)),

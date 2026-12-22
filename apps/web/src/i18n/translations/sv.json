@@ -17820,16 +17820,7 @@
   "f9801629d9ad4c3a": "Ladda ner Nagi Browser",
   "c59ccbfbe321d780": "Packa upp filen. Öppna chrome://extensions eller edge://extensions och aktivera utvecklarläget.",
   "a6b9668f83970a48": "Välj ”Läs in okomprimerat” och välj mappen med manifest.json.",
-  "e78cd9d2ae34265c": [
-    "Skapa en engångslänk för parkoppling under",
-    " ",
-    {
-      "t": "Link",
-      "i": 1,
-      "c": "Delning och åtkomst"
-    },
-    ". Klicka på ikonen för Nagi Browser och klistra in länken i sidopanelen."
-  ],
+  "dbe08b3dfe049244": "Nagi Browser ansluter automatiskt till NagiCode på den här datorn. Klicka på tilläggets ikon för att öppna sidopanelen.",
   "093c68324c1b1280": "Lägg till profil",
   "1f404c456e5b2a0b": "Tom profil",
   "d7671e975097e9e4": "Du har nått gränsen för antal profiler",
@@ -20414,7 +20405,7 @@
   "d0a704131bf21945": "verktyg tools mcp server lägg till redigera ta bort logga in logga ut oauth gateway koppling token återkalla",
   "152ac21fae301582": "importera mcp servrar claude codex grok cursor kiro antigravity konfiguration",
   "9218dce2812c9f0d": "tillåt inaktivera aktivera öppna styr förhandsvisning verktyg sessioner projekt åsidosätt",
-  "726a45844365dda4": "Nagi Browser Chrome Edge tillägg ladda ner installera parkoppla sidopanel",
+  "cee51ee3df11e885": "Nagi Browser Chrome Edge tillägg ladda ner installera lokalt sidopanel",
   "81aca3de1b2118ca": "enhetsvärdar ssh fjärr mac mini identitet nyckel anslutning eas expo moln simlock pool gateway lokala simulatorer",
   "13af20be1cca2a7e": "Agenter kan använda enheter",
   "6acc981c55b72099": "tillåt simulator emulator ios android styr verktyg sessioner",

@@ -1313,7 +1313,7 @@ const SETTINGS_SEARCH_ITEMS = [
     title: msg("External browser access"),
     to: "/settings/browser",
     scope: "environment-defaults",
-    searchTerms: [msg("Nagi Browser Chrome Edge extension download install pair side panel")],
+    searchTerms: [msg("Nagi Browser Chrome Edge extension download install local side panel")],
   },
   {
     id: "device-sources",

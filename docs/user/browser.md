@@ -32,13 +32,12 @@ Agents can open tabs, navigate, click, type, inspect accessibility snapshots, an
 
 ## Use your signed-in browser
 
-External browser access is off by default. Pair **Nagi Browser** to let agents choose between the built-in browser and new tabs in your signed-in Chrome or Edge profile. Each environment can connect to one browser at a time.
+External browser access is off by default. Install **Nagi Browser** on the same computer as NagiCode to let agents choose between the built-in browser and new tabs in your signed-in Chrome or Edge profile. Each environment can connect to one browser at a time.
 
 1. In **Settings → Browser**, turn on **External browser access** for the environment. Choose **Download Nagi Browser** and extract the ZIP.
 2. Open `chrome://extensions` or `edge://extensions`, enable **Developer mode**, choose **Load unpacked**, and select the folder containing `manifest.json`.
-3. Create a one-time link under **Settings → Sharing & access** for the same environment. You can also run `t3 pair` on the host.
-4. Click the Nagi Browser icon to open the side panel. Paste the pairing URL and choose **Connect**.
+3. Nagi Browser connects automatically. Click its icon to open the side panel and check the connection.
 
 The panel lists the tabs the agent opens. Click a controlled page once or choose **Take control** in the panel to pause the agent on that tab. The first click only transfers control. Use **Return to Iroha** to let the agent resume.
 
-Turning off **External browser access** disconnects the extension immediately. After enabling it again, choose **Reconnect** in the panel. To forget the pairing, choose **Disconnect** from the panel menu.
+Turning off **External browser access** disconnects the extension. It reconnects automatically when you turn access back on. To pause automatic connections in one browser, choose **Disconnect** from the panel menu. Choose **Reconnect** to resume.

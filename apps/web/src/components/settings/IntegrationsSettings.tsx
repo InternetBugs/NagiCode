@@ -1,5 +1,4 @@
 import { managedCapabilityDenial } from "@t3tools/client-runtime/contract-labels";
-import { Link } from "@tanstack/react-router";
 import { DeviceHostUpdates } from "../device/DeviceHostUpdates";
 import { DeviceToolVersions } from "../device/DeviceToolVersions";
 import {
@@ -1177,14 +1176,8 @@ function ExternalBrowserAccessSetting() {
             </li>
             <li>
               <T>
-                Create a one-time pairing link in{" "}
-                <Link
-                  to="/settings/access"
-                  className="text-foreground underline underline-offset-2"
-                >
-                  Sharing & access
-                </Link>
-                . Click the Nagi Browser icon and paste the link in the side panel.
+                Nagi Browser connects automatically to NagiCode on this computer. Click the
+                extension icon to open the side panel.
               </T>
             </li>
           </ol>

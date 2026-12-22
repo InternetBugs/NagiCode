@@ -13,8 +13,6 @@ import {
 } from "./readAloud.ts";
 import * as Context from "effect/Context";
 import {
-  CompanionArtwork,
-  CompanionArtworkResult,
   CompanionChannel,
   CompanionConfigure,
   CompanionJournal,
@@ -1299,14 +1297,6 @@ export class EnvironmentCompanionHttpApi extends HttpApiGroup.make("companion")
       payload: CompanionConfigure,
       success: Schema.Array(CompanionChannel),
       error: [...EnvironmentScopedOperationErrors, EnvironmentRequestInvalidError],
-    }).middleware(EnvironmentAuthenticatedAuth),
-  )
-  .add(
-    HttpApiEndpoint.post("generate", "/api/companion/generate", {
-      headers: OptionalBearerHeaders,
-      payload: CompanionArtwork,
-      success: CompanionArtworkResult,
-      error: EnvironmentScopedOperationErrors,
     }).middleware(EnvironmentAuthenticatedAuth),
   ) {}
 

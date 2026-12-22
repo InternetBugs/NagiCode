@@ -1,8 +1,4 @@
-import type {
-  CompanionArtwork,
-  CompanionConfigure,
-  CompanionJournalCommand,
-} from "@t3tools/contracts";
+import type { CompanionConfigure, CompanionJournalCommand } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as RemoteEnvironmentAuthorization from "../authorization/service.ts";
 import type { PreparedConnection } from "../connection/model.ts";
@@ -28,7 +24,7 @@ export function companionApi(prepared: PreparedConnection) {
       ),
       url: (urls) => urls[name](),
       requestInit: { redirect: "error" },
-      timeoutMs: name === "generate" ? 300_000 : 60_000,
+      timeoutMs: 60_000,
       request: ({ client, headers }) => run(client, headers),
     });
   });
@@ -39,7 +35,5 @@ export function companionApi(prepared: PreparedConnection) {
       request("journal", (client, headers) => client.journal({ headers, payload })),
     configure: (payload: CompanionConfigure) =>
       request("configure", (client, headers) => client.configure({ headers, payload })),
-    generate: (payload: CompanionArtwork) =>
-      request("generate", (client, headers) => client.generate({ headers, payload })),
   };
 }

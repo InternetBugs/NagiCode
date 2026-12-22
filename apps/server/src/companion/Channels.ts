@@ -55,7 +55,7 @@ const make = Effect.gen(function* () {
   }, Effect.mapError(storageError));
   const list = Effect.fn("CompanionChannels.list")(function* () {
     const channels: CompanionChannel[] = [];
-    for (const feature of ["portrait", "memory", "embedding"] as const) {
+    for (const feature of ["memory", "embedding"] as const) {
       const channel = yield* get(feature);
       if (channel) channels.push({ feature, baseUrl: channel.baseUrl, model: channel.model });
     }
@@ -86,13 +86,11 @@ const make = Effect.gen(function* () {
   const post = Effect.fn("CompanionChannels.post")(function* (
     channel: StoredChannel,
     path: string,
-    body: FormData | Record<string, unknown>,
+    body: Record<string, unknown>,
   ) {
     const request = HttpClientRequest.post(channel.baseUrl + path).pipe(
       HttpClientRequest.bearerToken(channel.key),
-      body instanceof FormData
-        ? HttpClientRequest.bodyFormData(body)
-        : HttpClientRequest.bodyJsonUnsafe(body),
+      HttpClientRequest.bodyJsonUnsafe(body),
     );
     const response = yield* http
       .execute(request)

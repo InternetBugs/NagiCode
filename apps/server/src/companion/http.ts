@@ -12,7 +12,6 @@ import {
   failEnvironmentInvalidRequest,
   requireEnvironmentScope,
 } from "../auth/http.ts";
-import * as Artwork from "./Artwork.ts";
 import * as Channels from "./Channels.ts";
 import * as Memory from "./Memory.ts";
 
@@ -27,7 +26,6 @@ export const layer = HttpApiBuilder.group(
   "companion",
   Effect.fnUntraced(function* (handlers) {
     const channels = yield* Channels.Channels;
-    const artwork = yield* Artwork.Artwork;
     const memory = yield* Memory.Memory;
     return handlers
       .handle(
@@ -71,16 +69,6 @@ export const layer = HttpApiBuilder.group(
             ),
           );
         }),
-      )
-      .handle(
-        "generate",
-        Effect.fn("environment.companion.generate")(function* ({ endpoint, payload }) {
-          yield* guard(endpoint.identifier);
-          return yield* artwork.generate(payload).pipe(
-            Effect.timeout("4 minutes"),
-            Effect.orElseSucceed(() => ({ format: "failed" as const, data: "" })),
-          );
-        }),
       );
   }),
-).pipe(Layer.provide(Artwork.layer), Layer.provide(Channels.layer), Layer.provide(Memory.layer));
+).pipe(Layer.provide(Channels.layer), Layer.provide(Memory.layer));

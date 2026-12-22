@@ -15,7 +15,7 @@ import {
   FingerprintIcon,
   BookHeartIcon,
   ChevronRightIcon,
-  ImagePlusIcon,
+  Settings2Icon,
   HeartIcon,
   ZapIcon,
   BookOpenIcon,
@@ -237,12 +237,12 @@ function ProfilePanel({
       ? [{ view: "journal" as const, title: gt`Memories and diary`, Icon: BookHeartIcon }]
       : []),
   ];
-  const current = view === "edit" ? "profile" : view === "studio" ? "appearance" : view;
+  const current = view === "edit" || view === "studio" ? "profile" : view;
   const active = Math.max(
     0,
     tabs.findIndex((tab) => tab.view === current),
   );
-  const large = (current === "profile" && view !== "edit") || current === "activity";
+  const large = view === "profile" || view === "activity";
   const back = () => changeView("profile");
   const connected = !!profile?.enabled && online;
   const StatusIcon = connected ? statusIcons[action] : ZapIcon;
@@ -346,18 +346,9 @@ function ProfilePanel({
             back={back}
           />
         ) : view === "studio" && canWrite && manage ? (
-          <Studio environmentId={environmentId} back={() => changeView("appearance")} />
+          <Studio environmentId={environmentId} back={back} />
         ) : view === "appearance" ? (
-          <div className="grid gap-4">
-            {canWrite && manage && (
-              <button type="button" data-companion-row="" onClick={() => changeView("studio")}>
-                <ImagePlusIcon className="size-4 shrink-0" />
-                <T>Generate artwork and manage models</T>
-                <ChevronRightIcon className="ms-auto size-4 shrink-0" />
-              </button>
-            )}
-            <AppearanceEditor back={back} />
-          </div>
+          <AppearanceEditor back={back} />
         ) : (
           <div className="grid gap-5">
             {profile && (
@@ -428,8 +419,8 @@ function ProfilePanel({
             )}
             {canWrite && manage && (
               <button type="button" data-companion-row="" onClick={() => changeView("studio")}>
-                <ImagePlusIcon className="size-4 shrink-0" />
-                <T>Generate artwork and manage models</T>
+                <Settings2Icon className="size-4 shrink-0" />
+                <T>Memory and search models</T>
                 <ChevronRightIcon className="ms-auto size-4 shrink-0" />
               </button>
             )}

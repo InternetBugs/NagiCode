@@ -334,6 +334,29 @@ it.layer(layerCodexTextGenerationTest)("CodexTextGeneration", (it) => {
       ),
   );
 
+  it.effect(
+    "keeps the active conversation model and effort for memory when the catalog is stale",
+    () =>
+      withFakeCodexEnv(
+        {
+          output: JSON.stringify({ notes: [] }),
+          models: ["catalog-default"],
+          requireArg: "--model custom/active",
+          requireReasoningEffort: "xhigh",
+        },
+        (generation) =>
+          generation.generateCompanionMemory({
+            cwd: process.cwd(),
+            prompt: "Extract preferences.",
+            modelSelection: createModelSelection(
+              ProviderInstanceId.make("codex"),
+              "custom/active",
+              [{ id: "reasoningEffort", value: "xhigh" }],
+            ),
+          }),
+      ),
+  );
+
   it.effect("preserves custom PR instructions while allowing checkout inspection", () =>
     withFakeCodexEnv(
       {

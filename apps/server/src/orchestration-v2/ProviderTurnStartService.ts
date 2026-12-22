@@ -1773,7 +1773,12 @@ export const layer: Layer.Layer<
           ) {
             const history = memory
               ? yield* memory
-                  .context(projection.thread.projectId, providerMessage, profile)
+                  .context(
+                    projection.thread.projectId,
+                    providerMessage,
+                    profile,
+                    run.modelSelection,
+                  )
                   .pipe(Effect.orElseSucceed(() => null))
               : null;
             userText = companionPrompt(

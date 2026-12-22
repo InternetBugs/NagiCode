@@ -59,7 +59,7 @@ it("keeps persona details out of delegated, automatic and command input", () => 
   );
 });
 
-it("keeps work memories in their project even for favorites and identical vectors", () => {
+it("limits model recall to global and current-project memories even without matching keywords", () => {
   const a = ProjectId.make("alpha");
   const b = ProjectId.make("beta");
   const entry: CompanionNote = {
@@ -82,19 +82,12 @@ it("keeps work memories in their project even for favorites and identical vector
     [entry, global],
     [
       { ...entry, text: "Use Python", date: "2026-12-12" },
-      { ...entry, projectId: b, text: "Use Rust" },
+      { ...entry, projectId: b, text: "Use Rust", favorite: false },
     ],
   );
-  assert.sameMembers(
-    recall(notes, b, "TypeScript", [
-      [1, 0],
-      [1, 0],
-      [0, 1],
-      [0, 1],
-    ]),
-    ["Tea", "Use Rust"],
-  );
-  assert.sameMembers(recall(notes, a, "TypeScript"), ["Tea", "Use TypeScript"]);
+  assert.sameMembers(recall(notes, b, "Which language?", true).memories, ["Tea", "Use Rust"]);
+  assert.deepEqual(recall(notes, b, "Which language?", false).memories, ["Tea"]);
+  assert.sameMembers(recall(notes, a, "TypeScript", false).memories, ["Tea", "Use TypeScript"]);
   assert.lengthOf(mergeNotes(notes, [{ ...entry, id: "repeat", text: "Use TypeScript!" }]), 3);
   assert.deepEqual(
     localNotes("我喜欢喝茶。这个项目用 TypeScript。").map((note) => note.kind),

@@ -69,40 +69,35 @@ export function mergeNotes(existing: readonly CompanionNote[], incoming: readonl
   return notes;
 }
 
-function cosine(a: readonly number[], b: readonly number[]) {
-  if (!a.length || a.length !== b.length) return 0;
-  let dot = 0,
-    aa = 0,
-    bb = 0;
-  for (const [i, n] of a.entries()) {
-    const x = b[i]!;
-    dot += x * n;
-    aa += n * n;
-    bb += x * x;
-  }
-  return dot / Math.sqrt(aa * bb) || 0;
-}
 export function recall(
   notes: readonly CompanionNote[],
   project: ProjectId,
   query: string,
-  vectors: readonly (readonly number[])[] = [],
+  includeRecent: boolean,
 ) {
   const tokens = terms(query);
-  const matches = notes.flatMap((note, i) => {
+  const days = new Set<string>();
+  const matches = notes.flatMap((note) => {
     if (note.projectId !== null && note.projectId !== project) return [];
+    if (privateText(note.text)) return [];
+    days.add(note.date.slice(0, 10));
     const words = terms(note.text);
-    const hits = Array.from(tokens).filter((word) => words.has(word)).length;
-    const similarity = cosine(vectors[0] ?? [], vectors[i + 1] ?? []);
+    const hits = words.intersection(tokens).size;
     const score =
       hits / Math.sqrt(Math.max(1, words.size * tokens.size)) +
-      (similarity > 0.32 ? similarity : 0) +
       (note.favorite ? 0.1 : 0) +
       (note.kind === "preference" ? 0.12 : 0);
-    return score > 0 ? [{ note, score }] : [];
+    return score > 0 || includeRecent ? [{ note, score }] : [];
   });
-  return matches
-    .sort((a, b) => b.score - a.score || b.note.date.localeCompare(a.note.date))
-    .slice(0, 6)
-    .map((match) => match.note.text);
+  matches.sort((a, b) => b.score - a.score || b.note.date.localeCompare(a.note.date));
+
+  // Give the conversation model room to recognize related notes without matching keywords.
+  const memories: string[] = [];
+  let remaining = 6000;
+  for (const { note } of matches.slice(0, includeRecent ? 48 : 6)) {
+    if (note.text.length > remaining) break;
+    memories.push(note.text);
+    remaining -= note.text.length;
+  }
+  return { memories, sharedDays: days.size };
 }

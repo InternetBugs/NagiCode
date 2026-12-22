@@ -40,7 +40,7 @@ export function ThreadTaskCard({
     <aside
       data-thread-task-card
       aria-label={gt`Tasks`}
-      style={{ ...placement, height: placement.maxHeight }}
+      style={placement}
       className="dropdown-glass absolute z-20 flex flex-col overflow-hidden rounded-2xl"
     >
       <ThreadDetailsTasks tasks={tasks} display="card" />

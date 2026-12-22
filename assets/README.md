@@ -11,11 +11,14 @@ Mobile uses its own `app-icon.icon` projects. On macOS, `vp run icons:export --n
 ## Android launcher artwork
 
 Android masks the central 72dp of a 108dp adaptive canvas, so the Icon Composer exports cannot be
-used directly: their rounded-square silhouette gets framed again and the halo is cropped. The
+used directly: their rounded-square silhouette gets framed again and the wordmark is cropped. The
 Android artwork is instead rendered from the same Icon Composer SVG sources by
 `vp run icons:export:android`:
 
-- `apps/mobile/assets/android-icon-foreground.png` and `android-icon-mark.png` use the transparent wordmark.
-- The development and nightly backgrounds use the artwork in their respective Icon Composer projects. Production uses a solid color.
+- `apps/mobile/assets/android-icon-foreground.png` and `android-icon-mark.png`: the shared
+  transparent wordmark, sized to stay inside the safe zone for both the adaptive foreground and
+  Android's monochrome themed icon
+- `apps/mobile/assets/android-icon-background-dev.png` and `-nightly.png`: full-bleed variant
+  artwork (blueprint grid and annotations; night sky and clouds). Production uses a solid color.
 
 Rerun the export after changing a layer SVG.

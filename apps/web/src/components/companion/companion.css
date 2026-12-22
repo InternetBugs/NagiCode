@@ -320,7 +320,7 @@
   [data-companion-identity] {
     padding: 0.25rem 0 1rem;
   }
-  [data-companion-face] > button:first-child > span > :is(img, [data-companion-portrait]) {
+  [data-companion-face] > button:first-child > span > :is(img, video, [data-companion-portrait]) {
     max-width: 6.25rem;
     max-height: 6.25rem;
   }

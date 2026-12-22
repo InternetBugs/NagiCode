@@ -1,5 +1,5 @@
 import { T, useGT, useMessages } from "gt-react";
-import { ArrowLeftIcon, Trash2Icon } from "lucide-react";
+import { ArrowLeftIcon, FilmIcon, Trash2Icon, UploadIcon } from "lucide-react";
 import { useRef, useState } from "react";
 import { Button } from "../ui/button";
 import { Switch } from "../ui/switch";
@@ -17,6 +17,7 @@ import {
 export function AppearanceEditor({ back }: { back: () => void }) {
   const { images, display, ready } = usePortraits();
   const [busy, setBusy] = useState(false);
+  const [preview, setPreview] = useState<Action>("idle");
   const upload = useRef<HTMLInputElement>(null);
   const actionRef = useRef<Action>("idle");
   const gt = useGT();
@@ -29,12 +30,12 @@ export function AppearanceEditor({ back }: { back: () => void }) {
     ["docked", gt`Open details beside the chat on wide screens`],
   ] as const;
 
-  const update = async (task: Promise<void>) => {
+  const update = async (task: Promise<void>, error = gt`Could not save portrait settings`) => {
     setBusy(true);
     try {
       await task;
     } catch {
-      toastManager.add({ type: "error", title: gt`Could not save portrait settings` });
+      toastManager.add({ type: "error", title: error });
     } finally {
       setBusy(false);
     }
@@ -46,6 +47,83 @@ export function AppearanceEditor({ back }: { back: () => void }) {
         <ArrowLeftIcon />
         <T>Profile</T>
       </Button>
+      <div className="sticky top-0 z-1 flex flex-wrap items-center justify-center gap-3 rounded-2xl border bg-background p-3 shadow-sm">
+        <Face action={preview} name="" size={88} animate full />
+        <div className="grid min-w-0 justify-items-start gap-2">
+          <span className="text-sm font-medium">{m(actions[preview])}</span>
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={!ready || busy}
+            onClick={() => {
+              actionRef.current = preview;
+              upload.current?.click();
+            }}
+          >
+            <UploadIcon />
+            <T>Upload MP4 or image</T>
+          </Button>
+        </div>
+      </div>
+      <p className="text-xs leading-relaxed text-muted-foreground">
+        <T>
+          Select an action below. MP4 videos loop silently on this device. GIF, WebP, PNG and JPEG
+          images up to 16 MB are also supported. A custom idle portrait covers missing actions.
+        </T>
+      </p>
+      <input
+        ref={upload}
+        type="file"
+        hidden
+        accept=".mp4,video/mp4,image/gif,image/png,image/jpeg,image/webp"
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+          event.target.value = "";
+          if (file)
+            void update(
+              savePortrait(actionRef.current, file),
+              gt`Could not save this file. Check the format and available storage.`,
+            );
+        }}
+      />
+      <div className="grid grid-cols-2 gap-2 @min-[22rem]:grid-cols-3">
+        {(Object.keys(actions) as Action[]).map((action) => {
+          const image = images[action];
+          return (
+            <div
+              key={action}
+              className="relative flex flex-col items-center rounded-xl border border-border bg-muted/30"
+            >
+              <button
+                type="button"
+                disabled={!ready || busy}
+                aria-pressed={action === preview}
+                className="flex w-full scroll-mt-32 cursor-pointer flex-col items-center gap-2 rounded-xl p-3 text-xs hover:text-primary aria-pressed:bg-primary/5 aria-pressed:ring-1 aria-pressed:ring-primary aria-pressed:ring-inset"
+                onClick={() => setPreview(action)}
+              >
+                <Face action={action} name="" size={64} />
+                {m(actions[action])}
+              </button>
+              {image?.video && (
+                <FilmIcon className="pointer-events-none absolute start-2 top-2 size-3.5 text-muted-foreground" />
+              )}
+              {image && (
+                <div className="absolute end-1 top-1">
+                  <Button
+                    variant="ghost"
+                    size="icon-xs"
+                    aria-label={gt`Remove portrait`}
+                    disabled={busy}
+                    onClick={() => void update(savePortrait(action, null))}
+                  >
+                    <Trash2Icon />
+                  </Button>
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
       {options.map(([key, label]) => (
         <label key={key} className="flex items-center justify-between text-sm">
           {label}
@@ -72,60 +150,6 @@ export function AppearanceEditor({ back }: { back: () => void }) {
             </Button>
           ))}
         </div>
-      </div>
-      <p className="text-xs leading-relaxed text-muted-foreground">
-        <T>
-          Select an expression to replace it on this device. A custom idle portrait also covers
-          missing actions. GIF, WebP, PNG or JPEG up to 16 MB.
-        </T>
-      </p>
-      <input
-        ref={upload}
-        type="file"
-        hidden
-        accept="image/gif,image/png,image/jpeg,image/webp"
-        onChange={(event) => {
-          const file = event.target.files?.[0];
-          event.target.value = "";
-          if (file) void update(savePortrait(actionRef.current, file));
-        }}
-      />
-      <div className="grid grid-cols-2 gap-3">
-        {(Object.keys(actions) as Action[]).map((action) => {
-          const image = images[action];
-          return (
-            <div
-              key={action}
-              className="relative flex flex-col items-center rounded-xl border border-border bg-muted/30"
-            >
-              <button
-                type="button"
-                disabled={!ready || busy}
-                className="flex w-full cursor-pointer flex-col items-center gap-2 p-3 text-xs hover:text-primary"
-                onClick={() => {
-                  actionRef.current = action;
-                  upload.current?.click();
-                }}
-              >
-                <Face action={action} name="" size={72} />
-                {m(actions[action])}
-              </button>
-              {image && (
-                <div className="absolute end-1 top-1">
-                  <Button
-                    variant="ghost"
-                    size="icon-xs"
-                    aria-label={gt`Remove portrait`}
-                    disabled={busy}
-                    onClick={() => void update(savePortrait(action, null))}
-                  >
-                    <Trash2Icon />
-                  </Button>
-                </div>
-              )}
-            </div>
-          );
-        })}
       </div>
     </div>
   );

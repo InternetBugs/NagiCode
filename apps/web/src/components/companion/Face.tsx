@@ -37,6 +37,46 @@ type FaceProps = {
   full?: boolean;
 };
 
+function PortraitVideo({
+  source,
+  poster,
+  className,
+  size,
+}: {
+  source: Blob | string;
+  poster: string;
+  className: string;
+  size: number;
+}) {
+  const attach = (video: HTMLVideoElement | null) => {
+    if (!video) return;
+    const url = typeof source === "string" ? source : URL.createObjectURL(source);
+    video.muted = true;
+    video.src = url;
+    return () => {
+      video.pause();
+      video.removeAttribute("src");
+      video.load();
+      if (typeof source !== "string") URL.revokeObjectURL(url);
+    };
+  };
+  return (
+    <video
+      ref={attach}
+      autoPlay
+      loop
+      muted
+      playsInline
+      disablePictureInPicture
+      aria-hidden="true"
+      width={size}
+      height={size}
+      poster={poster}
+      className={className}
+    />
+  );
+}
+
 function Artwork({
   action,
   name,
@@ -46,17 +86,30 @@ function Artwork({
   frame,
 }: FaceProps & { portrait: Portrait | undefined; frame?: number | undefined }) {
   if (portrait) {
+    const className = full
+      ? "aspect-square rounded-full bg-white object-contain"
+      : "aspect-square rounded-full object-cover object-top";
+    if (portrait.video && frame !== undefined) {
+      return (
+        <PortraitVideo
+          source={portrait.video}
+          poster={portrait.preview}
+          size={size}
+          className={className}
+        />
+      );
+    }
     return (
       <img
-        src={frame === undefined ? portrait.preview : (portrait.frames?.[frame] ?? portrait.url)}
+        src={
+          frame === undefined || portrait.video
+            ? portrait.preview
+            : (portrait.frames?.[frame] ?? portrait.url)
+        }
         alt=""
         width={size}
         height={size}
-        className={
-          full
-            ? "aspect-square object-contain"
-            : "aspect-square rounded-full object-cover object-top"
-        }
+        className={className}
       />
     );
   }

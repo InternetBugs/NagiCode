@@ -61,11 +61,12 @@ export const defaultDisplay = {
 };
 
 export type Display = typeof defaultDisplay;
-export type Portrait = { url: string; preview: string; frames?: string[] };
+export type Portrait =
+  | { url: string; preview: string; frames?: string[]; video?: never }
+  | { video: Blob; preview: string; frames?: never };
 type Library = {
   display: Display;
   images: Partial<Record<Action, Portrait>>;
-  reference?: string;
   ready: boolean;
 };
 
@@ -109,7 +110,6 @@ async function readPortraits() {
   const store = transaction.objectStore(storeName);
   const images: Library["images"] = {};
   const display = store.get("display");
-  const reference = store.get("reference");
   for (const action of Object.keys(actions) as Action[]) {
     const read = store.get(action);
     read.onsuccess = () => {
@@ -122,7 +122,6 @@ async function readPortraits() {
       const saved: (Partial<Display> & { composer?: boolean }) | undefined = display.result;
       usePortraits.setState({
         images,
-        reference: reference.result,
         display: {
           avatar: saved?.avatar ?? defaultDisplay.avatar,
           floating: saved?.floating ?? saved?.composer ?? defaultDisplay.floating,
@@ -138,10 +137,7 @@ async function readPortraits() {
   });
 }
 
-async function writeEntry(
-  key: Action | "display" | "reference",
-  value: Portrait | Display | string | null,
-) {
+async function writeEntry(key: Action | "display", value: Portrait | Display | null) {
   await loadPortraits();
   const database = await openLibrary();
   await new Promise<void>((resolve, reject) => {
@@ -159,7 +155,7 @@ export async function saveDisplay(display: Display) {
   usePortraits.setState({ display });
 }
 
-export async function readImage(blob: Blob): Promise<string> {
+async function readImage(blob: Blob): Promise<string> {
   if (
     !["image/gif", "image/jpeg", "image/png", "image/webp"].includes(blob.type) ||
     blob.size > 16 * 1024 * 1024
@@ -174,71 +170,62 @@ export async function readImage(blob: Blob): Promise<string> {
   });
 }
 
-export async function referenceImage(file: Blob) {
-  if (!file.type.startsWith("image/") || file.size > 16 * 1024 * 1024)
-    throw new Error("Invalid reference");
+function thumbnail(source: HTMLVideoElement | ImageBitmap) {
+  const width = "videoWidth" in source ? source.videoWidth : source.width;
+  const height = "videoHeight" in source ? source.videoHeight : source.height;
+  if (!width || !height) throw new Error("Missing portrait frame");
+  const scale = Math.min(1, 384 / Math.max(width, height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(width * scale));
+  canvas.height = Math.max(1, Math.round(height * scale));
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("Canvas unavailable");
+  ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
+  return canvas.toDataURL("image/webp");
+}
+
+async function videoPortrait(file: Blob): Promise<Portrait> {
+  const src = URL.createObjectURL(file);
+  const video = document.createElement("video");
+  video.muted = true;
+  video.playsInline = true;
+  video.preload = "auto";
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const timeout = window.setTimeout(() => reject(new Error("Video load timed out")), 15000);
+      video.onloadeddata = () => {
+        window.clearTimeout(timeout);
+        resolve();
+      };
+      video.onerror = () => {
+        window.clearTimeout(timeout);
+        reject(new Error("Cannot play video"));
+      };
+      video.src = src;
+    });
+    return { video: file, preview: thumbnail(video) };
+  } finally {
+    video.removeAttribute("src");
+    video.load();
+    URL.revokeObjectURL(src);
+  }
+}
+
+async function importPortrait(file: File): Promise<Portrait> {
+  if (file.type === "video/mp4" || (!file.type && /\.mp4$/i.test(file.name))) {
+    return videoPortrait(file.slice(0, file.size, "video/mp4"));
+  }
+  const url = await readImage(file);
   const bitmap = await createImageBitmap(file);
   try {
-    const canvas = document.createElement("canvas");
-    const scale = Math.min(1, 768 / Math.max(bitmap.width, bitmap.height));
-    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
-    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
-    const ctx = canvas.getContext("2d");
-    if (!ctx) throw new Error("Canvas unavailable");
-    ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-    for (const quality of [0.9, 0.75, 0.5, 0.25]) {
-      const url = canvas.toDataURL("image/webp", quality);
-      if (url.length < 320000) return url;
-    }
-    throw new Error("Reference too large");
+    return { url, preview: thumbnail(bitmap) };
   } finally {
     bitmap.close();
   }
 }
 
-export async function saveReference(reference: string) {
-  await writeEntry("reference", reference || null);
-  usePortraits.setState({ reference });
-}
-
-export function imageBlob(data: string) {
-  const [meta, encoded] = data.split(",", 2);
-  if (!meta || !encoded) throw new Error("Invalid artwork");
-  return new Blob([Uint8Array.from(atob(encoded), (character) => character.charCodeAt(0))], {
-    type: meta.slice(5, meta.indexOf(";")),
-  });
-}
-
-export async function savePortrait(action: Action, file: Blob | null, sheet = false) {
-  let portrait: Portrait | null = null;
-  if (file) {
-    const url = await readImage(file);
-    const bitmap = await createImageBitmap(file, { resizeWidth: sheet ? 512 : 192 });
-    try {
-      const canvas = document.createElement("canvas");
-      canvas.width = sheet ? bitmap.width / 2 : bitmap.width;
-      canvas.height = Math.min(384, sheet ? bitmap.height / 2 : bitmap.height);
-      const ctx = canvas.getContext("2d");
-      if (!ctx) throw new Error("Canvas unavailable");
-      if (sheet) {
-        const frames = [0, 1, 2, 3].map((index) => {
-          ctx.clearRect(0, 0, canvas.width, canvas.height);
-          ctx.drawImage(
-            bitmap,
-            -(index % 2) * canvas.width,
-            -Math.floor(index / 2) * canvas.height,
-          );
-          return canvas.toDataURL("image/webp");
-        });
-        portrait = { url: frames[0]!, preview: frames[0]!, frames };
-      } else {
-        ctx.drawImage(bitmap, 0, 0);
-        portrait = { url, preview: canvas.toDataURL("image/webp") };
-      }
-    } finally {
-      bitmap.close();
-    }
-  }
+export async function savePortrait(action: Action, file: File | null) {
+  const portrait = file ? await importPortrait(file) : null;
   await writeEntry(action, portrait);
   const images = { ...usePortraits.getState().images };
   if (portrait) images[action] = portrait;

@@ -1,4 +1,5 @@
 import {
+  AuthOrchestrationReadScope,
   AuthProvidersManageScope,
   AuthSettingsWriteScope,
   EnvironmentHttpApi,
@@ -81,6 +82,8 @@ export const layer = HttpApiBuilder.group(
         "reaction",
         Effect.fn("environment.companion.reaction")(function* ({ endpoint, payload }) {
           yield* guard(endpoint.identifier);
+          if (payload.threadId !== undefined)
+            yield* requireEnvironmentScope(AuthOrchestrationReadScope);
           return yield* memory.generateReaction(payload).pipe(
             Effect.catchTags({
               CompanionReactionEmptyError: () => failEnvironmentInvalidRequest("invalid_command"),

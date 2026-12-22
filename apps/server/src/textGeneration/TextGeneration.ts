@@ -108,11 +108,11 @@ export const make = Effect.gen(function* () {
           (selected.status === "error" &&
             (!selected.installed || selected.auth.status === "unauthenticated"))));
     if (unusable || exhaustedUsageWindow(selected, now, selection.model)) {
-      // Personal memories stay with the provider chosen for this turn.
+      // Keep personal memories with the selected text generation provider.
       if (operation === "generateCompanionMemory") {
         return yield* new TextGenerationError({
           operation,
-          detail: "The conversation model is unavailable for memory extraction.",
+          detail: "The text generation model is unavailable for memory extraction.",
         });
       }
       const settings = yield* serverSettings.getSettings.pipe(

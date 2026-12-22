@@ -193,6 +193,23 @@ describe("browser API CORS", () => {
       expect(allowedHeaders.has("if-none-match")).toBe(true);
       expect(allowedHeaders.has("if-modified-since")).toBe(true);
 
+      const deletePreflight = await handler(
+        new Request("https://backend.example/api/companion/portraits/iroha/idle", {
+          method: "OPTIONS",
+          headers: {
+            origin: "https://relay.example.com",
+            "access-control-request-method": "DELETE",
+            "access-control-request-headers": "authorization, dpop",
+          },
+        }),
+      );
+      expect(deletePreflight.status).toBe(204);
+      expect(
+        (deletePreflight.headers.get("access-control-allow-methods") ?? "")
+          .split(",")
+          .map((method) => method.trim().toUpperCase()),
+      ).toContain("DELETE");
+
       const getResponse = await handler(
         new Request("https://backend.example/api/environment", {
           method: "GET",

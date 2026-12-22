@@ -1,6 +1,7 @@
 import { WORKSPACE_MISSING_ERROR_CODE, missingWorkspaceMessage } from "@t3tools/contracts";
 import { classifyCodexManagedError } from "../provider/CodexManagedErrors.ts";
 import { modelSelectionsEqual } from "@t3tools/shared/model";
+import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import { projectComposerContextForProvider } from "@t3tools/shared/composerContextReferences";
 import { expandAssistantCitationsForProvider } from "@t3tools/shared/assistantCitations";
 import {
@@ -63,7 +64,6 @@ import {
   type PreparedBackgroundCompaction,
 } from "./BackgroundCompaction.ts";
 import * as BackgroundCompactionService from "./BackgroundCompactionService.ts";
-import * as ProviderUsageAnalytics from "../telemetry/ProviderUsageAnalytics.ts";
 import * as ContextHandoffService from "./ContextHandoffService.ts";
 import { canForkBusySourceNatively, isActiveRun } from "./CommandPolicy.ts";
 import { contextBoundaryOrdinal, isScheduledFreshRun } from "./contextBoundary.ts";
@@ -464,7 +464,6 @@ export const layer: Layer.Layer<
   ProviderTurnStartServiceV2,
   Effect.gen(function* () {
     const eventSink = yield* EventSink.EventSinkV2;
-    const turnAnalytics = yield* ProviderUsageAnalytics.ProviderTurnAnalytics;
     const contextHandoffService = yield* ContextHandoffService.ContextHandoffServiceV2;
     const idAllocator = yield* IdAllocator.IdAllocatorV2;
     const fileSystem = yield* FileSystem.FileSystem;
@@ -740,15 +739,8 @@ export const layer: Layer.Layer<
           expectedStatus: "starting",
           events: [...events, ...(input.additionalEvents ?? [])],
         });
-        // A steering restart that cannot start still ends a run whose earlier turns counted.
         if (!written.committed) return "stopped" as const;
         if (status === "starting") return "switched" as const;
-        yield* turnAnalytics.runSettled({
-          runId,
-          status,
-          completedAt: now,
-          childrenRunning: false,
-        });
         return "settled" as const;
       },
     );
@@ -1770,7 +1762,6 @@ export const layer: Layer.Layer<
           userText = `${promptText}\n\n${outputInstructions(run.outputSchema)}`;
         } else if (!manualResume && !slashCommand) {
           const settings = yield* serverSettings.getSettings.pipe(Effect.orElseSucceed(() => null));
-          const profile = settings?.companion;
           const directInput = isCompanionInput(projection.thread, providerMessage, promptText);
           if (
             directInput &&
@@ -1784,15 +1775,15 @@ export const layer: Layer.Layer<
             ) {
               userText = [skill, promptText].join("\n\n");
             }
-          } else if (directInput && profile?.enabled) {
+          } else if (directInput && settings?.companion?.enabled) {
+            const profile = settings.companion;
+            const { textGenerationModelSelection } = resolveProjectSettings(
+              settings,
+              projection.thread.projectId,
+            ).settings;
             const history = memory
               ? yield* memory
-                  .context(
-                    projection.thread.projectId,
-                    providerMessage,
-                    profile,
-                    run.modelSelection,
-                  )
+                  .context(providerMessage, profile, textGenerationModelSelection)
                   .pipe(Effect.orElseSucceed(() => null))
               : null;
             userText = companionPrompt(

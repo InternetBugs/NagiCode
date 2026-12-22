@@ -10,8 +10,10 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
+import * as PubSub from "effect/PubSub";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
+import * as Stream from "effect/Stream";
 import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
 import * as ServerConfig from "../config.ts";
 
@@ -61,6 +63,11 @@ const make = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const writes = yield* Semaphore.make(1);
+  const changeEvents = yield* PubSub.sliding<{
+    readonly companionId: string;
+    readonly action?: string;
+    readonly deleted: boolean;
+  }>(32);
   const rootDir = path.join(config.stateDir, "companion-portraits");
 
   const writeMetadata = Effect.fn("companion.portraits.writeMetadata")(
@@ -158,6 +165,7 @@ const make = Effect.gen(function* () {
   const save = Effect.fn("companion.portraits.save")(function* (
     input: Omit<CompanionPortraitMetadata, "version" | "size">,
     bytes: Uint8Array,
+    options?: { readonly silent?: boolean },
   ) {
     if (!COMPANION_ID_PATTERN.test(input.companionId)) {
       return yield* new CompanionPortraitInvalidError({ reason: "companion_id" });
@@ -199,6 +207,13 @@ const make = Effect.gen(function* () {
     );
     yield* writeMetadata(metadata);
     yield* removeOldMedia(companionDir, input.action, binaryName);
+    if (!options?.silent) {
+      yield* PubSub.publish(changeEvents, {
+        companionId: input.companionId,
+        action: input.action,
+        deleted: false,
+      });
+    }
     return metadata;
   }, writes.withPermits(1));
 
@@ -214,6 +229,7 @@ const make = Effect.gen(function* () {
 
   const removeCompanion = Effect.fn("companion.portraits.removeCompanion")(function* (
     companionId: string,
+    options?: { readonly silent?: boolean },
   ) {
     if (!COMPANION_ID_PATTERN.test(companionId)) {
       return yield* new CompanionPortraitInvalidError({ reason: "companion_id" });
@@ -221,11 +237,15 @@ const make = Effect.gen(function* () {
     yield* fs
       .remove(path.join(rootDir, companionId), { recursive: true, force: true })
       .pipe(Effect.mapError((cause) => new CompanionPortraitStorageError({ cause })));
+    if (!options?.silent) {
+      yield* PubSub.publish(changeEvents, { companionId, deleted: true });
+    }
   }, writes.withPermits(1));
 
   const remove = Effect.fn("companion.portraits.remove")(function* (
     companionId: string,
     action: string,
+    options?: { readonly silent?: boolean },
   ) {
     if (!COMPANION_ID_PATTERN.test(companionId)) {
       return yield* new CompanionPortraitInvalidError({ reason: "companion_id" });
@@ -244,9 +264,20 @@ const make = Effect.gen(function* () {
     if (remaining.length === 0) {
       yield* fs.remove(companionDir, { recursive: true, force: true }).pipe(Effect.ignore);
     }
+    if (!options?.silent) {
+      yield* PubSub.publish(changeEvents, { companionId, action, deleted: true });
+    }
   }, writes.withPermits(1));
 
-  return { list, read, upload, save, remove, removeCompanion };
+  return {
+    list,
+    read,
+    upload,
+    save,
+    remove,
+    removeCompanion,
+    changes: Stream.fromPubSub(changeEvents),
+  };
 });
 
 export class Portraits extends Context.Service<Portraits, Effect.Success<typeof make>>()(

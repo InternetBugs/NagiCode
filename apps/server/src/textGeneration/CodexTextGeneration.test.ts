@@ -335,7 +335,7 @@ it.layer(layerCodexTextGenerationTest)("CodexTextGeneration", (it) => {
   );
 
   it.effect(
-    "keeps the active conversation model and effort for memory when the catalog is stale",
+    "keeps the selected text generation model and effort for memory when the catalog is stale",
     () =>
       withFakeCodexEnv(
         {

@@ -2334,10 +2334,13 @@ const make = Effect.gen(function* () {
   const rebuildReportedProfiles = () => {
     const byId = new Map<string, BrowserProfile>();
     let latest: PreviewReportProfilesInput | undefined;
+    let themeAccent: string | undefined;
     for (const report of reportsByClient.values()) {
       for (const profile of report.profiles) byId.set(profile.id, profile);
+      if (report.themeAccent) themeAccent = report.themeAccent;
       latest = report;
     }
+    if (themeAccent) extension.setThemeAccent(themeAccent);
     if (latest === undefined) return;
     reportedProfiles = resolveReportedProfiles({
       profiles: [...byId.values()],

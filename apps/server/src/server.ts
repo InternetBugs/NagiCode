@@ -822,9 +822,10 @@ const layerRuntimeCoreDependencies = layerRuntimeCoreDependenciesBase.pipe(
 );
 
 const layerSelfRelay = SelfRelayService.layer.pipe(
-  Layer.provide(layerServerEnvironment),
+  Layer.provide(layerRuntimeCoreDependencies),
+  Layer.provide(layerBackground),
+  Layer.provide(ManagedPolicy.layer),
   Layer.provide(layerServerSettings),
-  Layer.provide(ServerSecretStore.layer),
 );
 
 const layerRuntimeDependencies = layerRuntimeCoreDependencies.pipe(

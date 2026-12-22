@@ -144,6 +144,7 @@ export class BrowserExtension extends Context.Service<
   BrowserExtension,
   {
     readonly connected: () => boolean;
+    readonly setThemeAccent: (accent: string) => void;
     readonly open: (tabId: string, active: boolean) => Promise<ExtensionTab>;
     readonly connect: (
       socket: Socket.Socket,
@@ -157,9 +158,15 @@ export class BrowserExtension extends Context.Service<
 
 export const layer = Layer.sync(BrowserExtension, () => {
   let send: Send | undefined;
+  let themeAccent: string | undefined;
   const tabs = new Map<string, ExtensionTab>();
   return BrowserExtension.of({
     connected: () => send !== undefined,
+    setThemeAccent(accent) {
+      if (themeAccent === accent) return;
+      themeAccent = accent;
+      send?.({ type: "theme", accent });
+    },
     open: async (tabId, active) => {
       if (!send) throw disconnected();
       const tab = createTab(tabId, send, () => tabs.delete(tabId));
@@ -196,6 +203,7 @@ export const layer = Layer.sync(BrowserExtension, () => {
       send = (message) => {
         if (!Queue.offerUnsafe(output, message)) Queue.shutdownUnsafe(output);
       };
+      if (themeAccent) send({ type: "theme", accent: themeAccent });
       yield* Effect.addFinalizer(() =>
         Effect.sync(() => {
           send = undefined;

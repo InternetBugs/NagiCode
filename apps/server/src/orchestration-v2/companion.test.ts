@@ -1,14 +1,13 @@
 import {
   type CompanionProfile,
   type CompanionNote,
-  ProjectId,
   ScheduledTaskId,
   ThreadId,
   type OrchestrationV2AppThread,
 } from "@t3tools/contracts";
 import { assert, it } from "@effect/vitest";
 import { companionPrompt } from "./companion.ts";
-import { localNotes, mergeNotes, recall } from "../companion/recall.ts";
+import { mergeNotes, recall } from "../companion/recall.ts";
 
 it("keeps persona details out of delegated, automatic and command input", () => {
   const profile = {
@@ -59,9 +58,7 @@ it("keeps persona details out of delegated, automatic and command input", () => 
   );
 });
 
-it("limits model recall to global and current-project memories even without matching keywords", () => {
-  const a = ProjectId.make("alpha");
-  const b = ProjectId.make("beta");
+it("recalls memories across projects even without matching keywords", () => {
   const entry: CompanionNote = {
     id: "language",
     kind: "work",
@@ -69,29 +66,21 @@ it("limits model recall to global and current-project memories even without matc
     date: "2026-12-01",
     locked: true,
     favorite: true,
-    projectId: a,
   };
-  const global: CompanionNote = {
+  const tea: CompanionNote = {
     ...entry,
     id: "drink",
     kind: "preference",
-    projectId: null,
     text: "Tea",
   };
   const notes = mergeNotes(
-    [entry, global],
+    [entry, tea],
     [
       { ...entry, text: "Use Python", date: "2026-12-12" },
-      { ...entry, projectId: b, text: "Use Rust", favorite: false },
+      { ...entry, id: "rust", text: "Use Rust", favorite: false },
     ],
   );
-  assert.sameMembers(recall(notes, b, "Which language?", true).memories, ["Tea", "Use Rust"]);
-  assert.deepEqual(recall(notes, b, "Which language?", false).memories, ["Tea"]);
-  assert.sameMembers(recall(notes, a, "TypeScript", false).memories, ["Tea", "Use TypeScript"]);
+  assert.sameMembers(recall(notes).memories, ["Tea", "Use TypeScript", "Use Rust"]);
   assert.lengthOf(mergeNotes(notes, [{ ...entry, id: "repeat", text: "Use TypeScript!" }]), 3);
-  assert.deepEqual(
-    localNotes("我喜欢喝茶。这个项目用 TypeScript。").map((note) => note.kind),
-    ["preference", "work"],
-  );
-  assert.isEmpty(localNotes("请记住我的 API key 是测试数据"));
+  assert.isEmpty(recall([{ ...entry, text: "请记住我的 API key 是测试数据" }]).memories);
 });

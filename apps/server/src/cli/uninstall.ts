@@ -144,7 +144,11 @@ const findUnrecordedLaunchers = Effect.fn("cli.uninstall.find_unrecorded_launche
       .split(platform === "win32" ? ";" : ":")
       .filter((directory) => path.isAbsolute(directory)),
   ]
-    .map((directory) => path.join(directory, platform === "win32" ? "t3.cmd" : "t3"))
+    .flatMap((directory) =>
+      platform === "win32"
+        ? [path.join(directory, "nagic.cmd"), path.join(directory, "t3.cmd")]
+        : [path.join(directory, "nagic"), path.join(directory, "t3")],
+    )
     // A version's own entry on PATH goes with the runtime directory.
     .filter((candidate) => !launcherOwnsVersionsDir(path, versionsDir, candidate));
   const owned: Array<string> = [];

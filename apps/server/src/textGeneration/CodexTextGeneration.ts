@@ -311,7 +311,7 @@ export const makeCodexTextGeneration = Effect.fn("makeCodexTextGeneration")(func
         listed.find((candidate) => codexModelFamily(candidate.slug) === requestedFamily)?.slug;
       const model =
         matchedModel ??
-        // A running turn can use a custom model that discovery hasn't listed yet.
+        // Memory extraction can target a custom model that discovery hasn't listed yet.
         (operation === "generateCompanionMemory" ? requestedModel : undefined) ??
         listed.find((candidate) => candidate.isDefault)?.slug ??
         listed.find((candidate) => !candidate.isLegacy)?.slug ??

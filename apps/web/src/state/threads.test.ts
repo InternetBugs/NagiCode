@@ -2,7 +2,6 @@ import {
   BearerConnectionProfile,
   BearerConnectionTarget,
   PrimaryConnectionTarget,
-  RelayConnectionTarget,
   SshConnectionTarget,
   type ConnectionCatalogEntry,
 } from "@t3tools/client-runtime/connection";
@@ -189,18 +188,11 @@ function bearerEntry(
   ];
 }
 
-function relayEntry(
-  environmentId: EnvironmentId,
-): readonly [EnvironmentId, ConnectionCatalogEntry] {
-  return [
-    environmentId,
-    {
-      target: new RelayConnectionTarget({ environmentId, label: "Relay" }),
-      profile: Option.none(),
-      enabled: true,
-    },
-  ];
-}
+const selfRelayEntry = bearerEntry(
+  RELAY,
+  "self-relay",
+  "https://relay.example/r/rt-abcdefghijklmnop/",
+);
 
 function sshEntry(environmentId: EnvironmentId): readonly [EnvironmentId, ConnectionCatalogEntry] {
   return [
@@ -278,7 +270,7 @@ describe("localKeepAliveEnvironmentIds", () => {
         unsupportedReason: "Server version mismatch",
       }),
       bearerEntry(REMOTE, "direct-remote", "https://remote.example.com"),
-      relayEntry(RELAY),
+      selfRelayEntry,
       sshEntry(SSH),
     ]);
 
@@ -287,7 +279,7 @@ describe("localKeepAliveEnvironmentIds", () => {
 
   it("keeps the derived atom reference stable across remote catalog changes", () => {
     const registry = AtomRegistry.make();
-    const catalogAtom = Atom.make(catalogState([primaryEntry(LOCAL), relayEntry(RELAY)])).pipe(
+    const catalogAtom = Atom.make(catalogState([primaryEntry(LOCAL), selfRelayEntry])).pipe(
       Atom.keepAlive,
     );
     const localIdsAtom = createLocalKeepAliveEnvironmentIdsAtom(catalogAtom);
@@ -295,10 +287,7 @@ describe("localKeepAliveEnvironmentIds", () => {
     const first = registry.get(localIdsAtom);
     expect(first).toEqual([LOCAL]);
 
-    registry.set(
-      catalogAtom,
-      catalogState([primaryEntry(LOCAL), relayEntry(RELAY), sshEntry(SSH)]),
-    );
+    registry.set(catalogAtom, catalogState([primaryEntry(LOCAL), selfRelayEntry, sshEntry(SSH)]));
     expect(registry.get(localIdsAtom)).toBe(first);
 
     registry.set(
@@ -376,7 +365,7 @@ describe("createRunningThreadKeepAliveAtom", () => {
         primaryEntry(LOCAL),
         bearerEntry(WSL, desktopLocalConnectionId("wsl-ubuntu"), "http://127.0.0.1:4100"),
         bearerEntry(REMOTE, "direct-remote", "https://remote.example.com"),
-        relayEntry(RELAY),
+        selfRelayEntry,
         sshEntry(SSH),
       ]),
     ).pipe(Atom.keepAlive);

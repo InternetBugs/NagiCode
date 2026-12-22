@@ -4845,10 +4845,8 @@ export default function ChatView(props: ChatViewProps) {
           waiting: activePendingApproval !== null || activePendingUserInput !== null,
           working: isWorking,
           status: isWorking ? activeActivityRun?.status : activeLatestRun?.status,
-          activity:
-            serverVisibleTurnItems.at(-1)?.item.runId === activeActivityRun?.runId
-              ? serverVisibleTurnItems.at(-1)?.item.type
-              : undefined,
+          runId: activeActivityRun?.runId,
+          items: serverVisibleTurnItems,
         })}
       >
         {content}

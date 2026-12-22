@@ -19,7 +19,6 @@ const emptyCatalog = {
   targets: [],
   profiles: [],
   credentials: [],
-  remoteDpopTokens: [],
   disabledEnvironmentIds: [],
   pinnedEnvironmentIds: [],
 } as const;
@@ -74,17 +73,17 @@ describe("ConnectionStorage.makeCatalogStore", () => {
       const first = yield* ConnectionStorage.makeCatalogStore(backend);
       const second = yield* ConnectionStorage.makeCatalogStore(backend);
       yield* second.read;
-      const removed = EnvironmentId.make("removed");
+      const pinned = EnvironmentId.make("pinned");
+      const disabled = EnvironmentId.make("disabled");
 
-      yield* first.update((document) => ({ ...document, removedEnvironmentIds: [removed] }));
-      yield* second.update((document) => ({ ...document, disabledEnvironmentIds: [removed] }));
+      yield* first.update((document) => ({ ...document, pinnedEnvironmentIds: [pinned] }));
+      expect((yield* second.read).pinnedEnvironmentIds).toEqual([]);
+      yield* second.update((document) => ({ ...document, disabledEnvironmentIds: [disabled] }));
 
       expect(decodeCatalog(stored)).toMatchObject({
-        disabledEnvironmentIds: [removed],
-        removedEnvironmentIds: [removed],
+        pinnedEnvironmentIds: [pinned],
+        disabledEnvironmentIds: [disabled],
       });
-      expect((yield* first.read).disabledEnvironmentIds).toEqual([]);
-      expect((yield* first.readStored).disabledEnvironmentIds).toEqual([removed]);
     }),
   );
 });
@@ -212,7 +211,10 @@ describe("browser GitHub routing permissions", () => {
       secondBrowser.dispatchEvent(Object.assign(new Event("storage"), { key: null }));
       yield* Deferred.await(revoked);
       yield* second.set(other, "read");
-      yield* staleCatalog.update((document) => ({ ...document, accountId: "updated" }));
+      yield* staleCatalog.update((document) => ({
+        ...document,
+        pinnedEnvironmentIds: [entry.target.environmentId],
+      }));
       expect(yield* second.get(entry)).toBe("off");
       expect(yield* first.get(other)).toBe("read");
       expect(

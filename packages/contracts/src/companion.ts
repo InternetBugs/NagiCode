@@ -62,3 +62,59 @@ export const CompanionJournalCommand = Schema.Union([
   }),
 ]);
 export type CompanionJournalCommand = typeof CompanionJournalCommand.Type;
+
+export const COMPANION_PORTRAIT_ACTIONS = [
+  "idle",
+  "thinking",
+  "reading",
+  "coding",
+  "searching",
+  "running",
+  "waiting",
+  "success",
+  "failed",
+  "happy",
+  "sleepy",
+  "sleeping",
+] as const;
+export const CompanionPortraitAction = Schema.Literals(COMPANION_PORTRAIT_ACTIONS);
+export type CompanionPortraitAction = typeof CompanionPortraitAction.Type;
+export const CompanionPortraitContentType = Schema.Literals([
+  "image/gif",
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "video/mp4",
+  "video/webm",
+]);
+export type CompanionPortraitContentType = typeof CompanionPortraitContentType.Type;
+export const CompanionPortraitId = Schema.String.check(Schema.isPattern(/^[A-Za-z0-9-]{1,64}$/));
+export const CompanionPortraitMetadata = Schema.Struct({
+  companionId: CompanionPortraitId,
+  action: CompanionPortraitAction,
+  contentType: CompanionPortraitContentType,
+  sheet: Schema.optionalKey(Schema.Boolean),
+  preview: Schema.String.check(Schema.isMaxLength(2_000_000)),
+  size: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
+  version: Schema.String.check(Schema.isMaxLength(64)),
+});
+export type CompanionPortraitMetadata = typeof CompanionPortraitMetadata.Type;
+export const CompanionPortraitLibrary = Schema.Struct({
+  portraits: Schema.Array(CompanionPortraitMetadata),
+});
+export type CompanionPortraitLibrary = typeof CompanionPortraitLibrary.Type;
+export const CompanionPortraitUpload = Schema.Struct({
+  companionId: CompanionPortraitId,
+  action: CompanionPortraitAction,
+  contentType: CompanionPortraitContentType,
+  preview: Schema.String.check(Schema.isMaxLength(2_000_000)),
+  data: Schema.String.check(Schema.isMaxLength(24_000_000)),
+});
+export type CompanionPortraitUpload = typeof CompanionPortraitUpload.Type;
+export const CompanionPortraitParams = Schema.Struct({
+  companionId: CompanionPortraitId,
+  action: CompanionPortraitAction,
+});
+export const CompanionPortraitCompanionParams = Schema.Struct({
+  companionId: CompanionPortraitId,
+});

@@ -1,24 +1,21 @@
 // oxlint-disable effecttsgo/global-timers -- A missing debugger reply must release Playwright's pending command.
-import {
-  AuthPreviewOperateScope,
-  BrowserExtensionEvent,
-  type BrowserExtensionCommand,
-} from "@t3tools/contracts";
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- NodeHttpServer binds the dedicated loopback listener.
+import * as NodeHttp from "node:http";
+import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
+import { BrowserExtensionEvent, type BrowserExtensionCommand } from "@t3tools/contracts";
 import { createCdpRelayConnection } from "@t3tools/shared/previewCdpRelay";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
+import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
 import * as Socket from "effect/socket/Socket";
 import type { ConnectOverCDPTransport } from "playwright-core";
 
-import { authenticateMediaRequest, failEnvironmentInternal } from "../auth/http.ts";
-import * as SessionStore from "../auth/SessionStore.ts";
-import { requestUrl } from "../requestUrl.ts";
 import { ServerSettingsService } from "../serverSettings.ts";
 
 const decode = Schema.decodeUnknownOption(Schema.fromJsonString(BrowserExtensionEvent));
@@ -27,7 +24,7 @@ const encode = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));
 const openedTab = Schema.is(Schema.Struct({ targetId: Schema.String, userAgent: Schema.String }));
 const disconnected = () =>
   new Error(
-    "Enable external browser access in Settings → Browser and pair Nagi Browser before opening a new external tab.",
+    "Enable external browser access in Settings → Browser and install Nagi Browser on this computer before opening a new external tab.",
   );
 
 type Send = (command: BrowserExtensionCommand) => void;
@@ -205,7 +202,7 @@ export const layer = Layer.sync(BrowserExtension, () => {
           for (const tab of tabs.values()) tab.close(false);
         }),
       );
-      yield* writer.write(encode({ type: "ready" }));
+      yield* writer.write(encode({ type: "ready", protocol }));
       const incoming = reader.pull.pipe(
         Effect.map((chunks) => {
           for (const chunk of chunks) {
@@ -228,40 +225,77 @@ export const layer = Layer.sync(BrowserExtension, () => {
   });
 });
 
-export const routeLayer = HttpRouter.use((router) =>
+// The unpacked extension's manifest key fixes its Chromium origin across installs.
+const extensionOrigin = "chrome-extension://pndmbfckaibcckfekhmlfbjblahokoom";
+const localPorts = [13769, 13770, 13771, 13772];
+const protocol = "nagi-browser-v1";
+
+export const localRoutes = HttpRouter.add(
+  "GET",
+  "/api/browser-extension/ws",
   Effect.gen(function* () {
+    const request = yield* HttpServerRequest.HttpServerRequest;
+    if (
+      Option.getOrUndefined(request.remoteAddress) !== "127.0.0.1" ||
+      !/^127[.]0[.]0[.]1:[0-9]+$/.test(request.headers.host ?? "") ||
+      request.headers.origin !== extensionOrigin
+    ) {
+      return HttpServerResponse.empty({ status: 403 });
+    }
+    if (!request.headers.upgrade) {
+      return HttpServerResponse.empty({
+        status: 204,
+        headers: {
+          "access-control-allow-origin": extensionOrigin,
+          "access-control-expose-headers": "x-nagi-browser",
+          "cache-control": "no-store",
+          "x-nagi-browser": protocol,
+        },
+      });
+    }
+    if (
+      request.headers["sec-websocket-protocol"] !== protocol ||
+      request.headers.upgrade?.toLowerCase() !== "websocket"
+    ) {
+      return HttpServerResponse.empty({ status: 403 });
+    }
     const extension = yield* BrowserExtension;
-    yield* router.add(
-      "GET",
-      "/api/browser-extension/ws",
-      Effect.gen(function* () {
-        const request = yield* HttpServerRequest.HttpServerRequest;
-        const url = requestUrl(request);
-        if (
-          request.headers.upgrade?.toLowerCase() !== "websocket" ||
-          Option.isNone(url) ||
-          !url.value.searchParams.get("wsTicket")
-        ) {
-          return HttpServerResponse.empty({ status: 400 });
-        }
-        const session = yield* authenticateMediaRequest(AuthPreviewOperateScope);
-        const sessions = yield* SessionStore.SessionStore;
-        const stream = request.upgrade.pipe(
-          Effect.flatMap(extension.connect),
-          Effect.scoped,
-          Effect.ignore,
-        );
-        yield* Effect.raceFirst(
-          stream,
-          sessions.awaitInvalidation(session.sessionId).pipe(
-            Effect.catchTags({
-              SessionCredentialVerificationError: (error) =>
-                failEnvironmentInternal("internal_error", error),
-            }),
-          ),
-        );
-        return HttpServerResponse.empty();
+    yield* request.upgrade.pipe(Effect.flatMap(extension.connect), Effect.scoped, Effect.ignore);
+    return HttpServerResponse.empty();
+  }),
+);
+
+const listen = (port: number) =>
+  HttpRouter.serve(localRoutes, { disableListenLog: true, disableLogger: true }).pipe(
+    Layer.provide(
+      NodeHttpServer.layer(NodeHttp.createServer, {
+        host: "127.0.0.1",
+        port,
+        gracefulShutdownTimeout: "1 second",
       }),
+    ),
+    Layer.launch,
+  );
+
+// Bind directly so another process cannot claim a port between checking and listening.
+export const routeLayer = Layer.effectDiscard(
+  Effect.gen(function* () {
+    const settings = yield* ServerSettingsService;
+    const changes = yield* settings.subscribeChanges;
+    const initial = yield* settings.getSettings.pipe(
+      Effect.map((current) => current.enableExternalBrowserAccess),
+      Effect.orElseSucceed(() => false),
+    );
+    const serve = Effect.firstSuccessOf(localPorts.map(listen)).pipe(
+      // oxlint-disable-next-line t3code/no-unbounded-retry -- Releasing a busy port emits no event. Switching access off cancels the listener and retry schedule.
+      Effect.retry(Schedule.spaced("10 seconds")),
+    );
+    yield* Stream.make(initial).pipe(
+      Stream.concat(changes.pipe(Stream.map((current) => current.enableExternalBrowserAccess))),
+      Stream.changes,
+      Stream.switchMap((enabled) => (enabled ? Stream.fromEffect(serve) : Stream.empty)),
+      Stream.runDrain,
+      Effect.forkScoped,
     );
   }),
 );

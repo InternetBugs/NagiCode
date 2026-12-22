@@ -196,7 +196,7 @@ export const PreviewAutomationOpenInput = Schema.Struct({
   ...PreviewAutomationTabTargetFields,
   browser: Schema.optional(PreviewBrowserKind).annotate({
     description:
-      "Choose built-in for isolated work or external for a tab in the user's paired browser with its logins. Omit to keep your current browser (new tabs default to built-in).",
+      "Choose built-in for isolated work or external for a tab in the user's connected local browser with its logins. Omit to keep your current browser (new tabs default to built-in).",
   }),
   url: Schema.optional(BoundedUrl).annotate({
     description: `First page URL. ${URL_GUIDANCE} Omit to open a blank tab.`,
@@ -888,7 +888,7 @@ export class PreviewAutomationControlInterruptedError extends Schema.TaggedError
     if (this.reason === "browserMismatch")
       return "This tab belongs to the other browser. Open a new tab with reuseExistingTab=false and omit tabId.";
     if (this.reason === "extensionOffline")
-      return "Enable external browser access in Settings → Browser and pair the Nagi Browser extension with this environment, then retry preview_open with browser:external.";
+      return "Enable external browser access in Settings → Browser and install the Nagi Browser extension on the same computer. Once it connects automatically, retry preview_open with browser:external.";
     if (this.reason === "agentMismatch")
       return "This browser tab belongs to another agent session or a human. Open your own tab.";
     if (this.reason === "unclaimedTab")

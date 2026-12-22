@@ -58,10 +58,6 @@ header {
   box-shadow: 0 5px 22px #0002;
   max-width: 92%;
 }
-#options p {
-  overflow-wrap: anywhere;
-  margin: 0 4px 10px;
-}
 main {
   min-height: calc(100vh - 40px);
   background: #fbfbfc;
@@ -95,28 +91,16 @@ p {
   color: #66676c;
   font-size: 13px;
 }
-#help,
-#error {
+#help {
   margin: 12px auto;
 }
-#error {
-  color: #af2846;
-}
-button,
-input {
+button {
   font: inherit;
   border: 0;
   width: 100%;
   border-radius: 22px;
   height: 38px;
   padding: 0 14px;
-}
-input {
-  border: 1px solid #dadade;
-  background: white;
-  margin-bottom: 10px;
-}
-button {
   cursor: pointer;
   background: #ececef;
   color: inherit;
@@ -132,7 +116,7 @@ button:disabled {
   outline: 2px solid #3476db;
   outline-offset: 2px;
 }
-#connect,
+#retry,
 .control {
   background: #e7bfcb;
   color: #321921;

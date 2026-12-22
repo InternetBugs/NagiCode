@@ -1,6 +1,7 @@
 import * as NodeHttpPlatform from "@effect/platform-node/NodeHttpPlatform";
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import * as NodeServices from "@effect/platform-node/NodeServices";
+import * as NodeWS from "@effect/platform-node/NodeWS";
 import { expect, it } from "@effect/vitest";
 import {
   AuthOrchestrationOperateScope,
@@ -21,7 +22,7 @@ import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
-import { HttpRouter, HttpServer } from "effect/http";
+import { HttpClient, HttpRouter, HttpServer } from "effect/http";
 
 import * as EnvironmentAuth from "../auth/EnvironmentAuth.ts";
 import * as SessionStore from "../auth/SessionStore.ts";
@@ -65,6 +66,8 @@ const makeAuth = (
   };
 };
 
+const extensionOrigin = "chrome-extension://pndmbfckaibcckfekhmlfbjblahokoom";
+
 it.effect.each([false, true])(
   "rejects external browsers by default and disconnects on revocation (initial access: %s)",
   (enabled) =>
@@ -80,18 +83,27 @@ it.effect.each([false, true])(
         ),
       });
       const services = yield* Layer.build(
-        HttpRouter.serve(BrowserExtension.routeLayer, { disableListenLog: true }).pipe(
+        HttpRouter.serve(BrowserExtension.localRoutes, { disableListenLog: true }).pipe(
           Layer.provideMerge(NodeHttpServer.layerTest),
           Layer.provide(BrowserExtension.layer),
           Layer.provide(settings),
-          Layer.provide(makeAuth([AuthPreviewOperateScope]).layer),
         ),
       );
       const server = Context.get(services, HttpServer.HttpServer);
       const origin = HttpServer.formatAddress(server.address).replace(/^http/, "ws");
+      const client = Context.get(services, HttpClient.HttpClient);
+      const discover = (origin: string) =>
+        client.head("/api/browser-extension/ws", { headers: { origin } });
+      expect((yield* discover("https://example.com")).status).toBe(403);
+      const response = yield* discover(extensionOrigin);
+      expect(response.status).toBe(204);
+      expect(response.headers["x-nagi-browser"]).toBe("nagi-browser-v1");
       const socket = yield* Effect.acquireRelease(
         Effect.sync(
-          () => new WebSocket(origin + "/api/browser-extension/ws?wsTicket=one-use-ticket"),
+          () =>
+            new NodeWS.WebSocket(origin + "/api/browser-extension/ws", "nagi-browser-v1", {
+              origin: extensionOrigin,
+            }),
         ),
         (socket) => Effect.sync(() => socket.close()),
       );
@@ -99,12 +111,14 @@ it.effect.each([false, true])(
       const closed = Promise.withResolvers<number>();
       const messages: string[] = [];
       socket.onmessage = (event) => {
-        messages.push(event.data);
-        ready.resolve(event.data);
+        messages.push(String(event.data));
+        ready.resolve(String(event.data));
       };
       socket.onclose = (event) => closed.resolve(event.code);
       if (enabled) {
-        expect(yield* Effect.promise(() => ready.promise)).toBe(JSON.stringify({ type: "ready" }));
+        expect(yield* Effect.promise(() => ready.promise)).toBe(
+          JSON.stringify({ type: "ready", protocol: "nagi-browser-v1" }),
+        );
         yield* Deferred.succeed(revoked, undefined);
       }
       expect(yield* Effect.promise(() => closed.promise)).toBe(4403);

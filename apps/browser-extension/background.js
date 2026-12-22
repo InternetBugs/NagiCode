@@ -3,107 +3,117 @@ import { command, detachAll, panelAction, refreshGuards, tabList, thumbnail } fr
 chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true });
 chrome.storage.local.setAccessLevel({ accessLevel: "TRUSTED_CONTEXTS" });
 const panels = new Set();
+const ports = [13769, 13770, 13771, 13772];
+const protocol = "nagi-browser-v1";
 let connection;
-let status = "offline";
-let origin = "";
-let generation = 0;
+let discovering = false;
+let status = "starting";
+let retryTimer;
+let retryDelay = 1000;
 
 function publish(next = status) {
   status = next;
   const tabs = tabList();
-  for (const port of panels) port.postMessage({ status, origin, tabs });
+  for (const port of panels) port.postMessage({ status, tabs });
   void chrome.action.setBadgeText({ text: tabs.length ? String(tabs.length) : "" });
 }
 
-async function post(base, path, init) {
-  const response = await fetch(base + path, {
-    method: "POST",
-    credentials: "omit",
-    redirect: "error",
-    signal: AbortSignal.timeout(10000),
-    ...init,
-  });
-  if (!response.ok) throw new Error(String(response.status));
-  return response.json();
+function retry(reason) {
+  publish(reason);
+  retryTimer = setTimeout(connect, retryDelay);
+  retryDelay = Math.min(30000, retryDelay * 2);
 }
 
-async function connect(pair) {
-  const attempt = ++generation;
-  connection?.close();
-  connection = undefined;
-  detachAll();
-  publish("connecting");
+async function connect() {
+  if (connection || discovering || status === "paused" || status === "starting") return;
+  clearTimeout(retryTimer);
+  if (status === "offline") publish("connecting");
+  discovering = true;
   try {
-    let account = (await chrome.storage.local.get("account")).account;
-    if (pair) {
-      const grant = await post(pair.origin, "/oauth/token", {
-        body: new URLSearchParams({
-          grant_type: "urn:ietf:params:oauth:grant-type:token-exchange",
-          subject_token_type: "urn:t3:params:oauth:token-type:environment-bootstrap",
-          subject_token: pair.token,
-          requested_token_type: "urn:ietf:params:oauth:token-type:access_token",
-          scope: "preview:operate",
-          client_label: "Nagi Browser",
-        }),
-      });
-      if (!grant.access_token || !grant.scope.split(" ").includes("preview:operate"))
-        throw new Error("403");
-      if (generation !== attempt) return;
-      account = { origin: pair.origin, token: grant.access_token };
-      await chrome.storage.local.set({ account });
+    for (const port of ports) {
+      const path = "127.0.0.1:" + port + "/api/browser-extension/ws";
+      // Chromium throttles retries after repeated failed WebSocket handshakes.
+      const response = await fetch("http://" + path, {
+        method: "HEAD",
+        cache: "no-store",
+        credentials: "omit",
+        redirect: "error",
+        signal: AbortSignal.timeout(800),
+      }).catch(() => undefined);
+      if (status === "paused") return;
+      if (response?.status === 204 && response.headers.get("x-nagi-browser") === protocol)
+        return openSocket(path);
     }
-    if (generation !== attempt) return;
-    if (!account) return publish("offline");
-    origin = account.origin;
-    const { ticket } = await post(origin, "/api/auth/websocket-ticket/media", {
-      headers: { Authorization: "Bearer " + account.token },
-    });
-    if (generation !== attempt) return;
-    const endpoint = new URL("/api/browser-extension/ws", origin);
-    endpoint.protocol = endpoint.protocol === "https:" ? "wss:" : "ws:";
-    endpoint.searchParams.set("wsTicket", ticket);
-    const socket = new WebSocket(endpoint);
-    connection = socket;
-    let alive = true;
-    const interval = setInterval(() => {
-      if (!alive || socket.readyState !== WebSocket.OPEN) return socket.close();
-      alive = false;
-      socket.send(JSON.stringify({ type: "ping" }));
-      refreshGuards();
-    }, 15000);
-    socket.onmessage = ({ data }) => {
-      if (generation !== attempt) return;
-      alive = true;
-      const message = JSON.parse(data);
-      if (message.type === "ready") return publish("ready");
-      if (message.type !== "pong") void command(message, socket, publish);
-    };
-    socket.onclose = ({ code }) => {
-      clearInterval(interval);
-      if (generation !== attempt) return;
-      connection = undefined;
-      detachAll();
-      if (code === 4403) return publish("disabled");
-      publish(code === 4409 ? "busy" : "failed");
-    };
-  } catch (error) {
-    if (generation !== attempt) return;
-    if (pair || ["401", "403"].includes(error.message)) {
-      await chrome.storage.local.remove("account");
-      origin = "";
-      publish("invalid");
-    } else publish("failed");
+    retry("waiting");
+  } finally {
+    discovering = false;
   }
 }
 
-async function disconnect() {
-  generation++;
+function openSocket(path) {
+  const socket = new WebSocket("ws://" + path, protocol);
+  connection = socket;
+  let ready = false;
+  let alive = true;
+  let heartbeat;
+  const timeout = setTimeout(() => {
+    if (connection !== socket) return;
+    connection = undefined;
+    socket.close();
+    retry("waiting");
+  }, 5000);
+  socket.onmessage = ({ data }) => {
+    if (connection !== socket) return;
+    let message;
+    try {
+      message = JSON.parse(data);
+    } catch {
+      return socket.close();
+    }
+    if (!ready) {
+      if (
+        message?.type !== "ready" ||
+        message.protocol !== protocol ||
+        socket.protocol !== protocol
+      )
+        return socket.close();
+      clearTimeout(timeout);
+      ready = true;
+      retryDelay = 1000;
+      heartbeat = setInterval(() => {
+        if (!alive || socket.readyState !== WebSocket.OPEN) return socket.close();
+        alive = false;
+        socket.send(JSON.stringify({ type: "ping" }));
+        refreshGuards();
+      }, 15000);
+      return publish("ready");
+    }
+    alive = true;
+    if (message.type !== "pong") void command(message, socket, publish);
+  };
+  socket.onclose = ({ code }) => {
+    clearTimeout(timeout);
+    clearInterval(heartbeat);
+    if (connection !== socket) return;
+    connection = undefined;
+    if (ready) detachAll();
+    retry(code === 4409 ? "busy" : "waiting");
+  };
+}
+
+function setPaused(paused) {
+  if (!paused && connection) return;
+  void chrome.storage.local.set({ paused });
+  retryDelay = 1000;
+  if (!paused) {
+    publish("offline");
+    return connect();
+  }
+  clearTimeout(retryTimer);
   connection?.close();
   connection = undefined;
   detachAll();
-  origin = "";
-  await chrome.storage.local.remove("account");
-  publish("offline");
+  publish("paused");
 }
 
 chrome.runtime.onConnect.addListener((port) => {
@@ -119,14 +129,21 @@ chrome.runtime.onConnect.addListener((port) => {
         .catch(() => {});
       return;
     }
-    if (message.type === "disconnect") return void disconnect();
-    if (message.type === "connect") return void connect(message.pair);
+    if (message.type === "disconnect") return setPaused(true);
+    if (message.type === "connect") return setPaused(false);
     void panelAction(message);
   });
   publish();
+  connect();
 });
+// Alarms resume discovery after Chromium suspends an idle service worker.
 chrome.alarms.onAlarm.addListener(({ name }) => {
-  if (name === "retry" && status === "failed") void connect();
+  if (name === "retry") connect();
 });
-chrome.alarms.create("retry", { periodInMinutes: 1 });
-void connect();
+chrome.alarms.create("retry", { periodInMinutes: 0.5 });
+void chrome.storage.local.remove("account");
+void chrome.storage.local.get("paused").then(({ paused }) => {
+  if (status !== "starting") return;
+  publish(paused ? "paused" : "offline");
+  connect();
+});

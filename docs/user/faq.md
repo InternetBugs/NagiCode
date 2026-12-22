@@ -41,10 +41,6 @@ Your agents run wherever the T3 Code server runs (desktop, server, or VPS). Run 
 
 Install the [iOS](https://apps.apple.com/us/app/t3-code-remote-claude-more/id6787819824) or [Android](https://play.google.com/store/apps/details?id=com.t3tools.t3code) app and connect it to your computer with T3 Connect or a pairing link. The phone is a remote control—your host computer runs the agents and must stay on. See [Mobile app](./install.md#mobile-app) and [Remote access](./remote-access.md).
 
-## Why does T3 Connect keep disconnecting?
-
-Open **Settings → Environments**, select the machine, and choose **Details**—the first failed check identifies the cause. See [T3 Connect troubleshooting](./t3-connect-troubleshooting.md). Tailscale also works great as a direct fallback.
-
 ## Will I get banned for using my subscription?
 
 No. T3 Code stays within the TOS of Claude Code, Codex, Google Antigravity, Grok Build, and official ACP bindings.
@@ -65,7 +61,7 @@ No. T3 Code focuses on frontier coding agents.
 
 No. Code and prompts go directly from your machine to your chosen provider. With T3 Connect, traffic travels over a Cloudflare tunnel (`cloudflared` on your machine); T3's relay coordinates the link without proxying your HTTP/WebSocket sessions.
 
-T3 Code can send basic product usage events (provider, model, token totals—no prompts or file contents) when telemetry is explicitly enabled. Set `T3CODE_TELEMETRY_ENABLED=true` to enable it, or `DO_NOT_TRACK=1` to keep it off. See [Product usage data](./telemetry.md).
+This build has no built-in product analytics or crash reporting. See [Local diagnostics](./telemetry.md) for details on viewing logs and configuring your own collector.
 
 ## Worktrees are eating my disk. How do I clean them up?
 

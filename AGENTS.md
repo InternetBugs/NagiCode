@@ -132,7 +132,7 @@ Read the matching doc before changing code in that area; code review enforces th
 | Providers & ACP                            | [03_providers.md](docs/internals/03_providers.md)                                                                                                                                                 |
 | Auth, MCP, guest links, assets, security   | [04_environment-auth.md](docs/internals/04_environment-auth.md), [SECURITY.md](SECURITY.md)                                                                                                       |
 | Remote routes, peer links, previews        | [05_remote.md](docs/internals/05_remote.md)                                                                                                                                                       |
-| T3 Connect & relay                         | [06_t3-connect.md](docs/internals/06_t3-connect.md)                                                                                                                                               |
+| Self-hosted relay                          | [self-hosted-relay.md](docs/operations/self-hosted-relay.md)                                                                                                                                      |
 | Server updates & crash recovery            | [07_server-updates.md](docs/internals/07_server-updates.md)                                                                                                                                       |
 | Telemetry & analytics                      | [08_product-analytics.md](docs/internals/08_product-analytics.md)                                                                                                                                 |
 | Client connection & sync runtime           | [09_connection-runtime.md](docs/internals/09_connection-runtime.md)                                                                                                                               |
@@ -142,6 +142,25 @@ Read the matching doc before changing code in that area; code review enforces th
 | Writing & reviewing tests                  | [15_testing.md](docs/internals/15_testing.md)                                                                                                                                                     |
 | Wire budgets, server metrics & perf        | [16_performance-regressions.md](docs/internals/16_performance-regressions.md)                                                                                                                     |
 | Repo & package scripts                     | [17_scripts.md](docs/internals/17_scripts.md)                                                                                                                                                     |
+
+## Built-in companion artwork
+
+Built-in animated portraits in `apps/web/src/components/companion/iroha/` ship as **side-by-side packed-alpha H.264 `.mp4`** loops (rendered by `packedAlphaVideo.ts` so Chromium/Electron hardware-decode them on the GPU) paired with static transparent `.webp` posters (frame 0). User-uploaded custom portraits still use regular `.mp4`/`.webm` files via `PortraitVideo`.
+
+When generating or replacing built-in companion videos:
+
+- Specify in the prompt exactly what should move. Keep the camera, framing, and character scale fixed. Stationary elements such as a seat cushion must retain their position, size, and shape in every frame. Check their edges throughout both exported loops, including the transition from the last frame to the first.
+- Produce both tiers in `360:544` aspect ratio with transparent margin around the figure (`[data-companion-portrait]` applies `contain: layout style paint`, and `laptop`/`waiting` scale `1.115×`):
+  - Compact (`iroha/<action>.mp4` + `.webp`): `360×544` per half → `720×544` packed `.mp4` (`-crf 22`)
+  - High-DPI / hero (`iroha/large/<action>.mp4` + `.webp`): `720×1088` per half → `1440×1088` packed `.mp4` (`-crf 23`)
+- Pack **premultiplied RGB on the left half** and **grayscale alpha on the right half**, encoded as opaque `yuv420p` H.264 High Profile with explicit BT.709 TV-range tags (matching the `.webp` poster without color shift) and `+faststart`. Pass `-vcodec libvpx-vp9` before `-i` when reading transparent VP9 `.webm` inputs (omit it for non-WebM RGBA inputs):
+
+```sh
+ffmpeg -y -vcodec libvpx-vp9 -i <input.webm> \
+  -filter_complex "[0:v]format=rgba,split=2[rgb][a];[rgb]premultiply=inplace=1,format=rgb24[c];[a]alphaextract,format=rgb24[m];[c][m]hstack=inputs=2,scale=out_color_matrix=bt709:out_range=tv,format=yuv420p,setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv" \
+  -c:v libx264 -profile:v high -level 4.0 -pix_fmt yuv420p -crf <22|23> -preset slow -g 120 -movflags +faststart \
+  <output.mp4>
+```
 
 ## Taste
 

@@ -47,13 +47,17 @@ export function useEnvironmentStageLabel(): string {
   });
 }
 
+export function useIsSchaleTheme(): boolean {
+  const { resolvedTheme, theme, themeHalves } = useTheme();
+  return getThemeDefinition(resolveThemeHalf(theme, themeHalves, resolvedTheme))?.id === "schale";
+}
+
 export function useSidebarStageBackdropVariant(
   mode: EnvironmentIdentificationMode,
 ): SidebarStageBackdropVariant | null {
-  const { resolvedTheme, theme, themeHalves } = useTheme();
+  const isSchale = useIsSchaleTheme();
   const stageLabel = useEnvironmentStageLabel();
-  const activeThemeId = getThemeDefinition(resolveThemeHalf(theme, themeHalves, resolvedTheme))?.id;
-  if (activeThemeId === "schale" && mode !== "none" && mode !== "pill") {
+  if (isSchale && mode !== "none" && mode !== "pill") {
     return "schale";
   }
   return resolveSidebarStageBackdropVariant(stageLabel, mode);
@@ -478,7 +482,7 @@ function SchaleSkyArt({ compact = false }: { compact?: boolean }) {
           cx="0"
           cy="0"
           r="1"
-          gradientTransform="translate(212 24) rotate(140) scale(118 76)"
+          gradientTransform="translate(268 20) rotate(140) scale(118 76)"
           gradientUnits="userSpaceOnUse"
         >
           <stop style={{ stopColor: "var(--stage-art-highlight)" }} stopOpacity="0.44" />
@@ -523,20 +527,20 @@ function SchaleSkyArt({ compact = false }: { compact?: boolean }) {
 
       <g style={{ stroke: "var(--stage-art-line)" }} strokeLinecap="round" strokeLinejoin="round">
         <circle
-          cx="212"
-          cy="28"
-          r="22"
-          strokeOpacity="0.46"
+          cx="288"
+          cy="24"
+          r="24"
+          strokeOpacity="0.32"
           strokeWidth="1"
-          strokeDasharray="46 10 24 10"
+          strokeDasharray="46 11 24 10"
         />
-        <circle cx="212" cy="28" r="14.5" strokeOpacity="0.28" strokeWidth="0.7" />
+        <circle cx="288" cy="24" r="15.5" strokeOpacity="0.19" strokeWidth="0.7" />
         <path
-          d="M184 28H191M233 28H240M212 0V7M212 49V56"
-          strokeOpacity="0.42"
-          strokeWidth="0.75"
+          d="M256 24H264M312 24H320M288 -4V3M288 45V52"
+          strokeOpacity="0.28"
+          strokeWidth="0.7"
         />
-        <path d="M208.5 28H215.5M212 24.5V31.5" strokeOpacity="0.72" strokeWidth="0.85" />
+        <path d="M284.5 24H291.5M288 20.5V27.5" strokeOpacity="0.52" strokeWidth="0.8" />
       </g>
 
       <g style={{ fill: "var(--stage-art-line)" }}>
@@ -554,5 +558,48 @@ function SchaleSkyArt({ compact = false }: { compact?: boolean }) {
         />
       </g>
     </svg>
+  );
+}
+
+export function SchaleSidebarWatermark() {
+  const isSchale = useIsSchaleTheme();
+  if (!isSchale) return null;
+
+  return (
+    <div
+      aria-hidden
+      data-schale-watermark=""
+      className="pointer-events-none absolute inset-0 -z-10 overflow-hidden select-none group-data-[collapsible=icon]:hidden"
+    >
+      <svg
+        className="absolute -right-7 bottom-12 size-44 opacity-5 dark:opacity-4"
+        fill="none"
+        viewBox="0 0 180 180"
+        xmlns="http://www.w3.org/2000/svg"
+      >
+        <g stroke="currentColor" strokeLinecap="round">
+          <circle cx="96" cy="94" r="64" strokeWidth="2" strokeDasharray="110 22 68 20 84 22" />
+          <circle cx="96" cy="94" r="46" strokeWidth="1.4" />
+          <ellipse
+            cx="96"
+            cy="94"
+            rx="74"
+            ry="22"
+            transform="rotate(-18 96 94)"
+            strokeWidth="1.8"
+          />
+          <path d="M96 18V38M96 150V170M20 94H40M152 94H172" strokeWidth="1.6" />
+          <path d="M96 76V112M78 94H114" strokeWidth="1.6" />
+        </g>
+        <path
+          d="M138 30L141.5 39.5L151 43L141.5 46.5L138 56L134.5 46.5L125 43L134.5 39.5Z"
+          fill="currentColor"
+        />
+        <path
+          d="M36 130L38.2 135.8L44 138L38.2 140.2L36 146L33.8 140.2L28 138L33.8 135.8Z"
+          fill="currentColor"
+        />
+      </svg>
+    </div>
   );
 }

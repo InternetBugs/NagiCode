@@ -5,6 +5,7 @@ const world = "t3-browser-control";
 const binding = "t3BrowserRequest";
 const tabs = new Map();
 const byBrowserId = new Map();
+let themeAccent;
 const portrait = fetch(chrome.runtime.getURL("idle.webp"))
   .then((response) => response.arrayBuffer())
   .then(
@@ -67,6 +68,8 @@ async function install(tab, sessionId) {
         JSON.stringify(copy) +
         "," +
         JSON.stringify(await portrait) +
+        "," +
+        JSON.stringify(themeAccent) +
         ")",
       runImmediately: true,
     },
@@ -83,7 +86,8 @@ async function render(tab, owner = tab.owner) {
           "Runtime.evaluate",
           {
             contextId,
-            expression: "globalThis.t3BrowserControl?.(" + JSON.stringify(owner) + ")",
+            expression:
+              "globalThis.t3BrowserControl?.(..." + JSON.stringify([owner, themeAccent]) + ")",
           },
           sessionId,
         );
@@ -128,6 +132,7 @@ async function detach(tab, closePage) {
 }
 
 export function detachAll() {
+  themeAccent = undefined;
   for (const tab of tabs.values()) void detach(tab, false);
 }
 
@@ -207,6 +212,13 @@ async function handle(message, socket, changed) {
 }
 
 export async function command(message, socket, changed) {
+  if (message.type === "theme") {
+    if (/^#[0-9a-f]{6}$/i.test(message.accent)) {
+      themeAccent = message.accent;
+      refreshGuards();
+    }
+    return;
+  }
   const reply = { type: "reply", tabId: message.tabId, id: message.id };
   try {
     reply.result = await handle(message, socket, changed);
@@ -226,7 +238,7 @@ chrome.debugger.onEvent.addListener(async ({ tabId, sessionId }, method, params 
         contextId: params.executionContextId,
         sessionId,
       });
-      if (tab.owner !== "agent") void render(tab);
+      if (tab.owner !== "agent" || themeAccent) void render(tab);
     } else if (params.payload === "take" || params.payload === "release") {
       send(tab, { type: "control", take: params.payload === "take" });
     }

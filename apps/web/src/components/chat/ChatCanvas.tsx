@@ -73,6 +73,8 @@ export function ChatCanvas({
   const [timelineElement, registerTimeline] = useState<HTMLElement | null>(null);
   const measurements = useStore(store, (state) => selectCanvasMeasurements(state, rightPanelOpen));
   const detailsCardMeasurement = useStore(store, (state) => state.detailsCardMeasurement);
+  // composerHeight only positions a floating preview; skip observing the composer otherwise.
+  const observedComposerOverlay = preview !== null ? composerOverlayElement : null;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- observes canvas, find bar and timeline resizes and writes the measurements to the canvas store
   useLayoutEffect(() => {
     const element = elementRef.current;
@@ -131,7 +133,7 @@ export function ChatCanvas({
           maxHtmlPreviewWidth: Number.parseFloat(getComputedStyle(htmlPreviewProbe).width),
           minChatWidth: Number.parseFloat(styles.minWidth),
           detailsCardWidth: Number.parseFloat(getComputedStyle(detailsCardProbe).width),
-          composerHeight: composerOverlayElement?.getBoundingClientRect().height ?? 0,
+          composerHeight: observedComposerOverlay?.getBoundingClientRect().height ?? 0,
           timelineGutter: timelineElement
             ? (timelineElement.offsetWidth - timelineElement.clientWidth) / 2
             : 0,
@@ -142,14 +144,14 @@ export function ChatCanvas({
     measure();
     const observed: Element[] = [element, probe, htmlPreviewProbe, detailsCardProbe];
     if (findBar) observed.push(findBar);
-    if (composerOverlayElement) observed.push(composerOverlayElement);
+    if (observedComposerOverlay) observed.push(observedComposerOverlay);
     if (timelineElement) observed.push(timelineElement);
     const stopObserving = observeResize(observed, measure);
     return () => {
       disposed = true;
       stopObserving();
     };
-  }, [store, composerOverlayElement, timelineElement, detailsCardTopInset, rightPanelOpen]);
+  }, [store, observedComposerOverlay, timelineElement, detailsCardTopInset, rightPanelOpen]);
   const detailsCardInlineOpen = useRightPanelStore((state) =>
     threadRef === null
       ? false

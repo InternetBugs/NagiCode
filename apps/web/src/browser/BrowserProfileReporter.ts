@@ -10,15 +10,26 @@ import {
   subscribeClientSettings,
   subscribeClientSettingsHydration,
 } from "~/hooks/useSettings";
+import { subscribeRenderedAppearance } from "~/hooks/useTheme";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { environmentPresentations } from "~/state/presentation";
 import { previewEnvironment } from "~/state/preview";
 import { environmentSession, sessionHasScope } from "~/state/session";
+import { getThemeColorVariable, themeColorToHex } from "~/themePalette";
 
 export interface ProfileReport {
   readonly profiles: ClientSettings["browserProfiles"];
   readonly defaultProfileId: ClientSettings["browserDefaultProfileId"];
   readonly recordingFrameRate: ClientSettings["browserRecordingFrameRate"];
+  readonly themeAccent?: string | undefined;
+}
+
+function readThemeAccent() {
+  const styles = getComputedStyle(document.documentElement);
+  const accent =
+    styles.getPropertyValue(getThemeColorVariable("accent")) ||
+    styles.getPropertyValue("--primary");
+  return themeColorToHex(accent.trim())?.slice(0, 7);
 }
 
 /** Server-browser environments this client may operate, keyed by live RPC session generation. */
@@ -42,6 +53,7 @@ const reportTargetsAtom = Atom.make((get) => {
  */
 export function startBrowserProfileReporting(): () => void {
   const reported: ReportedProfiles = new Map();
+  let themeAccent = readThemeAccent();
   let disposed = false;
   const report = () => {
     if (disposed || !getClientSettingsHydratedSnapshot()) return;
@@ -50,6 +62,7 @@ export function startBrowserProfileReporting(): () => void {
       profiles: settings.browserProfiles,
       defaultProfileId: settings.browserDefaultProfileId,
       recordingFrameRate: settings.browserRecordingFrameRate,
+      themeAccent,
     };
     const targets = appAtomRegistry.get(reportTargetsAtom);
     void dispatchDueProfileReports(reported, targets, input, (environmentId, reportInput) =>
@@ -65,6 +78,10 @@ export function startBrowserProfileReporting(): () => void {
     appAtomRegistry.subscribe(reportTargetsAtom, report),
     subscribeClientSettings(report),
     subscribeClientSettingsHydration(report),
+    subscribeRenderedAppearance(() => {
+      themeAccent = readThemeAccent();
+      report();
+    }),
   ];
   report();
   return () => {
@@ -140,6 +157,7 @@ function sameReportInput(left: ProfileReport, right: ProfileReport): boolean {
   return (
     left.profiles === right.profiles &&
     left.defaultProfileId === right.defaultProfileId &&
-    left.recordingFrameRate === right.recordingFrameRate
+    left.recordingFrameRate === right.recordingFrameRate &&
+    left.themeAccent === right.themeAccent
   );
 }

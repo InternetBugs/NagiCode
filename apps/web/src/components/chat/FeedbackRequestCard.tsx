@@ -1,8 +1,6 @@
 import { T, msg, useMessages } from "gt-react";
 import { pipe } from "effect/Function";
 import {
-  feedbackCardPreview,
-  feedbackConversationHint,
   feedbackPreviewFields,
   feedbackRequestDisplay,
   feedbackRequestFailureMessage,
@@ -27,7 +25,6 @@ import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { Button } from "../ui/button";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collapsible";
-import { Switch } from "../ui/switch";
 import { WorkLogButton } from "./WorkLog";
 
 const TITLE = msg("Feedback for the T3 team");
@@ -87,11 +84,10 @@ function PendingFeedbackRequest(props: {
   );
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [includeConversation, setIncludeConversation] = useState(false);
   // Two clicks can land before a render.
   const inFlight = useRef(false);
 
-  const send = async (reply: "send" | "decline") => {
+  const decline = async () => {
     if (inFlight.current) return;
     inFlight.current = true;
     setSubmitting(true);
@@ -101,8 +97,7 @@ function PendingFeedbackRequest(props: {
       input: {
         threadId: props.item.threadId,
         turnItemId: props.item.id,
-        answer: reply,
-        includeConversation,
+        answer: "decline",
       },
     }).finally(() => {
       inFlight.current = false;
@@ -126,38 +121,13 @@ function PendingFeedbackRequest(props: {
       <div className="flex min-w-0 flex-col gap-1">
         <h3 className="flex items-center gap-1.5 text-sm font-medium text-foreground">
           <MessageSquareIcon className="size-3.5 shrink-0 text-icon-muted" aria-hidden />
-          <T>Send this report to the T3 team?</T>
+          {m(TITLE)}
         </h3>
-        <p className="text-xs text-muted-foreground">
-          <T>This is everything that leaves your machine. Nothing is sent unless you press Send.</T>
-        </p>
       </div>
-      {props.item.conversationTrace !== undefined ? (
-        <label className="flex min-w-0 items-center justify-between gap-3">
-          <span className="flex min-w-0 flex-col">
-            <span className="text-sm text-foreground">
-              <T>Include the conversation</T>
-            </span>
-            <span className="text-xs text-muted-foreground">
-              {feedbackConversationHint(props.item.conversationTrace, m)}
-            </span>
-          </span>
-          <Switch
-            size="sm"
-            checked={includeConversation}
-            onCheckedChange={setIncludeConversation}
-            disabled={disabled}
-          />
-        </label>
-      ) : null}
-      <FeedbackPreview preview={feedbackCardPreview(props.item, includeConversation)} />
+      <FeedbackPreview preview={props.item.preview} />
       {error !== null ? (
         <p role="alert" className="text-xs text-destructive">
           {error}
-        </p>
-      ) : !canAnswer ? (
-        <p className="text-xs text-muted-foreground">
-          <T>Only someone who can run agents on this machine can send or decline it.</T>
         </p>
       ) : null}
       <div className="flex items-center justify-end gap-2">
@@ -166,12 +136,9 @@ function PendingFeedbackRequest(props: {
           size="sm"
           variant="ghost-muted"
           disabled={disabled}
-          onClick={() => void send("decline")}
+          onClick={() => void decline()}
         >
           <T>Don't send</T>
-        </Button>
-        <Button type="button" size="sm" disabled={disabled} onClick={() => void send("send")}>
-          <T>Send</T>
         </Button>
       </div>
     </section>

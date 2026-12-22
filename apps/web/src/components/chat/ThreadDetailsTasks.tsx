@@ -73,7 +73,7 @@ export function ThreadDetailsTasks({
       data-thread-details-task-list
       className={cn(
         "relative min-h-0 overflow-y-auto overscroll-contain",
-        card ? "max-h-64 px-2 pb-2 text-sm/5" : "max-h-48 text-xs",
+        card ? "flex-1 px-2 pb-2 text-sm/5" : "max-h-48 text-xs",
       )}
     >
       {(!expanded || (planned && notice)) && (

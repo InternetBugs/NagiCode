@@ -31,12 +31,19 @@ function originFromUrl(value: string): string | null {
   }
 }
 
+function isSelfHostedRelayDocument(): boolean {
+  return (
+    typeof document !== "undefined" &&
+    document.querySelector('meta[name="nagicode-hosted-relay"]')?.getAttribute("content") === "1"
+  );
+}
+
 export function isHostedStaticApp(url?: URL): boolean {
   if (configuredBackendUrl()) {
     return false;
   }
 
-  if (configuredHostedAppChannel()) {
+  if (configuredHostedAppChannel() || isSelfHostedRelayDocument()) {
     return true;
   }
 

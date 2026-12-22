@@ -22,6 +22,7 @@ import {
   resolveEnvironmentIdentificationPillLabel,
   SidebarStageBackdrop,
   useEnvironmentStageLabel,
+  useIsSchaleTheme,
   useSidebarStageBackdropVariant,
 } from "../SidebarStageBackdrop";
 import { Badge } from "../ui/badge";
@@ -104,6 +105,7 @@ export function SidebarBrandWidthProbe({
   isElectron: boolean;
   onWidthChange: (width: number) => void;
 }) {
+  const isSchale = useIsSchaleTheme();
   const observeWidth = (probe: HTMLDivElement) => {
     return observeResize(probe, ([entry]) => {
       if (entry) onWidthChange(entry.borderBoxSize[0]?.inlineSize ?? probe.offsetWidth);
@@ -117,7 +119,7 @@ export function SidebarBrandWidthProbe({
       ref={observeWidth}
     >
       <div className="ml-[var(--workspace-titlebar-content-left)] flex gap-1">
-        <SidebarBrandMark />
+        <SidebarBrandMark showSchaleSublabel={isSchale} />
         {isElectron ? <div className="w-[calc(2*var(--workspace-titlebar-control-size))]" /> : null}
       </div>
     </div>
@@ -170,6 +172,7 @@ function HistoryNavigationButton({
 
 function SidebarBrand({ onBackdrop }: { onBackdrop: boolean }) {
   const gt = useGT();
+  const isSchale = useIsSchaleTheme();
   return (
     <Link
       aria-label={gt`NagiCode home`}
@@ -179,16 +182,38 @@ function SidebarBrand({ onBackdrop }: { onBackdrop: boolean }) {
       )}
       to="/"
     >
-      <SidebarBrandMark />
+      <SidebarBrandMark onBackdrop={onBackdrop} showSchaleSublabel={isSchale} />
     </Link>
   );
 }
 
-function SidebarBrandMark() {
+function SidebarBrandMark({
+  onBackdrop = false,
+  showSchaleSublabel = false,
+}: {
+  onBackdrop?: boolean;
+  showSchaleSublabel?: boolean;
+}) {
   return (
     <span className="inline-flex min-w-0 items-center gap-1.5 text-sm font-semibold tracking-tight">
       <img src="/icon-192x192.png" alt="" className="size-5 shrink-0" />
-      <span className="truncate">{APP_BASE_NAME}</span>
+      {showSchaleSublabel ? (
+        <span className="flex min-w-0 flex-col leading-none">
+          <span className="truncate">{APP_BASE_NAME}</span>
+          <span
+            aria-hidden
+            data-schale-sublabel=""
+            className={cn(
+              "mt-px font-mono text-4xs font-semibold leading-none tracking-widest",
+              onBackdrop ? "text-white/80" : "text-sidebar-muted-foreground",
+            )}
+          >
+            S.C.H.A.L.E.
+          </span>
+        </span>
+      ) : (
+        <span className="truncate">{APP_BASE_NAME}</span>
+      )}
     </span>
   );
 }
@@ -262,7 +287,7 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
   };
 
   return (
-    <SidebarMenu className="flex-row items-center">
+    <SidebarMenu className="min-w-0 flex-1 flex-row items-center">
       {isOnUtilityPage ? (
         <SidebarMenuItem className="min-w-0 flex-1">
           <SidebarMenuButton onClick={handleBackClick}>
@@ -318,7 +343,28 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
   );
 });
 
+function SidebarSchaleFooterStamp() {
+  return (
+    <span
+      aria-hidden
+      data-schale-footer-stamp=""
+      className="pointer-events-none inline-flex shrink-0 items-center gap-1 pr-1 font-mono text-4xs font-semibold tracking-widest text-sidebar-muted-foreground opacity-75 select-none group-data-[collapsible=icon]:hidden @max-[14rem]:hidden"
+    >
+      <svg
+        className="size-2.5 shrink-0"
+        fill="currentColor"
+        viewBox="0 0 16 16"
+        xmlns="http://www.w3.org/2000/svg"
+      >
+        <path d="M8 1L9.8 6.2L15 8L9.8 9.8L8 15L6.2 9.8L1 8L6.2 6.2Z" />
+      </svg>
+      <span>SCHALE</span>
+    </span>
+  );
+}
+
 export const SidebarChromeFooter = memo(function SidebarChromeFooter() {
+  const isSchale = useIsSchaleTheme();
   return (
     <SidebarFooter>
       {/* Half the footer's gap: the icon buttons below already have space above their icons. */}
@@ -327,7 +373,10 @@ export const SidebarChromeFooter = memo(function SidebarChromeFooter() {
         <SidebarProviderUpdatePill />
         <SidebarUpdateArchitectureWarning />
       </div>
-      <SidebarUtilityMenu />
+      <div className="@container flex items-center gap-1.5">
+        <SidebarUtilityMenu />
+        {isSchale ? <SidebarSchaleFooterStamp /> : null}
+      </div>
     </SidebarFooter>
   );
 });

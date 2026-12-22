@@ -82,22 +82,6 @@ const sections = [
               headline.
             </li>
             <li>
-              <strong>Product usage data.</strong> T3 Code can send us pseudonymous product usage
-              data, such as which provider and model a turn used, whether it succeeded, and your app
-              version and operating system, when telemetry is explicitly enabled. We group events
-              by a hashed random install ID to improve the product. See “Product Usage Data” under
-              Your Choices below.
-            </li>
-            <li>
-              <strong>Agent feedback reports.</strong> If you turn on Agent feedback in Settings,
-              coding agents can send us reports about problems with T3 Code. A report you approve
-              contains what the agent expected, what happened, any workaround, an outline of the
-              turn without its text, and, only if you choose to include it, up to 16 KB of the
-              conversation. In Automatic mode, reports sent without your review contain only the
-              kind of problem and the tool or command name. File paths, usernames, hostnames, git
-              remotes, and secret-like strings are removed before a report is saved.
-            </li>
-            <li>
               <strong>Held webhooks.</strong> If you turn on holding webhooks while your environment
               is offline, T3 Connect stores incoming webhook requests to your scheduled tasks,
               including their headers and body, for up to 24 hours so they can be delivered when
@@ -107,15 +91,6 @@ const sections = [
               <strong>T3 Chat account linking.</strong> If you link a T3 Chat account to your T3
               account, we send your T3 account user ID and its primary email address to T3 Chat to
               verify the link and apply your T3 Chat plan to T3 Connect.
-            </li>
-            <li>
-              <strong>Mobile crash reports and diagnostics.</strong> If you enable crash reporting,
-              the mobile app sends reports containing the error message, stack trace, app
-              version, and device model and operating-system version, along with startup timings,
-              under a random ID for the install. If you enable connection traces, the app sends
-              step timings, error types, an app-session ID, and the app version when connecting
-              through T3 Connect. These traces exclude your threads, prompts, and code. See
-              “Product Usage Data” under Your Choices below.
             </li>
             <li>
               <strong>Information you provide to us.</strong> We collect information that you choose
@@ -198,8 +173,8 @@ const sections = [
             <li>To monitor reliability, prevent abuse, and investigate security incidents;</li>
             <li>To comply with applicable law and enforce the terms governing the Services; and</li>
             <li>
-              To analyze and improve T3 Code using product usage data and aggregated,
-              de-identified, or other anonymous operational information.
+              To analyze and improve T3 Code using aggregated, de-identified, or other anonymous
+              operational information.
             </li>
           </ul>
 
@@ -376,22 +351,9 @@ const sections = [
             local-network, and notification permissions in your device settings.
           </p>
 
-          <h3>Product Usage Data</h3>
+          <h3>Held Webhooks</h3>
           <p>
-            Product usage data and T3 Connect diagnostic traces are disabled by default. To enable
-            them from the desktop app or server, set{" "}<code>T3CODE_TELEMETRY_ENABLED=true</code>{" "}
-            where T3 Code runs, for example in your shell profile, and restart T3 Code. Set the
-            variable to{" "}<code>false</code>{" "}or use{" "}<code>DO_NOT_TRACK=1</code>{" "}to keep them
-            disabled. Administrators can also turn this off with a managed policy.
-          </p>
-          <p>
-            Mobile diagnostics are off by default. You can enable <strong>Send crash reports</strong>
-            and <strong>Send connection traces</strong> separately under
-            {" "}<strong>Settings → About T3 Code → Diagnostics</strong>.
-          </p>
-          <p>
-            Agent feedback is off unless you turn it on, and you can turn it off again under
-            {" "}<strong>Settings → Labs → Agent feedback</strong>. Holding webhooks while offline is
+            Holding webhooks while offline is
             off unless you turn it on under <strong>Settings → Sharing &amp; access</strong>.
           </p>
 
@@ -478,9 +440,7 @@ const sections = [
           <p class="section-number">09</p>
           <h2>Do Not Track</h2>
           <p>
-            We currently do not respond to browser “Do Not Track” signals. The T3 Code desktop app
-            and server honor the <code>DO_NOT_TRACK=1</code> environment variable, which turns off
-            product usage data and T3 Connect diagnostic traces. T3 Code does not use
+            We currently do not respond to browser “Do Not Track” signals. T3 Code does not use
             personal information for cross-context behavioral or targeted advertising.
           </p>
         </section>

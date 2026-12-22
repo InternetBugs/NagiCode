@@ -200,18 +200,6 @@
       }
     ]
   ],
-  "3f8711cdeceda043": [
-    "Fügt den Text deiner Nachrichten und der Antworten des Agenten aus ",
-    [
-      "textTurns",
-      "plural",
-      {
-        "one": "der letzten Runde",
-        "other": ["den letzten ", ["textTurns"], " Runden"]
-      }
-    ],
-    " hinzu."
-  ],
   "064af21492c230de": "Deine Antwort konnte nicht gesendet werden. Versuche es erneut.",
   "d07e2b7e8fb4477a": "Die Datei konnte nicht geladen werden. Verbinde dich erneut und versuch es noch einmal.",
   "efae3b7c2acd13c8": "Vorschau abgebrochen.",
@@ -3001,6 +2989,7 @@
   "dbd54874f8c4c135": "Die Routenreihenfolge muss jede gespeicherte Route genau einmal enthalten.",
   "35ae3cbd471897be": ["Verbindungsprofil ", ["connectionId"], " ist keine Bearer-Verbindung."],
   "da5aa1c1c5cb3638": ["Verbindungsprofil ", ["connectionId"], " ist keine SSH-Verbindung."],
+  "9fc778a80f86bacb": "Self-hosted relay",
   "05d5d32d5a866e9e": "Tailscale HTTPS",
   "ef14eca641b5417e": "Remote-Verbindung",
   "8e52844c1ee827e5": ["Die Verbindung zu ", ["host"], " ist unerwartet fehlgeschlagen."],
@@ -9497,7 +9486,6 @@
   "8911e168161fd65e": "Der WSL-Status des Desktops ist nicht verfügbar.",
   "540fd44cfe628730": "Der WSL-Status konnte nicht geladen werden.",
   "857a246a038cdef7": "Das Projekt ist nicht in der Desktop-App erschienen.",
-  "408c27891222a45e": [["organization"], " hat Produktnutzungsdaten deaktiviert."],
   "004b2b37fbbf025e": ["Verwaltet von ", ["organization"], "."],
   "32fc030f2962f0cf": "Verbinde dich mit diesem Server, um nach Releases zu suchen.",
   "f308693963ba4291": "Update this server to check Companion releases.",
@@ -10297,10 +10285,6 @@
   "65f3b974446a77d7": "Link kopieren",
   "46f3ce2313cc1fbf": "Mit Thread verknüpfen",
   "3891abbe6d922b98": "Verknüpfung mit Thread lösen",
-  "4e0710d19dfc2e7e": "Diesen Bericht an das T3-Team senden?",
-  "87d0ae0723ba75d1": "Das ist alles, was deinen Rechner verlässt. Erst wenn du auf Senden klickst, wird etwas gesendet.",
-  "bf19826f81484328": "Unterhaltung mitsenden",
-  "ddb7e6f8ce99e657": "Nur wer auf diesem Rechner Agenten ausführen kann, kann den Bericht senden oder ablehnen.",
   "03c1eb603c112f47": "Nicht senden",
   "653405e4ed498d9f": "Senden",
   "f983c86e40757526": ["Zeile ", ["lineStart"]],
@@ -12487,7 +12471,6 @@
   "e6c8516b9be8dd48": "Begleiter-Einstellungen",
   "39242073be9c0e3c": "Kurze Notiz zum Merken…",
   "c0a07a5632df9ce6": "Disconnected",
-  "fbd25601e8f3f5e3": "This project only",
   "d32afc5aa06ee030": "Merken",
   "d764368f0faeeb7f": "Voreinstellung",
   "c3a0c0d0042ca7d3": "Begleiter wechseln",
@@ -12527,46 +12510,43 @@
   "e8020054575a775b": "Neuer Charakter",
   "1a073031e016b827": "Der Begleiter ist in dieser Umgebung ausgeschaltet.",
   "5f7b9a7433a39449": "Give your agent a portrait and a speaking style across projects.",
+  "db83e1961752b87f": "Sync across hosts",
   "b7423dc76bfb15cc": "Enable companion",
   "52d0aad8b2121b6d": "Profile",
   "addf090f8de00655": "Portraits and layout",
   "0996e9d8f967b1f4": "Memories and diary",
-  "81b7151a802e74fd": "Tägliche Anfragen zur Erinnerungserfassung",
-  "9b12d3b8943f20aa": "Daily token budget",
   "7787d56035351eed": "Break reminder interval (minutes)",
   "0d1365a62148e20f": "Quiet hours start (0–23)",
   "ed159a2be0ef09b6": "Quiet hours end (0–23)",
   "c84ff8fee28fe032": "Automatic memory",
-  "dce12e1eba629caa": "Das aktive Chat-Modell extrahiert dauerhafte Vorlieben und schreibt kurze Tagebucheinträge.",
+  "579417cac937c62a": "Beim Chatten entscheidet das Textgenerierungsmodell, was es sich merken soll, und schreibt kurze Tagebucheinträge im Stil deines Begleiters.",
+  "fb5a0929c85b0c0e": "Use recent conversation context",
+  "66673dd9d5646ddd": "Let the companion read the last few exchanges when generating chat reactions.",
   "1b63ff9213fcc1a7": "Break reminders",
   "8c9bbf20345727fb": "Zeigt nach längerer Aktivität eine sanfte Pausenerinnerung am Porträt an.",
   "ccd5e4522beeefcf": ["Requests today (UTC) · ", ["count"]],
   "c556021006419b5a": ["Tokens today (estimated) · ", ["count"]],
   "04bebfe3c82eb09e": "Memories changed or the entry was rejected. Review and retry.",
+  "8c3e958963d2752f": "Erinnerungen werden im Chatverlauf gesucht…",
   "5db58e03052fae3a": "Import complete",
   "3ad5d3c5295f698d": "Journalansicht",
   "c0d6cf972a71d4ec": "What should I remember?",
-  "a2a64239d3209cd5": ["Nur für ", ["project"]],
   "00c70cca91282195": "Search memories",
   "736bce97877722b6": "Diary date",
-  "07bfa593206ab1ca": "Erinnerungsbereich",
-  "1f39dca45cf1db7c": ["I also noted “", ["memory"], "”"],
-  "755c3d1fc1e7b512": ["Today ", ["address"], " told me, “", ["memory"], "”"],
-  "293c960d3fa6a2ed": ["I want to remember this today. “", ["memory"], "”"],
   "8f2717a850242bb4": "Favorite memory",
   "302ad1ef476b4a28": "Unlock memory",
   "d1178f47e5850458": "Lock memory",
   "ea49315a6c681cb1": "Edit memory",
   "4828e3bbefa21cf6": "Delete memory",
   "f8deaf9d286301a6": "Memory and reminder settings",
-  "cf8c009ef42c314f": "Erinnerungen und Tagebucheinträge werden auf allen mit dieser Umgebung verbundenen Geräten synchronisiert. Das aktuelle Chatmodell wählt passende Erinnerungen aus und schreibt anhand deiner Nachrichten und des Sprachstils Tagebucheinträge. Setze eines der beiden Budgets auf null, um Erinnerungen lokal zu erfassen.",
+  "77a9efdbed4d2174": "Erinnerungen und Tagebucheinträge werden auf allen mit dieser Umgebung verbundenen Geräten synchronisiert. Dein Chatmodell wählt für jede Antwort passende Erinnerungen aus.",
   "48603b02b3c8a425": "Import and export",
   "e1f622078385bd56": "Sichern und übertragen",
   "a934c00a3c15eca3": "Sichtbare Erinnerungen als JSON exportieren oder ein gespeichertes Archiv auf diesen Host importieren.",
-  "3df12920c46b2385": [
-    "Frühere Nachrichten in ",
+  "2eb6c870cbaf065e": [
+    "Das Textgenerierungsmodell sucht in deinen bisherigen Nachrichten in ",
     ["project"],
-    " durchsuchen und dauerhafte Erinnerungen hinzufügen."
+    " nach Erinnerungen."
   ],
   "d5b6df09965a7231": "Erinnerungen werden geladen…",
   "eba0952029b22fe8": "Memories",
@@ -12574,16 +12554,15 @@
   "91bb9398eb6ca043": "Diese Erinnerung wurde geändert oder gelöscht. Kopiere deinen Entwurf, bevor du abbrichst.",
   "711271955f068de3": "Erinnerung aktualisieren",
   "9f03e39448442453": "Save memory",
-  "1a5a52eb4279aa0c": "Dieses Projekt",
-  "a65ad03dda72be9a": "Alle",
+  "04f37d125f218e39": "Noch keine Tagebucheinträge",
   "40da9acc6d2d5055": "No memories here yet",
-  "80d58a3fd4e4212a": "Projekt",
+  "2713e2918ae87fcc": "Work",
   "338593d97dfadfe5": "Shared experience",
   "53aa9d1471a982c5": "Personal",
   "bbbae39cc9cd95ca": "Export memories",
   "80c9cded048b07ac": "Import JSON",
   "a74494d8f39b6e77": "Extract from history",
-  "db1bee99c319e434": "Frühere Nachrichten in diesem Projekt durchsuchen und dauerhafte Erinnerungen hinzufügen.",
+  "cf5421b1428ab356": "Das Textgenerierungsmodell sucht in deinen bisherigen Nachrichten in diesem Projekt nach Erinnerungen.",
   "7a67e61edaf6c666": "From",
   "a386c0c0e4833403": "Through",
   "bdb76439da07dd38": "All project conversations",
@@ -13924,16 +13903,6 @@
   ],
   "e91952ce5869d80c": "jetzt",
   "216ab7514aea1d61": "Ohne Agenten starten",
-  "e57c2bd7f5cb13ba": [
-    "Bei aktivierter Telemetrie kann NagiCode pseudonyme Nutzungsdaten senden. Mehr dazu in der",
-    " ",
-    {
-      "t": "a",
-      "i": 1,
-      "c": "Datenschutzerklärung"
-    },
-    "."
-  ],
   "b33f35083757b42c": [
     "Siehe",
     " ",
@@ -14004,35 +13973,35 @@
     "in diesem Terminal aus."
   ],
   "9d9b9624c7bd95df": "Andere Ordner",
-  "cf0f6af764c149e2": [
-    "Zu ",
+  "aba1096ed0812dca": [
+    "Added to ",
     {
       "i": 1,
       "v": "v"
     },
-    " hinzugefügt. Öffne ein neues Terminal, um",
+    ". Open a new terminal to use",
     " ",
     {
       "t": "code",
       "i": 2,
-      "c": "t3"
+      "c": "nagic"
     },
-    " zu verwenden."
+    "."
   ],
-  "aa11fcec9c893353": [
-    "Verwende ",
+  "4cb8629ad9d90714": [
+    "Use ",
     {
       "t": "code",
       "i": 1,
-      "c": "t3"
+      "c": "nagic"
     },
-    " in jedem Terminal. Fügt eine Zeile zu",
+    " from any terminal. Adds one line to",
     " ",
     {
       "i": 2,
       "v": "v"
     },
-    " hinzu."
+    "."
   ],
   "f5d986fad54b4670": "Zu PATH hinzufügen",
   "7f5a37821edc1814": "Erlaubt",
@@ -16277,10 +16246,10 @@
   "5cfe84c84ebab779": ["Mit ", ["environment"], " verbinden"],
   "92d06a062c5b5236": "Umgebung hinzufügen",
   "57523972fdd8efe5": "Kopple diesen Rechner erneut über eine andere Adresse, etwa seinen Tailscale-Namen. Er wird den vorhandenen Routen hinzugefügt, statt einen zweiten Rechner anzulegen.",
-  "063bcb497a48e505": [
-    "Erstelle auf ",
+  "a5a5e6c4497ba92e": [
+    "Create a pairing code on ",
     ["environment"],
-    " einen Kopplungscode, in dessen Einstellungen → Freigabe & Zugriff oder mit `t3 auth pairing create`, und gib ihn hier ein."
+    ", in its Settings → Sharing & access or with `nagic auth pairing create`, and enter it here."
   ],
   "b8202934a70c3f04": "Eine weitere Umgebung mit diesem Client koppeln.",
   "6376c778fad07067": "Gib einen Backend-Host und einen Kopplungscode ein.",
@@ -16374,6 +16343,7 @@
     },
     ". Der Schlüssel bleibt auf diesem Server."
   ],
+  "5e2462b7cffbb1ec": "Gateway-URL",
   "2324770ba91371ac": "Endpunkt-URL",
   "556a695b117565ac": "Hub-URL",
   "e4e5b75bba51396c": "Bearer-Token (optional)",
@@ -16833,15 +16803,15 @@
       "v": "v"
     }
   ],
-  "e2965944edd98775": "t3 konnte nicht installiert werden",
-  "53d25c6a8148e181": "t3 konnte nicht entfernt werden",
-  "c5e4d388ae5d901d": "t3 konnte nicht zu PATH hinzugefügt werden",
-  "b05877056fb16582": [
-    "Ein anderes t3 unter ",
+  "2105ef4868c8fd67": "Could not install nagic",
+  "24b16a2a638fcf39": "Could not remove nagic",
+  "70a015af9022e562": "Could not add nagic to PATH",
+  "c3267d2627cd2380": [
+    "Another nagic at ",
     ["path"],
-    " wird in einem neuen Terminal zuerst ausgeführt. Entferne es, um das von NagiCode zu verwenden."
+    " runs first in a new terminal. Remove it to use NagiCode's."
   ],
-  "87f91a1fb21d26a5": "Die CLI von NagiCode als `t3` in jedem Terminal ausführen.",
+  "cd076778e2ef1cbd": "Run NagiCode's CLI as `nagic` from any terminal.",
   "497204e7b2dfae2d": [
     "Installiert unter ",
     ["path"],
@@ -16855,13 +16825,13 @@
     " zu PATH hinzugefügt. Öffne ein neues Terminal, um es zu verwenden."
   ],
   "0f4950bf5da43e32": ["Installiert unter ", ["path"], ", das noch nicht in deinem PATH ist."],
-  "06d1d1d6663b2bf2": [
-    "Installiert unter ",
+  "e601c65701baf300": [
+    "Installed at ",
     ["path"],
-    ", das noch nicht in deinem PATH ist. Füge den Ordner zu deinem PATH hinzu, um `t3` auszuführen."
+    ", which is not on your PATH yet. Add its folder to your PATH to run `nagic`."
   ],
-  "9fcba6ab75be131d": "Entfernen",
-  "5a7141d30e272792": "Installieren",
+  "d70383f04c33a4ba": "Remove",
+  "7383ff24a0d1dc11": "Install",
   "73076e4b1abe7154": "OpenRouter-Modell",
   "3dd684fce2f7fd48": "Transkriptionsmodelle durchsuchen",
   "d6a83a50104ff552": "Diese Änderung konnte nicht gespeichert werden. Prüfe deine Verbindung und versuche es erneut.",
@@ -18182,11 +18152,7 @@
   "d4345c90894a3220": "keybindings.json öffnen",
   "e56a8d51219efaa0": "Keine Tastenkürzel entsprechen deiner Suche.",
   "30744965b7824336": "Aus",
-  "67b629d0f2dcabdb": "Wenn ich darum bitte",
   "7649181bd2173f19": "Automatisch",
-  "a0027242afc82925": "Agenten senden kein Feedback an das T3-Team.",
-  "150ce2f0d29c7ebc": "Wenn du darum bittest, zeigen Agenten dir einen kurzen Bericht über NagiCode und senden ihn mit deiner Zustimmung an das T3-Team.",
-  "71fc1f3eb5c75f31": "Agenten melden auch selbstständig Probleme mit NagiCode, auf die sie stoßen, etwa ein fehlgeschlagenes T3-Tool.",
   "9d32746c0e493ffb": "Beta",
   "305873990baf4738": "Threads in der Seitenleiste in Projektordnern gruppieren. Angeheftete Threads bleiben oben, Zurückgestellte und Erledigte bleiben unter den Ordnern.",
   "ccc1e5c173b087a2": "Schlichte Seitenleiste (nach Projekt gruppieren)",
@@ -18210,8 +18176,6 @@
   "a9a30551ce8c448f": "Simlock-Geräte-Hosts",
   "852caba091be79ab": "Auf einem Mac neue Worktrees aus einem im T3-Home-Ordner zwischengespeicherten Checkout klonen, statt jede Datei zu schreiben. Verwendet den normalen Git-Checkout, wenn das nicht geht. Beim Ausschalten wird der Cache gelöscht.",
   "eaa192350a5a77de": "Schneller Worktree-Checkout",
-  "c883c4e2a030429c": "Die ausgewählten Rechner verwenden unterschiedliche Modi für Agenten-Feedback.",
-  "81db114dcfa23e26": "Agenten-Feedback",
   "ec7623deed751c05": [
     "Teile einen Thread mit einem Gast, der ihn live im Browser verfolgt und Nachrichten sendet, die du genehmigst. Erfordert T3 Connect: Melde dich an und verknüpfe diesen Rechner unter",
     " ",
@@ -19847,6 +19811,67 @@
     },
     " und werden geleert. Die Geheimnisse selbst bleiben unberührt."
   ],
+  "3a550c16a6df6a52": "Could not refresh relay status",
+  "5926943e2bf0f878": "Relay settings saved",
+  "c205c4117f32dc96": "Could not save relay settings",
+  "80365d197a599df2": "Check that the relay URL is a valid http(s) address.",
+  "41ebf80f905baef8": "Companion sync failed",
+  "c92040b936674cb6": "Companion synced across hosts",
+  "5390931ae237505d": "Could not sync companion",
+  "4a34c8a548d845f8": "Sync key generated",
+  "8d0c47609f9e69b5": "Copy this key and paste it into your other machines to sync companions.",
+  "bb7e068fcda6698a": "Could not generate sync key",
+  "35ad9bf739108c35": "Rotate this host's relay route ID? Devices paired with the previous relay URL will need the new URL.",
+  "6fa0a35c1309adb9": "Relay route rotated",
+  "60d282b3e374ec4e": "Could not rotate relay route",
+  "cbf86083272e08da": [["label"], " (Relay)"],
+  "6b268e06ed44479c": "Relay",
+  "0dd6ae88402b2d0f": "Could not create relay pairing link",
+  "c4955b010c0c6a0a": "Disconnected",
+  "bc8a80b073b7c898": "Synced",
+  "8f761dd2e82d6d3d": "Syncing…",
+  "b0203afe55499e3f": "Sync error",
+  "5d91deb6e6c5cb88": "Bereit",
+  "bd7a9a12d10af6c7": "Connect to this host remotely through your own relay server without Tailscale or third-party accounts. Run the lightweight nagic-relay container or `nagic relay` on a VPS to start one.",
+  "614a571543d3949c": "Refresh relay status",
+  "8b9be528494e5ce0": "Enable relay tunnel",
+  "bc71ec38cec0d98d": "Keep an outbound tunnel open so web, desktop, and mobile clients can reach this host over HTTPS.",
+  "b7c1ef7fc9b33755": "Saved (leave blank to keep)",
+  "f6b5c01f5fb7eda5": "Matches --token on your relay",
+  "bd3292a39e46a9dd": "Leave blank to use Relay server URL",
+  "ea3fb08b8a8bbe67": "Cross-host companion sync",
+  "00700640391d1118": "End-to-end encrypted sync for characters, custom portraits, and memories across all hosts sharing the same sync key on your relay.",
+  "78924ab44a4ea2b8": "Sync companions across hosts",
+  "a767d2814f0f3d02": "Automatically encrypt and reconcile profiles, portraits, and diary memories with your relay vault.",
+  "d0738c202bdd49f6": "Paste a shared key or generate one",
+  "76ac947b28f2337a": "Relay server URL",
+  "284883e5162c8d75": "Access token (optional)",
+  "8adab475e9a4cc16": "Clear saved token",
+  "f837a9a0e73dc568": "Public CDN URL (optional)",
+  "b42553369ad5df4a": "Set this if clients connect through a CDN domain while this host dials your origin VPS directly for uninterrupted tunnels.",
+  "56b1f8daadbc4ce2": "Subdomain routing",
+  "1c9cf1cf8e684cc1": "Off uses a single domain with path prefixes (/r/rt-…). Turn on only if your relay has wildcard DNS and TLS (*.relay.example.com).",
+  "f3f334a9516a48b9": "Public relay endpoint",
+  "0a59355a2d512a5a": "Copy URL",
+  "5d435e311ae3a7d3": "Rotate route",
+  "8f2d36cb41c55b2c": "Save relay settings",
+  "b66dd09375ba94e8": "Shared sync key",
+  "e0f012688b7a3eb3": "Clear saved key",
+  "33f5ac7d1c2a224f": "Generate key",
+  "4346e0861f901a3e": "Copy this sync key now and paste it on your other hosts. It is never sent to the relay in plaintext.",
+  "00a807af5c243223": [
+    "Last synced",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "59203f6ebbcda8e9": "Not synced yet.",
+  "1bb42d428fcb6392": "Sync now",
+  "d398d4cdc7048a2e": "Relay pairing link",
+  "6d2d6da62e8287a9": "Open this one-time link on another device or scan the QR code to pair through your self-hosted relay.",
+  "7b2d432b8f06eafa": "Copy pairing link",
   "1c683ad0ce1116f0": "Erlaubt",
   "a7074e485249126d": "Nicht gewährt",
   "32659cddbd37d220": "Diese Berechtigungen gelten für deine aktive Route. Andere Routen können andere Berechtigungen haben.",
@@ -20169,8 +20194,7 @@
   ],
   "f21837892a7c1322": "Sieh deine Agenten, importiere Projekte und richte dein Smartphone ein.",
   "4caaafb5bd6e5556": "Rechtliches",
-  "3390cebfdca14f9a": "Wie wir deine Daten verarbeiten, einschließlich der pseudonymen Nutzungsdaten, die NagiCode bei aktivierter Telemetrie senden kann.",
-  "839480a750be0623": ["Wie wir mit deinen Daten umgehen. ", ["telemetryOff"]],
+  "e36a9e484510a94c": "So gehen wir mit deinen Daten um.",
   "9292ede181783ff8": "Hinweise zu Abhängigkeiten, Assets und optionalen Tools, die NagiCode verwendet.",
   "e39a57514be028e9": "Review",
   "7c0512387c3a42ea": "Stable",
@@ -20426,6 +20450,8 @@
   "6d8e3d01a4c7a48f": "neuer thread standard laufzeitmodus beaufsichtigt genehmigungen änderungen automatisch annehmen vollzugriff",
   "3c0707820a2f231e": "Begleiterprofil",
   "90a98f9b51d7ca21": "companion begleiter persona charakter name anrede persönlichkeit sprachstil",
+  "5b6bb79efb7ba18e": "relay tunnel remote access self-hosted paseo vps pairing",
+  "4cf3623f9194f262": "companion character portrait memory diary sync relay vault e2ee",
   "551d1c3d73948bc0": "Begleiter-Porträts & Layout",
   "a5dd69c5cb20f443": "companion avatar porträt video webm gif layout größe",
   "b0118b420f95d961": "Begleiter-Erinnerungen & Tagebuch",
@@ -20550,18 +20576,16 @@
   "d503b7b5c884e329": "generierte thread-titel prompt benutzerdefiniert stil benennung umbenennen neu generieren",
   "4a586e2689f2d497": "info nach updates suchen herunterladen installieren upgrade version",
   "44d8a71d6a8af6ff": "release-kanal stabil latest nightly vorabversion",
-  "57e546f4a6e5972e": "t3-Befehl",
-  "53950e7deed2d40e": "cli terminal shell pfad installieren kommandozeile",
+  "0555560e58201f30": "nagic command",
+  "5f6150568ca45692": "cli terminal shell path install command line nagic",
   "91b2507cf21becbe": "Mobile App",
   "9fd00997254ee3c0": "telefon tablet iPhone iPad iOS Android App Store Google Play QR",
   "85f5f7c3376675f8": "Willkommensseite",
   "52cc0414cbdbfbcf": "onboarding einrichtung erster start erste schritte agenten import projekte",
   "c3bdc69d53bbc007": "Datenschutzerklärung",
-  "0c46d104588a93ed": "telemetrie analyse nutzungsdaten tracking rechtliches deaktivieren",
   "ae8232a856c7a755": "OpenTelemetry-Export",
   "4a235d1b7925d25e": "OTel OTLP telemetrie export endpunkte logs traces metriken Grafana",
   "ed563ada609c0b4a": "logs traces prozesse ressourcenverlauf fehler spans cpu speicher",
-  "6d39b0ef101b8992": "bericht fehler problem t3 team senden feedback agenten tools automatisch wenn ich darum bitte",
   "5201b8c26ff58c79": "tastenkürzel hotkeys befehle tastenzuweisungen json",
   "fd99201d73f2bd1d": "fenster aufnahme bildschirmfoto",
   "e3a45cb8f4591ace": "App-Text einbeziehen",
@@ -20742,7 +20766,6 @@
   ],
   "589fd089a068b764": ["Akzeptiert als ", ["signedInAs"], "."],
   "b4490fea03b670c8": "Agent-Token entfernen",
-  "5e2462b7cffbb1ec": "Gateway-URL",
   "421783b2de6419f4": [
     "Leiht, steuert und streamt Geräte. Erstelle eines pro Umgebung mit",
     " ",
@@ -21444,6 +21467,7 @@
   "bd4222786f070821": "Gespeicherte Browser-Aufnahmen nach so vielen Tagen löschen. Ältere Aufnahme-Links öffnen sich dann nicht mehr.",
   "2c7c50c2fa083703": "Alte rotierte Logs löschen",
   "9b4cb2120752a649": "Inaktive rotierte Log-Dateien nach so vielen Tagen löschen. Aktuelle Logs bleiben erhalten.",
+  "80d58a3fd4e4212a": "Projekt",
   "de770505be25f1ff": "Ordner",
   "ada7b9a4d96959d2": "Thread",
   "3c0300c97b7abfeb": [
@@ -22099,7 +22123,6 @@
   "466fedece1f482ae": "Modell",
   "49948e775d2c43a0": ["Diese Umgebung kann kein Audio transkribieren: ", ["reason"], "."],
   "a00f790f49e96b07": "Nicht heruntergeladen",
-  "5d91deb6e6c5cb88": "Bereit",
   "75aebd806f505fd2": "Das Modell konnte nicht heruntergeladen werden",
   "2a1064967909956d": "Das Modell konnte nicht ausgewählt werden",
   "7093490e3e3d7f13": "Genaueste",

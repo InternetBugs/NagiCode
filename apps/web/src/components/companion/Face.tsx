@@ -1,7 +1,9 @@
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { IROHA_COMPANION_ID } from "@t3tools/contracts";
+import { use, useEffect, useRef, useState, type CSSProperties } from "react";
 import { useMediaQuery } from "~/hooks/useMediaQuery";
 import { useOwnerWindow } from "~/lib/ownerWindow";
-import { usePortraits, type Action, type Portrait } from "./portraits";
+import { HiddenThreadContext } from "../chat/backgroundThread";
+import { PortraitContext, usePortraits, type Action, type Portrait } from "./portraits";
 import idleVideo from "./iroha/idle.webm";
 import idlePoster from "./iroha/idle.webp";
 import laptopVideo from "./iroha/laptop.webm";
@@ -74,21 +76,25 @@ type FaceProps = {
 };
 
 function PortraitVideo({ source, poster }: { source: Blob | string; poster: string }) {
-  const attach = (video: HTMLVideoElement | null) => {
+  const videoRef = useRef<HTMLVideoElement>(null);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- keeps the video element's source in sync with the portrait and revokes object URLs
+  useEffect(() => {
+    const video = videoRef.current;
     if (!video) return;
     const url = typeof source === "string" ? source : URL.createObjectURL(source);
     video.muted = true;
     video.src = url;
+    void video.play().catch(() => undefined);
     return () => {
       video.pause();
       video.removeAttribute("src");
       video.load();
       if (typeof source !== "string") URL.revokeObjectURL(url);
     };
-  };
+  }, [source]);
   return (
     <video
-      ref={attach}
+      ref={videoRef}
       autoPlay
       loop
       muted
@@ -100,14 +106,32 @@ function PortraitVideo({ source, poster }: { source: Blob | string; poster: stri
   );
 }
 
-function AnimatedPortrait({ portrait }: { portrait: Portrait | BuiltInPortrait }) {
+function AnimatedPortrait({
+  portrait,
+  wide,
+}: {
+  portrait: Portrait | BuiltInPortrait;
+  wide: boolean;
+}) {
   const view = useOwnerWindow();
+  const hiddenThread = use(HiddenThreadContext);
   const reduced = useMediaQuery("(prefers-reduced-motion: reduce)");
   const target = useRef<HTMLSpanElement>(null);
   const [visible, setVisible] = useState(false);
   const [frame, setFrame] = useState(0);
-  const frames = "frames" in portrait ? portrait.frames : undefined;
-  const moving = visible && !reduced;
+  const [shown, setShown] = useState({ portrait, wide });
+  const [leaving, setLeaving] = useState<{
+    portrait: Portrait | BuiltInPortrait;
+    wide: boolean;
+  } | null>(null);
+  const [version, setVersion] = useState(0);
+  const moving = visible && !reduced && !hiddenThread;
+  if (shown.portrait !== portrait || shown.wide !== wide) {
+    setLeaving(moving ? shown : null);
+    setShown({ portrait, wide });
+    setVersion((count) => count + 1);
+  }
+  const frames = "frames" in shown.portrait ? shown.portrait.frames : undefined;
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- The portrait can scroll out of its panel or live in a hidden pop-out.
   useEffect(() => {
@@ -143,23 +167,45 @@ function AnimatedPortrait({ portrait }: { portrait: Portrait | BuiltInPortrait }
   }, [moving, frames, view]);
 
   return (
-    <span ref={target} className="block size-full">
-      {!moving ? (
-        <img src={portrait.preview} alt="" />
-      ) : portrait.video !== undefined ? (
-        <PortraitVideo source={portrait.video} poster={portrait.preview} />
-      ) : (
-        <img src={frames?.[frame] ?? portrait.url} alt="" />
-      )}
+    <span ref={target} className="relative block size-full">
+      {leaving ? (
+        <span
+          key={`leave-${version}`}
+          className="absolute inset-0 block size-full"
+          data-companion-portrait-state="leaving"
+          data-companion-wide={leaving.wide || undefined}
+          onAnimationEnd={() => setLeaving(null)}
+        >
+          <img src={leaving.portrait.preview} alt="" />
+        </span>
+      ) : null}
+      <span
+        key={`show-${version}`}
+        className="block size-full"
+        data-companion-portrait-state={version > 0 ? "entering" : undefined}
+        data-companion-wide={shown.wide || undefined}
+      >
+        {!moving ? (
+          <img src={shown.portrait.preview} alt="" />
+        ) : shown.portrait.video !== undefined ? (
+          <PortraitVideo source={shown.portrait.video} poster={shown.portrait.preview} />
+        ) : (
+          <img src={frames?.[frame] ?? shown.portrait.url} alt="" />
+        )}
+      </span>
     </span>
   );
 }
 
 export function Face({ action, name, size, full, frameless, animate }: FaceProps) {
-  const custom = usePortraits((library) => library.images[action] ?? library.images.idle);
+  const { key, id } = use(PortraitContext);
+  const custom = usePortraits(
+    (library) => library.images[key]?.[action] ?? library.images[key]?.idle,
+  );
+  const placeholder = !custom && id !== IROHA_COMPANION_ID && id !== "legacy";
   const preset = defaults[action];
   const portrait = custom ?? (frameless ? preset.figure : preset.compact);
-  const wide = preset === laptop || preset === defaults.waiting;
+  const wide = !custom && (preset === laptop || preset === defaults.waiting);
   const resolvedSize = size ?? 28;
   const mode = frameless ? "figure" : resolvedSize <= 32 ? "small" : full ? "full" : "avatar";
   const style = frameless
@@ -174,8 +220,23 @@ export function Face({ action, name, size, full, frameless, animate }: FaceProps
       style={style}
       aria-hidden="true"
     >
-      {animate ? (
-        <AnimatedPortrait portrait={portrait} />
+      {placeholder ? (
+        <span
+          className="flex size-full items-center justify-center text-primary"
+          style={{ fontSize: frameless ? undefined : Math.round(resolvedSize * 0.45) }}
+        >
+          <span
+            className={
+              frameless
+                ? "flex aspect-square w-full items-center justify-center rounded-full bg-accent text-5xl font-medium"
+                : undefined
+            }
+          >
+            {Array.from(name)[0]}
+          </span>
+        </span>
+      ) : animate ? (
+        <AnimatedPortrait portrait={portrait} wide={wide} />
       ) : (
         <img src={portrait.preview} alt={name} />
       )}

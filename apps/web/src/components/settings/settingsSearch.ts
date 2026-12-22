@@ -23,6 +23,7 @@ export type SettingsPath =
   | "/settings/diagnostics"
   | "/settings/voice"
   | "/settings/appearance"
+  | "/settings/companion"
   | "/settings/chat"
   | "/settings/diffs"
   | "/settings/keybindings"
@@ -105,6 +106,7 @@ export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
   "/settings/projects": msg("Projects"),
   "/settings/general": msg("General"),
   "/settings/appearance": msg("Appearance"),
+  "/settings/companion": msg("Companion"),
   "/settings/chat": msg("Chat"),
   "/settings/diffs": msg("Diffs & pull requests"),
   "/settings/keybindings": msg("Keybindings"),
@@ -148,6 +150,7 @@ const ALL_SETTINGS_NAV_GROUPS: ReadonlyArray<SettingsNavGroup> = [
     paths: [
       "/settings/general",
       "/settings/appearance",
+      "/settings/companion",
       "/settings/chat",
       "/settings/diffs",
       "/settings/keybindings",
@@ -369,6 +372,27 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [
       msg("new thread default runtime mode supervised approvals auto accept edits full access"),
     ],
+  },
+  {
+    id: "companion-profile",
+    title: msg("Companion profile"),
+    to: "/settings/companion",
+    searchTerms: [msg("companion persona character name address personality speaking style")],
+    environmentOnly: true,
+  },
+  {
+    id: "companion-portraits",
+    title: msg("Companion portraits & layout"),
+    to: "/settings/companion",
+    searchTerms: [msg("companion avatar portrait video webm gif layout size")],
+    environmentOnly: true,
+  },
+  {
+    id: "companion-journal",
+    title: msg("Companion memories & diary"),
+    to: "/settings/companion",
+    searchTerms: [msg("companion memory memories diary break reminder budget export import")],
+    environmentOnly: true,
   },
   {
     id: "color-scheme",
@@ -1706,6 +1730,7 @@ const SETTINGS_CATEGORY_SCOPES: Readonly<Record<SettingsPath, SettingsSearchScop
   "/settings/general": null,
   "/settings/voice": null,
   "/settings/appearance": null,
+  "/settings/companion": null,
   "/settings/chat": null,
   "/settings/diffs": null,
   "/settings/snap-shot": null,

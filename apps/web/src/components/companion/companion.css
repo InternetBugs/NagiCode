@@ -9,21 +9,20 @@
 }
 [data-companion-medallion],
 [data-companion-label] {
+  outline: 1px solid color-mix(in oklab, var(--foreground) 6%, transparent);
   box-shadow:
     0 1px 4px color-mix(in oklab, var(--foreground) 7%, transparent),
     0 5px 20px color-mix(in oklab, var(--foreground) 11%, transparent);
 }
 [data-companion-medallion] {
   overflow: hidden;
-  outline: 1px solid color-mix(in oklab, var(--foreground) 6%, transparent);
 }
 [data-companion-medallion] [data-companion-portrait] {
   background: transparent;
 }
 [data-companion-float] img,
 [data-companion-hero] img,
-[data-companion-gutter] img,
-[data-companion-face] img {
+[data-companion-gutter] img {
   -webkit-user-drag: none;
 }
 [data-chat-composer-overlay="true"]:has([data-companion-hero]) {
@@ -99,6 +98,26 @@
   translate: none;
   object-fit: contain;
 }
+/* The laptop and waiting loops frame Iroha about 11% smaller than the other poses. */
+[data-companion-portrait="figure"] [data-companion-wide] :is(img, video) {
+  transform: scale(1.115);
+}
+[data-companion-portrait-state="entering"] {
+  animation: companion-portrait-in 0.18s ease-out;
+}
+[data-companion-portrait-state="leaving"] {
+  animation: companion-portrait-out 0.18s ease-out forwards;
+}
+@keyframes companion-portrait-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes companion-portrait-out {
+  to {
+    opacity: 0;
+  }
+}
 [data-companion-portrait][data-pose="custom"] :is(img, video) {
   width: 100%;
   height: 100%;
@@ -122,9 +141,24 @@
   object-fit: contain;
   object-position: center;
 }
+[data-companion-header-surface] {
+  background: linear-gradient(
+    135deg,
+    color-mix(in oklab, #e17896 8%, var(--background)),
+    color-mix(in oklab, #e0a85c 4%, var(--background)) 55%,
+    var(--background)
+  );
+}
+[data-companion-diary-card] {
+  border: 1px solid color-mix(in oklab, #d99b52 26%, var(--border));
+  background: linear-gradient(
+    135deg,
+    color-mix(in oklab, #e0a85c 8%, var(--background)),
+    color-mix(in oklab, #e17896 4%, var(--background)) 55%,
+    color-mix(in oklab, var(--muted) 35%, var(--background))
+  );
+}
 [data-companion-chat] [data-user-message-bubble].bg-message {
-  background-color: color-mix(in oklab, var(--background) 72%, #da7c96);
-  color: var(--foreground);
   border-radius: 1.55rem 1.55rem 0.55rem 1.55rem;
   padding: 0.8rem 1.15rem;
 }
@@ -140,151 +174,6 @@
   box-shadow:
     0 6px 26px color-mix(in oklab, var(--foreground) 7%, transparent),
     0 1px 4px color-mix(in oklab, var(--foreground) 5%, transparent);
-}
-[data-companion-dock] {
-  position: relative;
-  flex: 0 0 clamp(20rem, 22vw, 26rem);
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  background: var(--background);
-  border-inline-start: 1px solid var(--border);
-  padding-top: var(--workspace-topbar-height, 2.6rem);
-  -webkit-app-region: no-drag;
-}
-[data-companion-panel] {
-  container-type: inline-size;
-  min-height: 0;
-  scrollbar-width: thin;
-  overflow: auto;
-  overscroll-behavior: contain;
-  padding: 1.25rem;
-  color: var(--foreground);
-}
-[data-companion-dock] [data-companion-panel] {
-  flex: 1;
-}
-[data-companion-identity] {
-  display: grid;
-  justify-items: center;
-  padding: clamp(0.75rem, 2.5vh, 2rem) 0 clamp(1.25rem, 3vh, 2rem);
-  gap: 0.4rem;
-}
-[data-companion-face] {
-  position: relative;
-  border-radius: 50%;
-  padding: 3px;
-  background: linear-gradient(
-    145deg,
-    color-mix(in oklab, #ec8eab 38%, var(--background)),
-    var(--background) 47%,
-    color-mix(in oklab, #77b9ef 42%, var(--background))
-  );
-  box-shadow:
-    0 0 0 1px var(--border),
-    0 10px 30px -14px #c5769a50;
-  margin-bottom: 0.75rem;
-}
-[data-companion-face] > button:first-child {
-  display: block;
-  overflow: hidden;
-  border-radius: 50%;
-  cursor: pointer;
-}
-[data-companion-pencil] {
-  position: absolute;
-  bottom: 0;
-  inset-inline-end: -0.25rem;
-  display: grid;
-  place-items: center;
-  width: 2.25rem;
-  height: 2.25rem;
-  background: var(--muted);
-  border: 3px solid var(--background);
-  border-radius: 50%;
-  cursor: pointer;
-}
-[data-companion-nav] {
-  display: flex;
-  isolation: isolate;
-  position: relative;
-  background: color-mix(in oklab, var(--foreground) 5%, var(--background));
-  border-radius: 2rem;
-  padding: 4px;
-  margin-bottom: 1.25rem;
-}
-[data-companion-nav]::before {
-  content: "";
-  position: absolute;
-  inset-block: 4px;
-  inset-inline-start: 4px;
-  width: calc((100% - 8px) / var(--count));
-  border-radius: 2rem;
-  background: var(--background);
-  box-shadow: 0 2px 10px color-mix(in oklab, var(--foreground) 12%, transparent);
-  transform: translateX(calc(var(--active) * 100%));
-  z-index: -1;
-}
-[data-companion-nav]:dir(rtl)::before {
-  transform: translateX(calc(var(--active) * -100%));
-}
-[data-companion-nav] button {
-  flex: 1;
-  height: 2.1rem;
-  cursor: pointer;
-  display: grid;
-  place-items: center;
-  color: var(--muted-foreground);
-  border-radius: 2rem;
-}
-[data-companion-nav] button:is(:hover, [aria-pressed="true"]) {
-  color: var(--foreground);
-}
-[data-companion-card] {
-  min-width: 0;
-  min-height: 7.75rem;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: space-between;
-  text-align: start;
-  padding: 1rem;
-  border-radius: 1.65rem;
-  cursor: pointer;
-  color: #fff;
-  background:
-    radial-gradient(ellipse at 5% 110%, #fd6571aa, transparent 69%),
-    linear-gradient(143deg, #820824 8%, #c7233c 54%, #941630 100%);
-  overflow: hidden;
-  position: relative;
-}
-[data-companion-card][data-view="journal"] {
-  background:
-    radial-gradient(ellipse at 20% 0, #2c9dd4a6, transparent 74%),
-    linear-gradient(141deg, #203685, #324dba 61%, #4531a5);
-}
-[data-companion-card]::before {
-  content: "";
-  position: absolute;
-  inset: -30% -15%;
-  background: radial-gradient(ellipse at 80% 25%, transparent 45%, #ffffff14 46%, transparent 55%);
-  transform: rotate(-18deg);
-  pointer-events: none;
-}
-[data-companion-row] {
-  display: flex;
-  align-items: center;
-  text-align: start;
-  width: 100%;
-  padding: 0.9rem 1rem;
-  gap: 0.75rem;
-  font-size: 0.875rem;
-  cursor: pointer;
-  border-radius: 1.2rem;
-  background: color-mix(in oklab, var(--foreground) 5%, var(--background));
-}
-[data-companion-row]:hover {
-  background: var(--muted);
 }
 @media (prefers-reduced-motion: no-preference) {
   [data-companion-float] > button,
@@ -307,44 +196,8 @@
   [data-companion-gutter] > button:active {
     transform: scale(0.98);
   }
-  [data-companion-dock] {
-    animation: companion-slide 0.32s cubic-bezier(0.16, 1, 0.3, 1);
-  }
   [data-companion-switch] {
     animation: companion-reveal 0.22s ease-out;
-  }
-  [data-companion-face] > button:first-child > span {
-    display: block;
-    animation: companion-pop 0.42s cubic-bezier(0.16, 1, 0.3, 1);
-  }
-  [data-companion-face],
-  [data-companion-pencil],
-  [data-companion-card],
-  [data-companion-nav] svg,
-  [data-companion-nav]::before {
-    transition:
-      transform 0.28s cubic-bezier(0.16, 1, 0.3, 1),
-      box-shadow 0.2s;
-  }
-  [data-companion-face]:hover {
-    transform: translateY(-3px) rotate(-2deg);
-  }
-  [data-companion-pencil]:hover,
-  [data-companion-nav] button:hover svg {
-    transform: scale(1.12);
-  }
-  [data-companion-card]:hover {
-    transform: translateY(-3px);
-    box-shadow: 0 8px 16px -8px #33204366;
-  }
-  [data-companion-card]:active {
-    transform: scale(0.97);
-  }
-}
-@keyframes companion-slide {
-  from {
-    opacity: 0;
-    transform: translateX(1.25rem);
   }
 }
 @keyframes companion-reveal {
@@ -360,17 +213,5 @@
   }
   60% {
     transform: scale(1.035);
-  }
-}
-@media (max-height: 720px) {
-  [data-companion-identity] {
-    padding: 0.25rem 0 1rem;
-  }
-  [data-companion-face] > button:first-child > [data-companion-portrait] {
-    max-width: 8.5rem;
-    max-height: 8.5rem;
-  }
-  [data-companion-card] {
-    min-height: 6rem;
   }
 }

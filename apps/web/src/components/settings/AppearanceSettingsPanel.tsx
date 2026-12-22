@@ -1,6 +1,8 @@
 import type { CSSProperties } from "react";
 import { useState } from "react";
-import { msg, useGT, useMessages, type Msg } from "gt-react";
+import { useNavigate } from "@tanstack/react-router";
+import { ChevronRightIcon } from "lucide-react";
+import { T, msg, useGT, useMessages, type Msg } from "gt-react";
 import {
   DEFAULT_ENVIRONMENT_IDENTIFICATION_MODE,
   DEFAULT_UNIFIED_SETTINGS,
@@ -24,10 +26,10 @@ import { useCustomThemes } from "../../hooks/useCustomThemes";
 import { useEnvironmentIdentificationMode } from "../../hooks/useSettings";
 import { useTheme } from "../../hooks/useTheme";
 import { useScopedSettings, useUpdateScopedSettings } from "./useScopedSettings";
+import { Button } from "../ui/button";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { Switch } from "../ui/switch";
 import { ThemeLibrary } from "./ThemeSettings";
-import { CompanionEntry } from "../companion/Companion";
 import { useSettingsScope } from "./SettingsScopeContext";
 import {
   SettingResetButton,
@@ -109,6 +111,7 @@ export function AppearanceSettingsPanel() {
   } = useTheme();
   const gt = useGT();
   const m = useMessages();
+  const navigate = useNavigate();
   const customThemes = useCustomThemes();
   const [isImportThemeOpen, setIsImportThemeOpen] = useState(false);
   const settings = useScopedSettings();
@@ -183,9 +186,21 @@ export function AppearanceSettingsPanel() {
           <SettingsRow
             title={gt`Companion`}
             description={gt`Give your agent a portrait and a speaking style across projects.`}
-            serverScoped
-            settingKeys={["companion"]}
-            control={<CompanionEntry environmentId={companionEnvironment.environmentId} />}
+            control={
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() =>
+                  void navigate({
+                    to: "/settings/companion",
+                    search: { machine: companionEnvironment.environmentId },
+                  })
+                }
+              >
+                {companionEnvironment.settings.companion?.name || <T>Configure</T>}
+                <ChevronRightIcon />
+              </Button>
+            }
           />
         )}
         <SettingsRow

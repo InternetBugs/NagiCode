@@ -8,30 +8,38 @@ import {
   type ProjectId,
   type ThreadId,
 } from "@t3tools/contracts";
-import * as Option from "effect/Option";
 import { groupBy } from "effect/Array";
-import { randomUUID } from "~/lib/utils";
+import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { T, useGT } from "gt-react";
 import {
-  ArrowLeftIcon,
+  DownloadIcon,
   HeartIcon,
   LockIcon,
   LockOpenIcon,
   PencilIcon,
   Trash2Icon,
+  UploadIcon,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { create } from "zustand";
-import { usePreparedConnection } from "~/state/session";
+
 import { runEnvironmentRequest } from "~/connection/runEnvironmentRequest";
+import { randomUUID } from "~/lib/utils";
+import { usePreparedConnection } from "~/state/session";
+import { SettingsRow, SettingsSection } from "../settings/settingsLayout";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
-import { Textarea } from "../ui/textarea";
 import { Switch } from "../ui/switch";
+import { Textarea } from "../ui/textarea";
 import { toastManager } from "../ui/toast";
+import { Toggle, ToggleGroup } from "../ui/toggle-group";
 
 export type Conversation = { projectId: ProjectId; threadId: ThreadId | null };
+type PreparedConnection = NonNullable<
+  Option.Option.Value<ReturnType<typeof usePreparedConnection>>
+>;
+
 const decodeImport = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Array(CompanionNote)));
 const useReminders = create<Record<string, CompanionPreferences>>(() => ({}));
 
@@ -46,7 +54,7 @@ export function useReminder(environmentId: EnvironmentId, threadId: string, enab
     void runEnvironmentRequest(companionApi(prepared).preferences(), {
       signal: request.signal,
     })
-      .then((preferences) => useReminders.setState({ [environmentId]: preferences }))
+      .then((loaded) => useReminders.setState({ [environmentId]: loaded }))
       .catch(() => undefined);
     return () => request.abort();
   }, [enabled, prepared, preferences, environmentId]);
@@ -73,62 +81,128 @@ export function useReminder(environmentId: EnvironmentId, threadId: string, enab
   return enabled && bubble === threadId && preferences?.reminders;
 }
 
+async function runJournalCommand(
+  prepared: PreparedConnection,
+  command: CompanionJournalCommand,
+): Promise<{ ok: true; result: CompanionJournal } | { ok: false; refreshed?: CompanionJournal }> {
+  try {
+    const result = await runEnvironmentRequest(companionApi(prepared).journal(command));
+    return { ok: true, result };
+  } catch {
+    if ("revision" in command) {
+      const refreshed = await runEnvironmentRequest(
+        companionApi(prepared).journal({ type: "read" }),
+      ).catch(() => undefined);
+      return refreshed ? { ok: false, refreshed } : { ok: false };
+    }
+    return { ok: false };
+  }
+}
+
+async function decodeNotesFile(file: File): Promise<readonly CompanionNote[]> {
+  const data = await file.text();
+  return decodeImport(data);
+}
+
 function Options({
   journal,
+  disabled,
   save,
 }: {
   journal: CompanionJournal;
+  disabled: boolean;
   save: (preferences: CompanionPreferences) => void;
 }) {
   const gt = useGT();
   const [draft, setDraft] = useState(journal.preferences);
-  const fields = [
+  const dirty =
+    draft.automatic !== journal.preferences.automatic ||
+    draft.reminders !== journal.preferences.reminders ||
+    draft.dailyCalls !== journal.preferences.dailyCalls ||
+    draft.dailyTokens !== journal.preferences.dailyTokens ||
+    draft.intervalMinutes !== journal.preferences.intervalMinutes ||
+    draft.quietStart !== journal.preferences.quietStart ||
+    draft.quietEnd !== journal.preferences.quietEnd;
+
+  const numericFields = [
     ["dailyCalls", gt`Daily memory extraction requests`, 0, 500],
     ["dailyTokens", gt`Daily token budget`, 0, 1_000_000],
     ["intervalMinutes", gt`Break reminder interval (minutes)`, 1, 1440],
     ["quietStart", gt`Quiet hours start (0–23)`, 0, 23],
     ["quietEnd", gt`Quiet hours end (0–23)`, 0, 23],
   ] as const;
+
   return (
     <form
-      className="grid gap-3 rounded-xl bg-muted/50 p-3 text-sm"
-      onSubmit={(e) => {
-        e.preventDefault();
+      onSubmit={(event) => {
+        event.preventDefault();
         save(draft);
       }}
     >
-      <label className="flex justify-between">
-        <T>Automatic memory</T>
-        <Switch
-          checked={draft.automatic}
-          onCheckedChange={(automatic) => setDraft({ ...draft, automatic })}
-        />
-      </label>
-      <label className="flex justify-between">
-        <T>Break reminders</T>
-        <Switch
-          checked={draft.reminders}
-          onCheckedChange={(reminders) => setDraft({ ...draft, reminders })}
-        />
-      </label>
-      {fields.map(([field, label, min, max]) => (
-        <label key={field} className="grid grid-cols-[1fr_5rem] items-center gap-3">
-          {label}
-          <Input
-            type="number"
-            min={min}
-            max={max}
-            required
-            value={draft[field]}
-            onChange={(event) => setDraft({ ...draft, [field]: Number(event.target.value) })}
+      <SettingsRow
+        title={gt`Automatic memory`}
+        description={gt`Let the active chat model extract durable preferences and write short diary notes.`}
+        control={
+          <Switch
+            disabled={disabled}
+            checked={draft.automatic}
+            onCheckedChange={(automatic) => setDraft({ ...draft, automatic })}
           />
-        </label>
+        }
+      />
+      <SettingsRow
+        title={gt`Break reminders`}
+        description={gt`Show a gentle reminder on the portrait after sustained activity.`}
+        control={
+          <Switch
+            disabled={disabled}
+            checked={draft.reminders}
+            onCheckedChange={(reminders) => setDraft({ ...draft, reminders })}
+          />
+        }
+      />
+      {numericFields.map(([field, label, min, max]) => (
+        <SettingsRow
+          key={field}
+          title={label}
+          control={
+            <div className="w-28">
+              <Input
+                size="sm"
+                type="number"
+                min={min}
+                max={max}
+                required
+                disabled={disabled}
+                value={draft[field]}
+                onChange={(event) => setDraft({ ...draft, [field]: Number(event.target.value) })}
+              />
+            </div>
+          }
+        />
       ))}
-      <p className="text-xs text-muted-foreground">{gt`Requests today (UTC) · ${{ count: journal.calls }}`}</p>
-      <p className="text-xs text-muted-foreground">{gt`Tokens today (estimated) · ${{ count: journal.tokens }}`}</p>
-      <Button size="sm" type="submit">
-        <T>Save</T>
-      </Button>
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/60 px-3 py-3 sm:px-4">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+          <span>{gt`Requests today (UTC) · ${{ count: journal.calls }}`}</span>
+          <span>{gt`Tokens today (estimated) · ${{ count: journal.tokens }}`}</span>
+        </div>
+        <div className="flex items-center gap-2">
+          {dirty && (
+            <Button
+              size="sm"
+              type="button"
+              variant="ghost"
+              disabled={disabled}
+              onClick={() => setDraft(journal.preferences)}
+            >
+              <T>Discard</T>
+            </Button>
+          )}
+          <Button size="sm" type="submit" disabled={disabled || !dirty}>
+            <T>Save</T>
+          </Button>
+        </div>
+      </div>
     </form>
   );
 }
@@ -140,6 +214,7 @@ function localDate(date: Date) {
     String(date.getDate()).padStart(2, "0"),
   ].join("-");
 }
+
 function exportJournal(notes: readonly CompanionNote[]) {
   const link = document.createElement("a");
   link.href = URL.createObjectURL(
@@ -153,21 +228,25 @@ function exportJournal(notes: readonly CompanionNote[]) {
 export function Journal({
   environmentId,
   conversation,
+  projectLabel,
   address,
-  back,
 }: {
   environmentId: EnvironmentId;
   conversation?: Conversation | undefined;
+  projectLabel?: string | undefined;
   address: string;
-  back: () => void;
 }) {
   const prepared = Option.getOrNull(usePreparedConnection(environmentId));
   const gt = useGT();
+  const importInput = useRef<HTMLInputElement>(null);
   const [journal, setJournal] = useState<CompanionJournal>();
   const [search, setSearch] = useState("");
   const [day, setDay] = useState("");
   const [favorites, setFavorites] = useState(false);
   const [diary, setDiary] = useState(false);
+  const [scopeFilter, setScopeFilter] = useState<"project" | "all">(
+    conversation ? "project" : "all",
+  );
   const [editing, setEditing] = useState<CompanionNote>();
   const [draft, setDraft] = useState("");
   const [projectOnly, setProjectOnly] = useState(!!conversation);
@@ -176,6 +255,7 @@ export function Journal({
   const [wholeProject, setWholeProject] = useState(!conversation?.threadId);
   const [pending, setPending] = useState(false);
   const error = gt`Could not load or save memories`;
+
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Refresh the host journal on opening.
   useEffect(() => {
     if (!prepared) return;
@@ -189,15 +269,23 @@ export function Journal({
       });
     return () => task.abort();
   }, [prepared, error]);
+
   const reset = () => {
     setDraft("");
     setEditing(undefined);
   };
-  const execute = async (command: CompanionJournalCommand, clear = false) => {
+
+  const execute = (command: CompanionJournalCommand, clear = false) => {
     if (!prepared || pending) return;
     setPending(true);
-    try {
-      const result = await runEnvironmentRequest(companionApi(prepared).journal(command));
+    void runJournalCommand(prepared, command).then((outcome) => {
+      setPending(false);
+      if (!outcome.ok) {
+        toastManager.add({ type: "error", title: error });
+        if (outcome.refreshed) setJournal(outcome.refreshed);
+        return;
+      }
+      const { result } = outcome;
       setJournal(result);
       useReminders.setState({ [environmentId]: result.preferences });
       if ("revision" in command && result.revision !== command.revision + 1) {
@@ -208,23 +296,20 @@ export function Journal({
         return;
       }
       if (clear) reset();
-      if (command.type === "import" || command.type === "history")
+      if (command.type === "import" || command.type === "history") {
         toastManager.add({ type: "success", title: gt`Import complete` });
-    } catch {
-      toastManager.add({ type: "error", title: error });
-      if ("revision" in command)
-        await runEnvironmentRequest(companionApi(prepared).journal({ type: "read" }))
-          .then(setJournal)
-          .catch(() => undefined);
-    } finally {
-      setPending(false);
-    }
+      }
+    });
   };
+
   const revision = journal?.revision ?? 0;
   const save = (note: CompanionNote, clear = false) =>
-    void execute({ type: "save", note, revision }, clear);
-  const visible = (journal?.notes ?? []).filter(
-    (note) => note.projectId === null || note.projectId === conversation?.projectId,
+    execute({ type: "save", note, revision }, clear);
+
+  const visible = (journal?.notes ?? []).filter((note) =>
+    conversation && scopeFilter === "project"
+      ? note.projectId === null || note.projectId === conversation.projectId
+      : true,
   );
   const filtered = visible
     .filter(
@@ -236,57 +321,43 @@ export function Journal({
     )
     .sort((a, b) => b.date.localeCompare(a.date));
   const days = groupBy(filtered, (note) => localDate(new Date(note.date)));
-  return (
-    <div className="grid gap-4 text-sm">
-      <div className="flex items-center justify-between">
-        <Button size="sm" variant="ghost" onClick={back}>
-          <ArrowLeftIcon />
-          <T>Profile</T>
-        </Button>
-        <h3 className="font-semibold">
-          <T>Memories and diary</T>
-        </h3>
+
+  if (!journal) {
+    return (
+      <div className="rounded-xl border border-border/70 bg-muted/20 px-4 py-8 text-center text-sm text-muted-foreground">
+        <T>Loading memories…</T>
       </div>
-      {journal && (
-        <fieldset className="grid min-w-0 gap-4" disabled={pending}>
-          <div className="grid grid-cols-2 gap-1 rounded-full bg-muted p-1">
-            <Button
-              size="sm"
-              variant={diary ? "ghost" : "outline"}
-              aria-pressed={!diary}
-              onClick={() => setDiary(false)}
-            >
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      <SettingsSection
+        id="companion-journal"
+        title={gt`Memories and diary`}
+        headerAction={
+          <ToggleGroup
+            aria-label={gt`Journal view`}
+            variant="segmented"
+            value={[diary ? "diary" : "memories"]}
+            onValueChange={(next) => {
+              if (next[0] === "diary") setDiary(true);
+              if (next[0] === "memories") setDiary(false);
+            }}
+          >
+            <Toggle value="memories">
               <T>Memories</T>
-            </Button>
-            <Button
-              size="sm"
-              variant={diary ? "outline" : "ghost"}
-              aria-pressed={diary}
-              onClick={() => setDiary(true)}
-            >
+            </Toggle>
+            <Toggle value="diary">
               <T>Diary</T>
-            </Button>
-          </div>
-          <details className="space-y-3">
-            <summary className="cursor-pointer">
-              <T>Memory and reminder settings</T>
-            </summary>
-            <p className="text-xs leading-relaxed text-muted-foreground">
-              <T>
-                Memories are stored on this host. The current chat model picks relevant memories and
-                uses your messages and speaking style to write diary entries. Set either budget to
-                zero for local extraction.
-              </T>
-            </p>
-            <Options
-              key={JSON.stringify(journal.preferences)}
-              journal={journal}
-              save={(preferences) => void execute({ type: "settings", preferences, revision })}
-            />
-          </details>
+            </Toggle>
+          </ToggleGroup>
+        }
+      >
+        <fieldset className="grid min-w-0 gap-4 p-3 sm:p-4" disabled={pending}>
           {!diary && (
             <form
-              className="grid gap-2"
+              className="space-y-2.5 rounded-xl border border-border/70 bg-muted/20 p-3"
               onSubmit={(event) => {
                 event.preventDefault();
                 if (!draft.trim()) return;
@@ -314,11 +385,17 @@ export function Journal({
                 value={draft}
                 onChange={(event) => setDraft(event.target.value)}
               />
-              <div className="flex items-center justify-end gap-2">
+              <div className="flex flex-wrap items-center justify-end gap-2">
                 {conversation && !editing && (
-                  <label className="me-auto flex items-center gap-2 text-xs">
+                  <label className="me-auto flex cursor-pointer items-center gap-2 text-xs text-muted-foreground">
                     <Switch checked={projectOnly} onCheckedChange={setProjectOnly} />
-                    <T>This project only</T>
+                    <span>
+                      {projectLabel ? (
+                        gt`Only for ${{ project: projectLabel }}`
+                      ) : (
+                        <T>This project only</T>
+                      )}
+                    </span>
                   </label>
                 )}
                 {editing && (
@@ -327,189 +404,296 @@ export function Journal({
                   </Button>
                 )}
                 <Button size="sm" type="submit" disabled={!draft.trim()}>
-                  <T>Save memory</T>
+                  {editing ? <T>Update memory</T> : <T>Save memory</T>}
                 </Button>
               </div>
             </form>
           )}
-          <div className="grid gap-2">
-            <Input
-              type="search"
-              placeholder={gt`Search memories`}
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-            />
-            <div className="flex items-center gap-2">
+
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="min-w-44 flex-1">
               <Input
+                size="sm"
+                type="search"
+                placeholder={gt`Search memories`}
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+              />
+            </div>
+            <div className="w-40">
+              <Input
+                size="sm"
                 type="date"
                 aria-label={gt`Diary date`}
                 value={day}
                 onChange={(event) => setDay(event.target.value)}
               />
-              <Button
-                size="sm"
-                variant={favorites ? "secondary" : "outline"}
-                aria-pressed={favorites}
-                onClick={() => setFavorites(!favorites)}
-              >
-                <HeartIcon />
-                <T>Favorites</T>
-              </Button>
             </div>
+            <Button
+              size="sm"
+              variant={favorites ? "secondary" : "outline"}
+              aria-pressed={favorites}
+              onClick={() => setFavorites(!favorites)}
+            >
+              <HeartIcon />
+              <T>Favorites</T>
+            </Button>
+            {conversation && (
+              <ToggleGroup
+                aria-label={gt`Memory scope`}
+                variant="segmented"
+                value={[scopeFilter]}
+                onValueChange={(next) => {
+                  if (next[0] === "project" || next[0] === "all") setScopeFilter(next[0]);
+                }}
+              >
+                <Toggle value="project">
+                  <T>This project</T>
+                </Toggle>
+                <Toggle value="all">
+                  <T>All</T>
+                </Toggle>
+              </ToggleGroup>
+            )}
           </div>
-          {filtered.length === 0 && (
-            <p className="text-center text-muted-foreground">
+
+          {filtered.length === 0 ? (
+            <p className="py-6 text-center text-sm text-muted-foreground">
               <T>No memories here yet</T>
             </p>
-          )}
-          {Object.entries(days).map(([date, notes]) => (
-            <section key={date} className="grid gap-2">
-              <h4 className="font-mono text-xs text-muted-foreground">{date}</h4>
-              {diary ? (
-                <article className="space-y-3 rounded-2xl bg-muted/60 p-4 leading-relaxed">
-                  {notes?.toReversed().map((note, index) => (
-                    <p
-                      className="whitespace-pre-wrap wrap-anywhere"
-                      key={JSON.stringify([note.projectId, note.id])}
+          ) : (
+            <div className="space-y-4">
+              {Object.entries(days).map(([date, notes]) => (
+                <section key={date} className="grid gap-2">
+                  <h4 className="font-mono text-xs text-muted-foreground">{date}</h4>
+                  {diary ? (
+                    <article
+                      data-companion-diary-card=""
+                      className="space-y-3 rounded-xl p-4 text-sm leading-7 text-foreground/95"
                     >
-                      {note.diary ||
-                        (index > 0
-                          ? gt`I also noted “${{ memory: note.text }}”`
-                          : address
-                            ? gt`Today ${{ address }} told me, “${{ memory: note.text }}”`
-                            : gt`I want to remember this today. “${{ memory: note.text }}”`)}
-                    </p>
-                  ))}
-                </article>
-              ) : (
-                notes?.map((note) => (
-                  <article
-                    key={JSON.stringify([note.projectId, note.id])}
-                    className="space-y-2 rounded-2xl bg-muted/60 p-3"
-                  >
-                    <p className="whitespace-pre-wrap wrap-anywhere leading-relaxed">{note.text}</p>
-                    <div className="flex items-center justify-end gap-1">
-                      <span className="me-auto text-xs text-muted-foreground">
-                        {note.projectId ? (
-                          <T>Project</T>
-                        ) : note.kind === "experience" ? (
-                          <T>Shared experience</T>
-                        ) : (
-                          <T>Personal</T>
-                        )}
-                      </span>
-                      <Button
-                        size="icon-xs"
-                        variant="ghost"
-                        aria-label={gt`Favorite memory`}
-                        aria-pressed={note.favorite}
-                        onClick={() => save({ ...note, favorite: !note.favorite })}
+                      {notes?.toReversed().map((note, index) => (
+                        <p
+                          className="whitespace-pre-wrap wrap-anywhere"
+                          key={JSON.stringify([note.projectId, note.id])}
+                        >
+                          {note.diary ||
+                            (index > 0
+                              ? gt`I also noted “${{ memory: note.text }}”`
+                              : address
+                                ? gt`Today ${{ address }} told me, “${{ memory: note.text }}”`
+                                : gt`I want to remember this today. “${{ memory: note.text }}”`)}
+                        </p>
+                      ))}
+                    </article>
+                  ) : (
+                    notes?.map((note) => (
+                      <article
+                        key={JSON.stringify([note.projectId, note.id])}
+                        className="space-y-2 rounded-xl border border-border/70 bg-background/80 p-3.5 text-sm"
                       >
-                        <HeartIcon fill={note.favorite ? "currentColor" : "none"} />
-                      </Button>
-                      <Button
-                        size="icon-xs"
-                        variant="ghost"
-                        aria-label={note.locked ? gt`Unlock memory` : gt`Lock memory`}
-                        onClick={() => save({ ...note, locked: !note.locked })}
-                      >
-                        {note.locked ? <LockIcon /> : <LockOpenIcon />}
-                      </Button>
-                      <Button
-                        size="icon-xs"
-                        variant="ghost"
-                        disabled={note.locked}
-                        aria-label={gt`Edit memory`}
-                        onClick={() => {
-                          setEditing(note);
-                          setDraft(note.text);
-                        }}
-                      >
-                        <PencilIcon />
-                      </Button>
-                      <Button
-                        size="icon-xs"
-                        variant="ghost"
-                        disabled={note.locked}
-                        aria-label={gt`Delete memory`}
-                        onClick={() =>
-                          void execute(
-                            { type: "delete", id: note.id, projectId: note.projectId, revision },
-                            editing === note,
-                          )
-                        }
-                      >
-                        <Trash2Icon />
-                      </Button>
-                    </div>
-                  </article>
-                ))
-              )}
-            </section>
-          ))}
-          <details className="space-y-3">
-            <summary className="cursor-pointer">
-              <T>Import and export</T>
-            </summary>
-            <Button variant="outline" size="sm" onClick={() => exportJournal(visible)}>
-              <T>Export memories</T>
-            </Button>
-            <label className="grid gap-1">
-              <T>Import JSON</T>
-              <Input
+                        <p className="leading-relaxed whitespace-pre-wrap wrap-anywhere text-foreground">
+                          {note.text}
+                        </p>
+                        <div className="flex items-center justify-end gap-1">
+                          <span className="me-auto text-xs text-muted-foreground">
+                            {note.projectId ? (
+                              <T>Project</T>
+                            ) : note.kind === "experience" ? (
+                              <T>Shared experience</T>
+                            ) : (
+                              <T>Personal</T>
+                            )}
+                          </span>
+                          <Button
+                            size="icon-xs"
+                            variant="ghost-muted"
+                            aria-label={gt`Favorite memory`}
+                            aria-pressed={note.favorite}
+                            onClick={() => save({ ...note, favorite: !note.favorite })}
+                          >
+                            <HeartIcon fill={note.favorite ? "currentColor" : "none"} />
+                          </Button>
+                          <Button
+                            size="icon-xs"
+                            variant="ghost-muted"
+                            aria-label={note.locked ? gt`Unlock memory` : gt`Lock memory`}
+                            onClick={() => save({ ...note, locked: !note.locked })}
+                          >
+                            {note.locked ? <LockIcon /> : <LockOpenIcon />}
+                          </Button>
+                          <Button
+                            size="icon-xs"
+                            variant="ghost-muted"
+                            disabled={note.locked}
+                            aria-label={gt`Edit memory`}
+                            onClick={() => {
+                              setEditing(note);
+                              setDraft(note.text);
+                            }}
+                          >
+                            <PencilIcon />
+                          </Button>
+                          <Button
+                            size="icon-xs"
+                            variant="ghost-destructive"
+                            disabled={note.locked}
+                            aria-label={gt`Delete memory`}
+                            onClick={() =>
+                              execute(
+                                {
+                                  type: "delete",
+                                  id: note.id,
+                                  projectId: note.projectId,
+                                  revision,
+                                },
+                                editing === note,
+                              )
+                            }
+                          >
+                            <Trash2Icon />
+                          </Button>
+                        </div>
+                      </article>
+                    ))
+                  )}
+                </section>
+              ))}
+            </div>
+          )}
+        </fieldset>
+      </SettingsSection>
+
+      <SettingsSection
+        id="companion-reminders"
+        title={gt`Memory and reminder settings`}
+        description={gt`Memories are stored on this host. The current chat model picks relevant memories and uses your messages and speaking style to write diary entries. Set either budget to zero for local extraction.`}
+      >
+        <Options
+          key={JSON.stringify(journal.preferences)}
+          journal={journal}
+          disabled={pending}
+          save={(preferences) => execute({ type: "settings", preferences, revision })}
+        />
+      </SettingsSection>
+
+      <SettingsSection id="companion-import-export" title={gt`Import and export`}>
+        <SettingsRow
+          title={gt`Backup and transfer`}
+          description={gt`Export visible memories as JSON or import a saved archive onto this host.`}
+          control={
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={pending}
+                onClick={() => exportJournal(visible)}
+              >
+                <DownloadIcon />
+                <T>Export memories</T>
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={pending}
+                onClick={() => importInput.current?.click()}
+              >
+                <UploadIcon />
+                <T>Import JSON</T>
+              </Button>
+              <input
+                ref={importInput}
                 type="file"
+                hidden
                 accept="application/json"
                 onChange={(event) => {
                   const file = event.target.files?.[0];
                   event.target.value = "";
-                  if (file)
-                    void file
-                      .text()
-                      .then((data) => execute({ type: "import", notes: decodeImport(data) }))
-                      .catch(() => toastManager.add({ type: "error", title: error }));
+                  if (file) {
+                    void decodeNotesFile(file).then(
+                      (notes) => execute({ type: "import", notes }),
+                      () => toastManager.add({ type: "error", title: error }),
+                    );
+                  }
                 }}
               />
-            </label>
-            {conversation && (
-              <div className="grid gap-2">
-                <label>
-                  <T>From</T>
-                  <Input
-                    type="date"
-                    value={from}
-                    onChange={(event) => setFrom(event.target.value)}
-                  />
-                </label>
-                <label>
-                  <T>Through</T>
-                  <Input type="date" value={to} onChange={(event) => setTo(event.target.value)} />
-                </label>
-                {conversation.threadId && (
-                  <label className="flex items-center justify-between">
-                    <T>All project conversations</T>
-                    <Switch checked={wholeProject} onCheckedChange={setWholeProject} />
-                  </label>
+            </div>
+          }
+        />
+        {conversation && (
+          <div className="space-y-3 border-t border-border/60 px-3 py-3 sm:px-4">
+            <div className="space-y-0.5">
+              <h3 className="text-sm font-medium text-foreground">
+                <T>Extract from history</T>
+              </h3>
+              <p className="text-xs text-muted-foreground">
+                {projectLabel ? (
+                  gt`Scan past messages in ${{ project: projectLabel }} and add durable memories.`
+                ) : (
+                  <T>Scan past messages in this project and add durable memories.</T>
                 )}
-                <Button
-                  variant="outline"
-                  disabled={!!from && !!to && from > to}
-                  onClick={() =>
-                    void execute({
-                      type: "history",
-                      projectId: conversation.projectId,
-                      threadId: wholeProject ? null : conversation.threadId,
-                      from: from ? Date.parse(from + "T00:00:00") : 0,
-                      to: to ? Date.parse(to + "T23:59:59.999") : Date.now(),
-                    })
-                  }
-                >
-                  <T>Extract from history</T>
-                </Button>
-              </div>
-            )}
-          </details>
-        </fieldset>
-      )}
+              </p>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="grid gap-1 text-xs text-muted-foreground">
+                <span>
+                  <T>From</T>
+                </span>
+                <Input
+                  size="sm"
+                  type="date"
+                  disabled={pending}
+                  value={from}
+                  onChange={(event) => setFrom(event.target.value)}
+                />
+              </label>
+              <label className="grid gap-1 text-xs text-muted-foreground">
+                <span>
+                  <T>Through</T>
+                </span>
+                <Input
+                  size="sm"
+                  type="date"
+                  disabled={pending}
+                  value={to}
+                  onChange={(event) => setTo(event.target.value)}
+                />
+              </label>
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              {conversation.threadId ? (
+                <label className="flex cursor-pointer items-center gap-2 text-xs text-muted-foreground">
+                  <Switch
+                    disabled={pending}
+                    checked={wholeProject}
+                    onCheckedChange={setWholeProject}
+                  />
+                  <span>
+                    <T>All project conversations</T>
+                  </span>
+                </label>
+              ) : (
+                <span />
+              )}
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={pending || (!!from && !!to && from > to)}
+                onClick={() =>
+                  execute({
+                    type: "history",
+                    projectId: conversation.projectId,
+                    threadId: wholeProject ? null : conversation.threadId,
+                    from: from ? Date.parse(from + "T00:00:00") : 0,
+                    to: to ? Date.parse(to + "T23:59:59.999") : Date.now(),
+                  })
+                }
+              >
+                <T>Extract from history</T>
+              </Button>
+            </div>
+          </div>
+        )}
+      </SettingsSection>
     </div>
   );
 }

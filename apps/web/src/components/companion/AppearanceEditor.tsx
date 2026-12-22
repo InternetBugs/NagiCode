@@ -1,155 +1,214 @@
 import { T, useGT, useMessages } from "gt-react";
-import { ArrowLeftIcon, FilmIcon, Trash2Icon, UploadIcon } from "lucide-react";
-import { useRef, useState } from "react";
+import { FilmIcon, Trash2Icon, UploadIcon } from "lucide-react";
+import { use, useRef, useState } from "react";
+
+import { SettingsRow, SettingsSection } from "../settings/settingsLayout";
 import { Button } from "../ui/button";
 import { Switch } from "../ui/switch";
 import { toastManager } from "../ui/toast";
+import { Toggle, ToggleGroup } from "../ui/toggle-group";
 import { Face } from "./Face";
 import {
   actions,
+  PortraitContext,
   portraitSizes,
-  usePortraits,
   saveDisplay,
   savePortrait,
+  usePortraits,
   type Action,
   type Display,
 } from "./portraits";
 
-export function AppearanceEditor({ back }: { back: () => void }) {
-  const { images, display, ready } = usePortraits();
+export function AppearanceEditor({ name }: { name: string }) {
+  const { key } = use(PortraitContext);
+  const display = usePortraits((state) => state.display);
+  const portraits = usePortraits((state) => state.images[key]);
+  const ready = portraits !== undefined;
+  const images = portraits ?? {};
   const [busy, setBusy] = useState(false);
   const [preview, setPreview] = useState<Action>("idle");
   const upload = useRef<HTMLInputElement>(null);
   const actionRef = useRef<Action>("idle");
   const gt = useGT();
   const m = useMessages();
-  const options = [
-    ["avatar", gt`Message avatar`],
-    ["floating", gt`Full portrait in chat`],
-    ["panel", gt`Profile panel`],
-    ["docked", gt`Open details beside the chat on wide screens`],
-  ] as const;
 
   const defaultSaveError = gt`Could not save portrait settings`;
-  const update = async (task: Promise<void>, error?: string) => {
+  const update = (task: Promise<void>, error?: string) => {
     setBusy(true);
-    await task.catch(() => {
-      toastManager.add({ type: "error", title: error ?? defaultSaveError });
-    });
-    setBusy(false);
+    void task.then(
+      () => setBusy(false),
+      () => {
+        setBusy(false);
+        toastManager.add({ type: "error", title: error ?? defaultSaveError });
+      },
+    );
   };
-  const change = (next: Partial<Display>) => void update(saveDisplay({ ...display, ...next }));
+  const change = (next: Partial<Display>) => update(saveDisplay({ ...display, ...next }));
+  const previewPortrait = images[preview] ?? images.idle;
+
   return (
-    <div className="space-y-4">
-      <Button size="sm" variant="ghost" onClick={back}>
-        <ArrowLeftIcon />
-        <T>Profile</T>
-      </Button>
-      <div className="sticky top-0 z-1 flex flex-wrap items-center justify-center gap-3 rounded-2xl border bg-background p-3 shadow-sm">
-        <Face action={preview} name="" size={88} animate full />
-        <div className="grid min-w-0 justify-items-start gap-2">
-          <span className="text-sm font-medium">{m(actions[preview])}</span>
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={!ready || busy}
-            onClick={() => {
-              actionRef.current = preview;
-              upload.current?.click();
-            }}
-          >
-            <UploadIcon />
-            <T>Upload video or image</T>
-          </Button>
-        </div>
-      </div>
-      <p className="text-xs leading-relaxed text-muted-foreground">
-        <T>
-          Select an action below. MP4 and WebM videos loop silently on this device. GIF, WebP, PNG
-          and JPEG images up to 16 MB are also supported. A custom idle portrait covers missing
-          actions.
-        </T>
-      </p>
-      <input
-        ref={upload}
-        type="file"
-        hidden
-        accept=".mp4,.webm,video/mp4,video/webm,image/gif,image/png,image/jpeg,image/webp"
-        onChange={(event) => {
-          const file = event.target.files?.[0];
-          event.target.value = "";
-          if (file)
-            void update(
-              savePortrait(actionRef.current, file),
-              gt`Could not save this file. Check the format and available storage.`,
-            );
-        }}
-      />
-      <div className="grid grid-cols-2 gap-2 @min-[22rem]:grid-cols-3">
-        {(Object.keys(actions) as Action[]).map((action) => {
-          const image = images[action];
-          return (
-            <div
-              key={action}
-              className="relative flex flex-col items-center rounded-xl border border-border bg-muted/30"
-            >
-              <button
-                type="button"
-                disabled={!ready || busy}
-                aria-pressed={action === preview}
-                className="flex w-full scroll-mt-32 cursor-pointer flex-col items-center gap-2 rounded-xl p-3 text-xs hover:text-primary aria-pressed:bg-primary/5 aria-pressed:ring-1 aria-pressed:ring-primary aria-pressed:ring-inset"
-                onClick={() => setPreview(action)}
-              >
-                <Face action={action} name="" size={64} />
-                {m(actions[action])}
-              </button>
-              {image?.video && (
-                <FilmIcon className="pointer-events-none absolute start-2 top-2 size-3.5 text-muted-foreground" />
-              )}
-              {image && (
-                <div className="absolute end-1 top-1">
-                  <Button
-                    variant="ghost"
-                    size="icon-xs"
-                    aria-label={gt`Remove portrait`}
-                    disabled={busy}
-                    onClick={() => void update(savePortrait(action, null))}
-                  >
-                    <Trash2Icon />
-                  </Button>
-                </div>
-              )}
-            </div>
-          );
-        })}
-      </div>
-      {options.map(([key, label]) => (
-        <label key={key} className="flex items-center justify-between text-sm">
-          {label}
-          <Switch
-            disabled={!ready || busy}
-            checked={display[key]}
-            onCheckedChange={(value) => change({ [key]: value })}
-          />
-        </label>
-      ))}
-      <div className="flex items-center justify-between gap-2 text-sm">
-        <T>Portrait size</T>
-        <div className="flex gap-1">
-          {portraitSizes.map((size) => (
-            <Button
-              key={size}
-              size="sm"
-              variant={size === display.size ? "secondary" : "outline"}
-              aria-pressed={display.size === size}
+    <div className="space-y-6">
+      <SettingsSection
+        id="companion-display"
+        title={gt`Display`}
+        description={gt`Saved locally on this device.`}
+      >
+        <SettingsRow
+          title={gt`Message avatar`}
+          description={gt`Show the companion avatar and name above assistant messages.`}
+          control={
+            <Switch
               disabled={!ready || busy}
-              onClick={() => change({ size })}
+              checked={display.avatar}
+              onCheckedChange={(avatar) => change({ avatar })}
+            />
+          }
+        />
+        <SettingsRow
+          title={gt`Full portrait in chat`}
+          description={gt`Show an animated portrait beside conversations and above the draft composer.`}
+          control={
+            <Switch
+              disabled={!ready || busy}
+              checked={display.floating}
+              onCheckedChange={(floating) => change({ floating })}
+            />
+          }
+        />
+        <SettingsRow
+          title={gt`Portrait size`}
+          description={gt`Adjust the portrait height in chat.`}
+          control={
+            <ToggleGroup
+              aria-label={gt`Portrait size`}
+              variant="segmented"
+              value={[String(display.size)]}
+              onValueChange={(next) => {
+                const selected = portraitSizes.find((size) => String(size) === next[0]);
+                if (selected !== undefined) change({ size: selected });
+              }}
             >
-              {size}
-            </Button>
-          ))}
+              {portraitSizes.map((size) => (
+                <Toggle key={size} value={String(size)} disabled={!ready || busy}>
+                  {size}
+                </Toggle>
+              ))}
+            </ToggleGroup>
+          }
+        />
+      </SettingsSection>
+
+      <SettingsSection
+        id="companion-portraits"
+        title={gt`Portraits`}
+        description={gt`Synced across your devices with this environment. MP4 and WebM videos loop silently; GIF, WebP, PNG and JPEG images up to 16 MB are supported. A custom idle portrait covers missing actions.`}
+      >
+        <div className="space-y-4 p-3 sm:p-4">
+          <div className="flex flex-wrap items-center gap-4 rounded-xl border border-border/70 bg-muted/25 p-3.5">
+            <div className="shrink-0 rounded-full bg-background/80 ring-1 ring-border/70">
+              <Face action={preview} name={name} size={76} animate full />
+            </div>
+            <div className="min-w-0 flex-1 space-y-1">
+              <div className="text-sm font-medium text-foreground">{m(actions[preview])}</div>
+              <p className="text-xs text-muted-foreground">
+                {previewPortrait?.video ? (
+                  <T>Custom looping video</T>
+                ) : previewPortrait ? (
+                  <T>Custom image</T>
+                ) : (
+                  <T>Built-in default</T>
+                )}
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              {images[preview] && (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  disabled={!ready || busy}
+                  onClick={() => update(savePortrait(key, preview, null))}
+                >
+                  <Trash2Icon />
+                  <T>Reset action</T>
+                </Button>
+              )}
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={!ready || busy}
+                onClick={() => {
+                  actionRef.current = preview;
+                  upload.current?.click();
+                }}
+              >
+                <UploadIcon />
+                <T>Upload video or image</T>
+              </Button>
+            </div>
+          </div>
+
+          <input
+            ref={upload}
+            type="file"
+            hidden
+            accept=".mp4,.webm,video/mp4,video/webm,image/gif,image/png,image/jpeg,image/webp"
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              event.target.value = "";
+              if (file) {
+                update(
+                  savePortrait(key, actionRef.current, file),
+                  gt`Could not save this file. Check the format and available storage.`,
+                );
+              }
+            }}
+          />
+
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:grid-cols-4">
+            {(Object.keys(actions) as Action[]).map((action) => {
+              const image = images[action];
+              const selected = action === preview;
+              return (
+                <div
+                  key={action}
+                  className={
+                    selected
+                      ? "relative flex flex-col items-center rounded-xl border border-primary/60 bg-primary/5"
+                      : "relative flex flex-col items-center rounded-xl border border-border/70 bg-muted/20 transition-colors hover:bg-muted/40"
+                  }
+                >
+                  <button
+                    type="button"
+                    disabled={!ready || busy}
+                    aria-pressed={selected}
+                    className="flex w-full cursor-pointer flex-col items-center gap-2 rounded-xl px-2.5 py-3 text-xs font-medium text-foreground"
+                    onClick={() => setPreview(action)}
+                  >
+                    <Face action={action} name={name} size={56} />
+                    <span className="truncate">{m(actions[action])}</span>
+                  </button>
+                  {image?.video && (
+                    <FilmIcon className="pointer-events-none absolute start-2 top-2 size-3.5 text-muted-foreground" />
+                  )}
+                  {image && (
+                    <div className="absolute end-1 top-1">
+                      <Button
+                        variant="ghost-muted"
+                        size="icon-xs"
+                        aria-label={gt`Remove portrait`}
+                        disabled={busy}
+                        onClick={() => update(savePortrait(key, action, null))}
+                      >
+                        <Trash2Icon />
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
         </div>
-      </div>
+      </SettingsSection>
     </div>
   );
 }

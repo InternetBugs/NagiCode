@@ -2,7 +2,12 @@ import { m } from "../i18n/messages";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { useGT, useMessages, plural, part as gtPart } from "gt-react";
 import { ChildThreadApprovals } from "./chat/ChildThreadApprovals";
-import { CompanionDraftHero, CompanionPortrait, CompanionScope } from "./companion/Companion";
+import {
+  CompanionDraftHeadlineFallback,
+  CompanionDraftHero,
+  CompanionPortrait,
+  CompanionScope,
+} from "./companion/Companion";
 import { currentAction } from "./companion/portraits";
 import {
   draftRuntimeModeLimitsInstance,
@@ -3983,15 +3988,29 @@ export default function ChatView(props: ChatViewProps) {
     worktreePath: detailsWorktreePath,
   } = activeThread;
   const detailsTaskList = embedded ? null : findLatestTaskList(serverProjection);
+  const companionProfile = isSubagentThread || embedded ? null : settings.companion;
 
+  const draftHeroHeadline = isDraftHeroState ? (
+    <div
+      // The dictation level pill floats in the same spot, so the headline steps up for it.
+      className="pb-4 group-has-data-[composer-shoulder-tab]/composer-overlay:pb-0 group-has-data-[chat-composer-dictation-pill]/composer-overlay:pb-14"
+      style={
+        forceExpandedMobileComposer
+          ? { viewTransitionName: MOBILE_DRAFT_HEADLINE_VIEW_TRANSITION_NAME }
+          : undefined
+      }
+    >
+      <DraftHeroHeadline
+        draftId={draftId}
+        activeProjectRef={activeProjectRef}
+        activeProjectTitle={activeProject?.title ?? null}
+      />
+    </div>
+  ) : null;
   const content = (
     <div
       ref={setWorkspaceLayoutElement}
-      data-companion-chat={
-        settings.companion?.enabled && !isSubagentThread && !backgroundThread && !embedded
-          ? true
-          : undefined
-      }
+      data-companion-chat={companionProfile?.enabled || undefined}
       className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden bg-background"
     >
       {embedded ? null : (
@@ -4255,34 +4274,20 @@ export default function ChatView(props: ChatViewProps) {
               data-chat-composer-overlay="true"
               className={
                 isDraftHeroState
-                  ? "pointer-events-none absolute inset-0 z-20 flex flex-col before:basis-[max(0px,calc(50%-5rem))] *:shrink-0 [@media(max-height:34rem)]:before:basis-[max(0px,calc(100%-12rem))]"
-                  : "pointer-events-none absolute inset-x-0 bottom-0 z-20 pt-1.5 sm:pt-2"
+                  ? "group/composer-overlay pointer-events-none absolute inset-0 z-20 flex flex-col before:basis-[max(0px,calc(50%-5rem))] *:shrink-0 [@media(max-height:34rem)]:before:basis-[max(0px,calc(100%-12rem))]"
+                  : "group/composer-overlay pointer-events-none absolute inset-x-0 bottom-0 z-20 pt-1.5 sm:pt-2"
               }
             >
-              {isDraftHeroState ? <CompanionDraftHero /> : null}
+              {isDraftHeroState ? <CompanionDraftHero headline={draftHeroHeadline} /> : null}
               <div ref={draftHeroTransitionGroupRef} className="chat-composer-lane w-full">
                 <div
                   data-chat-composer-stack="true"
                   className="group/composer-stack pointer-events-auto relative z-10 mx-auto w-full max-w-(--chat-content-max-width)"
                 >
                   {isDraftHeroState ? (
-                    <div className="absolute inset-x-0 bottom-full">
-                      <div
-                        // The dictation level pill floats in the same spot, so the headline steps up for it.
-                        className="pb-4 group-has-data-[composer-shoulder-tab]/composer-stack:pb-0 group-has-data-[chat-composer-dictation-pill]/composer-stack:pb-14"
-                        style={
-                          forceExpandedMobileComposer
-                            ? { viewTransitionName: MOBILE_DRAFT_HEADLINE_VIEW_TRANSITION_NAME }
-                            : undefined
-                        }
-                      >
-                        <DraftHeroHeadline
-                          draftId={draftId}
-                          activeProjectRef={activeProjectRef}
-                          activeProjectTitle={activeProject?.title ?? null}
-                        />
-                      </div>
-                    </div>
+                    <CompanionDraftHeadlineFallback>
+                      <div className="absolute inset-x-0 bottom-full">{draftHeroHeadline}</div>
+                    </CompanionDraftHeadlineFallback>
                   ) : null}
                   <div
                     ref={draftHeroComposerAnchorRef}
@@ -4827,9 +4832,7 @@ export default function ChatView(props: ChatViewProps) {
     >
       <CompanionScope
         environmentId={activeThread.environmentId}
-        allowDock={!rightPanelOpen && !poppedOut}
-        items={serverVisibleTurnItems}
-        profile={isSubagentThread || backgroundThread || embedded ? null : settings.companion}
+        profile={companionProfile}
         threadId={activeThread.id}
         conversation={{
           projectId: activeThread.projectId,

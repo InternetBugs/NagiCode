@@ -18,6 +18,7 @@ import {
   useWorkspacePaneState,
 } from "../layout/adaptive-workspace-context";
 import { WorkspaceThreadSidebar } from "../layout/workspace/WorkspaceThreadSidebar";
+import { useSavedEnvironmentLabels } from "../../state/use-remote-environment-registry";
 
 export const PhoneWorkspaceContext = createContext<{
   readonly open: () => void;
@@ -25,32 +26,49 @@ export const PhoneWorkspaceContext = createContext<{
   readonly setReading: (reading: boolean) => void;
 } | null>(null);
 
-function Drawer({ width, close }: { readonly width: number; readonly close: () => void }) {
+function Drawer({
+  width,
+  close,
+  progress,
+}: {
+  readonly width: number;
+  readonly close: () => void;
+  readonly progress: Animated.Value;
+}) {
   const gt = useGT();
   const insets = useSafeAreaInsets();
   const navigation = useNavigation();
   const { startNewTask, setPrimarySidebarSearchQuery } = useAdaptiveWorkspaceLayout();
   const { primarySidebarSearchQuery } = useWorkspacePaneState();
+  const labels = useSavedEnvironmentLabels();
+  const environment = labels.size === 1 ? labels.values().next().value : undefined;
   const leave = (action: () => void) => {
     close();
     action();
   };
   return (
-    <View
-      style={{ width, paddingTop: insets.top + 6, paddingBottom: insets.bottom + 8 }}
-      className="absolute bottom-0 left-0 top-0 bg-drawer"
+    <Animated.View
+      style={{
+        width,
+        paddingBottom: insets.bottom + 8,
+        transform: [
+          { translateX: progress.interpolate({ inputRange: [0, 1], outputRange: [-width, 0] }) },
+        ],
+      }}
+      className="absolute bottom-0 left-0 top-0 z-10 bg-drawer"
     >
+      <View style={{ height: insets.top + 6 }} />
       <View className="flex-row items-center gap-2 px-3">
         <Pressable
           accessibilityRole="button"
+          accessibilityLabel={gt`Environments`}
           className="min-h-[48px] flex-1 flex-row items-center gap-2"
           onPress={() => leave(() => navigation.navigate("SettingsEnvironments"))}
         >
           <SymbolView name="desktopcomputer" size={19} tintColorClassName="accent-foreground" />
-          <AppText
-            numberOfLines={1}
-            className="shrink font-t3-medium text-foreground"
-          >{gt`Environments`}</AppText>
+          <AppText numberOfLines={1} className="shrink font-t3-medium text-foreground">
+            {environment ?? gt`Environments`}
+          </AppText>
         </Pressable>
         <Pressable
           accessibilityRole="button"
@@ -104,7 +122,7 @@ function Drawer({ width, close }: { readonly width: number; readonly close: () =
           <SymbolView name="square.and.pencil" size={20} tintColorClassName="accent-foreground" />
         </Pressable>
       </View>
-    </View>
+    </Animated.View>
   );
 }
 
@@ -163,7 +181,6 @@ export function PhoneWorkspace({ children }: { readonly children: ReactNode }) {
         }}
         onResponderGrant={() => (visible ? close() : open())}
       >
-        {visible ? <Drawer width={drawerWidth} close={close} /> : null}
         <Animated.View
           style={{
             flex: 1,
@@ -191,6 +208,7 @@ export function PhoneWorkspace({ children }: { readonly children: ReactNode }) {
             />
           ) : null}
         </Animated.View>
+        {visible ? <Drawer width={drawerWidth} close={close} progress={progress} /> : null}
       </View>
     </PhoneWorkspaceContext>
   );

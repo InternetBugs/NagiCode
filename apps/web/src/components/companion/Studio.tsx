@@ -44,7 +44,7 @@ function ChannelForm({
   const gt = useGT();
   const [url, setUrl] = useState(channel?.baseUrl ?? "https://api.openai.com/v1");
   const [model, setModel] = useState(
-    channel?.model ?? (feature === "portrait" ? "gpt-image-2.6" : ""),
+    channel?.model ?? (feature === "portrait" ? "gpt-image-2.6-flare" : ""),
   );
   const [secret, setSecret] = useState("");
   const [pending, setPending] = useState(false);

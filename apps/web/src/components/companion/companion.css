@@ -61,20 +61,11 @@
   display: block;
   width: 100%;
 }
-[data-companion-eyes],
-[data-companion-hand] {
+[data-companion-eyes] {
   position: absolute;
   inset: 0;
   opacity: 0;
-}
-[data-companion-eyes] {
-  clip-path: inset(29% 40% 62% 37%);
-}
-[data-pose="standing"] [data-companion-eyes] {
   clip-path: inset(19% 47% 76% 33%);
-}
-[data-companion-hand] {
-  clip-path: inset(54% 57% 34% 23%);
 }
 [data-companion-chat] [data-user-message-bubble].bg-message {
   background-color: color-mix(in oklab, var(--background) 72%, #da7c96);
@@ -247,9 +238,6 @@
   [data-companion-gesture] [data-companion-eyes] {
     animation: companion-blink 2.75s steps(1, end);
   }
-  [data-companion-gesture] [data-companion-hand] {
-    animation: companion-type 2.75s steps(1, end);
-  }
   [data-companion-float] > button {
     animation: companion-pop 0.28s ease-out;
     transition: transform 0.2s ease-out;
@@ -304,20 +292,6 @@
     opacity: 1;
   }
   46% {
-    opacity: 0;
-  }
-}
-@keyframes companion-type {
-  7%,
-  26%,
-  64%,
-  81% {
-    opacity: 1;
-  }
-  15%,
-  33%,
-  70%,
-  90% {
     opacity: 0;
   }
 }

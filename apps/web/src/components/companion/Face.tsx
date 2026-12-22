@@ -3,9 +3,9 @@ import { useMediaQuery } from "~/hooks/useMediaQuery";
 import { useOwnerWindow } from "~/lib/ownerWindow";
 import { usePortraits, type Action, type Portrait } from "./portraits";
 import book from "./iroha/book.webp";
-import bookBlink from "./iroha/book-blink.webp";
+import bookMotion from "./iroha/book-motion.webp";
 import laptop from "./iroha/laptop.webp";
-import laptopBlink from "./iroha/laptop-blink.webp";
+import laptopMotion from "./iroha/laptop-motion.webp";
 import idle from "./iroha/idle.png";
 import waiting from "./iroha/waiting.png";
 import success from "./iroha/success.png";
@@ -62,9 +62,8 @@ function Artwork({
   }
   const src = size <= 32 && action === "idle" ? idle : expressions[action];
   const pose = src === laptop ? "laptop" : src === book ? "book" : "standing";
-  const blink = src === laptop ? laptopBlink : src === book ? bookBlink : sleeping;
-  const awake =
-    action !== "sleepy" && action !== "sleeping" && action !== "happy" && action !== "success";
+  const motion = pose === "laptop" ? laptopMotion : pose === "book" ? bookMotion : src;
+  const blink = action === "waiting" || action === "failed";
   return (
     <span
       data-companion-portrait={size <= 32 ? "small" : full ? "full" : "avatar"}
@@ -73,11 +72,8 @@ function Artwork({
       style={{ width: size, height: size }}
     >
       <span data-companion-sprite="">
-        <img src={src} alt={name} aria-hidden="true" />
-        {frame !== undefined && awake && <img src={blink} alt="" data-companion-eyes="" />}
-        {frame !== undefined && pose === "laptop" && (
-          <img src={laptopBlink} alt="" data-companion-hand="" />
-        )}
+        <img src={frame === undefined ? src : motion} alt={name} aria-hidden="true" />
+        {frame !== undefined && blink && <img src={sleeping} alt="" data-companion-eyes="" />}
       </span>
     </span>
   );
@@ -91,6 +87,8 @@ function AnimatedFace(props: FaceProps & { portrait: Portrait | undefined }) {
   const [frame, setFrame] = useState(0);
   const frames = props.portrait?.frames;
   const moving = visible && !reduced;
+  const expression = expressions[props.action];
+  const gesture = !props.portrait && expression !== book && expression !== laptop;
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- The portrait can scroll out of its panel or live in a hidden pop-out.
   useEffect(() => {
@@ -113,7 +111,7 @@ function AnimatedFace(props: FaceProps & { portrait: Portrait | undefined }) {
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Replay short gestures with a quiet interval between them.
   useEffect(() => {
     const node = target.current;
-    if (!node || !moving || (props.portrait && !frames)) return;
+    if (!node || !moving || (!gesture && !frames)) return;
     let timer: number;
     let step = 0;
     const sequence = [0, 1, 2, 3, 2, 1, 0];
@@ -135,7 +133,7 @@ function AnimatedFace(props: FaceProps & { portrait: Portrait | undefined }) {
       view.clearTimeout(timer);
       node.removeAttribute("data-companion-gesture");
     };
-  }, [moving, frames, view, props.portrait]);
+  }, [moving, frames, view, gesture]);
 
   return (
     <span ref={target} className="block">

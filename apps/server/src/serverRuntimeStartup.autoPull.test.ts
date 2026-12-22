@@ -161,7 +161,6 @@ it.effect("parks automatic pull until activation without delaying command readin
           ),
       }),
       Layer.mock(GitWorkflowService.GitWorkflowService)({}),
-      // No provider logins or Connect link, so startup records no owners.
       FileSystem.layerNoop({}),
       Layer.mock(ServerSecretStore.ServerSecretStore)({ get: () => Effect.succeedNone }),
       NodeCrypto.layer,

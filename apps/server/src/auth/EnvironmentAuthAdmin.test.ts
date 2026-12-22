@@ -102,28 +102,22 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))(
       }).pipe(Effect.provide(layerEnvironmentAuth())),
     );
 
-    it.effect("revokes only T3 Connect clients when the policy keeps remote clients", () =>
+    it.effect("rejects grants and sessions persisted by the retired issuer", () =>
       Effect.gen(function* () {
         const sessions = yield* SessionStore.SessionStore;
-        const phone = yield* sessions.issue({ subject: "one-time-token" });
-        const connect = yield* sessions.issue({ subject: "cloud-connect" });
+        const pairingLinks = yield* PairingGrantStore.PairingGrantStore;
+        const subject = "cloud-connect";
+        const legacy = yield* sessions.issue({ subject });
+        const link = yield* pairingLinks.issueOneTimeToken({ subject, proofKeyThumbprint: "key" });
 
-        yield* EnvironmentAuth.make.pipe(
-          Effect.provide(
-            Layer.merge(
-              ManagedPolicy.layerTest({
-                schemaVersion: 1,
-                organization: "Example Corp",
-                limits: { connect: false },
-              }),
-              layerServerConfig(),
-            ),
+        assert.isEmpty(yield* sessions.listActive());
+        assert.isEmpty(yield* pairingLinks.listActive());
+        assert.isTrue(yield* Effect.isFailure(sessions.verify(legacy.token)));
+        assert.isTrue(
+          yield* Effect.isFailure(
+            pairingLinks.consume(link.credential, { proofKeyThumbprint: "key" }),
           ),
         );
-
-        const remaining = (yield* sessions.listActive()).map((session) => session.sessionId);
-        assert.include(remaining, phone.sessionId);
-        assert.notInclude(remaining, connect.sessionId);
       }).pipe(Effect.provide(layerEnvironmentAuth())),
     );
 

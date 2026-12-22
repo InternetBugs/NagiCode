@@ -63,7 +63,8 @@ it.layer(NodeServices.layer)("ManagedPolicy.load", (it) => {
         JSON.stringify({
           schemaVersion: 1,
           organization: "Example Corp",
-          limits: { webhookTasks: false, telemetry: true, previewTunnel: false },
+          // Retired boolean limits still decode alongside active restrictions.
+          limits: { connect: false, webhookTasks: false, telemetry: true, previewTunnel: false },
         }),
       );
       assert.deepEqual(policy.summary?.limits, {
@@ -82,7 +83,7 @@ it.layer(NodeServices.layer)("ManagedPolicy.load", (it) => {
         [
           "{ not json",
           // An unknown key may be a restriction from a newer release.
-          JSON.stringify({ ...base, limits: { connect: false, futureLimit: true } }),
+          JSON.stringify({ ...base, limits: { webhookTasks: false, futureLimit: true } }),
           JSON.stringify({ ...base, settings: { notASetting: { value: 1, locked: true } } }),
           JSON.stringify({
             ...base,

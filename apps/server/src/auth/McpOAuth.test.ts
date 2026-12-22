@@ -785,19 +785,18 @@ it.live("one-click approves only access the browser session holds the scopes for
       );
       expect(new URL(readOnly.redirectTo!).searchParams.get("code")).toEqual(expect.any(String));
 
-      // The hosted app approves with the owner's T3 Connect session, which sends no cookie.
-      const connect = `Bearer ${(yield* auth.issueSession({ scopes: [...AuthStandardClientScopes] })).token}`;
-      const connectDetails = yield* details(connect);
-      expect(connectDetails.oneClickAccess).toContain("full-access");
-      const viaConnect = yield* decide(
+      const bearer = `Bearer ${(yield* auth.issueSession({ scopes: [...AuthStandardClientScopes] })).token}`;
+      const bearerDetails = yield* details(bearer);
+      expect(bearerDetails.oneClickAccess).toContain("full-access");
+      const viaBearer = yield* decide(
         handler,
         params,
-        { _tag: "browser-session", access: "auto", csrfToken: connectDetails.csrfToken! },
-        connect,
+        { _tag: "browser-session", access: "auto", csrfToken: bearerDetails.csrfToken! },
+        bearer,
       );
-      expect(new URL(viaConnect.redirectTo!).searchParams.get("code")).toEqual(expect.any(String));
+      expect(new URL(viaBearer.redirectTo!).searchParams.get("code")).toEqual(expect.any(String));
 
-      // The hosted app may load and decide with two credentials minted for the same browser key.
+      // A client may load and decide with two credentials bound to the same browser key.
       const key = makeDpopKey();
       const dpopSession = (thumbprint: string) =>
         auth.issuePairingCredential({ scopes: [...AuthStandardClientScopes] }).pipe(

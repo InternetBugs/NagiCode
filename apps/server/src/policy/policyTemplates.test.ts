@@ -10,8 +10,8 @@ import { windowsAdmx } from "./policyTemplates.ts";
 it("gives each active Windows policy a Group Policy control", () => {
   const admx = windowsAdmx();
   for (const name of Object.keys(WINDOWS_POLICY_VALUES)) {
-    if (name === "Telemetry") {
-      assert.notInclude(admx, 'valueName="Telemetry"');
+    if (name === "Telemetry" || name === "Connect") {
+      assert.notInclude(admx, `valueName="${name}"`);
       continue;
     }
     assert.include(admx, `valueName="${name}"`);

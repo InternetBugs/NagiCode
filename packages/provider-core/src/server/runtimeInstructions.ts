@@ -2,6 +2,10 @@ import type { AgentFeedbackMode } from "@t3tools/contracts";
 
 import type { ProviderAdapterV2RuntimePolicy } from "./ProviderAdapter.ts";
 
+const TASK_PROGRESS_INSTRUCTIONS = `<task_progress>
+For every work request, even a single change, start by publishing a short checklist with your native task tool if available (such as \`update_plan\` or \`TodoWrite\`). Write concrete outcomes in the user's language, naming the feature or problem in each step. Keep commands and file reads in the activity log. Keep one step active, revise the list when the request changes, and mark each step complete as you finish it. Leave unfinished work open. Skip the checklist for casual conversation, direct answers, or when the user opts out.
+</task_progress>`;
+
 /** None while agent feedback is off, so users who never opt in pay no context for it. */
 const AGENT_FEEDBACK_INSTRUCTIONS = {
   off: "",
@@ -42,9 +46,9 @@ export function buildRuntimeInstructions(runtime: {
     runtime.runtimePolicy === undefined ? "" : buildWorkspaceInstructions(runtime.runtimePolicy);
   const linked =
     runtime.pullRequestLinking === false
-      ? runtimeInfo
-      : `${runtimeInfo}\n\n${PULL_REQUEST_LINKING_INSTRUCTIONS}`;
-  return [linked + feedback, ...(workspace === "" ? [] : [workspace])].join("\n\n");
+      ? TASK_PROGRESS_INSTRUCTIONS
+      : `${TASK_PROGRESS_INSTRUCTIONS}\n\n${PULL_REQUEST_LINKING_INSTRUCTIONS}`;
+  return [runtimeInfo, linked + feedback, ...(workspace === "" ? [] : [workspace])].join("\n\n");
 }
 
 function toSingleLine(value: string): string {

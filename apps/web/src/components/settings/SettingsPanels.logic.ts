@@ -5,6 +5,7 @@ import type {
   PreviewViewportSetting,
   ProviderInstanceId,
   ServerSettings,
+  ServerSettingsPatch,
   SidebarProjectGroupingMode,
   UnifiedSettings,
 } from "@t3tools/contracts";
@@ -227,7 +228,7 @@ export function buildProviderInstanceUpdatePatch(input: {
   readonly textGenerationModelSelection?:
     | ServerSettings["textGenerationModelSelection"]
     | undefined;
-}): Partial<UnifiedSettings> {
+}): Pick<ServerSettingsPatch, "providerInstances" | "textGenerationModelSelection"> {
   return {
     providerInstances: {
       ...input.settings.providerInstances,

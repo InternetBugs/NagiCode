@@ -1,8 +1,10 @@
+import { useAtomValue } from "@effect/atom-react";
 import { companionApi } from "@t3tools/client-runtime/companion";
 import {
   CompanionNote,
   type CompanionJournal,
   type CompanionJournalCommand,
+  type CompanionJournalStatus,
   type CompanionPreferences,
   type EnvironmentId,
   type ProjectId,
@@ -11,6 +13,7 @@ import {
 import { groupBy } from "effect/Array";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
+import { AsyncResult, Atom } from "effect/reactivity";
 import { T, useGT } from "gt-react";
 import {
   DownloadIcon,
@@ -26,6 +29,7 @@ import { create } from "zustand";
 
 import { runEnvironmentRequest } from "~/connection/runEnvironmentRequest";
 import { randomUUID } from "~/lib/utils";
+import { serverEnvironment } from "~/state/server";
 import { usePreparedConnection } from "~/state/session";
 import { SettingsRow, SettingsSection } from "../settings/settingsLayout";
 import { Button } from "../ui/button";
@@ -42,14 +46,33 @@ type PreparedConnection = NonNullable<
 
 const decodeImport = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Array(CompanionNote)));
 const useReminders = create<Record<string, CompanionPreferences>>(() => ({}));
+const idleStatus = Atom.make(AsyncResult.initial<CompanionJournalStatus>());
+
+function useJournalStatus(environmentId: EnvironmentId, enabled: boolean) {
+  const supported = useAtomValue(
+    serverEnvironment.configValueAtom(environmentId),
+    (config) => config?.environment.capabilities.companionJournalSync === true,
+  );
+  const result = useAtomValue(
+    enabled && supported
+      ? serverEnvironment.companionJournal({ environmentId, input: {} })
+      : idleStatus,
+  );
+  return {
+    status: AsyncResult.getOrElse(result, () => null),
+    live: supported && !AsyncResult.isFailure(result),
+  };
+}
 
 export function useReminder(environmentId: EnvironmentId, threadId: string, enabled: boolean) {
-  const preferences = useReminders((state) => state[environmentId]);
+  const { status, live } = useJournalStatus(environmentId, enabled);
+  const cached = useReminders((state) => state[environmentId]);
+  const { reminders, intervalMinutes, quietStart, quietEnd } = status?.preferences ?? cached ?? {};
   const prepared = Option.getOrNull(usePreparedConnection(environmentId));
   const [bubble, setBubble] = useState<string>();
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Load reminder preferences once per connected host.
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Hosts without journal subscriptions serve preferences over HTTP.
   useEffect(() => {
-    if (!enabled || !prepared || preferences) return;
+    if (!enabled || !prepared || live || cached) return;
     const request = new AbortController();
     void runEnvironmentRequest(companionApi(prepared).preferences(), {
       signal: request.signal,
@@ -57,14 +80,13 @@ export function useReminder(environmentId: EnvironmentId, threadId: string, enab
       .then((loaded) => useReminders.setState({ [environmentId]: loaded }))
       .catch(() => undefined);
     return () => request.abort();
-  }, [enabled, prepared, preferences, environmentId]);
+  }, [enabled, prepared, live, cached, environmentId]);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Own the reminder and dismissal timers for the current thread only.
   useEffect(() => {
-    if (!enabled || !preferences?.reminders) return;
+    if (!enabled || !reminders || !intervalMinutes || quietStart === undefined || quietEnd === undefined) return;
     let dismiss: number | undefined;
     const timer = window.setInterval(() => {
       const hour = new Date().getHours();
-      const { quietStart, quietEnd } = preferences;
       const quiet =
         quietStart > quietEnd
           ? hour >= quietStart || hour < quietEnd
@@ -72,13 +94,13 @@ export function useReminder(environmentId: EnvironmentId, threadId: string, enab
       if (document.hidden || !document.hasFocus() || quiet) return;
       setBubble(threadId);
       dismiss = window.setTimeout(() => setBubble(undefined), 12_000);
-    }, preferences.intervalMinutes * 60_000);
+    }, intervalMinutes * 60_000);
     return () => {
       window.clearInterval(timer);
       window.clearTimeout(dismiss);
     };
-  }, [preferences, enabled, threadId]);
-  return enabled && bubble === threadId && preferences?.reminders;
+  }, [reminders, intervalMinutes, quietStart, quietEnd, enabled, threadId]);
+  return enabled && bubble === threadId && reminders;
 }
 
 async function runJournalCommand(
@@ -109,20 +131,20 @@ function Options({
   disabled,
   save,
 }: {
-  journal: CompanionJournal;
+  journal: CompanionJournalStatus;
   disabled: boolean;
-  save: (preferences: CompanionPreferences) => void;
+  save: (preferences: CompanionPreferences, onSaved: () => void) => void;
 }) {
   const gt = useGT();
-  const [draft, setDraft] = useState(journal.preferences);
-  const dirty =
-    draft.automatic !== journal.preferences.automatic ||
-    draft.reminders !== journal.preferences.reminders ||
-    draft.dailyCalls !== journal.preferences.dailyCalls ||
-    draft.dailyTokens !== journal.preferences.dailyTokens ||
-    draft.intervalMinutes !== journal.preferences.intervalMinutes ||
-    draft.quietStart !== journal.preferences.quietStart ||
-    draft.quietEnd !== journal.preferences.quietEnd;
+  const [changes, setChanges] = useState<Partial<CompanionPreferences>>({});
+  const draft = { ...journal.preferences, ...changes };
+  const dirty = Object.keys(changes).length > 0;
+  const discard = () => setChanges({});
+  const change = <K extends keyof CompanionPreferences>(field: K, value: CompanionPreferences[K]) => {
+    const next = { ...changes, [field]: value };
+    if (value === journal.preferences[field]) delete next[field];
+    setChanges(next);
+  };
 
   const numericFields = [
     ["dailyCalls", gt`Daily memory extraction requests`, 0, 500],
@@ -136,7 +158,7 @@ function Options({
     <form
       onSubmit={(event) => {
         event.preventDefault();
-        save(draft);
+        save(draft, discard);
       }}
     >
       <SettingsRow
@@ -146,7 +168,7 @@ function Options({
           <Switch
             disabled={disabled}
             checked={draft.automatic}
-            onCheckedChange={(automatic) => setDraft({ ...draft, automatic })}
+            onCheckedChange={(automatic) => change("automatic", automatic)}
           />
         }
       />
@@ -157,7 +179,7 @@ function Options({
           <Switch
             disabled={disabled}
             checked={draft.reminders}
-            onCheckedChange={(reminders) => setDraft({ ...draft, reminders })}
+            onCheckedChange={(reminders) => change("reminders", reminders)}
           />
         }
       />
@@ -175,7 +197,7 @@ function Options({
                 required
                 disabled={disabled}
                 value={draft[field]}
-                onChange={(event) => setDraft({ ...draft, [field]: Number(event.target.value) })}
+                onChange={(event) => change(field, Number(event.target.value))}
               />
             </div>
           }
@@ -193,7 +215,7 @@ function Options({
               type="button"
               variant="ghost"
               disabled={disabled}
-              onClick={() => setDraft(journal.preferences)}
+              onClick={discard}
             >
               <T>Discard</T>
             </Button>
@@ -240,6 +262,7 @@ export function Journal({
   const gt = useGT();
   const importInput = useRef<HTMLInputElement>(null);
   const [journal, setJournal] = useState<CompanionJournal>();
+  const { status } = useJournalStatus(environmentId, true);
   const [search, setSearch] = useState("");
   const [day, setDay] = useState("");
   const [favorites, setFavorites] = useState(false);
@@ -255,33 +278,37 @@ export function Journal({
   const [wholeProject, setWholeProject] = useState(!conversation?.threadId);
   const [pending, setPending] = useState(false);
   const error = gt`Could not load or save memories`;
+  const conflict = gt`Memories changed or the entry was rejected. Review and retry.`;
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Refresh the host journal on opening.
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Only fetch entries for an open journal whose snapshot is behind the host.
   useEffect(() => {
-    if (!prepared) return;
+    if (!prepared || pending || (journal && (!status || status.revision <= journal.revision))) return;
     const task = new AbortController();
     void runEnvironmentRequest(companionApi(prepared).journal({ type: "read" }), {
       signal: task.signal,
     })
-      .then(setJournal)
+      .then((loaded) => {
+        if (!task.signal.aborted) setJournal(loaded);
+      })
       .catch(() => {
         if (!task.signal.aborted) toastManager.add({ type: "error", title: error });
       });
     return () => task.abort();
-  }, [prepared, error]);
+  }, [prepared, pending, journal, status, error]);
 
   const reset = () => {
     setDraft("");
     setEditing(undefined);
   };
 
-  const execute = (command: CompanionJournalCommand, clear = false) => {
+  const execute = (command: CompanionJournalCommand, onSaved?: () => void) => {
     if (!prepared || pending) return;
     setPending(true);
     void runJournalCommand(prepared, command).then((outcome) => {
       setPending(false);
       if (!outcome.ok) {
-        toastManager.add({ type: "error", title: error });
+        const stale = "revision" in command && outcome.refreshed && outcome.refreshed.revision !== command.revision;
+        toastManager.add({ type: "error", title: stale ? conflict : error });
         if (outcome.refreshed) setJournal(outcome.refreshed);
         return;
       }
@@ -289,13 +316,10 @@ export function Journal({
       setJournal(result);
       useReminders.setState({ [environmentId]: result.preferences });
       if ("revision" in command && result.revision !== command.revision + 1) {
-        toastManager.add({
-          type: "error",
-          title: gt`Memories changed or the entry was rejected. Review and retry.`,
-        });
+        toastManager.add({ type: "error", title: conflict });
         return;
       }
-      if (clear) reset();
+      onSaved?.();
       if (command.type === "import" || command.type === "history") {
         toastManager.add({ type: "success", title: gt`Import complete` });
       }
@@ -303,8 +327,12 @@ export function Journal({
   };
 
   const revision = journal?.revision ?? 0;
-  const save = (note: CompanionNote, clear = false) =>
-    execute({ type: "save", note, revision }, clear);
+  const save = (note: CompanionNote, onSaved?: () => void) =>
+    execute({ type: "save", note, revision }, onSaved);
+  const current = editing && journal?.notes.find(
+    (note) => note.id === editing.id && note.projectId === editing.projectId,
+  );
+  const editConflict = editing && (!current || current.locked || current.text !== editing.text || current.diary !== editing.diary);
 
   const visible = (journal?.notes ?? []).filter((note) =>
     conversation && scopeFilter === "project"
@@ -360,11 +388,11 @@ export function Journal({
               className="space-y-2.5 rounded-xl border border-border/70 bg-muted/20 p-3"
               onSubmit={(event) => {
                 event.preventDefault();
-                if (!draft.trim()) return;
+                if (!draft.trim() || editConflict) return;
                 const projectId = projectOnly && conversation ? conversation.projectId : null;
                 save(
                   {
-                    ...(editing ?? {
+                    ...(current ?? {
                       id: randomUUID(),
                       favorite: false,
                       locked: false,
@@ -374,7 +402,7 @@ export function Journal({
                     text: draft.trim(),
                     date: new Date().toISOString(),
                   },
-                  true,
+                  reset,
                 );
               }}
             >
@@ -385,6 +413,11 @@ export function Journal({
                 value={draft}
                 onChange={(event) => setDraft(event.target.value)}
               />
+              {editConflict && (
+                <p role="alert" className="text-xs text-destructive">
+                  <T>This memory changed or was deleted. Copy your draft before canceling.</T>
+                </p>
+              )}
               <div className="flex flex-wrap items-center justify-end gap-2">
                 {conversation && !editing && (
                   <label className="me-auto flex cursor-pointer items-center gap-2 text-xs text-muted-foreground">
@@ -403,7 +436,7 @@ export function Journal({
                     <T>Cancel</T>
                   </Button>
                 )}
-                <Button size="sm" type="submit" disabled={!draft.trim()}>
+                <Button size="sm" type="submit" disabled={!draft.trim() || editConflict}>
                   {editing ? <T>Update memory</T> : <T>Save memory</T>}
                 </Button>
               </div>
@@ -546,7 +579,7 @@ export function Journal({
                                   projectId: note.projectId,
                                   revision,
                                 },
-                                editing === note,
+                                current === note ? reset : undefined,
                               )
                             }
                           >
@@ -566,13 +599,12 @@ export function Journal({
       <SettingsSection
         id="companion-reminders"
         title={gt`Memory and reminder settings`}
-        description={gt`Memories are stored on this host. The current chat model picks relevant memories and uses your messages and speaking style to write diary entries. Set either budget to zero for local extraction.`}
+        description={gt`Memories and diary entries sync across devices connected to this environment. The current chat model picks relevant memories and uses your messages and speaking style to write diary entries. Set either budget to zero for local extraction.`}
       >
         <Options
-          key={JSON.stringify(journal.preferences)}
-          journal={journal}
+          journal={status?.revision === revision && status.day >= journal.day ? status : journal}
           disabled={pending}
-          save={(preferences) => execute({ type: "settings", preferences, revision })}
+          save={(preferences, onSaved) => execute({ type: "settings", preferences, revision }, onSaved)}
         />
       </SettingsSection>
 

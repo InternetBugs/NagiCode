@@ -1281,7 +1281,7 @@ class EnvironmentWebhooksHttpApi extends HttpApiGroup.make("webhooks")
   .add(HttpApiEndpoint.get("webhookGet", WEBHOOK_PATH, webhookEndpoint))
   .annotate(HttpApi.RedactedNames, { params: ["token"] }) {}
 
-export class EnvironmentCompanionHttpApi extends HttpApiGroup.make("companion")
+class EnvironmentCompanionHttpApi extends HttpApiGroup.make("companion")
   .add(
     HttpApiEndpoint.get("preferences", "/api/companion/preferences", {
       headers: OptionalBearerHeaders,

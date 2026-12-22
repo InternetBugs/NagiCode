@@ -63,6 +63,41 @@ export const PreviewAutomationTabTargetInput = Schema.Struct(PreviewAutomationTa
 export type PreviewAutomationTabTargetInput = typeof PreviewAutomationTabTargetInput.Type;
 
 export const PreviewAutomationTabOwner = Schema.Literals(["agent", "human", "unclaimed"]);
+const PreviewBrowserKind = Schema.Literals(["built-in", "external"]);
+
+const ExtensionTab = { tabId: PreviewTabId };
+const DebuggerCommand = {
+  ...ExtensionTab,
+  method: Schema.String,
+  params: Schema.Record(Schema.String, Schema.Unknown),
+  sessionId: Schema.optional(Schema.String),
+};
+export const BrowserExtensionEvent = Schema.Union([
+  Schema.Struct({ type: Schema.Literal("ping") }),
+  Schema.Struct({ type: Schema.Literal("closed"), ...ExtensionTab }),
+  Schema.Struct({ type: Schema.Literal("control"), ...ExtensionTab, take: Schema.Boolean }),
+  Schema.Struct({ type: Schema.Literal("event"), ...DebuggerCommand }),
+  Schema.Struct({
+    type: Schema.Literal("reply"),
+    ...ExtensionTab,
+    id: Schema.Int,
+    result: Schema.optional(Schema.Unknown),
+    error: Schema.optional(Schema.String),
+  }),
+]);
+export type BrowserExtensionCommand =
+  | { type: "ready" | "pong" }
+  | { type: "open"; tabId: string; id: number; active: boolean }
+  | { type: "close"; tabId: string }
+  | { type: "control"; tabId: string; owner: "agent" | "browser" | "viewer" }
+  | {
+      type: "debugger";
+      tabId: string;
+      id: number;
+      method: string;
+      params: Record<string, unknown>;
+      sessionId?: string;
+    };
 
 export const PreviewAutomationProfile = Schema.Struct({
   id: BrowserProfileId,
@@ -84,6 +119,8 @@ export type PreviewAutomationLoadError = typeof PreviewAutomationLoadError.Type;
 
 export const PreviewAutomationStatus = Schema.Struct({
   available: Schema.Boolean,
+  externalBrowserConnected: Schema.optional(Schema.Boolean),
+  browser: Schema.optional(PreviewBrowserKind),
   visible: Schema.Boolean.annotate({ description: VISIBLE_DESCRIPTION }),
   /** Set when `visible` is false for an open tab, so an agent can tell the user where to find it. */
   notVisibleReason: Schema.optional(Schema.String),
@@ -138,6 +175,7 @@ export const PreviewAutomationStatus = Schema.Struct({
         ownedByCaller: Schema.optional(Schema.Boolean),
         visible: Schema.optional(Schema.Boolean.annotate({ description: VISIBLE_DESCRIPTION })),
         profileId: Schema.optional(BrowserProfileId),
+        browser: Schema.optional(PreviewBrowserKind),
       }),
     ),
   ),
@@ -156,6 +194,10 @@ export type PreviewAutomationDialogInput = typeof PreviewAutomationDialogInput.T
 
 export const PreviewAutomationOpenInput = Schema.Struct({
   ...PreviewAutomationTabTargetFields,
+  browser: Schema.optional(PreviewBrowserKind).annotate({
+    description:
+      "Choose built-in for isolated work or external for a tab in the user's paired browser with its logins. Omit to keep your current browser (new tabs default to built-in).",
+  }),
   url: Schema.optional(BoundedUrl).annotate({
     description: `First page URL. ${URL_GUIDANCE} Omit to open a blank tab.`,
   }),
@@ -182,6 +224,12 @@ export const PreviewAutomationOpenInput = Schema.Struct({
     (input) =>
       !(input.tabId !== undefined && input.reuseExistingTab === false) ||
       "tabId cannot be combined with reuseExistingTab=false.",
+  ),
+  Schema.makeFilter(
+    (input) =>
+      input.browser !== "external" ||
+      input.profileId === undefined ||
+      "The external browser uses its own profile.",
   ),
 );
 export type PreviewAutomationOpenInput = typeof PreviewAutomationOpenInput.Type;
@@ -815,6 +863,8 @@ export class PreviewAutomationTimeoutError extends Schema.TaggedError<PreviewAut
 }
 
 export const PreviewAutomationControlReason = Schema.Literals([
+  "browserMismatch",
+  "extensionOffline",
   "agentMismatch",
   "unclaimedTab",
   "humanControl",
@@ -835,6 +885,10 @@ export class PreviewAutomationControlInterruptedError extends Schema.TaggedError
   },
 ) {
   override get message(): string {
+    if (this.reason === "browserMismatch")
+      return "This tab belongs to the other browser. Open a new tab with reuseExistingTab=false and omit tabId.";
+    if (this.reason === "extensionOffline")
+      return "Pair the T3 Browser extension with this environment, then retry preview_open with browser:external.";
     if (this.reason === "agentMismatch")
       return "This browser tab belongs to another agent session or a human. Open your own tab.";
     if (this.reason === "unclaimedTab")

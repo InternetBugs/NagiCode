@@ -5,7 +5,7 @@ import * as NodeFSP from "node:fs/promises";
 import * as NodeModule from "node:module";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
-import type { Browser, BrowserContext, CDPSession } from "playwright-core";
+import type { Browser, BrowserContext, CDPSession, ConnectOverCDPTransport } from "playwright-core";
 
 import { sandboxDisabled } from "./PreviewBrowserHost.ts";
 
@@ -303,14 +303,17 @@ export class ServerBrowserContexts {
     }
   }
 
-  async connectDesktopPage(endpoint: string) {
+  async connectPage(endpoint: string | ConnectOverCDPTransport) {
     const { chromium } = loadPlaywright();
     // Only a same-machine desktop backend gets the browser channel, so uploads can pass file paths.
-    const browser = await chromium.connectOverCDP(endpoint, { isLocal: true, timeout: 15_000 });
+    const browser =
+      typeof endpoint === "string"
+        ? await chromium.connectOverCDP(endpoint, { isLocal: true, timeout: 15_000 })
+        : await chromium.connectOverCDP(endpoint, { noDefaults: true, timeout: 10_000 });
     const page = browser.contexts().flatMap((context) => context.pages())[0];
     if (!page) {
       await browser.close().catch(constVoid);
-      throw new Error("The desktop tab has no page.");
+      throw new Error("The connected browser tab has no page.");
     }
     return { browser, page };
   }

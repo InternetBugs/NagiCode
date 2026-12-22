@@ -90,6 +90,7 @@ import { resolveRootCliCommand } from "../cli/invocation.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as PreviewAutomationBroker from "../mcp/PreviewAutomationBroker.ts";
 import * as DesktopBrowserChannel from "./DesktopBrowserChannel.ts";
+import * as BrowserExtension from "./BrowserExtension.ts";
 import * as PreviewAgentActivity from "./PreviewAgentActivity.ts";
 import * as PreviewManager from "./Manager.ts";
 import * as ServerBrowserPage from "./ServerBrowserPage.ts";
@@ -509,6 +510,7 @@ interface ServerTab {
   readonly isolatedContext: boolean;
 
   readonly desktop: { readonly close: () => Promise<void> } | null;
+  readonly external: BrowserExtension.ExtensionTab | null;
   /** A desktop app was connected but did not take the tab, so it runs without the user's profile. */
   readonly desktopMissed: boolean;
   readonly profileId: string | undefined;
@@ -757,6 +759,7 @@ const make = Effect.gen(function* () {
   const environment = yield* ServerEnvironment.ServerEnvironment;
   const previewBrowser = yield* PreviewBrowser.PreviewBrowser;
   const desktopChannel = yield* DesktopBrowserChannel.DesktopBrowserChannel;
+  const extension = yield* BrowserExtension.BrowserExtension;
   const agentTurns = yield* (yield* PreviewAgentActivity.PreviewAgentActivity).changes;
   const runFork = Effect.runForkWith(yield* Effect.context<never>());
   const runPromise = Effect.runPromiseWith(yield* Effect.context<never>());
@@ -821,7 +824,7 @@ const make = Effect.gen(function* () {
 
   // Playwright cannot reload a crashed page, so a fresh page takes over its tab.
   const reopenCrashedTab = async (tab: ServerTab) => {
-    if (tab.desktop) return dropTab(tab, true);
+    if (tab.desktop || tab.external) return dropTab(tab, true);
     const key = tabKey(tab.threadId, tab.tabId);
     if (tabs.get(key) !== tab) return;
     const crash = {
@@ -884,7 +887,9 @@ const make = Effect.gen(function* () {
 
   const updateFileChooserInterception = (tab: ServerTab) => {
     // Only agents and streamed controllers can answer intercepted uploads; native desktop views use the OS picker.
-    const intercept = !tab.desktop || tab.agentOperating || tab.control.controller !== null;
+    const intercept = tab.external
+      ? tab.control.controller !== "browser"
+      : !tab.desktop || tab.agentOperating || tab.control.controller !== null;
     if (intercept === tab.fileChooserIntercepted) return;
     tab.fileChooserIntercepted = intercept;
     if (intercept) tab.page.on("filechooser", tab.onFileChooser);
@@ -893,6 +898,9 @@ const make = Effect.gen(function* () {
 
   const broadcastControl = (tab: ServerTab) => {
     updateFileChooserInterception(tab);
+    if (tab.control.controller !== "browser") {
+      tab.external?.control(tab.control.controller === null ? "agent" : "viewer");
+    }
     for (const viewer of tab.viewers)
       viewer.push({
         _tag: "control",
@@ -1138,7 +1146,7 @@ const make = Effect.gen(function* () {
 
   const layoutSize = async (tab: ServerTab) => {
     // A dialog blocks page script; its close measures again.
-    if (tab.desktop) {
+    if (tab.desktop || tab.external) {
       return tab.dialog
         ? tab.desktopViewport
         : ((await measureDesktopViewport(tab)) ?? tab.desktopViewport);
@@ -1197,6 +1205,11 @@ const make = Effect.gen(function* () {
 
   const applySetting = async (tab: ServerTab, setting: PreviewViewportSetting) => {
     tab.setting = setting;
+    if (tab.external && setting._tag === "fill") {
+      await tab.cdp.send("Emulation.clearDeviceMetricsOverride");
+      await broadcastViewport(tab);
+      return;
+    }
 
     const latest = [...tab.viewers]
       .map((viewer) => viewer.requestedSize)
@@ -1295,7 +1308,8 @@ const make = Effect.gen(function* () {
       (tab.desktop || reopening) && !closeSession && sessionOpen(tab) ? "reconnect" : "gone";
     for (const viewer of tab.viewers) viewer.push({ _tag: end });
     void tab.control.close().catch(constVoid);
-    if (tab.desktop) void tab.desktop.close().catch(constVoid);
+    if (tab.external) tab.external.close();
+    else if (tab.desktop) void tab.desktop.close().catch(constVoid);
     else {
       const page = tab.page;
       // `runBeforeUnload` returns before the page closes, so closing an isolated context
@@ -1346,7 +1360,7 @@ const make = Effect.gen(function* () {
           .endpoint({ threadId: snapshot.threadId, tabId: snapshot.tabId })
           .pipe(Scope.provide(scope)),
       );
-      const connected = await contexts.connectDesktopPage(endpoint);
+      const connected = await contexts.connectPage(endpoint);
       return {
         page: connected.page,
         close: async () => {
@@ -1396,12 +1410,20 @@ const make = Effect.gen(function* () {
           .pipe(Effect.ignore),
       );
     }
+    const external = snapshot.external
+      ? await extension.open(snapshot.tabId, snapshot.reveal !== false)
+      : null;
+    if (external) opened.push(async () => external.close());
+    const externalPage = external ? (await contexts.connectPage(external.transport)).page : null;
+    const headless = !desktop && !external;
     const isolatedContext =
       adopted === undefined &&
+      !external &&
       desktop === null &&
       ((snapshot.automationOwner !== undefined && snapshot.profileId === undefined) ||
         snapshot.profileId === INCOGNITO_BROWSER_PROFILE_ID);
     const context =
+      externalPage?.context() ??
       adopted?.page.context() ??
       desktop?.page.context() ??
       (await contexts.contextFor(
@@ -1410,9 +1432,9 @@ const make = Effect.gen(function* () {
       ));
     if (isolatedContext) opened.push(() => context.close());
     if (adopted?.page.isClosed()) throw new Error("The popup closed before it opened.");
-    if (!desktop) await prepareContext(context);
-    const page = adopted?.page ?? desktop?.page ?? (await context.newPage());
-    if (!desktop) opened.push(() => page.close());
+    if (headless) await prepareContext(context);
+    const page = externalPage ?? adopted?.page ?? desktop?.page ?? (await context.newPage());
+    if (headless) opened.push(() => page.close());
     const cdp = await context.newCDPSession(page);
     page.setDefaultTimeout(NAVIGATION_TIMEOUT_MS);
     page.setDefaultNavigationTimeout(NAVIGATION_TIMEOUT_MS);
@@ -1445,7 +1467,9 @@ const make = Effect.gen(function* () {
       },
       isolatedContext,
       desktop: desktop === null ? null : { close: desktop.close },
-      desktopMissed: adopted?.desktopMissed ?? (desktopChannel.available && desktop === null),
+      external,
+      desktopMissed:
+        adopted?.desktopMissed ?? (!external && desktopChannel.available && desktop === null),
       profileId: snapshot.profileId,
       openerTabId: adopted?.openerTabId,
       downloads: [],
@@ -1489,24 +1513,31 @@ const make = Effect.gen(function* () {
       captureLock: Promise.resolve(),
       capturing: 0,
     };
-    if (!desktop)
+    external?.listen((take) => {
+      const change = take ? control.take("browser") : control.release("browser");
+      broadcastControl(tab);
+      void change.then(() => {
+        if (control.controller === "browser") external.control("browser");
+      }, constVoid);
+    });
+    if (headless)
       cdp.on("Fetch.authRequired", (event) =>
         requestAuth(tab, event.requestId, event.authChallenge),
       );
     // Desktop tabs keep the desktop shell's own handling of HTTP auth.
-    await installPdfDocumentNavigation(cdp, { handleAuthRequests: !desktop });
+    if (!external) await installPdfDocumentNavigation(cdp, { handleAuthRequests: !desktop });
     // The desktop's page is already a normal browser. A popup's first request
     // precedes this override, so its Sec-CH-UA brands still name HeadlessChrome.
-    if (!desktop) await presentAsChrome(cdp, host);
-    if (!desktop) await recordCopies(cdp);
+    if (headless) {
+      await presentAsChrome(cdp, host);
+      await recordCopies(cdp);
+      await page.setViewportSize(fixedViewportSize(tab.setting) ?? UNATTACHED_FILL_VIEWPORT);
+    }
     cdp.on("Runtime.bindingCalled", ({ name, executionContextId }) => {
       if (name === TITLE_BINDING) return titleChanged(tab, executionContextId);
     });
-    if (!desktop) {
-      await page.setViewportSize(fixedViewportSize(tab.setting) ?? UNATTACHED_FILL_VIEWPORT);
-    }
     await applyRendering(tab, snapshot);
-    if (desktop) {
+    if (!headless) {
       // The desktop resizes and zooms its webview itself; viewers map input with the new size.
       const remeasure = () => {
         tab.desktopViewportStale = true;
@@ -1607,7 +1638,7 @@ const make = Effect.gen(function* () {
       }
       // Same-document navigations (SPA routes) fire no load event.
       if (frame === page.mainFrame() && !tab.loading) void reportLoaded(tab);
-      if (!desktop) void recordFrameCopies(tab, frame);
+      if (headless) void recordFrameCopies(tab, frame);
     });
     // An adopted popup's frames may have loaded before the tab listened.
     if (adopted) for (const frame of page.frames()) void recordFrameCopies(tab, frame);
@@ -2135,6 +2166,7 @@ const make = Effect.gen(function* () {
     return [...tabs.values()].filter(
       (tab) =>
         tab.control.agentId !== null &&
+        tab.control.controller === null &&
         !reclaimingTabs.has(tab) &&
         !isVisible(tab) &&
         tab.usedAt < cutoff,
@@ -2363,6 +2395,7 @@ const make = Effect.gen(function* () {
   const profileStatus = () => {
     const profiles = reportedProfiles?.profiles ?? BUILT_IN_BROWSER_PROFILES;
     return {
+      externalBrowserConnected: extension.connected(),
       profiles: profiles.map((profile) => ({
         id: profile.id,
         name: profile.name,
@@ -2450,7 +2483,7 @@ const make = Effect.gen(function* () {
     const statusUrl = statusUrlOf(tab, loadError);
     const [viewport, title] = await Promise.all([
       // A late measurement still lands in desktopViewport for the next status.
-      tab.desktop
+      tab.desktop || tab.external
         ? withinStatusDeadline(desktopStatusViewport(tab), () => tab.desktopViewport)
         : tab.page.viewportSize(),
       statusUrl === null || tab.dialog
@@ -2463,6 +2496,7 @@ const make = Effect.gen(function* () {
     const visible = isVisible(tab);
     return {
       available: true,
+      browser: tab.external ? "external" : "built-in",
       visible,
       ...(visible ? {} : { notVisibleReason: NOT_VISIBLE_REASON }),
       ...(tab.desktopMissed ? { profileWarning: DESKTOP_MISSED_WARNING } : {}),
@@ -2486,6 +2520,7 @@ const make = Effect.gen(function* () {
         .filter((candidate) => candidate.threadId === tab.threadId)
         .map((candidate) => ({
           tabId: candidate.tabId,
+          browser: candidate.external ? "external" : "built-in",
           url: statusUrlOf(candidate),
           ...(candidate.openerTabId === undefined ? {} : { openerTabId: candidate.openerTabId }),
           owner: tabOwner(candidate),
@@ -2577,7 +2612,7 @@ const make = Effect.gen(function* () {
 
   // Pointer positions are page CSS pixels, so zoom shrinks the width they scale against.
   const recordingCssWidth = (tab: ServerTab, fallback: number = UNATTACHED_FILL_VIEWPORT.width) => {
-    if (tab.desktop) {
+    if (tab.desktop || tab.external) {
       return tab.desktopViewportMeasuredChanges === tab.desktopViewportChanges
         ? tab.desktopViewport?.width
         : undefined;
@@ -2590,7 +2625,7 @@ const make = Effect.gen(function* () {
     tab: ServerTab,
     capture: () => Promise<string | undefined>,
   ) => {
-    if (tab.desktop) await layoutSize(tab);
+    if (tab.desktop || tab.external) await layoutSize(tab);
     const width = recordingCssWidth(tab);
     if (width === undefined) return;
     const changes = tab.desktopViewportChanges;
@@ -3016,12 +3051,23 @@ const make = Effect.gen(function* () {
           });
         }
         // Reusing another session's tab requires explicit tabId; reading it grants no implicit takeover.
+        const browser = open.browser ?? (open.profileId !== undefined ? "built-in" : undefined);
+        const matches = !browser || (browser === "external") === Boolean(found?.external);
+        if (found && request.tabIdExplicit && !matches) {
+          throw new BrowserControlInterrupted({ reason: "browserMismatch" });
+        }
+        if (browser === "external" && !extension.connected()) {
+          throw new BrowserControlInterrupted({ reason: "extensionOffline" });
+        }
         const existing =
-          found && (request.tabIdExplicit || found.control.agentId === request.agentSessionId)
+          matches &&
+          found &&
+          (request.tabIdExplicit || found.control.agentId === request.agentSessionId)
             ? found
             : undefined;
         const navigationTimeout = Math.min(request.timeoutMs, NAVIGATION_TIMEOUT_MS);
-        const profileId = existing ? undefined : resolveOpenProfile(open.profileId);
+        const profileId =
+          existing || browser === "external" ? undefined : resolveOpenProfile(open.profileId);
         if (!existing) closeIdleAgentTabs();
         const tab =
           existing ??
@@ -3032,7 +3078,8 @@ const make = Effect.gen(function* () {
                 ...(url ? { url } : {}),
                 ...(profileId === undefined ? {} : { profileId }),
                 runtime: "server",
-                reveal: false,
+                external: browser === "external",
+                reveal: browser === "external" && (open.open ?? open.show ?? true),
                 automationOwner: request.agentSessionId,
               },
               { reclaimIdleSlot: true },
@@ -3313,7 +3360,7 @@ const make = Effect.gen(function* () {
         const snapshotInput = input as PreviewAutomationSnapshotInput | undefined;
         const rendering = {
           ...tab,
-          renderScale: tab.desktop ? "display" : RENDER_SCALE,
+          renderScale: tab.desktop || tab.external ? "display" : RENDER_SCALE,
           fullScreenshot: snapshotInput?.fullScreenshot,
         } as const;
         const snapshot = await withScreencastsPaused(tab, () =>
@@ -3440,8 +3487,10 @@ const make = Effect.gen(function* () {
             if (!viewportSettingsEqual(setting, applied)) await applySetting(tab, setting);
             await applyRendering(tab, event.snapshot);
             const request = event.request;
-            if (request?.clear === "cookies") await tab.cdp.send("Network.clearBrowserCookies");
-            if (request?.clear === "cache") await tab.cdp.send("Network.clearBrowserCache");
+            if (!tab.external && request?.clear === "cookies")
+              await tab.cdp.send("Network.clearBrowserCookies");
+            if (!tab.external && request?.clear === "cache")
+              await tab.cdp.send("Network.clearBrowserCache");
             if (request?.hardReload) {
               tab.pendingInitialRequestUrl = null;
               await leaveBusyPage(tab, tab.cdp);
@@ -3648,7 +3697,7 @@ const make = Effect.gen(function* () {
         const height = Math.min(Math.round(num(message.height)), 2160);
         if (width < 100 || height < 100) return;
         viewer.requestedSize = { width, height, order: ++viewerResizeOrder };
-        if (tab.setting._tag !== "fill") return;
+        if (tab.setting._tag !== "fill" || tab.external) return;
         if (tab.desktop) {
           offerViewerSize(tab, { width, height });
           return;

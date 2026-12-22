@@ -37,6 +37,7 @@ import * as ServerConfig from "../config.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as Broker from "../mcp/PreviewAutomationBroker.ts";
 import * as DesktopChannel from "./DesktopBrowserChannel.ts";
+import * as BrowserExtension from "./BrowserExtension.ts";
 import * as Manager from "./Manager.ts";
 import * as PreviewAgentActivity from "./PreviewAgentActivity.ts";
 import * as ServerBrowser from "./ServerBrowser.ts";
@@ -69,7 +70,7 @@ vi.mock("./ServerBrowserContexts.ts", () => ({
     async scratchPage() {
       return encoderPageOverride ?? (makeEncoderPage() as unknown as Page);
     }
-    async connectDesktopPage(endpoint: string) {
+    async connectPage(endpoint: string) {
       const context = makeContext(undefined, desktopPageUrl);
       context.page.viewportSize.mockReturnValue(null);
       const browser = { close: vi.fn(async () => {}) };
@@ -474,6 +475,7 @@ const asSession = (providerSessionId: string) => ({
   thread: { ...testThread, providerSessionId },
 });
 const dependencies = Layer.mergeAll(
+  BrowserExtension.layer,
   Broker.layer,
   Manager.layer,
   Layer.succeed(ServerEnvironment.ServerEnvironment, {
@@ -3711,6 +3713,34 @@ it.effect("a session's own tab stays its default while other sessions' tabs are 
       );
     }),
   ).pipe(Effect.provide(layer)),
+);
+
+it.effect(
+  "an external open never navigates the current built-in tab when the extension is offline",
+  () =>
+    Effect.gen(function* () {
+      const { broker, tabId } = yield* ready;
+      const result = yield* broker
+        .invoke<PreviewAutomationStatus>({
+          scope,
+          operation: "open",
+          input: { browser: "external", url: "https://example.com" },
+        })
+        .pipe(Effect.flip);
+      expect(result.message).toContain("extension");
+      const status = yield* broker.invoke<PreviewAutomationStatus>({
+        scope,
+        operation: "status",
+        input: {},
+      });
+      expect(status).toMatchObject({
+        tabId,
+        url: null,
+        browser: "built-in",
+        externalBrowserConnected: false,
+      });
+      expect(status.tabs).toHaveLength(1);
+    }).pipe(Effect.provide(layer)),
 );
 
 it.effect(

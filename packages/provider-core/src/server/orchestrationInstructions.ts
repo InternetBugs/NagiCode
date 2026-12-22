@@ -47,7 +47,7 @@ export const T3_CODE_BROWSER_TOOL_INSTRUCTIONS = `
 
 ## T3 Code browser
 
-When browser work was asked, \`preview_*\` is the browser you share with the user: \`preview_status\` first, then \`preview_open\` if no tab can be automated. Prefer snapshot locators over coordinates. Switch browsers only if the tools are absent or \`preview_open\` says unsupported, the user asks, or two preview calls fail on one step. Then quote the error and switch.
+When browser work was asked, start with \`preview_status\`. Choose the browser yourself unless the user specifies one. Use \`preview_open\` with \`browser:"built-in"\` for dev servers and isolated checks, or \`browser:"external"\` for the user's signed-in browser when \`externalBrowserConnected\`. Reuse a suitable tab. Prefer snapshot locators over coordinates. Pause if the user takes control until they release it. If the requested browser is unavailable, explain how to connect it. If preview tools are absent or two calls fail on one step, quote the error and use another suitable browser.
 `;
 
 const T3_CODE_DEVICE_TOOLS = ["device_list", "device_open", "device_screenshot", "device_close"];

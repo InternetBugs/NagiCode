@@ -7,6 +7,7 @@ import {
   AuthOrchestrationReadScope,
   AuthPreviewOperateScope,
   AuthSessionId,
+  DEFAULT_SERVER_SETTINGS,
   PREVIEW_STREAM_HOST_SETUP_CLOSE_CODE,
   PreviewStreamHostSetup,
   type AuthEnvironmentScope,
@@ -19,10 +20,13 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
+import * as Stream from "effect/Stream";
 import { HttpRouter, HttpServer } from "effect/http";
 
 import * as EnvironmentAuth from "../auth/EnvironmentAuth.ts";
 import * as SessionStore from "../auth/SessionStore.ts";
+import { ServerSettingsService } from "../serverSettings.ts";
+import * as BrowserExtension from "./BrowserExtension.ts";
 import * as PreviewBrowserHost from "./PreviewBrowserHost.ts";
 import * as ServerBrowser from "./ServerBrowser.ts";
 import { routeLayer } from "./ServerBrowserStream.ts";
@@ -60,6 +64,53 @@ const makeAuth = (
     requests,
   };
 };
+
+it.effect.each([false, true])(
+  "rejects external browsers by default and disconnects on revocation (initial access: %s)",
+  (enabled) =>
+    Effect.gen(function* () {
+      const revoked = yield* Deferred.make<void>();
+      const settings = Layer.mock(ServerSettingsService, {
+        getSettings: Effect.succeed({
+          ...DEFAULT_SERVER_SETTINGS,
+          enableExternalBrowserAccess: enabled,
+        }),
+        subscribeChanges: Effect.succeed(
+          Stream.fromEffect(Deferred.await(revoked).pipe(Effect.as(DEFAULT_SERVER_SETTINGS))),
+        ),
+      });
+      const services = yield* Layer.build(
+        HttpRouter.serve(BrowserExtension.routeLayer, { disableListenLog: true }).pipe(
+          Layer.provideMerge(NodeHttpServer.layerTest),
+          Layer.provide(BrowserExtension.layer),
+          Layer.provide(settings),
+          Layer.provide(makeAuth([AuthPreviewOperateScope]).layer),
+        ),
+      );
+      const server = Context.get(services, HttpServer.HttpServer);
+      const origin = HttpServer.formatAddress(server.address).replace(/^http/, "ws");
+      const socket = yield* Effect.acquireRelease(
+        Effect.sync(
+          () => new WebSocket(origin + "/api/browser-extension/ws?wsTicket=one-use-ticket"),
+        ),
+        (socket) => Effect.sync(() => socket.close()),
+      );
+      const ready = Promise.withResolvers<string>();
+      const closed = Promise.withResolvers<number>();
+      const messages: string[] = [];
+      socket.onmessage = (event) => {
+        messages.push(event.data);
+        ready.resolve(event.data);
+      };
+      socket.onclose = (event) => closed.resolve(event.code);
+      if (enabled) {
+        expect(yield* Effect.promise(() => ready.promise)).toBe(JSON.stringify({ type: "ready" }));
+        yield* Deferred.succeed(revoked, undefined);
+      }
+      expect(yield* Effect.promise(() => closed.promise)).toBe(4403);
+      expect(messages).toHaveLength(enabled ? 1 : 0);
+    }),
+);
 
 const mutations = [
   { type: "resize", width: 390, height: 844 },

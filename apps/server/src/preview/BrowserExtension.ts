@@ -11,6 +11,7 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
+import * as Stream from "effect/Stream";
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
 import * as Socket from "effect/socket/Socket";
 import type { ConnectOverCDPTransport } from "playwright-core";
@@ -18,13 +19,16 @@ import type { ConnectOverCDPTransport } from "playwright-core";
 import { authenticateMediaRequest, failEnvironmentInternal } from "../auth/http.ts";
 import * as SessionStore from "../auth/SessionStore.ts";
 import { requestUrl } from "../requestUrl.ts";
+import { ServerSettingsService } from "../serverSettings.ts";
 
 const decode = Schema.decodeUnknownOption(Schema.fromJsonString(BrowserExtensionEvent));
 const decoder = new TextDecoder();
 const encode = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));
 const openedTab = Schema.is(Schema.Struct({ targetId: Schema.String, userAgent: Schema.String }));
 const disconnected = () =>
-  new Error("Connect the T3 Browser extension with a pairing link, then open a new external tab.");
+  new Error(
+    "Enable external browser access in Settings → Browser and pair Nagi Browser before opening a new external tab.",
+  );
 
 type Send = (command: BrowserExtensionCommand) => void;
 type Owner = Extract<BrowserExtensionCommand, { type: "control" }>["owner"];
@@ -146,7 +150,11 @@ export class BrowserExtension extends Context.Service<
     readonly open: (tabId: string, active: boolean) => Promise<ExtensionTab>;
     readonly connect: (
       socket: Socket.Socket,
-    ) => Effect.Effect<void, Socket.SocketError, import("effect/Scope").Scope>;
+    ) => Effect.Effect<
+      void,
+      Socket.SocketError,
+      import("effect/Scope").Scope | ServerSettingsService
+    >;
   }
 >()("t3/preview/BrowserExtension") {}
 
@@ -170,6 +178,21 @@ export const layer = Layer.sync(BrowserExtension, () => {
     connect: Effect.fn("BrowserExtension.connect")(function* (socket) {
       const reader = yield* socket.reader;
       const writer = yield* socket.writer;
+      const settings = yield* ServerSettingsService;
+      const changes = yield* settings.subscribeChanges;
+      const enabled = yield* settings.getSettings.pipe(
+        Effect.map((current) => current.enableExternalBrowserAccess),
+        Effect.orElseSucceed(() => false),
+      );
+      const disconnect = writer.write(
+        new Socket.CloseEvent(4403, "External browser access disabled"),
+      );
+      if (!enabled) return yield* disconnect;
+      const revoked = changes.pipe(
+        Stream.filter((current) => !current.enableExternalBrowserAccess),
+        Stream.runHead,
+        Effect.flatMap((change) => (Option.isSome(change) ? disconnect : Effect.never)),
+      );
       const output = yield* Queue.dropping<BrowserExtensionCommand>(512);
       if (send)
         return yield* writer.write(new Socket.CloseEvent(4409, "Another browser is connected"));
@@ -198,6 +221,7 @@ export const layer = Layer.sync(BrowserExtension, () => {
         Effect.flatMap((message) => writer.write(encode(message))),
       );
       yield* Effect.raceFirst(Effect.forever(incoming), Effect.forever(outgoing)).pipe(
+        Effect.raceFirst(revoked),
         Effect.ignoreCause,
       );
     }),

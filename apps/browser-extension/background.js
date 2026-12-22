@@ -43,7 +43,7 @@ async function connect(pair) {
           subject_token: pair.token,
           requested_token_type: "urn:ietf:params:oauth:token-type:access_token",
           scope: "preview:operate",
-          client_label: "T3 Browser",
+          client_label: "Nagi Browser",
         }),
       });
       if (!grant.access_token || !grant.scope.split(" ").includes("preview:operate"))
@@ -83,6 +83,7 @@ async function connect(pair) {
       if (generation !== attempt) return;
       connection = undefined;
       detachAll();
+      if (code === 4403) return publish("disabled");
       publish(code === 4409 ? "busy" : "failed");
     };
   } catch (error) {

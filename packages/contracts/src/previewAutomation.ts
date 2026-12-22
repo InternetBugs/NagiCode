@@ -888,7 +888,7 @@ export class PreviewAutomationControlInterruptedError extends Schema.TaggedError
     if (this.reason === "browserMismatch")
       return "This tab belongs to the other browser. Open a new tab with reuseExistingTab=false and omit tabId.";
     if (this.reason === "extensionOffline")
-      return "Pair the T3 Browser extension with this environment, then retry preview_open with browser:external.";
+      return "Enable external browser access in Settings → Browser and pair the Nagi Browser extension with this environment, then retry preview_open with browser:external.";
     if (this.reason === "agentMismatch")
       return "This browser tab belongs to another agent session or a human. Open your own tab.";
     if (this.reason === "unclaimedTab")

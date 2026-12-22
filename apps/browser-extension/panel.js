@@ -89,7 +89,9 @@ port.onMessage.addListener(({ status, origin, tabs, image, tabId }) => {
   get("#dot").className = active ? "working" : status;
   get("#more").hidden = !origin;
   get("#origin").textContent = origin;
-  get("#error").textContent = ["invalid", "failed", "busy"].includes(status) ? copy[status] : "";
+  get("#error").textContent = ["invalid", "failed", "busy", "disabled"].includes(status)
+    ? copy[status]
+    : "";
   get("#empty").hidden = active;
   get("#tabs").hidden = !active;
   get("#tabs").replaceChildren(...tabs.map(card));

@@ -14903,13 +14903,13 @@
   ],
   "e91952ce5869d80c": "teraz",
   "216ab7514aea1d61": "Rozpocznij bez agenta",
-  "4899a28fc154f69a": [
-    "NagiCode zbiera pseudonimowe dane o użytkowaniu produktu, aby ulepszać aplikację. Jak z tego zrezygnować, opisuje",
+  "e57c2bd7f5cb13ba": [
+    "Po włączeniu telemetrii NagiCode może wysyłać pseudonimizowane dane o korzystaniu z aplikacji. Szczegóły znajdziesz w",
     " ",
     {
       "t": "a",
       "i": 1,
-      "c": "polityka prywatności"
+      "c": "polityce prywatności"
     },
     "."
   ],
@@ -21573,7 +21573,7 @@
   ],
   "f21837892a7c1322": "Zobacz swoje agenty, zaimportuj projekty i skonfiguruj telefon.",
   "4caaafb5bd6e5556": "Informacje prawne",
-  "b5d51a047fa552d3": "Jak postępujemy z Twoimi danymi, w tym z pseudonimowymi danymi o użytkowaniu produktu, które zbiera NagiCode.",
+  "3390cebfdca14f9a": "Jak przetwarzamy Twoje dane, w tym pseudonimizowane dane o korzystaniu z aplikacji, które NagiCode może wysyłać po włączeniu telemetrii.",
   "839480a750be0623": ["Jak przetwarzamy Twoje dane. ", ["telemetryOff"]],
   "9292ede181783ff8": "Uwagi o zależnościach, zasobach i opcjonalnych narzędziach używanych przez NagiCode.",
   "e39a57514be028e9": "Przegląd",

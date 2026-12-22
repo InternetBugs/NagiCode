@@ -13567,8 +13567,8 @@
   ],
   "e91952ce5869d80c": "now",
   "216ab7514aea1d61": "Start without an agent",
-  "4899a28fc154f69a": [
-    "NagiCode collects pseudonymous product usage data to improve the app. To opt out, see the",
+  "e57c2bd7f5cb13ba": [
+    "NagiCode can send pseudonymous product usage data when telemetry is enabled. See the",
     " ",
     {
       "t": "a",
@@ -19880,7 +19880,7 @@
   ],
   "f21837892a7c1322": "See your agents, import projects, and set up your phone.",
   "4caaafb5bd6e5556": "Legal",
-  "b5d51a047fa552d3": "How we handle your data, including the pseudonymous product usage data NagiCode collects.",
+  "3390cebfdca14f9a": "How we handle your data, including the pseudonymous product usage data NagiCode can send when telemetry is enabled.",
   "839480a750be0623": ["How we handle your data. ", ["telemetryOff"]],
   "9292ede181783ff8": "Notices for dependencies, assets, and optional tools used by NagiCode.",
   "e39a57514be028e9": "Review",

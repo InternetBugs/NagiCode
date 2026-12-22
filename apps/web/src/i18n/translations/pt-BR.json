@@ -13819,8 +13819,8 @@
   ],
   "e91952ce5869d80c": "agora",
   "216ab7514aea1d61": "Começar sem agente",
-  "4899a28fc154f69a": [
-    "O NagiCode coleta dados de uso do produto pseudonimizados para melhorar o app. Para recusar, consulte a",
+  "e57c2bd7f5cb13ba": [
+    "Com a telemetria ativada, o NagiCode pode enviar dados de uso pseudonimizados. Consulte a",
     " ",
     {
       "t": "a",
@@ -20140,7 +20140,7 @@
   ],
   "f21837892a7c1322": "Veja seus agentes, importe projetos e configure seu celular.",
   "4caaafb5bd6e5556": "Jurídico",
-  "b5d51a047fa552d3": "Como tratamos seus dados, incluindo os dados de uso do produto pseudonimizados que o NagiCode coleta.",
+  "3390cebfdca14f9a": "Como tratamos seus dados, incluindo os dados de uso pseudonimizados que o NagiCode pode enviar quando a telemetria está ativada.",
   "839480a750be0623": ["Como tratamos seus dados. ", ["telemetryOff"]],
   "9292ede181783ff8": "Avisos de dependências, recursos e ferramentas opcionais usados pelo NagiCode.",
   "e39a57514be028e9": "Revisar",

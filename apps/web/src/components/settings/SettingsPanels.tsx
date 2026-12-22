@@ -2673,7 +2673,7 @@ export function AboutSettingsPanel() {
           {...setting("privacy-policy")}
           description={
             telemetryOff === undefined
-              ? gt`How we handle your data, including the pseudonymous product usage data NagiCode collects.`
+              ? gt`How we handle your data, including the pseudonymous product usage data NagiCode can send when telemetry is enabled.`
               : gt`How we handle your data. ${{ telemetryOff }}`
           }
           control={

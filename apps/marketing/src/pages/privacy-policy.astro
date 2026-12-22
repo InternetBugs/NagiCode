@@ -82,12 +82,11 @@ const sections = [
               headline.
             </li>
             <li>
-              <strong>Product usage data.</strong> By default, T3 Code sends us pseudonymous product
-              usage data, such as which provider and model a turn used, whether it succeeded, and
-              your app version and operating system. Events are linked to a hashed random install
-              ID, hashed random IDs of the devices that connect to it, and, when you are signed in to
-              T3 Connect, a hashed account ID. We use this data to improve the product. You can turn
-              this off at any time; see “Product Usage Data” under Your Choices below.
+              <strong>Product usage data.</strong> T3 Code can send us pseudonymous product usage
+              data, such as which provider and model a turn used, whether it succeeded, and your app
+              version and operating system, when telemetry is explicitly enabled. We group events
+              by a hashed random install ID to improve the product. See “Product Usage Data” under
+              Your Choices below.
             </li>
             <li>
               <strong>Agent feedback reports.</strong> If you turn on Agent feedback in Settings,
@@ -110,13 +109,13 @@ const sections = [
               verify the link and apply your T3 Chat plan to T3 Connect.
             </li>
             <li>
-              <strong>Mobile crash reports and diagnostics.</strong> By default, the mobile app
-              sends crash and error reports, which contain the error message, stack trace, app
+              <strong>Mobile crash reports and diagnostics.</strong> If you enable crash reporting,
+              the mobile app sends reports containing the error message, stack trace, app
               version, and device model and operating-system version, along with startup timings,
-              under a random ID for the install. It also sends connection traces when it connects
-              through T3 Connect, which contain step timings, error types, an app-session ID, and
-              the app version. These never include your threads, prompts, or code. You can turn
-              each off; see “Product Usage Data” under Your Choices below.
+              under a random ID for the install. If you enable connection traces, the app sends
+              step timings, error types, an app-session ID, and the app version when connecting
+              through T3 Connect. These traces exclude your threads, prompts, and code. See
+              “Product Usage Data” under Your Choices below.
             </li>
             <li>
               <strong>Information you provide to us.</strong> We collect information that you choose
@@ -288,13 +287,6 @@ const sections = [
               >.
             </li>
             <li>
-              <strong>PostHog</strong> <em>(PostHog, Inc.)</em>.<br />
-              We use PostHog to receive and analyze product usage data.<br />
-              You can view PostHog's privacy policy here:{" "}<a href="https://posthog.com/privacy"
-                >https://posthog.com/privacy</a
-              >.
-            </li>
-            <li>
               <strong>Axiom</strong> <em>(Axiom, Inc.)</em>.<br />
               We use Axiom for operational diagnostics that help us maintain and troubleshoot the
               Services.<br />
@@ -386,15 +378,15 @@ const sections = [
 
           <h3>Product Usage Data</h3>
           <p>
-            To stop sending product usage data and T3 Connect diagnostic traces from the desktop app
-            or server, set the environment variable{" "}<code>T3CODE_TELEMETRY_ENABLED=false</code
-            >{" "}or{" "}<code>DO_NOT_TRACK=1</code>{" "}where T3 Code runs, for example in your
-            shell profile, and restart T3 Code. Administrators can also turn this off with a
-            managed policy.
+            Product usage data and T3 Connect diagnostic traces are disabled by default. To enable
+            them from the desktop app or server, set{" "}<code>T3CODE_TELEMETRY_ENABLED=true</code>{" "}
+            where T3 Code runs, for example in your shell profile, and restart T3 Code. Set the
+            variable to{" "}<code>false</code>{" "}or use{" "}<code>DO_NOT_TRACK=1</code>{" "}to keep them
+            disabled. Administrators can also turn this off with a managed policy.
           </p>
           <p>
-            In the mobile app, turn off <strong>Send crash reports</strong> and
-            {" "}<strong>Send connection traces</strong>{" "}under
+            Mobile diagnostics are off by default. You can enable <strong>Send crash reports</strong>
+            and <strong>Send connection traces</strong> separately under
             {" "}<strong>Settings → About T3 Code → Diagnostics</strong>.
           </p>
           <p>

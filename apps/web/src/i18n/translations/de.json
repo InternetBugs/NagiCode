@@ -13924,8 +13924,8 @@
   ],
   "e91952ce5869d80c": "jetzt",
   "216ab7514aea1d61": "Ohne Agenten starten",
-  "4899a28fc154f69a": [
-    "NagiCode erfasst pseudonyme Produktnutzungsdaten, um die App zu verbessern. Wie du widersprichst, steht in der",
+  "e57c2bd7f5cb13ba": [
+    "Bei aktivierter Telemetrie kann NagiCode pseudonyme Nutzungsdaten senden. Mehr dazu in der",
     " ",
     {
       "t": "a",
@@ -20178,7 +20178,7 @@
   ],
   "f21837892a7c1322": "Sieh deine Agenten, importiere Projekte und richte dein Smartphone ein.",
   "4caaafb5bd6e5556": "Rechtliches",
-  "b5d51a047fa552d3": "Wie wir mit deinen Daten umgehen, einschließlich der pseudonymen Produktnutzungsdaten, die NagiCode erfasst.",
+  "3390cebfdca14f9a": "Wie wir deine Daten verarbeiten, einschließlich der pseudonymen Nutzungsdaten, die NagiCode bei aktivierter Telemetrie senden kann.",
   "839480a750be0623": ["Wie wir mit deinen Daten umgehen. ", ["telemetryOff"]],
   "9292ede181783ff8": "Hinweise zu Abhängigkeiten, Assets und optionalen Tools, die NagiCode verwendet.",
   "e39a57514be028e9": "Review",

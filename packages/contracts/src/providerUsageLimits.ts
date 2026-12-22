@@ -89,6 +89,8 @@ export type UsageLimitSourceAccount = typeof UsageLimitSourceAccount.Type;
 export const HttpQuotaAccount = Schema.Struct({
   id: TrimmedNonEmptyString,
   label: TrimmedNonEmptyString,
+  /** Accounts in a pool share a set of limits within this HTTP source. */
+  pool: Schema.optional(Schema.Struct({ id: TrimmedNonEmptyString, label: TrimmedNonEmptyString })),
   providerInstanceId: Schema.optional(ProviderInstanceId),
   windows: Schema.Array(
     Schema.Struct({
@@ -97,6 +99,7 @@ export const HttpQuotaAccount = Schema.Struct({
       label: ServerProviderUsageWindow.fields.label,
       usedPercent: ServerProviderUsageWindow.fields.usedPercent,
       resetsAt: ServerProviderUsageWindow.fields.resetsAt,
+      windowDurationMins: ServerProviderUsageWindow.fields.windowDurationMins,
     }),
   ),
 });

@@ -126,7 +126,7 @@ it.effect("publishes validated HTTP quotas as display-only accounts", () => {
   const accounts = [
     { id: "account", label: "External plan", providerInstanceId: "work-codex", windows: [window] },
   ];
-  let usedPercent = 35;
+  let payload: unknown = { version: 1, accounts };
   let oversized = false;
   const client = HttpClient.make((request, url) =>
     Effect.sync(() => {
@@ -137,14 +137,7 @@ it.effect("publishes validated HTTP quotas as display-only accounts", () => {
         new Response(
           new ReadableStream({
             start(controller) {
-              controller.enqueue(
-                new TextEncoder().encode(
-                  JSON.stringify({
-                    version: 1,
-                    accounts: [{ ...accounts[0], windows: [{ ...window, usedPercent }] }],
-                  }),
-                ),
-              );
+              controller.enqueue(new TextEncoder().encode(JSON.stringify(payload)));
               if (oversized) controller.enqueue(new Uint8Array(1024 * 1024).fill(32));
               controller.close();
             },
@@ -161,12 +154,41 @@ it.effect("publishes validated HTTP quotas as display-only accounts", () => {
     expect(snapshot?.origin).toBeUndefined();
     // The token may scope the dataset, so this source is never shared across environments.
     expect(snapshot?.endpoint).toBeUndefined();
-    usedPercent = 101;
+    const subscription = { provider: "remote/codex", name: "ChatGPT", user: "private-login" };
+    payload = {
+      object: "list",
+      data: [
+        { ...subscription, windows: [{ name: "5 hours", used: 23, remaining: 77 }] },
+        { ...subscription, user: "another-login", windows: [{ name: "5 hours", remaining: 34 }] },
+        {
+          provider: "~keys",
+          name: "Gateway",
+          windows: [{ name: "Limit", used: 0, unlimited: true }],
+        },
+      ],
+    };
+    yield* sources.refresh;
+    const [magpie] = yield* sources.current;
+    const pool = { id: subscription.provider, label: subscription.name };
+    expect(magpie).toMatchObject({
+      accounts: [],
+      quotaAccounts: [
+        { pool, windows: [{ kind: "session", usedPercent: 66 }] },
+        { pool, windows: [{ kind: "session", usedPercent: 23 }] },
+        { label: "Gateway · Limit ∞", windows: [] },
+      ],
+    });
+    expect(JSON.stringify(magpie)).not.toContain("login");
+
+    payload = {
+      version: 1,
+      accounts: [{ ...accounts[0], windows: [{ ...window, usedPercent: 101 }] }],
+    };
     yield* sources.refresh;
     const [failed] = yield* sources.current;
     expect(failed).toMatchObject({ accounts: [], error: "Could not read the HTTP quota source." });
     expect(failed?.quotaAccounts).toBeUndefined();
-    usedPercent = 35;
+    payload = { version: 1, accounts };
     oversized = true;
     yield* sources.refresh;
     expect((yield* sources.current)[0]).toMatchObject({

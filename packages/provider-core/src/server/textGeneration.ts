@@ -133,6 +133,10 @@ export const CompanionMemoryOutput = Schema.Struct({
   ).check(Schema.isMaxLength(3)),
 });
 
+const reactionLines = Schema.Array(Schema.String.check(Schema.isMaxLength(75))).check(
+  Schema.isMaxLength(2),
+);
+
 export const CompanionGreetingsOutput = Schema.Struct({
   project: Schema.String.check(Schema.isMaxLength(160)),
   scratch: Schema.String.check(Schema.isMaxLength(160)),
@@ -140,6 +144,11 @@ export const CompanionGreetingsOutput = Schema.Struct({
   sleepy: Schema.String.check(Schema.isMaxLength(160)),
   sleeping: Schema.String.check(Schema.isMaxLength(160)),
   reminder: Schema.String.check(Schema.isMaxLength(160)),
+  working: reactionLines,
+  success: reactionLines,
+  failed: reactionLines,
+  happy: reactionLines,
+  idle: reactionLines,
 });
 
 export interface ProviderTextGeneration {

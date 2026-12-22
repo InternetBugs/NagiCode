@@ -44,6 +44,8 @@ export const CompanionJournal = Schema.Struct({
 });
 export type CompanionJournal = typeof CompanionJournal.Type;
 export const CompanionGreetingLine = Schema.String.check(Schema.isMaxLength(160));
+export const COMPANION_REACTION_KEYS = ["working", "success", "failed", "happy", "idle"] as const;
+export type CompanionReaction = (typeof COMPANION_REACTION_KEYS)[number];
 export const CompanionGreetings = Schema.Struct({
   project: Schema.optionalKey(CompanionGreetingLine),
   scratch: Schema.optionalKey(CompanionGreetingLine),
@@ -51,6 +53,11 @@ export const CompanionGreetings = Schema.Struct({
   sleepy: Schema.optionalKey(CompanionGreetingLine),
   sleeping: Schema.optionalKey(CompanionGreetingLine),
   reminder: Schema.optionalKey(CompanionGreetingLine),
+  working: Schema.optionalKey(CompanionGreetingLine),
+  success: Schema.optionalKey(CompanionGreetingLine),
+  failed: Schema.optionalKey(CompanionGreetingLine),
+  happy: Schema.optionalKey(CompanionGreetingLine),
+  idle: Schema.optionalKey(CompanionGreetingLine),
 });
 export type CompanionGreetings = typeof CompanionGreetings.Type;
 

@@ -6930,7 +6930,7 @@
   "6d29eb163aa86dc7": ["Wygasa za ", ["duration"]],
   "33097b99f6ffff3b": "Plik jest niedostępny na tym komputerze.",
   "5e082ee6394012c0": "Nie można przeciągnąć pliku",
-  "e053282fe38fdc95": "Niezgodność wersji. Zsynchronizuj klienta i serwer do tej samej wersji T3 Code.",
+  "5ed6ddc231477692": "Niezgodność wersji. Zsynchronizuj klienta i serwer do tej samej wersji NagiCode.",
   "5a9071da109c45cb": "Ten plik motywu nie jest prawidłowym formatem JSON.",
   "891e0ec4c7b45484": "Motyw VS Code",
   "a7bcc4ed3e4e3383": "Ten motyw VS Code nie ma koloru \"editor.background\", więc nie ma z czego zbudować palety.",
@@ -7005,8 +7005,8 @@
   "71ef516a6e88d519": "Nie udało się wczytać klucza dowodu DPoP.",
   "3f9563182b529c14": "Nie udało się podpisać dowodu DPoP.",
   "ff1dd4ea3170126c": "Nie udało się sprawdzić dostępności klienta relay.",
-  "a70625f38285bc8f": [
-    "T3 Code nie może automatycznie zainstalować klienta relay na ",
+  "beb218dce53701e7": [
+    "NagiCode nie może automatycznie zainstalować klienta relay na ",
     ["platform"],
     "-",
     ["arch"],
@@ -7331,7 +7331,7 @@
   "a3bf0c85c10be78d": "Czaty boczne nie mogą uruchamiać czatów bocznych.",
   "809d0e3585ae77f9": "Wątki subagentów nie mogą uruchamiać czatów bocznych.",
   "2bf8fbd744403f7e": "Czaty boczne nie są jeszcze gotowe. Spróbuj ponownie za chwilę.",
-  "d8eefaa63f4e7c6d": "Zaktualizuj serwer T3 Code tego środowiska, aby korzystać z czatów bocznych.",
+  "0149c6711c5ad2d7": "Zaktualizuj serwer NagiCode tego środowiska, aby korzystać z czatów bocznych.",
   "7ce4baaec52762dd": "Wróć do głównego okna, aby uruchomić czat boczny.",
   "04c97ae61f290b83": "Czaty boczne uruchamiają się po pierwszej wiadomości.",
   "48b6684ebd5e0190": "Dostępne po skonfigurowaniu worktree wątku.",
@@ -7400,7 +7400,7 @@
   "7ad1ff3a368cfe88": "Nowy wątek w...",
   "571ffaa4bc0b1432": "Nowy wątek bez projektu",
   "9a9813c9ac981d18": "Klasyfikuj zgłoszenie",
-  "e11e974339bb75ad": "Agent bada problem z T3 Code i pomaga utworzyć zgłoszenie",
+  "6818344d64be888e": "Agent bada problem z NagiCode i pomaga utworzyć zgłoszenie",
   "f6386ab1adfc0f0a": "Znajdź w bieżącym wątku",
   "0a11016604287688": "Znajdź na stronie w przeglądarce",
   "1e4799a24780496c": "Skopiuj link do promptu",
@@ -7417,7 +7417,7 @@
   "5e80a98bcdfca4b7": "Otwórz folder WSL",
   "62b66356b58cb841": "Otwórz pull requesty",
   "6e63446be265174c": "Otwórz zgłoszenia",
-  "c239ef746faef305": "Użyj T3 Code w innej aplikacji (MCP)",
+  "6c9d3d340489d987": "Użyj NagiCode w innej aplikacji (MCP)",
   "c4a57796810f295b": "Otwórz przepływy pracy",
   "cb786d50180baabf": "Otwórz użycie",
   "43bf8f748f083289": "Przejdź do następnego obszaru workspace",
@@ -7745,7 +7745,7 @@
   "2c7dd1701c1e4878": "Dostawca nagrał zawartość pliku bez diff.",
   "7af7238975f15a8f": "Wczytywanie kodu...",
   "0b9f7b7a24d4faf3": ["Komputer, ", ["label"]],
-  "6d1ddb14a32cd331": "Środowisko T3 Code",
+  "c438199ee50db786": "Środowisko NagiCode",
   "6f06b922ea9c03e7": "Komputer nie jest w tej aplikacji",
   "ad68fc61081a248e": "VM w chmurze",
   "4d1054ac404cc03d": "Linux/WSL",
@@ -8089,7 +8089,7 @@
   "ae659281075cedc6": "Brak podłączonego komputera",
   "3ad17519c118edf8": "Włącz go ponownie lub podłącz inny komputer.",
   "1fa714c0c7855545": "Twoi agenci działają na Twoim komputerze.",
-  "5ba39b13f1bfe4f5": "Twoi agenci działają na Twoim komputerze. Najpierw uruchom T3 Code tam.",
+  "45e0a7a0f96af48a": "Twoi agenci działają na Twoim komputerze. Najpierw uruchom NagiCode tam.",
   "0e2f68b7c6915c72": "Otwórz Środowiska",
   "6b4bbecf3df324fa": "Ponów logowanie",
   "83be7aade7ff6360": "Zalogowano",
@@ -8456,7 +8456,7 @@
   "d71dae2d1974f886": ["Naciśnij ", ["shortcut"], " ponownie, aby wyjść"],
   "95edd468c7119d8f": "Nie udało się ponownie otworzyć widoku",
   "158a785cabe10dda": "Panel obszaru roboczego",
-  "bd64f274f3a7c225": "Przeglądarka podglądu jest dostępna tylko w aplikacji desktopowej T3 Code.",
+  "4eb665d94d6c00b6": "Przeglądarka podglądu jest dostępna tylko w aplikacji desktopowej NagiCode.",
   "0391227db64b87f9": "Terminale są dostępne tylko z wątku projektu.",
   "102c7f0fb471514a": "Pliki są dostępne tylko wtedy, gdy projekt jest otwarty.",
   "f50dec606ae09c8d": "Diff jest dostępny tylko dla wątków serwera w repozytoriach Git.",
@@ -8573,8 +8573,8 @@
   "a44c52a5872e5f6a": "Nie udało się skopiować polecenia aktualizacji do schowka.",
   "d301890d58e8e79d": "Clipboard API jest niedostępne podczas kopiowania polecenia ponownego uruchomienia.",
   "2bf4d5fc40e2f0fa": "Nie udało się skopiować polecenia ponownego uruchomienia do schowka.",
-  "5212684812814585": [
-    "Zaktualizować aplikacje desktopowe T3 Code na ",
+  "0b6b101c92838068": [
+    "Zaktualizować aplikacje desktopowe NagiCode na ",
     ["servers"],
     "? Zostaną zamknięte i ponownie uruchomione na tych komputerach."
   ],
@@ -8596,8 +8596,8 @@
     "` używając tego samego podpolecenia i opcji. To nie aktualizuje zainstalowanego polecenia t3."
   ],
   "bb3c0629dd10fa7b": "Nie udało się skopiować polecenia aktualizacji",
-  "1b9a7ec8537ef018": [
-    "Zaktualizować aplikację desktopową T3 Code, która uruchamia ",
+  "7c48c7f765bd6a75": [
+    "Zaktualizować aplikację desktopową NagiCode, która uruchamia ",
     ["serverLabel"],
     "? Zostanie zamknięta i ponownie uruchomiona na tym komputerze."
   ],
@@ -9408,9 +9408,9 @@
   "d8b012879dd4aea8": ["Załącznik obrazu, ", ["name"], ", ", ["size"]],
   "c8cd74c7315ff2e9": ["Niedostępny kontekst, ", ["label"]],
   "37f1cbba3275d771": "Ta instalacja używa poprawnej architektury.",
-  "0a9ab095e055f9f1": "Ten Mac ma Apple Silicon, ale T3 Code nadal uruchamia wersję Intel pod Rosettą. Pobierz dostępną aktualizację, aby przełączyć się na natywną wersję Apple Silicon.",
-  "f7fa423b8e364a86": "Ten Mac ma Apple Silicon, ale T3 Code nadal uruchamia wersję Intel pod Rosettą. Uruchom ponownie, aby zainstalować pobraną wersję Apple Silicon.",
-  "8f474b265b1c1c18": "Ten Mac ma Apple Silicon, ale T3 Code nadal uruchamia wersję Intel pod Rosettą. Następna aktualizacja aplikacji zastąpi ją natywną wersją Apple Silicon.",
+  "b50bfacd946e8743": "Ten Mac ma Apple Silicon, ale NagiCode nadal uruchamia wersję Intel pod Rosettą. Pobierz dostępną aktualizację, aby przełączyć się na natywną wersję Apple Silicon.",
+  "c4dac7d48005e206": "Ten Mac ma Apple Silicon, ale NagiCode nadal uruchamia wersję Intel pod Rosettą. Uruchom ponownie, aby zainstalować pobraną wersję Apple Silicon.",
+  "1c6eaad8ae3c4cd7": "Ten Mac ma Apple Silicon, ale NagiCode nadal uruchamia wersję Intel pod Rosettą. Następna aktualizacja aplikacji zastąpi ją natywną wersją Apple Silicon.",
   "58403ab5a809153d": [
     "Aktualizacja ",
     ["version"],
@@ -9439,12 +9439,12 @@
   "da7dbb06eb0521bc": "Aktualne",
   "1d45e88138b4a837": "Aktualizacja gotowa do pobrania",
   "f44a122983fb1952": "Aktualizacja gotowa do instalacji",
-  "3ac5c5f3a546423a": [
+  "b388d286c3878621": [
     "Zainstalować aktualizację ",
     ["version"],
-    " i ponownie uruchomić T3 Code?\n\nWszelkie uruchomione zadania zostaną przerwane. Upewnij się, że jesteś gotowy, zanim kontynuujesz."
+    " i ponownie uruchomić NagiCode?\n\nWszelkie uruchomione zadania zostaną przerwane. Upewnij się, że jesteś gotowy, zanim kontynuujesz."
   ],
-  "3675d866837f3ca0": "Zainstalować aktualizację i ponownie uruchomić T3 Code?\n\nWszelkie uruchomione zadania zostaną przerwane. Upewnij się, że jesteś gotowy, zanim kontynuujesz.",
+  "d7e70501952507e6": "Zainstalować aktualizację i ponownie uruchomić NagiCode?\n\nWszelkie uruchomione zadania zostaną przerwane. Upewnij się, że jesteś gotowy, zanim kontynuujesz.",
   "592fa6b64e637926": "Automatyczne aktualizacje nie są dostępne w tej wersji.",
   "21f3082feec7a4a3": "Aktualizacje niedostępne",
   "785d723afe13e35d": "Sprawdź aktualizacje",
@@ -9583,9 +9583,9 @@
     ["label"],
     ", innego komputera. Dodaj go zamiast tego jako osobne środowisko."
   ],
-  "5931f5f876e1383d": [
+  "acf7390048a19ac7": [
     ["label"],
-    " uruchamia T3 Code ",
+    " uruchamia NagiCode ",
     ["serverVersion"],
     ", ale ten desktop to ",
     ["appVersion"],
@@ -9788,7 +9788,7 @@
     ["error"],
     " Pojawi się na pasku bocznym, gdy ten klient nadrobi opóźnienie."
   ],
-  "d2c9a067a5175e4c": "T3 Code nie mógł dodać projektu.",
+  "446ab78e8517e66b": "NagiCode nie mógł dodać projektu.",
   "fb68ae7ea4686b5e": "Połącz wybrane środowisko i spróbuj ponownie.",
   "12c17fc60b42a941": ["Połącz ", ["environment"], " i spróbuj ponownie."],
   "03a98c96b3759e56": [["title"], " na bieżącym środowisku"],
@@ -9827,7 +9827,7 @@
     ["command"],
     " w terminalu na tym komputerze."
   ],
-  "540d71acaee1e158": "T3 Code nie mógł otworzyć nowego wątku.",
+  "9c3ca0069d2fbc9f": "NagiCode nie mógł otworzyć nowego wątku.",
   "6e01e12de3f3f856": "Ten komputer nie może rozpoczynać wątków bez projektu.",
   "2154e532c4f5d9e7": "Rozpoczynanie triażu…",
   "73a5d7d37a9886ae": "Działania na wątkach niedostępne",
@@ -10066,7 +10066,7 @@
     " aby zmienić jego ustawienia."
   ],
   "886648d451e3a22e": "Podgląd tylko na desktopie",
-  "5941315e5a7107f4": "Otwórz T3 Code w aplikacji desktopowej, aby korzystać z podglądu w aplikacji.",
+  "68cd1ac2080b5507": "Otwórz NagiCode w aplikacji desktopowej, aby korzystać z podglądu w aplikacji.",
   "ea57f4b5a0a6b25f": [
     [
       "mode",
@@ -10239,8 +10239,8 @@
   ],
   "c54cc9c75db9dc58": "Zatwierdzaj tylko logowanie, które właśnie rozpocząłeś.",
   "e9f4b93c4ec30453": "Kod logowania",
-  "33194f3e1b80f838": [
-    "Uzyskaj go w opcji Użyj T3 Code w innej aplikacji (MCP), w Ustawienia → Udostępnianie i dostęp albo po wykonaniu",
+  "103fe26eb92d2f8a": [
+    "Uzyskaj go w opcji Użyj NagiCode w innej aplikacji (MCP), w Ustawienia → Udostępnianie i dostęp albo po wykonaniu",
     " ",
     {
       "t": "code",
@@ -11021,13 +11021,13 @@
   "247271111f0b1553": ["Zaloguj się do ", ["server"]],
   "44217ed844aab32e": ["Nie pytaj ponownie o logowanie do ", ["server"]],
   "7833bb766b06f6d4": "Nie pytaj ponownie",
-  "6a8ce5846e51d3bd": ["Wyłącz ", ["server"], " dla agentów w T3 Code"],
+  "abadd8d6e7cadcd2": ["Wyłącz ", ["server"], " dla agentów w NagiCode"],
   "34866ffe6c166212": "Wyłącz",
   "f43fa890850a3e27": "Wyłączony",
-  "2354a8fa6832f30f": ["Włącz ponownie ", ["server"], " dla agentów w T3 Code"],
+  "3b0ac89ca19e6b2b": ["Włącz ponownie ", ["server"], " dla agentów w NagiCode"],
   "6e033e6754f40bdd": "Włącz",
   "03266c0790a8be16": ["Zalogowano do ", ["server"]],
-  "f52e87345a345e4a": [["server"], " wymaga zalogowania w T3 Code"],
+  "6a8c1faee0a05124": [["server"], " wymaga zalogowania w NagiCode"],
   "40444c5493b45927": "Agent potrzebuje tego logowania, aby korzystać z serwera. Dokończysz je w przeglądarce.",
   "8aecbd38f1facf71": "Zatwierdź dostęp w przeglądarce. Następnie otworzy się strona, która może się nie wczytać: skopiuj adres tej strony i wklej go tutaj.",
   "2281dc87b05d4a4c": "Rozpoczynanie logowania…",
@@ -11333,13 +11333,13 @@
   "0a390286be34ef82": "Zapisywanie",
   "aa48b4d278b7fae5": "Edytowanie w kompozytorze",
   "49414ffb9aed57ab": "Usuń z kolejki",
-  "de5c52c3f47ff209": "Wysłane przez T3 Code",
+  "40bc442f002af08a": "Wysłane przez NagiCode",
   "ded43a280aed9f20": "Otwórz wątek",
   "7635dd64bbbe10ec": "Otwórz automatyzację",
   "6f0e108a57a89d78": "Pull requesty niedostępne",
-  "41a63028636d3638": "Zaktualizuj serwer T3 Code tego środowiska, aby przeglądać pull requesty.",
+  "d7e0b53795d1f871": "Zaktualizuj serwer NagiCode tego środowiska, aby przeglądać pull requesty.",
   "9d4dd7d1d3c2c1bf": "Zgłoszenia niedostępne",
-  "c9036646186708d6": "Zaktualizuj serwer T3 Code tego środowiska, aby przeglądać zgłoszenia.",
+  "475ecb034bc992f7": "Zaktualizuj serwer NagiCode tego środowiska, aby przeglądać zgłoszenia.",
   "d11234c744676a1e": ["Pokaż ", ["label"]],
   "993dcd04611f9571": "Zapisz bezpiecznie",
   "c4e024a0269050de": ["Usuń czat boczny \\\"", ["title"], "\\\"?"],
@@ -12085,7 +12085,7 @@
   "75cdbffdefbbae3a": "Tryb ultraszybki włączony",
   "79c3a186139f8c86": "Tryb szybki włączony",
   "a772b49a38a3db40": "Co poszło nie tak?",
-  "0cb5a221e9e13a4e": "Agent czyta tutaj logi i kod T3 Code i pyta, zanim zastosuje poprawkę albo coś opublikuje.",
+  "f133c9044ba539b4": "Agent czyta tutaj logi i kod NagiCode i pyta, zanim zastosuje poprawkę albo coś opublikuje.",
   "b29e1856c4aab31f": "Ten komputer",
   "275a97b4af3c6482": "Skopiuj polecenie, do terminala",
   "e7588632064e0364": "Skopiowano",
@@ -12929,14 +12929,14 @@
   "cc1b93a186ef9ecd": "Walidowanie pliku wykonywalnego",
   "3d8d39f959fa89d0": "Aktywowanie instalacji",
   "3b60fb128c3c1e17": "Zainstalować klienta relay?",
-  "cf6558acffa20924": "T3 Code przygotowuje to środowisko do bezpiecznego dostępu przez T3 Connect.",
-  "c9916e8ceda11dc2": "T3 Code potrzebuje klienta relay, aby udostępnić to środowisko przez T3 Connect.",
+  "e8b9ec67555a0d96": "NagiCode przygotowuje to środowisko do bezpiecznego dostępu przez T3 Connect.",
+  "e547ff04f91dfdf9": "NagiCode potrzebuje klienta relay, aby udostępnić to środowisko przez T3 Connect.",
   "6ea64dac7a097177": [["step"], " z ", ["total"]],
   "8ad71d41ce8a808e": "Postęp instalacji klienta relay",
-  "2eadb8e0944eeee6": "Trzymaj T3 Code otwarte podczas instalacji klienta relay.",
+  "7082ecb609e3684a": "Trzymaj NagiCode otwarte podczas instalacji klienta relay.",
   "0932e0330e2f409d": "Zarządzany klient relay",
-  "09e245b0d699fee4": [
-    "T3 Code pobierze i zainstaluje wersję",
+  "ad0a05b8cc71e60d": [
+    "NagiCode pobierze i zainstaluje wersję",
     " ",
     {
       "i": 1,
@@ -12988,7 +12988,7 @@
   "be40f211fbbc30c2": "Monit weryfikacji SSH nie powiódł się.",
   "525b4957642458df": "Ten monit weryfikacji SSH wygasł. Spróbuj połączyć się ponownie.",
   "f76ea65218a25f9f": "Wymagana weryfikacja SSH",
-  "cfbb06329c48922a": [
+  "3cbb75bdee643e70": [
     "Wpisz hasło lub kod weryfikacyjny wymagany przez",
     " ",
     {
@@ -12999,7 +12999,7 @@
         "v": "v"
       }
     },
-    ". T3 Code przekazuje Twoją odpowiedź do lokalnego procesu SSH i trzyma ją w pamięci, aby ponownie użyć dla tego hosta. T3 Code nie zapisuje jej na dysk."
+    ". NagiCode przekazuje Twoją odpowiedź do lokalnego procesu SSH i trzyma ją w pamięci, aby ponownie użyć dla tego hosta. NagiCode nie zapisuje jej na dysk."
   ],
   "1c26f62937f27d39": "Klucze SSH mogą zastąpić hasło, ale Twój serwer może nadal wymagać kodu weryfikacyjnego.",
   "542ef10ed251b050": "Polecenie składania przekroczyło czas oczekiwania.",
@@ -13973,7 +13973,7 @@
     " ten adres. Każda aplikacja nadal wymaga Twojej zgody."
   ],
   "0433d09e488ada99": ["Najpierw połącz się z ", ["environment"], "."],
-  "dfeb121b3d5b58c6": ["Zaktualizuj T3 Code w ", ["environment"]],
+  "745e05b9690f57c3": ["Zaktualizuj NagiCode w ", ["environment"]],
   "77270e69fabec88c": ["To urządzenie wymaga uprawnienia Podgląd relay w ", ["environment"], "."],
   "a9698336bd4db2c3": ["Poprawka: ", ["fix"]],
   "36416b5a3acb3ea3": ["Włącz T3 Connect dla ", ["environment"]],
@@ -14011,8 +14011,8 @@
   "9ec433045537acfc": "Sprawdź ponownie",
   "88f60e3d23ebcdd8": "Sprawdzanie T3 Connect…",
   "5492129175e04f8d": "Konto T3 Connect wykorzystało już wszystkie tunele.",
-  "303d2bfe3f92dfd1": [
-    "Zrestartuj T3 Code w ",
+  "f40c36effe6e6123": [
+    "Zrestartuj NagiCode w ",
     {
       "i": 1,
       "v": "v"
@@ -14106,7 +14106,7 @@
   "4c55f95d7bf70897": "Nie udało się odczytać ustawień",
   "a88b5d1676f9a308": "Nadal trwa łączenie",
   "a57764994115b134": "Nie udało się wczytać zapisanych ustawień.",
-  "ea18b97c64846a15": "T3 Code nie mógł potwierdzić tego obszaru roboczego.",
+  "7cb7153880fa9156": "NagiCode nie mógł potwierdzić tego obszaru roboczego.",
   "cc423ba542c74378": "Przeładuj",
   "148cf2b3cf1dc68a": "Interfejs API schowka jest niedostępny podczas kopiowania kodu logowania.",
   "462408c0af7ee994": "Nie udało się skopiować kodu logowania do schowka.",
@@ -14346,8 +14346,8 @@
   ],
   "e91952ce5869d80c": "teraz",
   "216ab7514aea1d61": "Rozpocznij bez agenta",
-  "b089e0792d542bed": [
-    "T3 Code zbiera pseudonimowe dane o użytkowaniu produktu, aby ulepszać aplikację. Jak z tego zrezygnować, opisuje",
+  "4899a28fc154f69a": [
+    "NagiCode zbiera pseudonimowe dane o użytkowaniu produktu, aby ulepszać aplikację. Jak z tego zrezygnować, opisuje",
     " ",
     {
       "t": "a",
@@ -14379,8 +14379,8 @@
   "41c978af6006ea19": "Więcej agentów w rejestrze ACP",
   "2e2db5059c528f47": "Przeglądaj",
   "53d6f3510e1d2505": "Zaimportuj swoje projekty",
-  "01c6bbc1f4d6794d": [
-    "T3 Code może odczytać historię sesji ",
+  "77304b82e91aa7a7": [
+    "NagiCode może odczytać historię sesji ",
     {
       "i": 1,
       "v": "v"
@@ -14509,7 +14509,7 @@
   ],
   "ea8745cfdf25286d": "Wyczyść pliki cookie",
   "2f7b5572591cd41e": "Wyczyść pamięć podręczną",
-  "08f60905277199d4": "Podgląd jest dostępny tylko w aplikacji komputerowej T3 Code.",
+  "cec806b61df506b2": "Podgląd jest dostępny tylko w aplikacji komputerowej NagiCode.",
   "4c3c081c81a78125": "Sparuj tego klienta ponownie z dostępem do podglądu, aby sterować podglądami przeglądarki.",
   "62b5ae473fdf126c": ["Usuń ", ["url"], " z historii"],
   "88520f583bd9918c": "Ukryj szczegóły",
@@ -14578,7 +14578,7 @@
   "b0a1af4e89b4e8f3": "Nie udało się przechwycić wybranego elementu",
   "41ac21fdaa637d6d": "Adnotacja została zachowana bez zrzutu ekranu.",
   "9549a160004549ab": "Strona się nie wczytała. Wybieranie jest niedostępne do czasu wyrenderowania strony",
-  "770d6036de8dbcb7": "Ta karta jest otwarta w aplikacji komputerowej T3 Code.",
+  "ed501199e3917681": "Ta karta jest otwarta w aplikacji komputerowej NagiCode.",
   "f106196e1bc1a00a": "Nie udało się odpiąć podglądu",
   "0e3e43dd1a4b9723": "Pływający podgląd przeglądarki",
   "8e68e7854bab1b9f": "Zamknij odpięty podgląd",
@@ -14609,25 +14609,29 @@
   "38227f5b6b4c543f": "Otwórz ten prompt",
   "167cf684e9d85641": "Otwiera się jako wersja robocza. Nic nie zostanie uruchomione, dopóki nie naciśniesz Wyślij.",
   "7c0f0bd5e505a698": "Otwórz ten wątek",
-  "f66c1ed8d17e4dd5": "Otwiera się w T3 Code, jeśli jesteś połączony z komputerem, na którym działa.",
+  "f9b7d25026df2503": "Otwiera się w NagiCode, jeśli jesteś połączony z komputerem, na którym działa.",
   "cbc73ea0c2e9b6cb": "Otwiera jeden z Twoich wątków.",
   "368639f5fb5b6e49": ["Pull request ", ["pullRequest"]],
   "b70691c3397cbb6f": ["Repozytorium ", ["repository"]],
   "cd186c9e57ca07aa": ["Model ", ["model"]],
-  "69ece49dd9a80d0f": [
+  "8caf9f3b38ea9841": [
     [
       "count",
       "plural",
       {
-        "few": ["T3 Code usunęło ", ["count"], " ukryte znaki. Przeczytaj prompt przed wysłaniem."],
+        "few": [
+          "NagiCode usunęło ",
+          ["count"],
+          " ukryte znaki. Przeczytaj prompt przed wysłaniem."
+        ],
         "many": [
-          "T3 Code usunęło ",
+          "NagiCode usunęło ",
           ["count"],
           " ukrytych znaków. Przeczytaj prompt przed wysłaniem."
         ],
-        "one": ["T3 Code usunęło ", ["count"], " ukryty znak. Przeczytaj prompt przed wysłaniem."],
+        "one": ["NagiCode usunęło ", ["count"], " ukryty znak. Przeczytaj prompt przed wysłaniem."],
         "other": [
-          "T3 Code usunęło ",
+          "NagiCode usunęło ",
           ["count"],
           " ukrytych znaków. Przeczytaj prompt przed wysłaniem."
         ]
@@ -14653,7 +14657,7 @@
     " tutaj nie oferuje, więc użyto jego domyślnego modelu."
   ],
   "4b20f4873b1cf837": "Żaden z Twoich komputerów nie może teraz rozpocząć wątku bez projektu.",
-  "fb8af8e37b486a3b": "Ten komputer nie może klonować z linku. Zaktualizuj na nim T3 Code lub sklonuj repozytorium z palety poleceń.",
+  "0e07cbaff9fab3e8": "Ten komputer nie może klonować z linku. Zaktualizuj na nim NagiCode lub sklonuj repozytorium z palety poleceń.",
   "d15324f768b3e25e": "Klonowanie rozpoczęło się, ale projekt się nie pojawił.",
   "59be9c259fa76f57": ["Klonowanie ", ["repository"]],
   "1fe57bd1a1dcff23": "Otwórz ten link ponownie po zakończeniu klonowania.",
@@ -16520,7 +16524,7 @@
   "a29603c0eaad2794": "Szukaj pull requestów albo label:bug",
   "15ee8bc75c1646fe": "Najpierw wybierz pull request",
   "73b5306b70c02abc": "Wczytywanie pull requestów…",
-  "7b70b87449bbc2ac": "Zaktualizuj swoje serwery T3 Code, aby przeglądać pull requesty.",
+  "08484c0fc9859993": "Zaktualizuj swoje serwery NagiCode, aby przeglądać pull requesty.",
   "afacf4f25b6a2a2a": [["error"], " Pokazuję ostatnio wczytane pull requesty."],
   "0dbb6316a2cd3f42": "Aktualizowanie pull requestów",
   "46980a32845968e2": "Wczytywanie kolejnych",
@@ -17344,8 +17348,8 @@
     ["browser"],
     " na potrzeby tego importu."
   ],
-  "77251d338cdf52b3": "Dostęp jest nadal wymagany. Zamknij i otwórz ponownie T3 Code, jeśli właśnie na to zezwoliłeś, a następnie ponów import.",
-  "21e392c4f60f319d": "Jeśli dostęp nie zaktualizuje się po zezwoleniu, zamknij i otwórz ponownie T3 Code, a następnie ponów import.",
+  "7692d3523cfd652f": "Dostęp jest nadal wymagany. Zamknij i otwórz ponownie NagiCode, jeśli właśnie na to zezwoliłeś, a następnie ponów import.",
+  "93e3a16fa2de18d3": "Jeśli dostęp nie zaktualizuje się po zezwoleniu, zamknij i otwórz ponownie NagiCode, a następnie ponów import.",
   "e4955b221bd7c8ed": "Osiągnięto limit profili. Wybierz istniejący profil, do którego chcesz zaimportować.",
   "85ad4f28189b521f": "Z",
   "d61bde17529b8cf1": "Do",
@@ -17444,21 +17448,21 @@
     " jest otwarta, więc jej pliki cookie nie mogą być jeszcze odczytane. Zamknij ją, a następnie kontynuuj."
   ],
   "33e46d95a6e43975": "Zamknąłem ją",
-  "9623c035979e93f8": [
-    "Pozwól T3 Code odczytać pliki cookie ",
+  "b51d7d0ad482357c": [
+    "Pozwól NagiCode odczytać pliki cookie ",
     {
       "i": 1,
       "v": "v"
     },
     ""
   ],
-  "a3129436abe86cbd": [
+  "e7de9834df719e00": [
     "Aby zaimportować pliki cookie z ",
     {
       "i": 1,
       "v": "v"
     },
-    ", T3 Code potrzebuje pełnego dostępu do dysku. Włącz go w ustawieniach systemowych, a potem wróć, aby dokończyć import. Możesz cofnąć dostęp po zakończeniu importu."
+    ", NagiCode potrzebuje pełnego dostępu do dysku. Włącz go w ustawieniach systemowych, a potem wróć, aby dokończyć import. Możesz cofnąć dostęp po zakończeniu importu."
   ],
   "defcbc970d66a405": [
     "Importuj z ",
@@ -17509,7 +17513,7 @@
   "23c1cb8450787fa4": "Przygotowywanie zmian…",
   "e5303c69b96c06dc": "Przejrzyj zmiany",
   "c2ab637b0bf64772": "Łączenie z Twoim pulpitem…",
-  "a0b6b4d806b5ec1a": "Uruchom ponownie T3 Code, aby dokończyć podłączanie skrótu.",
+  "0ac2010495d14460": "Uruchom ponownie NagiCode, aby dokończyć podłączanie skrótu.",
   "85474a0da7454f91": "Użyj pliku ustawień skrótów Twojego pulpitu. Niestandardowy parametr --config albo NIRI_CONFIG może zmienić jego położenie.",
   "b62fb1454a000d47": "Użyj pliku ustawień skrótów Twojego pulpitu. W Omarchy użyj własnego pliku powiązań, nie jego domyślnych.",
   "1fea9b88e86bfcea": ["Kopia zapasowa: ", ["path"]],
@@ -17523,10 +17527,10 @@
   "256a718904049152": "Skrót",
   "8e69f303e7e62311": "Naciśnij swój skrót. Esc anuluje.",
   "8ab8ef3dc5c9ccbe": "Tylko te zmiany zostaną zapisane. Zachowamy kopię zapasową.",
-  "95e47bf4ef6fd9ca": "Pozwól T3 Code odczytać ustawienia Twojego pulpitu. Przejrzysz tutaj wszystkie zmiany przed zapisaniem.",
+  "e7c5a726a962baa7": "Pozwól NagiCode odczytać ustawienia Twojego pulpitu. Przejrzysz tutaj wszystkie zmiany przed zapisaniem.",
   "0f3ce8b38a3b806f": "Rozwiązywanie problemów",
   "b472a7b2482b54bf": "Plik ustawień",
-  "09015c1f17899798": "T3 Code odczytuje też wszystkie pliki dołączone przez ten plik.",
+  "c5f5183b6f3f8dde": "NagiCode odczytuje też wszystkie pliki dołączone przez ten plik.",
   "527020f2ae8b43af": [
     "Powiązane z ",
     {
@@ -17539,8 +17543,8 @@
   "e1fcc4b74faaae02": "Usuń skrót…",
   "efa55bbb1d3aa45e": "Przejrzyj zmiany",
   "3e02b74615e20d82": "Konfiguracja ręczna",
-  "5d5c589966c37d41": [
-    "Wyłącz przechwytywanie w T3 Code, aby to zatrzymać. Usuń skrót z ",
+  "dbe40e0ebb5cd60f": [
+    "Wyłącz przechwytywanie w NagiCode, aby to zatrzymać. Usuń skrót z ",
     {
       "i": 1,
       "v": "v"
@@ -17556,7 +17560,7 @@
   "647aa17e2ff223b1": "Usuń połączenie",
   "182883a609f139c2": "Kontynuuj z ChatGPT",
   "6b9b6ebc5d641bc1": "Twój plan ChatGPT jest połączony",
-  "8eadb8b01f860f30": "Kwalifikujące się użycie w T3 Code korzysta z Twojego planu ChatGPT. Zarządzaj współdzielnym użyciem i ustawieniami kredytów w ChatGPT.",
+  "cb77a18789463c7d": "Kwalifikujące się użycie w NagiCode korzysta z Twojego planu ChatGPT. Zarządzaj współdzielnym użyciem i ustawieniami kredytów w ChatGPT.",
   "9fab133b45263f32": [
     {
       "i": 1,
@@ -17571,12 +17575,12 @@
   "e2965944edd98775": "Nie udało się zainstalować t3",
   "53d25c6a8148e181": "Nie udało się usunąć t3",
   "c5e4d388ae5d901d": "Nie udało się dodać t3 do PATH",
-  "c194e14b8355cfd1": [
+  "b05877056fb16582": [
     "Inne t3 w ",
     ["path"],
-    " uruchamia się pierwsze w nowym terminalu. Usuń je, aby korzystać z wersji T3 Code."
+    " uruchamia się pierwsze w nowym terminalu. Usuń je, aby korzystać z wersji NagiCode."
   ],
-  "003d296d65c98d09": "Uruchamiaj CLI T3 Code jako `t3` z dowolnego terminala.",
+  "87f91a1fb21d26a5": "Uruchamiaj CLI NagiCode jako `t3` z dowolnego terminala.",
   "497204e7b2dfae2d": [
     "Zainstalowano w ",
     ["path"],
@@ -17693,10 +17697,10 @@
   "73e395d4cb08ad28": "Instalowanie Codex.",
   "2d911c334e9f2a0d": "Sprawdzanie Codex.",
   "cbbe7293960a5d6f": ["Twój zainstalowany Codex · v", ["version"], "."],
-  "8ab39dcbb580141d": ["Zarządzany przez T3 Code · v", ["version"], "."],
+  "7fd3bb17052bbd6a": ["Zarządzany przez NagiCode · v", ["version"], "."],
   "ce84e0c74d921247": "Używa zainstalowanego przez Ciebie Codex.",
-  "971ac9e4c3a1fbad": "Zarządzany przez T3 Code.",
-  "76b43259ce12e1d7": "T3 Code pobiera Codex i zarządza nim za Ciebie.",
+  "ef54a3fc52932028": "Zarządzany przez NagiCode.",
+  "0bb8d808b7578557": "NagiCode pobiera Codex i zarządza nim za Ciebie.",
   "66f98835467ce801": "Kończenie logowania...",
   "222f13f4adfb81ed": ["Kontynuuj jako ", ["email"], " na OpenAI."],
   "ba40572040ee5f0f": "Dokończ logowanie w przeglądarce.",
@@ -17717,7 +17721,7 @@
   "06356117a40f80ea": "Połącz konto ponownie",
   "564d9e9e3de4ea8d": "Nie udało się odczytać stanu konfiguracji Codex. Połącz ponownie i spróbuj jeszcze raz.",
   "9a12ec418f919ea5": "Ścieżka pliku binarnego",
-  "1e1898a41b16669f": "Wybrany przez T3 Code.",
+  "45b0c9e41a87f186": "Wybrany przez NagiCode.",
   "5154ad8f04662671": "Ścieżka pliku binarnego Codex",
   "3dade534f028d632": "Nie udało się odczytać ścieżki środowiska uruchomieniowego",
   "9fe8ab688d5a67b8": "Ścieżka CODEX_HOME",
@@ -17739,7 +17743,7 @@
     },
     "."
   ],
-  "631ca7968ee42f73": "Jeśli logowanie nie wraca do T3 Code, wklej adres URL z końcowej strony localhost.",
+  "3cf6c7463aec7501": "Jeśli logowanie nie wraca do NagiCode, wklej adres URL z końcowej strony localhost.",
   "90f46dbf8782cfde": "Połącz",
   "2c2103f711ffceb5": "Wypróbuj logowanie w przeglądarce",
   "f2400365e53495c3": "Inne sposoby połączenia",
@@ -17887,7 +17891,7 @@
   "4b3ae2362abf9fda": "Backend WSL",
   "40054beb65cb31c5": "(domyślnie)",
   "d239ed7c6e542da6": "Tylko WSL",
-  "b9afdfa7a2a0bdc8": "Uruchamia tylko backend WSL. T3 Code uruchamia się ponownie po zmianie.",
+  "0003d36884204f48": "Uruchamia tylko backend WSL. NagiCode uruchamia się ponownie po zmianie.",
   "ba3bf51fa2a6ae22": "Uruchamiaj tylko WSL",
   "6a8d63ab52d247dd": "Użyj Tailscale Serve, aby udostępnić ten backend przez adres URL HTTPS MagicDNS.",
   "98d6a6eacdf5ff2b": "Włącz Tailscale HTTPS",
@@ -17914,8 +17918,8 @@
   "a353886ba6693ab7": "Autoryzowani klienci",
   "320abbac2c297ca3": "Włączyć dostęp do sieci?",
   "e3f8e8aa11137a18": "Wyłączyć dostęp do sieci?",
-  "3b8f7de77090e308": "Pozwól swoim innym urządzeniom łączyć się z T3 Code przez sieć. Sparuj urządzenia, aby nadać im dostęp. T3 Code uruchomi się ponownie.",
-  "c54e82dfb776c756": "Urządzenia połączone przez sieć lokalną zostaną rozłączone. Istniejące tunele, takie jak T3 Connect czy Tailscale HTTPS, będą nadal działać. T3 Code uruchomi się ponownie.",
+  "dce2b358a2a3ac4c": "Pozwól swoim innym urządzeniom łączyć się z NagiCode przez sieć. Sparuj urządzenia, aby nadać im dostęp. NagiCode uruchomi się ponownie.",
+  "b8176d1595df9420": "Urządzenia połączone przez sieć lokalną zostaną rozłączone. Istniejące tunele, takie jak T3 Connect czy Tailscale HTTPS, będą nadal działać. NagiCode uruchomi się ponownie.",
   "cbe80eca0e698d0a": "Uruchom ponownie i włącz",
   "2628614d596fcd69": "Uruchom ponownie i wyłącz",
   "a2d5eb6f5a1d67ea": "Wyłączyć WSL i przełączyć z powrotem na Windows?",
@@ -17924,12 +17928,12 @@
   "25514bc3306419ab": "Uruchom backend WSL",
   "05274816cd0b8669": "Uruchamiać tylko backend WSL?",
   "c3e67c8230a47a12": "Włączyć ponownie backend Windows?",
-  "3cc29418bc44d000": "T3 Code uruchomi się ponownie na backendzie Windows. Wątki i projekty otwarte na WSL pozostają bezpieczne w dystrybucji i będą znów dostępne po ponownym włączeniu WSL.",
-  "fe18ba9e7509e759": "Backend WSL zatrzyma się. Wątki i projekty otwarte na WSL pozostają bezpieczne w dystrybucji, ale będą niedostępne w T3 Code do czasu ponownego włączenia WSL.",
-  "fbf7274fe7a1fbfe": "T3 Code uruchomi ponownie backend WSL na nowej dystrybucji. Sesje działające na obecnej dystrybucji zostaną przerwane.",
+  "c3c492bf88e00303": "NagiCode uruchomi się ponownie na backendzie Windows. Wątki i projekty otwarte na WSL pozostają bezpieczne w dystrybucji i będą znów dostępne po ponownym włączeniu WSL.",
+  "6a4d3f84be75bc41": "Backend WSL zatrzyma się. Wątki i projekty otwarte na WSL pozostają bezpieczne w dystrybucji, ale będą niedostępne w NagiCode do czasu ponownego włączenia WSL.",
+  "fb55ad8058b84fa5": "NagiCode uruchomi ponownie backend WSL na nowej dystrybucji. Sesje działające na obecnej dystrybucji zostaną przerwane.",
   "bf5ef5a44a36a059": "Uruchomić backend WSL obok Windows, czy zatrzymać backend Windows i używać tylko WSL? Możesz to później zmienić w Ustawieniach.",
-  "0255a98cce960cf6": "T3 Code uruchomi się ponownie i wystartuje tylko backend WSL. Twoje projekty po stronie Windows będą niedostępne, dopóki tego nie wyłączysz.",
-  "1014abcc6eb046f1": "T3 Code uruchomi się ponownie i przywróci backend Windows obok WSL.",
+  "3361ac945a5311fe": "NagiCode uruchomi się ponownie i wystartuje tylko backend WSL. Twoje projekty po stronie Windows będą niedostępne, dopóki tego nie wyłączysz.",
+  "d0ff4d7f73693a50": "NagiCode uruchomi się ponownie i przywróci backend Windows obok WSL.",
   "033c5775e5fb5b00": "Używaj tylko WSL",
   "c920939b5c6dd8af": "Uruchom oba backendy",
   "81c78109f4ae0e38": "Przełącz na Windows",
@@ -17959,10 +17963,10 @@
   "5efa21c55ba2ac54": "To połączenie może tworzyć linki dostępu, ale nie może wyświetlać autoryzowanych klientów.",
   "40335d08877bc746": "Zastosowywanie…",
   "84fc63fcbcce915e": "Wyłączyć Tailscale HTTPS?",
-  "ffc4349140138783": "T3 Code uruchomi ponownie lokalny backend bez Tailscale Serve.",
+  "17079bcf79f41dbb": "NagiCode uruchomi ponownie lokalny backend bez Tailscale Serve.",
   "336b538d6e55ed78": "Ponowne uruchamianie…",
   "cd7ad8d91a063d09": "Skonfigurować Tailscale HTTPS?",
-  "fba4061567111460": "T3 Code uruchomi ponownie lokalny backend z włączonym Tailscale Serve i poprosi Tailscale o proxyfikację ruchu HTTPS do tego backendu.",
+  "6678cbfdc0845991": "NagiCode uruchomi ponownie lokalny backend z włączonym Tailscale Serve i poprosi Tailscale o proxyfikację ruchu HTTPS do tego backendu.",
   "2a0148ea9068a814": "Port HTTPS",
   "7f4f2ba57d3d1c76": "Podaj port z zakresu od 1 do 65535.",
   "82af9c66caf2f40c": "Punkt końcowy HTTPS",
@@ -17994,10 +17998,10 @@
   "60edca873aeab5aa": "Te bazy danych wciąż zajmują przestrzeń zwolnioną przez czyszczenie historii. Uruchom polecenie na każdym komputerze, aby ją odzyskać. To uruchamia ponownie usługę w tle. Najpierw zamknij aplikację na komputerze, jeśli hostuje to środowisko.",
   "63e94f9165c2d8be": [["amount"], " w ", ["environment"]],
   "5e566004b35a229c": ["Odzyskiwanie ", ["amount"], " w ", ["environment"]],
-  "b1212aaa86cd9e37": ["T3 Code tam restartuje i wraca za około ", ["minutes"], " min."],
+  "34ad0e6d31b550be": ["NagiCode tam restartuje i wraca za około ", ["minutes"], " min."],
   "891e6a0042a5823d": ["Nie udało się odzyskać przestrzeni w ", ["environment"]],
-  "ef19ce3a31623053": [
-    "Uruchamia T3 Code tam ponownie. Będzie offline przez około ",
+  "0166e2483e7e1a0e": [
+    "Uruchamia NagiCode tam ponownie. Będzie offline przez około ",
     ["minutes"],
     " min."
   ],
@@ -18017,8 +18021,8 @@
     },
     "?"
   ],
-  "40864ced7f2450e1": [
-    "T3 Code na ",
+  "60084ae1ed99fa86": [
+    "NagiCode na ",
     {
       "i": 1,
       "v": "v"
@@ -18656,9 +18660,9 @@
   "82af8a0e0d14fc69": "Niestandardowy adres URL wyszukiwania",
   "31d7676b713825e4": "Użyj %s tam, gdzie mają trafić szukane hasła.",
   "a34a786b38317a5a": "Podaj adres http lub https zawierający %s. Do tego czasu wyszukiwania używają DuckDuckGo.",
-  "990d57f287b68a18": "Kliknięcie linku pull request otwiera go w T3 Code. Wyłącz, aby otwierać linki pull request jak każdy inny, na Twoim hoście gita.",
-  "7db68e9926f245ec": "Resetuj otwieranie pull requestów w T3 Code do wartości domyślnej",
-  "90aa1603550454ad": "Otwieraj pull requesty w T3 Code",
+  "163308b68d47c9d2": "Kliknięcie linku pull request otwiera go w NagiCode. Wyłącz, aby otwierać linki pull request jak każdy inny, na Twoim hoście gita.",
+  "81b7b07a53c29edc": "Resetuj otwieranie pull requestów w NagiCode do wartości domyślnej",
+  "899b036faa64d71d": "Otwieraj pull requesty w NagiCode",
   "62017ef7b25bf4cd": "Ustawienia urządzenia niezapisane na wszystkich środowiskach",
   "1fa14cc049b3d8bc": ["Nie udało się zaktualizować ", ["environments"], "."],
   "b54d5742ca89d371": "Aktualizuj",
@@ -18880,7 +18884,7 @@
   "0d1271defa812dae": "Otwórz keybindings.json",
   "ba861fd9cbf4595e": "Połącz środowisko, aby zmieniać skróty klawiszowe.",
   "d2579ef5c9a5da83": "To połączenie może wyświetlać skróty klawiszowe, ale nie może ich zmieniać.",
-  "64b7e0256ef5677d": "T3 Code nie rozpoznaje jeszcze tego warunku. Da się go zapisać, ale może nie pasować, dopóki nie zapewni go środowisko uruchomieniowe.",
+  "3da349edcefeca80": "NagiCode nie rozpoznaje jeszcze tego warunku. Da się go zapisać, ale może nie pasować, dopóki nie zapewni go środowisko uruchomieniowe.",
   "be1f3ea0fa490562": "Gdy oba warunki mogą wystąpić, wygrywa najnowszy pasujący skrót.",
   "bc73d7a0c9ccc021": "Popraw powyższe wyrażenie, aby dalej edytować wizualnie.",
   "7189314b73d9fe61": "Nieprzypisany",
@@ -18892,8 +18896,8 @@
   "67b629d0f2dcabdb": "Kiedy o to poproszę",
   "7649181bd2173f19": "Automatyczne",
   "a0027242afc82925": "Agenci nie wysyłają zespołowi T3 żadnych informacji zwrotnych.",
-  "a5660eb857f3a3e2": "Gdy o to poprosisz, agenci pokazują Ci krótki raport o T3 Code i wysyłają go zespołowi T3, jeśli wyrazisz zgodę.",
-  "f3bab99c3035d8e4": "Agenci zgłaszają też samodzielnie napotkane problemy z T3 Code, na przykład narzędzie T3, które zawiodło.",
+  "150ce2f0d29c7ebc": "Gdy o to poprosisz, agenci pokazują Ci krótki raport o NagiCode i wysyłają go zespołowi T3, jeśli wyrazisz zgodę.",
+  "71fc1f3eb5c75f31": "Agenci zgłaszają też samodzielnie napotkane problemy z NagiCode, na przykład narzędzie T3, które zawiodło.",
   "9d32746c0e493ffb": "Beta",
   "305873990baf4738": "Grupuj wątki panelu bocznego w foldery projektów. Przypięte wątki zostają na górze, a Uśpione i Dokończone pod folderami.",
   "ccc1e5c173b087a2": "Nieciekawy panel boczny (grupowanie po projekcie)",
@@ -18914,7 +18918,7 @@
   "1fdf38562bbcf86e": "Pokazuj przewidywaną następną wiadomość w pustym composerze po turze Claude lub Codex. Tab ją wpisuje. Każda to dodatkowe zapisane żądanie w ramach Twojego planu. Wymaga Codex 0.165+. Wątki Claude aktualizują się po restarcie.",
   "ab8c13ed56c1c28b": "Proponuj następny prompt",
   "bfe8496c33b2169d": "Kompaktowanie w tle",
-  "4674823505f89562": "Agenci łączą się z serwerami HTTP MCP przez T3 Code, który się na nich loguje i trzyma logowanie poza konfiguracją agenta. Serwery zalogowane gdzie indziej logują się tu ponownie. Otwarte wątki przełączają się po ponownym uruchomieniu agenta.",
+  "e3d66f4662b4a22e": "Agenci łączą się z serwerami HTTP MCP przez NagiCode, który się na nich loguje i trzyma logowanie poza konfiguracją agenta. Serwery zalogowane gdzie indziej logują się tu ponownie. Otwarte wątki przełączają się po ponownym uruchomieniu agenta.",
   "889c35cc22f62748": "Brama MCP",
   "a9a30551ce8c448f": "Hosty urządzeń Simlock",
   "852caba091be79ab": "Na Macu nowe worktree są klonowane z checkoutu przechowywanego w folderze katalogu domowego T3, zamiast zapisywać każdy plik po kolei. Gdy nie jest to możliwe, używany jest zwykły checkout gita. Wyłączenie usuwa ten cache.",
@@ -18931,7 +18935,7 @@
     },
     ". Wyłączenie kończy wszystkie linki gości."
   ],
-  "ce6a3933a976ac7e": [
+  "015ea54c5494e2a8": [
     "Pozwól panelowi urządzeń dzierżawić symulatory i emulatory z Twojej własnej",
     " ",
     {
@@ -18947,7 +18951,7 @@
       "i": 2,
       "c": "Urządzenia"
     },
-    ". Wersja alfa, która może się zmienić lub zepsuć. T3 Code nigdy nie instaluje Simlock."
+    ". Wersja alfa, która może się zmienić lub zepsuć. NagiCode nigdy nie instaluje Simlock."
   ],
   "3836976622328d61": "Co agenci tutaj mogą robić tam",
   "b20c269e7ad96f42": "Agent nigdy nie uzyska tam więcej dostępu niż wynika z jego trybu tutaj. Poniżej pełnego dostępu może zmieniać tylko wątki rozpoczęte przez to powiązanie, a nie własne wątki, projekty ani ustawienia tamtego komputera.",
@@ -19045,7 +19049,7 @@
   "03860d65c4052ab5": "Sprawdzanie, które komputery są już powiązane…",
   "6ae265d3fb660da8": "Nie udało się wczytać powiązanych środowisk",
   "0b6c86f601844b68": "Brak powiązanych środowisk",
-  "d50466100b38d76a": "Powiąż inny komputer z uruchomionym T3 Code, np. VPS, aby agenci tutaj mogli tam uruchamiać wątki i sterować nimi.",
+  "378b297bfb2b7a66": "Powiąż inny komputer z uruchomionym NagiCode, np. VPS, aby agenci tutaj mogli tam uruchamiać wątki i sterować nimi.",
   "193ef0f7d070bed2": [["via"], " nie udało się pobrać kodu parowania z ", ["target"]],
   "bd3cdefd7c725f7f": "Zamiast tego podaj jego adres i kod parowania z niego.",
   "0e731b3862330fb5": "Nie udało się powiązać środowiska",
@@ -19097,25 +19101,25 @@
   "0437f14dc850d81d": ["Preferencje obciążenia: ", ["environment"]],
   "a49a651079f9664d": "Nowe wątki we współdzielonych projektach uruchamiają się na komputerze z największą ilością wolnego CPU i pamięci, ważonym zgodnie z preferencjami każdego komputera.",
   "eee9cceb562f819c": "Nie udało się zmienić tego ustawienia.",
-  "d05c902c7595fac6": "Uruchamiaj agentów na tym komputerze. Wyłącz, aby używać T3 Code tylko ze zdalnymi środowiskami.",
+  "f3b88db630f75a15": "Uruchamiaj agentów na tym komputerze. Wyłącz, aby używać NagiCode tylko ze zdalnymi środowiskami.",
   "6dae9abc78e31699": "Wyłączono. Agenci uruchamiają się tylko w zdalnych środowiskach.",
   "c876a52d35e9bda6": "Środowisko lokalne",
   "98f22d2462790e6b": "Wyłączyć środowisko lokalne?",
   "b0923967c1b81c03": "Włączyć środowisko lokalne?",
-  "7df5338e0ff40aa1": "T3 Code uruchomi się ponownie bez serwera na tym komputerze. Wszyscy agenci i terminale działające tutaj się zatrzymają, a inne urządzenia nie będą już mogły łączyć się z tym komputerem. Twoje projekty, historia i zdalne środowiska pozostają bez zmian.",
-  "e23483a27292247a": "T3 Code uruchomi się ponownie i zacznie znowu prowadzić serwer na tym komputerze.",
+  "d327dee0f5370166": "NagiCode uruchomi się ponownie bez serwera na tym komputerze. Wszyscy agenci i terminale działające tutaj się zatrzymają, a inne urządzenia nie będą już mogły łączyć się z tym komputerem. Twoje projekty, historia i zdalne środowiska pozostają bez zmian.",
+  "2970c714f4fa3165": "NagiCode uruchomi się ponownie i zacznie znowu prowadzić serwer na tym komputerze.",
   "ad4c0dc7cb149010": "Uruchom ponownie i wyłącz",
   "6cf55bab5d92fa90": "Uruchom ponownie i włącz",
   "46d479d1b152442f": ["Zapisano ", ["server"]],
   "d4a54e392cc7b9aa": ["Dodano ", ["server"]],
   "f59c4eab59b5c8dd": "Dodaj serwer MCP",
   "d3262164682ff1f5": ["Edytuj ", ["server"]],
-  "66436082d2f0231b": ["Dodaj ", ["server"], " do T3 Code"],
-  "8c7e8e15a62e2dea": "Jak T3 Code się z nim łączy",
+  "f71576d08776c0ff": ["Dodaj ", ["server"], " do NagiCode"],
+  "a8c1030a20208a16": "Jak NagiCode się z nim łączy",
   "b9c4c7d3dfe7987e": "Rejestracja klienta",
   "e97d4e7821636f8b": "Zapisano. Wpisz, aby zastąpić.",
   "29dd981bf838aad1": "Tylko jeśli klient go ma",
-  "a09e9567c6f08d66": ["T3 Code nie zachowuje tych ustawień: ", ["settings"], "."],
+  "79eaf14d732541c3": ["NagiCode nie zachowuje tych ustawień: ", ["settings"], "."],
   "be21b2f58d2e4c60": "Nazwa nagłówka",
   "1894118c5ac15892": "Nazwa zmiennej",
   "3bcdb4aa83c99ebf": "Wartość",
@@ -19123,7 +19127,7 @@
   "9d81377ebcc1ad8c": ["Wartość ", ["name"]],
   "305dbd9eab931373": "Usuń nagłówek",
   "a8f1086a51ee475d": "Usuń zmienną",
-  "6c0859dc1af3b156": "Każdy agent dostaje go od T3 Code. Własna konfiguracja agenta pozostaje bez zmian.",
+  "e70556bcaa7914d4": "Każdy agent dostaje go od NagiCode. Własna konfiguracja agenta pozostaje bez zmian.",
   "c6441dec648218e1": "Każdy agent w tym środowisku go dostaje.",
   "dc634d8a4725cea7": "URL",
   "4b38d6d240fa28ea": "Argumenty, jeden na wiersz",
@@ -19143,15 +19147,15 @@
   "8bc4b2121710b2ea": "Rejestracja klienta",
   "5f35cdb6701a255d": "Automatyczna",
   "503855211a14e0ae": "Ręczna",
-  "f119b08bc6441449": "Użyj klienta zarejestrowanego na serwerze, dla serwerów takich jak Google, które nie pozwalają T3 Code zarejestrować własnego.",
-  "86e96d05466345ab": "T3 Code sam rejestruje klienta, gdy serwer loguje przez OAuth i na to pozwala.",
+  "d6cb9e6c46ae8c40": "Użyj klienta zarejestrowanego na serwerze, dla serwerów takich jak Google, które nie pozwalają NagiCode zarejestrować własnego.",
+  "6684f74783e9bcee": "NagiCode sam rejestruje klienta, gdy serwer loguje przez OAuth i na to pozwala.",
   "43c1f0f9ff920a00": "ID klienta",
   "c684ff9c409fc8c0": "Sekret klienta",
   "2645be659a9140fb": "Wystawca, jeśli inny niż serwer",
   "7cdd2d273988c65d": "Endpoint tokenów, jeśli nie pod adresem wystawcy",
   "ef9d2fa913e924e7": "Ten serwer MCP już nie istnieje.",
   "27b44316eab62b46": "Dodaj serwer",
-  "47ad995f980033f7": "T3 Code ma już serwer o tej nazwie.",
+  "a6f7595c5bfc2150": "NagiCode ma już serwer o tej nazwie.",
   "d5ae1220fef464ca": "Użyj małych liter, cyfr, - i _, zaczynając od litery.",
   "b8f689eb90bde889": "Wpisz polecenie, które uruchamia serwer.",
   "5997d8db800cf069": "Wpisz URL serwera.",
@@ -19188,13 +19192,13 @@
   "9c44d877725e13a7": "Połącz się ze swoim serwerem z telefonu lub tabletu.",
   "a70037f5ab490816": ["Link ", ["store"]],
   "cdcdc54a444a3636": "Zeskanuj aparatem telefonu.",
-  "3f2d35c74165d3fb": [
+  "fb19f95e00fd0887": [
     "Nie zalecamy zarządzania wieloma kontami ",
     {
       "i": 1,
       "v": "v"
     },
-    " w aplikacji T3 Code.",
+    " w aplikacji NagiCode.",
     " ",
     {
       "t": "a",
@@ -19202,7 +19206,7 @@
       "c": "Więcej informacji"
     }
   ],
-  "b98758fde5f1896b": "Alerty systemowe, gdy wątek się zakończy, zakończy się niepowodzeniem albo wymaga danych lub zatwierdzenia. Dotyczy tego urządzenia, gdy T3 Code jest otwarty.",
+  "9cc1209576e45ed3": "Alerty systemowe, gdy wątek się zakończy, zakończy się niepowodzeniem albo wymaga danych lub zatwierdzenia. Dotyczy tego urządzenia, gdy NagiCode jest otwarty.",
   "8f3543ce0f2efc8f": "Powiadomienia wymagają obsługiwanej przeglądarki przez HTTPS lub aplikacji pulpitowej. Sam dźwięk nadal jest dostępny.",
   "ef17f1556922239b": "Powiadomienia są niedostępne w tej przeglądarce. Sam dźwięk nadal jest dostępny.",
   "9ee6f063bf6f5ed6": "Zezwól na powiadomienia w ustawieniach przeglądarki lub systemu, a potem wybierz tę opcję ponownie. Sam dźwięk nadal jest dostępny.",
@@ -19660,7 +19664,7 @@
   "49c842ce00271970": "Ścieżka do pliku binarnego Kiro CLI.",
   "8c50f508a32ef536": "Ścieżka do pliku binarnego Muse Code na tym środowisku. Zaloguj się przez muse login na tym hoście.",
   "55c5e772a15a272b": "Ścieżka do pliku binarnego OpenCode.",
-  "a52641d13d0ce376": "Zostaw puste, aby T3 Code uruchamiało serwer w razie potrzeby.",
+  "269bf976b8fd96e1": "Zostaw puste, aby NagiCode uruchamiało serwer w razie potrzeby.",
   "85ed7d87f9d82e97": "Przechowywane osobno na hoście.",
   "05100e67460b0231": "Ścieżka do pliku binarnego agenta kodującego Pi.",
   "0cd1d572e8d4d0de": "Dodatkowe argumenty CLI przekazywane do pi --mode rpc przy starcie sesji.",
@@ -19708,7 +19712,7 @@
   "e466d65f3252de93": ["Nie udało się zaktualizować ", ["provider"]],
   "f3d22b20bb1626fd": "Nie udało się uruchomić polecenia aktualizacji dostawcy.",
   "bf8dc75bfb03ff52": "Nie udało się zaktualizować instancji dostawcy",
-  "1e152e52e1854268": "To środowisko nie obsługuje tego ustawienia. Zaktualizuj na nim T3 Code.",
+  "3a5c9ecac890f992": "To środowisko nie obsługuje tego ustawienia. Zaktualizuj na nim NagiCode.",
   "169deb753849aaea": ["Usunąć instancję dostawcy ", ["provider"], "?"],
   "c7cbf68c5346e288": "Nie udało się usunąć instancji dostawcy",
   "e2b388715f77b641": "Dostawca usunięty, ale zarządzane pliki pozostały",
@@ -19785,7 +19789,7 @@
   "e91d7f236678f00d": ["Routing pull requestów ", ["environment"]],
   "ae4761ddc038b102": "Komputery, którym tu ufasz, mogą odczytywać dane pull requestów przez dostęp do kontroli wersji innych komputerów. Włącz oba komputery. Odczyt i działanie może korzystać z szerszych uprawnień niż komputer, do którego należą. Dotyczy tylko tego urządzenia.",
   "add9fe899cdbb545": "Połącz się z tym środowiskiem, aby zmienić jego nazwę.",
-  "b628f596e7e9e45d": "Zaktualizuj T3 Code w tym środowisku, aby zmienić jego nazwę.",
+  "ebe7f647951a27ce": "Zaktualizuj NagiCode w tym środowisku, aby zmienić jego nazwę.",
   "d9b307729a2ddeaf": "Nazwa komputera",
   "7a5b4572ef7aeae7": "Zmień nazwę środowiska",
   "5316e9d9a5da0eb9": [["value"], "s"],
@@ -20040,7 +20044,7 @@
   "62af7bbbac72b205": "T3 Connect jest włączone. Dostępność nie została jeszcze sprawdzona.",
   "fecead165d17a845": "T3 Connect jest poza synchronizacją. To środowisko jest powiązane tylko w celu publikowania aktywności agenta, więc inne urządzenia nie mogą się połączyć. Włącz T3 Connect, aby to naprawić.",
   "96c9afd98d0a44c0": "To środowisko zostało usunięte z T3 Connect. Uruchom `t3 connect link` na hoście, aby powiązać je ponownie.",
-  "a34cfac991ecd766": "Uruchom `t3 connect link` na hoście, a następnie uruchom tam ponownie T3 Code.",
+  "7023970c92d80d74": "Uruchom `t3 connect link` na hoście, a następnie uruchom tam ponownie NagiCode.",
   "6e2e0ba1e1976ebf": "Zaloguj się, aby wysyłać aktywność do powiadomień mobilnych i Live Activities.",
   "ca17332d83eb1bd3": "Wysyła aktywność do powiadomień mobilnych i Live Activities bez T3 Connect.",
   "d7034d415686736e": "Publikuj aktywność agenta do klientów mobilnych",
@@ -20170,7 +20174,7 @@
   "4f24fa4f183c947d": "Nieprawidłowy interwał",
   "20ff7cde5d7004c3": "Podaj interwał wynoszący co najmniej minutę.",
   "5e234c337a1af33b": "Jednorazowo nie jest tutaj dostępne",
-  "5c0fceefa6b12b2c": "To środowisko uruchamia starszy T3 Code. Zaktualizuj go, aby zaplanować zadanie jednorazowe, lub wybierz inny harmonogram.",
+  "3a1f3150b0338118": "To środowisko uruchamia starszy NagiCode. Zaktualizuj go, aby zaplanować zadanie jednorazowe, lub wybierz inny harmonogram.",
   "99799e968e7056d2": "Ścieżka checkoutu jest wymagana",
   "cab08d42617e77cc": "Podaj ścieżkę checkoutu, w którym uruchamiać.",
   "e9cb2528597b7ea5": "Nie udało się zapisać zaplanowanego zadania",
@@ -20317,8 +20321,8 @@
   "64f4418aeb64d5dc": "Dodaj konto 1Password, a następnie wybierz je jako źródło zmiennej dostawcy.",
   "89f807b5e63060fe": "Przełącz widoczność konta",
   "c65abbd37077ac5b": ["Nieobsługiwany dostawca (", ["kind"], ")"],
-  "4894cdf29cd39a41": [
-    "Zaktualizuj T3 Code na ",
+  "c98a017583670151": [
+    "Zaktualizuj NagiCode na ",
     {
       "i": 1,
       "v": "v"
@@ -20657,9 +20661,9 @@
   ],
   "f21837892a7c1322": "Zobacz swoje agenty, zaimportuj projekty i skonfiguruj telefon.",
   "4caaafb5bd6e5556": "Informacje prawne",
-  "3f03f3e80b3c8c28": "Jak postępujemy z Twoimi danymi, w tym z pseudonimowymi danymi o użytkowaniu produktu, które zbiera T3 Code.",
+  "b5d51a047fa552d3": "Jak postępujemy z Twoimi danymi, w tym z pseudonimowymi danymi o użytkowaniu produktu, które zbiera NagiCode.",
   "839480a750be0623": ["Jak przetwarzamy Twoje dane. ", ["telemetryOff"]],
-  "54519fa37a8ba2b2": "Uwagi o zależnościach, zasobach i opcjonalnych narzędziach używanych przez T3 Code.",
+  "9292ede181783ff8": "Uwagi o zależnościach, zasobach i opcjonalnych narzędziach używanych przez NagiCode.",
   "e39a57514be028e9": "Przegląd",
   "7c0512387c3a42ea": "Stable",
   "3476687eaa175b32": "Nightly",
@@ -21023,7 +21027,7 @@
   "7c4ba57761477cff": "Nie udało się zezwolić na przechwytywanie tekstu aplikacji",
   "f39eb68f8fe1edc6": "Nie udało się sprawdzić tego skrótu.",
   "33de3826e1268c6a": "Naciśnij swój skrót. Esc anuluje.",
-  "fe5dae7423558ddf": ["T3 Code używa już tego dla \"", ["command"], "\"."],
+  "adb9e33720d8197f": ["NagiCode używa już tego dla \"", ["command"], "\"."],
   "eb34ce091b425e55": "Sprawdzanie skrótu…",
   "8babdbdd84de9c84": "Gotowe do zapisania.",
   "3f6cbae9912730a2": "Wypróbuj skrót, np. Ctrl+Shift+2.",
@@ -21062,7 +21066,7 @@
   "2d192f49e02b8859": "Dostęp",
   "17c269657b2c23a1": "Skrót",
   "1815b62081d354ef": "Zainstaluj rozszerzenie",
-  "61012ca3fada17ac": "Rozszerzenie GNOME T3 Code pozwala przechwytywać inne okna i przenosić je do Twojego szkicu. Wyloguj się raz po instalacji.",
+  "37eeaf2ac030ea0d": "Rozszerzenie GNOME NagiCode pozwala przechwytywać inne okna i przenosić je do Twojego szkicu. Wyloguj się raz po instalacji.",
   "08a52827eb121ee5": "Rozszerzenie zainstalowane",
   "82803d4b15897dd5": "Zapisz swoją pracę, a następnie wyloguj się i zaloguj ponownie. Twoja konfiguracja poczeka tutaj.",
   "7fa9827113b721e0": "Zaktualizuj rozszerzenie",
@@ -21070,13 +21074,13 @@
   "c0b46f14d6e28750": "Zezwalaj na rozszerzenia GNOME",
   "18d968335ebca0e2": "Otwórz GNOME Extensions i włącz rozszerzenia, a następnie sprawdź ponownie.",
   "9f3f07294dea7d56": "Włącz rozszerzenie",
-  "d68983a388835743": "Włącz T3 Code SnapShots, aby zacząć przechwytywać okna.",
+  "9e66c4e6f9a1e11e": "Włącz NagiCode SnapShots, aby zacząć przechwytywać okna.",
   "a89203266254bb69": "Przechwytywanie jest gotowe",
   "f9e09253d998c3a3": "Następnie wybierz swój skrót.",
   "76a265aaea458a65": "Automatyczne przechwytywanie jest niedostępne",
   "a34017c7bb90d72b": "Użyj opcji Zrób snapshot z palety poleceń, aby wybrać okno.",
   "9368ba432b822921": "Nie udało się skonfigurować rozszerzenia",
-  "b699ae86604091ff": "Sprawdź T3 Code SnapShots w GNOME Extensions, a następnie spróbuj ponownie.",
+  "248c6ec40e6876f0": "Sprawdź NagiCode SnapShots w GNOME Extensions, a następnie spróbuj ponownie.",
   "b330a212b79494e3": "Spróbujmy ponownie",
   "b2ade4e31e35e148": "Nie udało się sprawdzić snapshotów. Spróbuj ponownie, aby kontynuować.",
   "40ad1b4baf743921": "Sprawdź dostęp przechwytywania",
@@ -21085,7 +21089,7 @@
   "0cc7fef8947a1735": "Spróbuj przeinstalować pomocnika przechwytywania, a następnie sprawdź ponownie.",
   "09b4a36d585552d2": "Zaktualizuj pomocnika przechwytywania",
   "b360e6afc4560223": "Zezwalaj na snapshoty",
-  "be40edef8eae1849": "Pomocnik przechwytywania T3 Code pozwala przechwytywać inne aplikacje i wracać do Twojego szkicu. Jest dołączony do T3 Code.",
+  "51e6e40e36514e84": "Pomocnik przechwytywania NagiCode pozwala przechwytywać inne aplikacje i wracać do Twojego szkicu. Jest dołączony do NagiCode.",
   "1c17416799e52ded": "Wybieraj okno za każdym razem",
   "83c414f0c86928ae": "Twój pulpit nie obsługuje automatycznego przechwytywania. Zamiast tego będziesz wybierać okno do przechwycenia.",
   "f23678ed61f02362": "Twój pulpit może poprosić o uprawnienie przy pierwszym przechwyceniu.",
@@ -21116,7 +21120,7 @@
   "065d4e8c98bf7fd1": "Przeinstaluj pomocnika",
   "96f626130ea0ccc5": "Przechwytywanie wymaga uwagi. Wróć, aby sprawdzić dostęp.",
   "435b1ca4e061c17d": "Nie udało się ukończyć tego kroku. Spróbuj ponownie albo zajrzyj do sekcji Zaawansowane po pomoc.",
-  "cb2d986e3d65b30a": "Dołączone do T3 Code. Bez pobierania.",
+  "a785ad986f0ef7cf": "Dołączone do NagiCode. Bez pobierania.",
   "e67452f247cc5272": "Wyłącz rozszerzenie",
   "199401965e68b97b": "Usuń pomocnika przechwytywania",
   "1da20f6040c60f86": [
@@ -21309,7 +21313,7 @@
   "2cc1ee6977e4b43a": "Zatwierdź aplikację na GitHubie, aby dokończyć logowanie.",
   "7979a498bb621ce5": "Znacznie wyższy limit zapytań API GitHuba niż token osobisty lub login gh.",
   "f3884f4e29e50718": "Zaloguj się przez GitHub",
-  "edf393ff951b533a": "Witamy w T3 Code",
+  "26c2ee5aa5945fa3": "Witamy w NagiCode",
   "f932a5c20cca3fa7": "Zaloguj się poniżej, aby w pełni korzystać z aplikacji",
   "4ce0ed431793c08c": "Zaloguj się przez Google",
   "ac1c9d60f51adb0b": "Zaloguj się przez e-mail",
@@ -22153,18 +22157,18 @@
   ],
   "7acaee18e3a7470e": ["Wymagane logowanie w ", ["provider"]],
   "30a9a76e5bc07697": ["Nie udało się uruchomić w ", ["provider"]],
-  "961326a902d7b9df": ["Usuń ", ["server"], " z T3 Code"],
-  "84f36e855a325b37": "Agenci w T3 Code przestaną wczytywać ten serwer. Oryginalna konfiguracja pozostanie bez zmian. Możesz go ponownie włączyć w sekcji „Znalezione u Twoich agentów”.",
+  "3b09c08b39a51678": ["Usuń ", ["server"], " z NagiCode"],
+  "436367ff882e9303": "Agenci w NagiCode przestaną wczytywać ten serwer. Oryginalna konfiguracja pozostanie bez zmian. Możesz go ponownie włączyć w sekcji „Znalezione u Twoich agentów”.",
   "ed16b7112186fcee": "Znalezione u Twoich agentów",
   "ac0e43322ffe0fa7": "Pokaż serwery z",
-  "79a8700babd53540": "Już w T3 Code.",
-  "4d1ac47e59ac5c68": "Używa SSE, którego T3 Code nie obsługuje.",
+  "6037105d522ce6e7": "Już w NagiCode.",
+  "db2784f2a69e77d6": "Używa SSE, którego NagiCode nie obsługuje.",
   "62f675cebd956a18": "Wyłączony",
-  "e2ee6e4a9f2bcaaa": "Wyłączony w ustawieniach. T3 Code nadal przechowuje logowanie.",
+  "d9a8f47e04fb5a31": "Wyłączony w ustawieniach. NagiCode nadal przechowuje logowanie.",
   "0462bb0803bc46c8": "Lokalny",
-  "cc1a9b02fe13c9a9": "Działa na tym komputerze. T3 Code nadal przechowuje logowanie.",
+  "0e9e70438c8b2c4f": "Działa na tym komputerze. NagiCode nadal przechowuje logowanie.",
   "4fb23f60717d69d3": "Zwykłe HTTP",
-  "507dc2d8e54de112": "Nieszyfrowane HTTP do innego komputera; T3 Code nie wyśle tam logowania. T3 Code nadal przechowuje logowanie.",
+  "73eec4d69f08f672": "Nieszyfrowane HTTP do innego komputera; NagiCode nie wyśle tam logowania. NagiCode nadal przechowuje logowanie.",
   "eb18941d08cbd941": "Nieosiągalny",
   "56f2dbd498ad43c7": "Nie udało się z nim połączyć, aby sprawdzić logowanie.",
   "6e26e63dc5feafca": "Używa nagłówków",
@@ -22172,7 +22176,7 @@
   "599789f783e8fee1": "Bez logowania",
   "9eac33b5dfe37339": "Nie wymaga logowania. Każdy agent go dostaje.",
   "df44fd2648fe2216": "Działa na tym komputerze; agenci uruchamiają go sami.",
-  "9707bea3eb79cb1a": "Nieszyfrowane HTTP do innego komputera; T3 Code nie wyśle tam logowania.",
+  "3f94ab47a34a8a07": "Nieszyfrowane HTTP do innego komputera; NagiCode nie wyśle tam logowania.",
   "87f474254f5564fe": "Wyłączony w ustawieniach.",
   "d7bf7c4fdd617190": "Sprawdzanie serwerów MCP…",
   "0b5843cf39b250c2": "Nie udało się sprawdzić serwerów MCP",
@@ -22189,9 +22193,9 @@
   "09699211838572a5": "Wymagają logowania",
   "4cfc9c05b5b568d7": "Inne serwery",
   "ce3e67b64d87bb9c": "Wylogowywanie…",
-  "1982fcdabf3508e7": "T3 Code wyloguje Cię, chyba że inna konfiguracja korzysta z tego logowania.",
-  "e1c877654d08f0ac": "Agenci przestają go dostawać od T3 Code.",
-  "871c4d2ef9412bb1": "Serwery z własnych konfiguracji Twoich agentów. Dodanie kopiuje serwer do T3 Code bez zmieniania ich plików.",
+  "526268ede26eba47": "NagiCode wyloguje Cię, chyba że inna konfiguracja korzysta z tego logowania.",
+  "af3ed67b6cc28760": "Agenci przestają go dostawać od NagiCode.",
+  "229c2927f4fc6a87": "Serwery z własnych konfiguracji Twoich agentów. Dodanie kopiuje serwer do NagiCode bez zmieniania ich plików.",
   "7d15dc75ec276b91": "Odczytywanie konfiguracji agentów…",
   "14f96c8b70800339": "Nie udało się odczytać konfiguracji agentów",
   "afa0931235ed3081": "Nie znaleziono serwerów MCP",
@@ -22244,7 +22248,7 @@
   ],
   "203b0c7de6b8a59b": ["Przełączyć na ", ["label"], "?"],
   "b12bea69716ccd10": "Aktualizacje tej aplikacji są tu wyłączone, więc przeinstaluj ją sam, aby przełączyć.",
-  "b5e89aa812a44aa8": "Jeśli T3 Code nie otworzy się ponownie po restarcie, otwórz go jeszcze raz.",
+  "c9235a36f8826e05": "Jeśli NagiCode nie otworzy się ponownie po restarcie, otwórz go jeszcze raz.",
   "af1ffbe630449b72": ["Przełącz na ", ["label"]],
   "3f2a49a89d19f97d": [
     "Przełącz na ",
@@ -22518,7 +22522,7 @@
   "d0e96f3fe761fab8": "Niestandardowy punkt końcowy API",
   "8666717172688da8": "Sprawdzanie statusu dostawcy",
   "e855a298a345f695": "Oczekiwanie, aż serwer zgłosi szczegóły instalacji i uwierzytelnienia.",
-  "c0e943a50a58a9bf": "Ten dostawca jest zainstalowany, ale wyłączony dla nowych sesji w T3 Code.",
+  "6a5acfc78de2c1bc": "Ten dostawca jest zainstalowany, ale wyłączony dla nowych sesji w NagiCode.",
   "0e32cc7d63961210": "Nie znaleziono",
   "f07b905ec4f8c3cb": "Nie wykryto CLI w PATH.",
   "08edaeb8f59af541": ["Brak uwierzytelnienia · ", ["method"]],
@@ -22897,7 +22901,7 @@
   "5d79960ab601b701": "Wybierz skrót",
   "2fbd421139ce3c29": "Wstecz",
   "c4828c33d09ed09c": "Do przodu",
-  "18600b36873c0a35": "Strona główna T3 Code",
+  "2f13245ff958b47e": "Strona główna NagiCode",
   "aba2fe3ecdb4e1ed": [
     [
       "count",
@@ -22917,7 +22921,7 @@
   "559c03ba240f117f": "Serwer tego komputera nie jest jeszcze połączony",
   "4f9941ad8ed5c541": "Spróbuj ponownie, kiedy się połączy.",
   "9a31dcf7a4717ebd": ["Nie udało się dodać „", ["name"], "”"],
-  "b77bc7ec08065beb": "T3 Code nie mógł odczytać ścieżki folderu.",
+  "ce52c0f87748ec4e": "NagiCode nie mógł odczytać ścieżki folderu.",
   "975137f883225ea8": "Tylko foldery można dodawać jako projekty",
   "b1334089f58d4000": "Upuść pliki na wątek, aby je załączyć.",
   "ba96aa0a018ba351": "Upuść foldery, aby dodać projekty",
@@ -22977,10 +22981,10 @@
   "20de429f218cecde": [["name"], " jest przeciążona"],
   "cc68f10e6c5a1150": "Agenci ciągle czekają, aż system zwolni pamięć, więc mogą przestać odpowiadać. Zatrzymanie największego agenta pomoże pozostałym.",
   "86bfd4007360f1b2": "Gdy dysk się zapełni, agenci przestaną działać. Usuń niepotrzebne worktree.",
-  "54088d2b7b56b87b": [
+  "87e5e350ff4f17eb": [
     "Zostało ",
     ["free"],
-    " tam, gdzie T3 Code trzyma dane i worktree. Gdy miejsce się skończy, agenci przestaną działać. Usuń niepotrzebne worktree."
+    " tam, gdzie NagiCode trzyma dane i worktree. Gdy miejsce się skończy, agenci przestaną działać. Usuń niepotrzebne worktree."
   ],
   "79c1175191d93fb9": "Praca przez większość czasu czeka na wolny procesor, więc agenci i kompilacje działają wolno.",
   "a6932d527b6e3772": "Praca przez większość czasu czeka na odczyty i zapisy dysku, więc agenci działają wolno.",
@@ -23323,7 +23327,7 @@
   "3d9a2f6b9c114039": "Dostawcy",
   "f4baf8deafbb227d": "Pominięte",
   "f938bb483eb3d189": "uruchamia się ponownie jako ostatni",
-  "c7a96a282279387e": "zaktualizuj T3 Code na tym komputerze",
+  "864e99b54f35704e": "zaktualizuj NagiCode na tym komputerze",
   "4a537961b4c9ed6d": "niepołączony",
   "b65827a0bb2842d9": "wymaga ręcznej aktualizacji",
   "034c3b83bc55849a": ["na kanale ", ["channel"]],
@@ -23630,8 +23634,8 @@
   "ef55990f7990c126": [["machine"], ": ", ["failure"]],
   "a7be9c004ebea0fa": ["Nie wróciła po ", ["minutes"], " minutach"],
   "2d7f09fb99b5c4a9": "Aktualizacja nie została zastosowana",
-  "03deefc7f37055c1": [
-    "T3 Code jest nadal na ",
+  "942a164af14d74b0": [
+    "NagiCode jest nadal na ",
     ["current"],
     ". Zainstaluj ",
     ["version"],
@@ -23663,13 +23667,13 @@
   "e7bc1ae8c3cc7ad1": [["step"], ", krok ", ["number"], ", ", ["summary"]],
   "714f828e9d55616b": [["step"], ", krok ", ["number"]],
   "8d802467f2a7f93b": "Pokazać użycie agentów?",
-  "7722abfa18e471c0": "T3 Code odczytuje te dane z każdego agenta w całym systemie. Wybierz, którym agentom na to pozwolić.",
+  "34d6111dde6fdca6": "NagiCode odczytuje te dane z każdego agenta w całym systemie. Wybierz, którym agentom na to pozwolić.",
   "d0eb90f0a42166b7": "Nie zezwalaj",
   "c23c1f8ee3808edb": "Zezwól",
   "bdce0ad68690fdc1": "Odczytuje historię sesji oraz dane logowania, aby przypisać limity do Twojego konta i zapytać Anthropic o Twoje kredyty resetu.",
   "693a46777fff9c2c": "Odczytuje bazę danych użycia oraz klucz Go, aby zapytać OpenCode o Twoje limity Go.",
   "642b2fc0473884a4": "Odczytuje historię konwersacji oraz dane logowania, aby zapytać Google o Twoje limity.",
-  "c28218a21b0c1bc4": "Pyta Grok Build o użycie Twojego konta przy użyciu klucza API podanego w T3 Code.",
+  "49ab5766dc55c8f6": "Pyta Grok Build o użycie Twojego konta przy użyciu klucza API podanego w NagiCode.",
   "dd05e52097323d6a": "Odczytuje historię sesji.",
   "7c9ec5cf59c9dbda": "Przed tempem: zużywanie szybciej niż mija okno",
   "5c8b7faca2aff2b3": "W tempie okna",
@@ -23741,7 +23745,7 @@
     }
   ],
   "8bd6f07136317c8f": "Żaden dostawca w wybranych środowiskach nie raportuje limitów subskrypcji.",
-  "2bebb2c9c65ced7b": "T3 Code nie może pokazać limitów dla połączeń ChatGPT. Sprawdź użycie w ChatGPT albo użyj logowania subskrypcją Codex CLI, aby zobaczyć limity tutaj.",
+  "b5049a4814ab5734": "NagiCode nie może pokazać limitów dla połączeń ChatGPT. Sprawdź użycie w ChatGPT albo użyj logowania subskrypcją Codex CLI, aby zobaczyć limity tutaj.",
   "d57eef71f53204b9": "Koszt",
   "794c799ae95f95cd": "Bez ceny",
   "f22f04439026c7a9": "Tokeny",
@@ -24603,7 +24607,7 @@
   "8b883c038d6b98a6": "Nie udało się odrzucić komputera",
   "d87189f4efe88d9a": "Spróbuj ponownie za chwilę.",
   "cd54512f1e4f9f95": "Komputery czekające na dołączenie",
-  "d0f0ffdbc8828415": [
+  "e8f1d6f1b29e4eb9": [
     "Zgłoszone: ",
     {
       "i": 1,
@@ -24614,7 +24618,7 @@
       "i": 2,
       "v": "v"
     },
-    ", T3 Code ",
+    ", NagiCode ",
     {
       "i": 3,
       "v": "v"
@@ -24866,7 +24870,7 @@
   "a7ed9f047a895afc": "Pomijaj bloki kodu podczas czytania",
   "c4bc14284dfb850e": "Podgląd",
   "327315889483ee44": "Odtwórz krótką próbkę z użyciem wybranego dostawcy mowy.",
-  "184c28e16922152d": "To jest T3 Code. Odpowiedź Twojego agenta jest gotowa do przeczytania na głos.",
+  "031fba70d7191d61": "To jest NagiCode. Odpowiedź Twojego agenta jest gotowa do przeczytania na głos.",
   "95be9183d2878d55": "Zatrzymaj podgląd",
   "92d17671e6a4dff8": "Odtwórz podgląd",
   "3b7e02db063aee0c": [

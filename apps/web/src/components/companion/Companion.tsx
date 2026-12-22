@@ -561,7 +561,7 @@ export function CompanionEntry({ environmentId }: { environmentId: EnvironmentId
 export function CompanionAuthor() {
   const context = use(CompanionContext);
   const show = usePortraits((state) => state.display.avatar);
-  if (!context || !show) return <h3 className="sr-only select-none">T3 Code</h3>;
+  if (!context || !show) return <h3 className="sr-only select-none">NagiCode</h3>;
   return (
     <h3 className="mb-2">
       <button

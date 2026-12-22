@@ -1,4 +1,5 @@
 import {
+  DEFAULT_COMPANION_PROFILE,
   DEFAULT_SERVER_SETTINGS,
   type McpServerName,
   type McpServerProjectOverride,
@@ -604,6 +605,12 @@ function readInstanceBinaryPaths(file: unknown): unknown {
   return { ...file, providerInstances };
 }
 
+// Earlier versions omitted individual fields equal to the built-in character on disk.
+function readCompanionDefaults(file: unknown) {
+  if (!Predicate.isObject(file) || !Predicate.isObject(file.companion)) return file;
+  return { ...file, companion: { ...DEFAULT_COMPANION_PROFILE, ...file.companion } };
+}
+
 /**
  * A settings file as the server reads it: its settings, or the defaults when the file or its
  * legacy fields are rejected, with the cause. Pure, so the CLI reads files as the server does.
@@ -616,7 +623,9 @@ function decodeSettingsFile(
   const decoded = Exit.isFailure(parsed)
     ? parsed
     : decodePersistedServerSettingsExit(
-        managed.withDefaults(readInstanceBinaryPaths(readMcpServerSnippets(parsed.value))),
+        readCompanionDefaults(
+          managed.withDefaults(readInstanceBinaryPaths(readMcpServerSnippets(parsed.value))),
+        ),
       );
   const legacy = decodeLegacyProviderSettingsJsonExit(raw);
   const failure = Exit.isFailure(decoded)
@@ -795,6 +804,7 @@ function fallbackTextGenerationProvider(
 }
 
 const ATOMIC_SETTINGS_KEYS: ReadonlySet<string> = new Set([
+  "companion",
   "backgroundActivity",
   "automaticGitFetchInterval",
   "providerHealthRefreshInterval",

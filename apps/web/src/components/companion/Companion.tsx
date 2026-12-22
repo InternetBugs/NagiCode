@@ -48,6 +48,7 @@ import { Textarea } from "../ui/textarea";
 import { toastManager } from "../ui/toast";
 import "./companion.css";
 import { CompanionPicker } from "./CompanionPicker";
+import { CompanionSpeech } from "./CompanionSpeech";
 import { Face } from "./Face";
 import { useReminder, type Conversation } from "./Journal";
 import {
@@ -478,6 +479,7 @@ const GUTTER_BOTTOM_INSET = 24;
 const GUTTER_TOP_CLEARANCE = 16;
 const GUTTER_PREVIEW_GAP = 16;
 const GUTTER_LABEL_ALLOWANCE = 58;
+const GUTTER_SPEECH_HEIGHT = 96;
 
 function resolveDisplayedAction(
   activity: Action,
@@ -506,6 +508,7 @@ type GutterPlacement =
       slotWidth: number;
       slotBottom: number;
       figureHeight: number;
+      speechAbove: boolean;
     }
   | { kind: "narrow" }
   | { kind: "none" };
@@ -556,11 +559,21 @@ function resolveGutterPlacement(
 
     const slotWidth = hasInlineDetailsCard
       ? usableWidth
-      : Math.min(usableWidth, Math.max(figureWidth, 148));
+      : Math.min(usableWidth, Math.max(figureWidth, 216));
     const laneBand = hasInlineDetailsCard ? usableWidth : Math.min(usableWidth, 260);
     const slotLeft = Math.round(zoneLeft + Math.max(0, (laneBand - slotWidth) / 2));
     const slotHeight = figureHeight + GUTTER_LABEL_ALLOWANCE;
     const slotTop = bandBottom - slotHeight;
+    const speechTop = slotTop - GUTTER_SPEECH_HEIGHT;
+    const speechAbove =
+      speechTop >= bandTop &&
+      (!layout.frame ||
+        !overlapsRect(layout.frame, {
+          x: slotLeft,
+          y: speechTop,
+          width: slotWidth,
+          height: GUTTER_SPEECH_HEIGHT,
+        }));
 
     return {
       kind: "gutter" as const,
@@ -568,6 +581,7 @@ function resolveGutterPlacement(
       slotWidth,
       slotTop,
       slotHeight,
+      speechAbove,
       slotBottom: container.height - bandBottom,
       figureHeight,
     };
@@ -701,6 +715,7 @@ export function CompanionPortrait({
   const activity = use(ActionContext);
   const display = usePortraits((state) => state.display);
   const canvas = useChatCanvas();
+  const portrait = use(PortraitContext);
   if (!context || !display.floating) return null;
 
   const { profile } = context;
@@ -724,14 +739,24 @@ export function CompanionPortrait({
 
   if (placement.kind === "none") return null;
 
+  const speech = !showReminder && (
+    <CompanionSpeech
+      key={JSON.stringify([portrait.key, context.conversation.threadId, profile.address])}
+      profile={profile}
+      action={activity}
+      position={placement.kind === "narrow" ? "beside" : placement.speechAbove ? "above" : "below"}
+    />
+  );
+
   if (placement.kind === "narrow") {
     const medallionSize = resolveMedallionSize(display.size);
     return (
       <div
         data-companion-float=""
         data-size={medallionSize}
-        className="pointer-events-none absolute start-(--chat-lane-inset-start) end-(--chat-lane-inset-end) top-2 z-10 flex justify-center"
+        className="@container/portrait pointer-events-none absolute start-(--chat-lane-inset-start) end-(--chat-lane-inset-end) top-2 z-10 flex justify-center"
       >
+        {speech}
         <CompanionPopoverTrigger
           side="bottom"
           align="center"
@@ -769,8 +794,9 @@ export function CompanionPortrait({
         width: placement.slotWidth,
         bottom: placement.slotBottom,
       }}
-      className="pointer-events-none absolute z-10 flex justify-center"
+      className="@container/portrait pointer-events-none absolute z-10 flex justify-center [&:has([data-companion-speech=below])_[data-companion-label]]:opacity-0"
     >
+      {speech}
       <CompanionPopoverTrigger
         side="left"
         align="end"

@@ -3,6 +3,7 @@ import {
   activeCompanionId,
   AuthProvidersManageScope,
   AuthSettingsWriteScope,
+  COMPANION_REACTION_KEYS,
   DEFAULT_COMPANION_PROFILE,
   IROHA_COMPANION_ID,
   type CompanionCharacter,
@@ -24,12 +25,14 @@ import { useState, type Dispatch, type SetStateAction } from "react";
 
 import { runEnvironmentRequest } from "~/connection/runEnvironmentRequest";
 import { useEnvironmentSettings, useUpdateEnvironmentSettings } from "~/hooks/useSettings";
+import { tickTextContent } from "~/lib/tickTextContent";
 import { randomUUID } from "~/lib/utils";
 import { ensureLocalApi } from "~/localApi";
 import { useEnvironmentScope, usePreparedConnection } from "~/state/session";
 import { SettingsPageContainer, SettingsSection } from "../settings/settingsLayout";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
+import { Spinner } from "../ui/spinner";
 import { Switch } from "../ui/switch";
 import { Textarea } from "../ui/textarea";
 import { toastManager } from "../ui/toast";
@@ -38,6 +41,7 @@ import { AppearanceEditor } from "./AppearanceEditor";
 import type { CompanionSettingsTab } from "./Companion";
 import { CompanionPicker } from "./CompanionPicker";
 import { Face } from "./Face";
+import { presetReactions } from "./iroha/reactions";
 import { Journal, type Conversation } from "./Journal";
 import { deletePortraits, PortraitContext, usePortraitLibrary } from "./portraits";
 
@@ -48,6 +52,7 @@ const greetingFields = [
   "sleepy",
   "sleeping",
   "reminder",
+  ...COMPANION_REACTION_KEYS,
 ] as const;
 
 function normalizeGreetings(greetings?: CompanionGreetings): CompanionGreetings | undefined {
@@ -80,8 +85,8 @@ function ProfileFields({
   canWrite,
   pending,
   canGenerate,
-  generating,
-  setGenerating,
+  generationStartedAt,
+  setGenerationStartedAt,
 }: {
   environmentId: EnvironmentId;
   draft: CompanionCharacter;
@@ -89,13 +94,14 @@ function ProfileFields({
   canWrite: boolean;
   pending: boolean;
   canGenerate: boolean;
-  generating: boolean;
-  setGenerating: (generating: boolean) => void;
+  generationStartedAt: number | null;
+  setGenerationStartedAt: (startedAt: number | null) => void;
 }) {
   const gt = useGT();
   const locale = useLocale();
   const prepared = Option.getOrNull(usePreparedConnection(environmentId));
   const hasGreetings = normalizeGreetings(draft.greetings) !== undefined;
+  const generating = generationStartedAt !== null;
 
   const textAreas = [
     ["personality", gt`Personality`, 1200, 3],
@@ -112,6 +118,13 @@ function ProfileFields({
     ["sleeping", gt`Resting`, gt`Shown after a longer pause`],
     ["reminder", gt`Break reminder`, gt`Shown when reminding you to rest`],
   ] as const;
+  const reactionLabels = {
+    working: gt`Long task`,
+    success: gt`Completed`,
+    failed: gt`Failed`,
+    happy: gt`After praise`,
+    idle: gt`Idle`,
+  };
 
   const setGreetingField = (key: (typeof greetingFields)[number], value: string) => {
     const { greetings: prev, ...base } = draft;
@@ -121,7 +134,7 @@ function ProfileFields({
 
   const generateGreetings = () => {
     if (!canGenerate || !prepared || !draft.name.trim() || pending || generating) return;
-    setGenerating(true);
+    setGenerationStartedAt(Date.now());
     void runEnvironmentRequest(
       companionApi(prepared).greetings({
         name: draft.name.trim(),
@@ -134,19 +147,19 @@ function ProfileFields({
       }),
     ).then(
       (generated) => {
-        setGenerating(false);
+        setGenerationStartedAt(null);
         setDraft((current) => ({ ...current, greetings: generated }));
         toastManager.add({
           type: "success",
-          title: gt`Opening lines generated`,
+          title: gt`Opening lines and reactions generated`,
           description: gt`Review them and click Save to apply.`,
         });
       },
       () => {
-        setGenerating(false);
+        setGenerationStartedAt(null);
         toastManager.add({
           type: "error",
-          title: gt`Could not generate opening lines`,
+          title: gt`Could not generate opening lines and reactions`,
           description: gt`Make sure a text generation model is available and try again.`,
         });
       },
@@ -164,7 +177,7 @@ function ProfileFields({
             value={draft.name}
             maxLength={60}
             required
-            disabled={!canWrite || pending}
+            disabled={!canWrite || pending || generating}
             onChange={(event) => setDraft({ ...draft, name: event.target.value })}
           />
         </label>
@@ -175,7 +188,7 @@ function ProfileFields({
           <Input
             value={draft.address}
             maxLength={60}
-            disabled={!canWrite || pending}
+            disabled={!canWrite || pending || generating}
             onChange={(event) => setDraft({ ...draft, address: event.target.value })}
           />
         </label>
@@ -187,7 +200,7 @@ function ProfileFields({
           <Textarea
             rows={rows}
             maxLength={maxLength}
-            disabled={!canWrite || pending}
+            disabled={!canWrite || pending || generating}
             value={draft[key]}
             onChange={(event) => setDraft({ ...draft, [key]: event.target.value })}
           />
@@ -198,10 +211,10 @@ function ProfileFields({
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="min-w-0 space-y-0.5">
             <div className="text-sm font-medium text-foreground">
-              <T>Opening lines</T>
+              <T>Opening lines and reactions</T>
             </div>
             <p className="text-xs text-muted-foreground">
-              <T>Shown in the new-chat speech bubble. Leave blank to use the default lines.</T>
+              <T>Leave opening lines blank to use the defaults in new chats.</T>
             </p>
           </div>
           {canWrite && (
@@ -225,11 +238,31 @@ function ProfileFields({
                   type="button"
                   size="xs"
                   variant="outline"
+                  aria-busy={generating}
                   disabled={!prepared || pending || generating || !draft.name.trim()}
                   onClick={generateGreetings}
                 >
-                  <MessageSquareTextIcon className="size-3.5" />
-                  {generating ? <T>Generating…</T> : <T>Generate from profile</T>}
+                  {generating ? (
+                    <Spinner aria-hidden />
+                  ) : (
+                    <MessageSquareTextIcon className="size-3.5" />
+                  )}
+                  <span aria-live="polite">
+                    {generating ? <T>Generating…</T> : <T>Generate from profile</T>}
+                  </span>
+                  {generating && (
+                    <span
+                      aria-hidden
+                      className="tabular-nums"
+                      ref={tickTextContent((nowMs) => {
+                        const seconds = Math.max(
+                          0,
+                          Math.floor((nowMs - generationStartedAt) / 1_000),
+                        );
+                        return gt`${{ seconds }}s`;
+                      }, true)}
+                    />
+                  )}
                 </Button>
               )}
             </div>
@@ -244,6 +277,24 @@ function ProfileFields({
                 value={draft.greetings?.[key] ?? ""}
                 maxLength={160}
                 placeholder={placeholder}
+                disabled={!canWrite || pending || generating}
+                onChange={(event) => setGreetingField(key, event.target.value)}
+              />
+            </label>
+          ))}
+        </div>
+        <p className="text-xs text-muted-foreground">
+          {gt`Chat reactions appear beside the portrait. Enter one option per line and use {address} for your preferred name.`}
+        </p>
+        <div className="grid gap-3 sm:grid-cols-2">
+          {COMPANION_REACTION_KEYS.map((key) => (
+            <label key={key} className="grid gap-1.5 text-xs font-medium text-muted-foreground">
+              <span>{reactionLabels[key]}</span>
+              <Textarea
+                rows={2}
+                maxLength={160}
+                value={draft.greetings?.[key] ?? ""}
+                placeholder={presetReactions(draft, key)}
                 disabled={!canWrite || pending || generating}
                 onChange={(event) => setGreetingField(key, event.target.value)}
               />
@@ -295,12 +346,12 @@ function CompanionEditor({
   const manage = useEnvironmentScope(environmentId, AuthProvidersManageScope);
   const portraits = usePortraitLibrary(environmentId);
   const [pending, setPending] = useState(false);
-  const [generating, setGenerating] = useState(false);
+  const [generationStartedAt, setGenerationStartedAt] = useState<number | null>(null);
   const [creating, setCreating] = useState(false);
   const [draft, setDraft] = useState<CompanionCharacter>(profile);
   const dirty = creating || isProfileDirty(draft, profile);
   const preset = id === IROHA_COMPANION_ID;
-  const busy = pending || generating;
+  const busy = pending || generationStartedAt !== null;
   const canViewJournal = canWrite && manage;
   const activeTab: CompanionSettingsTab = tab === "journal" && !canViewJournal ? "profile" : tab;
 
@@ -492,8 +543,8 @@ function CompanionEditor({
                   canWrite={canWrite}
                   pending={pending}
                   canGenerate={canViewJournal}
-                  generating={generating}
-                  setGenerating={setGenerating}
+                  generationStartedAt={generationStartedAt}
+                  setGenerationStartedAt={setGenerationStartedAt}
                 />
                 {canWrite && dirty && (
                   <div className="border-t border-border/60 pt-3">{saveActions}</div>

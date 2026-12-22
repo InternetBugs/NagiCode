@@ -1,4 +1,4 @@
-import { useAtomValue } from "@effect/atom-react";
+import { useAtom, useAtomValue } from "@effect/atom-react";
 import { companionApi } from "@t3tools/client-runtime/companion";
 import {
   CompanionNote,
@@ -30,7 +30,7 @@ import { create } from "zustand";
 import { runEnvironmentRequest } from "~/connection/runEnvironmentRequest";
 import { randomUUID } from "~/lib/utils";
 import { serverEnvironment } from "~/state/server";
-import { usePreparedConnection } from "~/state/session";
+import { useEnvironmentSessionId, usePreparedConnection } from "~/state/session";
 import { SettingsRow, SettingsSection } from "../settings/settingsLayout";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
@@ -47,6 +47,13 @@ type PreparedConnection = NonNullable<
 const decodeImport = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Array(CompanionNote)));
 const useReminders = create<Record<string, CompanionPreferences>>(() => ({}));
 const idleStatus = Atom.make(AsyncResult.initial<CompanionJournalStatus>());
+
+// The settings route unmounts the journal while the environment reconnects.
+const memoryDraftAtom = Atom.family((_key: string) =>
+  Atom.make<{ text: string; editing?: CompanionNote; projectOnly?: boolean }>({ text: "" }).pipe(
+    Atom.setIdleTTL(5 * 60_000),
+  ),
+);
 
 function useJournalStatus(environmentId: EnvironmentId, enabled: boolean) {
   const supported = useAtomValue(
@@ -274,37 +281,47 @@ export function Journal({
   const [scopeFilter, setScopeFilter] = useState<"project" | "all">(
     conversation ? "project" : "all",
   );
-  const [editing, setEditing] = useState<CompanionNote>();
-  const [draft, setDraft] = useState("");
-  const [projectOnly, setProjectOnly] = useState(!!conversation);
+  const sessionId = useEnvironmentSessionId(environmentId);
+  const [entry, setEntry] = useAtom(
+    memoryDraftAtom(JSON.stringify([environmentId, sessionId, conversation?.projectId ?? null])),
+  );
+  const { editing, text: draft, projectOnly = !!conversation } = entry;
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [wholeProject, setWholeProject] = useState(!conversation?.threadId);
   const [pending, setPending] = useState(false);
   const error = gt`Could not load or save memories`;
   const conflict = gt`Memories changed or the entry was rejected. Review and retry.`;
+  const loadedRevision = journal?.revision;
+  const remoteRevision = journal && status?.revision;
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Only fetch entries for an open journal whose snapshot is behind the host.
   useEffect(() => {
-    if (!prepared || pending || (journal && (!status || status.revision <= journal.revision)))
+    if (!prepared || pending) return;
+    if (
+      loadedRevision !== undefined &&
+      (remoteRevision === undefined || remoteRevision <= loadedRevision)
+    )
       return;
     const task = new AbortController();
-    void runEnvironmentRequest(companionApi(prepared).journal({ type: "read" }), {
-      signal: task.signal,
-    })
-      .then((loaded) => {
-        if (!task.signal.aborted) setJournal(loaded);
+    const load = () => {
+      void runEnvironmentRequest(companionApi(prepared).journal({ type: "read" }), {
+        signal: task.signal,
       })
-      .catch(() => {
-        if (!task.signal.aborted) toastManager.add({ type: "error", title: error });
-      });
+        .then((loaded) => {
+          if (!task.signal.aborted) setJournal(loaded);
+        })
+        .catch(() => {
+          if (task.signal.aborted) return;
+          toastManager.add({ type: "error", title: error });
+          window.addEventListener("focus", load, { once: true, signal: task.signal });
+        });
+    };
+    load();
     return () => task.abort();
-  }, [prepared, pending, journal, status, error]);
+  }, [prepared, pending, loadedRevision, remoteRevision, error]);
 
-  const reset = () => {
-    setDraft("");
-    setEditing(undefined);
-  };
+  const reset = () => setEntry({ text: "", projectOnly });
 
   const execute = (command: CompanionJournalCommand, onSaved?: () => void) => {
     if (!prepared || pending) return;
@@ -334,7 +351,7 @@ export function Journal({
     });
   };
 
-  const revision = journal?.revision ?? 0;
+  const revision = loadedRevision ?? 0;
   const save = (note: CompanionNote, onSaved?: () => void) =>
     execute({ type: "save", note, revision }, onSaved);
   const current =
@@ -424,7 +441,7 @@ export function Journal({
                 maxLength={500}
                 placeholder={gt`What should I remember?`}
                 value={draft}
-                onChange={(event) => setDraft(event.target.value)}
+                onChange={(event) => setEntry({ ...entry, text: event.target.value })}
               />
               {editConflict && (
                 <p role="alert" className="text-xs text-destructive">
@@ -434,7 +451,10 @@ export function Journal({
               <div className="flex flex-wrap items-center justify-end gap-2">
                 {conversation && !editing && (
                   <label className="me-auto flex cursor-pointer items-center gap-2 text-xs text-muted-foreground">
-                    <Switch checked={projectOnly} onCheckedChange={setProjectOnly} />
+                    <Switch
+                      checked={projectOnly}
+                      onCheckedChange={(checked) => setEntry({ ...entry, projectOnly: checked })}
+                    />
                     <span>
                       {projectLabel ? (
                         gt`Only for ${{ project: projectLabel }}`
@@ -572,10 +592,9 @@ export function Journal({
                             variant="ghost-muted"
                             disabled={note.locked}
                             aria-label={gt`Edit memory`}
-                            onClick={() => {
-                              setEditing(note);
-                              setDraft(note.text);
-                            }}
+                            onClick={() =>
+                              setEntry({ editing: note, text: note.text, projectOnly })
+                            }
                           >
                             <PencilIcon />
                           </Button>

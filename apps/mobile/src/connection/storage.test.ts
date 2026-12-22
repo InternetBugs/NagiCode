@@ -1,4 +1,5 @@
 import { describe, expect, it } from "@effect/vitest";
+import { DpopConnectionCredential } from "@t3tools/client-runtime/connection";
 import * as Effect from "effect/Effect";
 import { vi } from "vite-plus/test";
 
@@ -57,11 +58,25 @@ describe("mobile connection catalog storage", () => {
         Effect.provideService(MobileSecureStorage.MobileSecureStorage, memory.storage),
       );
 
-      expect((yield* catalog.read).targets).toHaveLength(1);
+      const migrated = yield* catalog.read;
+      expect(migrated.targets).toHaveLength(1);
       expect(memory.deleted).toEqual([CONNECTION_CATALOG_KEY, LEGACY_CONNECTIONS_KEY]);
 
-      yield* catalog.update((document) => document);
-      expect(memory.values.has(CONNECTION_CATALOG_KEY)).toBe(true);
+      const credential = new DpopConnectionCredential({
+        accessToken: "paired-token",
+        expiresAtEpochMs: 1_900_000_000_000,
+      });
+      yield* catalog.update((document) => ({
+        ...document,
+        credentials: document.credentials.map((entry) => ({ ...entry, credential })),
+      }));
+      const reopened = yield* make().pipe(
+        Effect.provideService(MobileSecureStorage.MobileSecureStorage, memory.storage),
+      );
+      expect(yield* reopened.read).toEqual({
+        ...migrated,
+        credentials: [{ connectionId: "bearer:legacy-environment", credential }],
+      });
       expect(memory.values.has(LEGACY_CONNECTIONS_KEY)).toBe(false);
     }),
   );

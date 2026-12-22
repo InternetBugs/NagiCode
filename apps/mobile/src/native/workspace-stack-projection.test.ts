@@ -95,17 +95,16 @@ describe("workspace presentation envelope", () => {
 describe("workspace router projection", () => {
   it("keeps workspace flows beside Home and restores them after a modal closes", () => {
     const draft = { key: "draft", name: "Thread", params: { draft: {} } };
-    const modal = { key: "connect", name: "ConnectOnboarding" };
-    const routes = [home, thread, draft, legal];
-    const isOverlay = (route: { name: string }) => route.name === "ConnectOnboarding";
-    expect(projectWorkspaceStack(history([...routes, modal]), isOverlay)).toEqual({
+    const routes = [home, thread, files, draft];
+    const isOverlay = (route: { name: string }) => route.name === legal.name;
+    expect(projectWorkspaceStack(history([...routes, legal]), isOverlay)).toEqual({
       primary: home,
-      detail: [thread, draft, legal],
-      overlays: [modal],
+      detail: [thread, files, draft],
+      overlays: [legal],
     });
     expect(projectWorkspaceStack(history(routes), isOverlay)).toEqual({
       primary: home,
-      detail: [thread, draft, legal],
+      detail: [thread, files, draft],
       overlays: [],
     });
   });

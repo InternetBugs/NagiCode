@@ -4,11 +4,11 @@ import * as NodeCrypto from "node:crypto";
 
 import { vi } from "vite-plus/test";
 import { describe, expect, it } from "@effect/vitest";
-import { DpopProof } from "@t3tools/client-runtime/relay";
+import * as DpopProof from "@t3tools/client-runtime/dpop";
 import { verifyDpopProof } from "@t3tools/shared/dpop";
 import * as Effect from "effect/Effect";
 
-import { loadOrCreateDpopProofKeyPair, loadOrCreateProofKey } from "./dpop";
+import { loadOrCreateDpopProofKeyPair } from "./dpop";
 import * as Dpop from "./dpop";
 
 vi.mock("expo-crypto", () => ({
@@ -73,16 +73,15 @@ describe("mobile DPoP", () => {
     }).pipe(Effect.provide(Dpop.layer)),
   );
 
-  it.effect("signs proofs that the relay's verifier accepts", () =>
+  it.effect("signs proofs that the environment verifier accepts", () =>
     Effect.gen(function* () {
       secureStore.clear();
-      const key = yield* loadOrCreateProofKey();
-      const url = "https://relay.t3.codes/v1/environments";
-      const proof = yield* DpopProof.createProof({
+      const signer = yield* DpopProof.DpopSigner;
+      const url = "https://desktop.example.com/api/auth/session";
+      const proof = yield* signer.createProof({
         method: "GET",
         url,
         accessToken: "access-token",
-        key,
       });
 
       // The proof's `iat` comes from the TestClock, which starts at 0.

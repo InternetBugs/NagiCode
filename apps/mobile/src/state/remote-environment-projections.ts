@@ -50,10 +50,6 @@ export function createRemoteEnvironmentProjectionAtoms(input: {
         ? socket.origin + extractRelayBasePath(socket.pathname)
         : displayUrl.replace(/^http:/, "ws:").replace(/^https:/, "wss:");
       const authorization = prepared?.httpAuthorization ?? null;
-      // Credentials follow the route in use, which may not be the preferred one.
-      const relayManaged = prepared
-        ? prepared.target._tag === "RelayConnectionTarget"
-        : presentation.entry.target._tag === "RelayConnectionTarget";
 
       previousEntry = presentation.entry;
       previousPrepared = prepared;
@@ -65,15 +61,6 @@ export function createRemoteEnvironmentProjectionAtoms(input: {
         httpBaseUrl,
         wsBaseUrl,
         bearerToken: authorization?._tag === "Bearer" ? authorization.token : null,
-        ...(relayManaged
-          ? {
-              authenticationMethod: "dpop" as const,
-              relayManaged: true as const,
-              ...(authorization?._tag === "Dpop"
-                ? { dpopAccessToken: authorization.accessToken }
-                : {}),
-            }
-          : { authenticationMethod: "bearer" as const }),
       };
       return previous;
     }).pipe(Atom.withLabel(`mobile:saved-connection:${environmentId}`));
@@ -101,7 +88,6 @@ export function createRemoteEnvironmentProjectionAtoms(input: {
         connection.error === previousConnection?.error &&
         connection.i18nError === previousConnection?.i18nError &&
         connection.traceId === previousConnection?.traceId &&
-        connection.awaitingApproval === previousConnection?.awaitingApproval &&
         serverConfig === previousServerConfig
       ) {
         return previous;
@@ -116,7 +102,6 @@ export function createRemoteEnvironmentProjectionAtoms(input: {
           ? { i18nConnectionError: connection.i18nError }
           : {}),
         connectionErrorTraceId: connection.traceId,
-        ...(connection.awaitingApproval ? { connectionAwaitingApproval: true as const } : {}),
         serverConfig,
       };
       return previous;

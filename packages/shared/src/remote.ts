@@ -3,6 +3,8 @@ import * as Schema from "effect/Schema";
 import { extractRelayBasePath } from "./advertisedEndpoint.ts";
 import { parseUrl } from "./url.ts";
 
+export const DEFAULT_HOSTED_APP_URL = "https://app.t3.codes";
+
 const PAIRING_TOKEN_PARAM = "token";
 const HOSTED_PAIRING_HOST_PARAM = "host";
 const HOSTED_PAIRING_LABEL_PARAM = "label";

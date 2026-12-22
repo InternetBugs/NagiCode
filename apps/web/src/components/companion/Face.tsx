@@ -20,23 +20,49 @@ import sleepyVideo from "./iroha/sleepy.mp4";
 import sleepyPoster from "./iroha/sleepy.webp";
 import sleepingVideo from "./iroha/sleeping.mp4";
 import sleepingPoster from "./iroha/sleeping.webp";
+import idleLargeVideo from "./iroha/large/idle.webm";
+import idleLargePoster from "./iroha/large/idle.webp";
+import laptopLargeVideo from "./iroha/large/laptop.webm";
+import laptopLargePoster from "./iroha/large/laptop.webp";
+import thinkingLargeVideo from "./iroha/large/thinking.webm";
+import thinkingLargePoster from "./iroha/large/thinking.webp";
+import waitingLargeVideo from "./iroha/large/waiting.webm";
+import waitingLargePoster from "./iroha/large/waiting.webp";
+import successLargeVideo from "./iroha/large/success.webm";
+import successLargePoster from "./iroha/large/success.webp";
+import failedLargeVideo from "./iroha/large/failed.webm";
+import failedLargePoster from "./iroha/large/failed.webp";
+import happyLargeVideo from "./iroha/large/happy.webm";
+import happyLargePoster from "./iroha/large/happy.webp";
+import sleepyLargeVideo from "./iroha/large/sleepy.webm";
+import sleepyLargePoster from "./iroha/large/sleepy.webp";
+import sleepingLargeVideo from "./iroha/large/sleeping.webm";
+import sleepingLargePoster from "./iroha/large/sleeping.webp";
 
 type BuiltInPortrait = { video: string; preview: string };
-const laptop = { video: laptopVideo, preview: laptopPoster };
-const defaults: Record<Action, BuiltInPortrait> = {
-  idle: { video: idleVideo, preview: idlePoster },
-  thinking: { video: thinkingVideo, preview: thinkingPoster },
+
+function builtIn(video: string, preview: string, largeVideo: string, largePreview: string) {
+  return {
+    compact: { video, preview },
+    figure: { video: largeVideo, preview: largePreview },
+  };
+}
+
+const laptop = builtIn(laptopVideo, laptopPoster, laptopLargeVideo, laptopLargePoster);
+const defaults = {
+  idle: builtIn(idleVideo, idlePoster, idleLargeVideo, idleLargePoster),
+  thinking: builtIn(thinkingVideo, thinkingPoster, thinkingLargeVideo, thinkingLargePoster),
   reading: laptop,
   coding: laptop,
   searching: laptop,
   running: laptop,
-  waiting: { video: waitingVideo, preview: waitingPoster },
-  success: { video: successVideo, preview: successPoster },
-  failed: { video: failedVideo, preview: failedPoster },
-  happy: { video: happyVideo, preview: happyPoster },
-  sleepy: { video: sleepyVideo, preview: sleepyPoster },
-  sleeping: { video: sleepingVideo, preview: sleepingPoster },
-};
+  waiting: builtIn(waitingVideo, waitingPoster, waitingLargeVideo, waitingLargePoster),
+  success: builtIn(successVideo, successPoster, successLargeVideo, successLargePoster),
+  failed: builtIn(failedVideo, failedPoster, failedLargeVideo, failedLargePoster),
+  happy: builtIn(happyVideo, happyPoster, happyLargeVideo, happyLargePoster),
+  sleepy: builtIn(sleepyVideo, sleepyPoster, sleepyLargeVideo, sleepyLargePoster),
+  sleeping: builtIn(sleepingVideo, sleepingPoster, sleepingLargeVideo, sleepingLargePoster),
+} satisfies Record<Action, ReturnType<typeof builtIn>>;
 
 type FaceProps = {
   name: string;
@@ -44,6 +70,7 @@ type FaceProps = {
   size?: number;
   animate?: boolean;
   full?: boolean;
+  frameless?: boolean;
 };
 
 function PortraitVideo({ source, poster }: { source: Blob | string; poster: string }) {
@@ -128,10 +155,11 @@ function AnimatedPortrait({ portrait }: { portrait: Portrait | BuiltInPortrait }
   );
 }
 
-export function Face({ action, name, size = 28, full, animate }: FaceProps) {
+export function Face({ action, name, size = 28, full, frameless, animate }: FaceProps) {
   const custom = usePortraits((library) => library.images[action] ?? library.images.idle);
-  const portrait = custom ?? defaults[action];
-  const wide = portrait === laptop || portrait === defaults.waiting;
+  const preset = defaults[action];
+  const portrait = custom ?? (frameless ? preset.figure : preset.compact);
+  const wide = preset === laptop || preset === defaults.waiting;
   return (
     <span
       data-companion-portrait={size <= 32 ? "small" : full ? "full" : "avatar"}

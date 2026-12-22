@@ -4,9 +4,11 @@ import { useId } from "react";
 
 import { APP_STAGE_LABEL } from "../branding";
 import { resolveServerBackedAppStageLabel } from "../branding.logic";
+import { useTheme } from "../hooks/useTheme";
 import { primaryServerConfigAtom } from "../state/server";
+import { getThemeDefinition, resolveThemeHalf } from "../themePalette";
 
-export type SidebarStageBackdropVariant = "nightly" | "dev";
+export type SidebarStageBackdropVariant = "nightly" | "dev" | "schale";
 export type EnvironmentIdentificationPillLabel = "Dev" | "Nightly";
 
 const STAGE_BACKDROP_VIEW_BOX = "0 0 8192 96";
@@ -48,7 +50,13 @@ export function useEnvironmentStageLabel(): string {
 export function useSidebarStageBackdropVariant(
   mode: EnvironmentIdentificationMode,
 ): SidebarStageBackdropVariant | null {
-  return resolveSidebarStageBackdropVariant(useEnvironmentStageLabel(), mode);
+  const { resolvedTheme, theme, themeHalves } = useTheme();
+  const stageLabel = useEnvironmentStageLabel();
+  const activeThemeId = getThemeDefinition(resolveThemeHalf(theme, themeHalves, resolvedTheme))?.id;
+  if (activeThemeId === "schale" && mode !== "none" && mode !== "pill") {
+    return "schale";
+  }
+  return resolveSidebarStageBackdropVariant(stageLabel, mode);
 }
 
 export function SidebarStageBackdrop({ variant }: { variant: SidebarStageBackdropVariant }) {
@@ -63,10 +71,12 @@ export function SidebarStageBackdrop({ variant }: { variant: SidebarStageBackdro
 }
 
 function StageBackdropArt({ variant }: { variant: SidebarStageBackdropVariant }) {
+  if (variant === "schale") return <SchaleSkyArt />;
   return variant === "nightly" ? <NightlySkyArt /> : <DevBlueprintArt />;
 }
 
 export function StageBackdropButtonArt({ variant }: { variant: SidebarStageBackdropVariant }) {
+  if (variant === "schale") return <SchaleSkyArt compact />;
   return variant === "nightly" ? <NightlySkyArt compact /> : <DevBlueprintArt compact />;
 }
 
@@ -390,6 +400,159 @@ function DevBlueprintArt({ compact = false }: { compact?: boolean }) {
       <rect width="100%" height="96" fill={`url(#${majorGridId})`} />
       <rect width="100%" height="6" fill={`url(#${rulerId})`} />
       <rect width="100%" height="96" fill={`url(#${annotationsId})`} />
+    </svg>
+  );
+}
+
+function SchaleSkyArt({ compact = false }: { compact?: boolean }) {
+  const idPrefix = useId().replaceAll(":", "");
+  const skyId = `${idPrefix}-schale-sky`;
+  const haloGlowId = `${idPrefix}-schale-halo-glow`;
+  const accentGlowId = `${idPrefix}-schale-accent-glow`;
+  const rulerId = `${idPrefix}-schale-ruler`;
+
+  if (compact) {
+    return (
+      <svg
+        data-stage-art="schale"
+        className="h-full w-full"
+        fill="none"
+        preserveAspectRatio="xMidYMid slice"
+        viewBox="0 0 64 64"
+        xmlns="http://www.w3.org/2000/svg"
+      >
+        <defs>
+          <linearGradient id={skyId} x1="8" y1="0" x2="56" y2="64" gradientUnits="userSpaceOnUse">
+            <stop style={{ stopColor: "var(--stage-art-bottom)" }} />
+            <stop offset="0.56" style={{ stopColor: "var(--stage-art-mid)" }} />
+            <stop offset="1" style={{ stopColor: "var(--stage-art-top)" }} />
+          </linearGradient>
+          <radialGradient
+            id={accentGlowId}
+            cx="0"
+            cy="0"
+            r="1"
+            gradientTransform="translate(54 54) rotate(135) scale(34 26)"
+            gradientUnits="userSpaceOnUse"
+          >
+            <stop style={{ stopColor: "var(--stage-art-tertiary)" }} stopOpacity="0.48" />
+            <stop offset="1" style={{ stopColor: "var(--stage-art-mid)" }} stopOpacity="0" />
+          </radialGradient>
+        </defs>
+        <rect width="64" height="64" fill={`url(#${skyId})`} />
+        <rect width="64" height="64" fill={`url(#${accentGlowId})`} />
+        <path
+          d="M12 -4L28 -4L10 68L-6 68Z"
+          style={{ fill: "var(--stage-art-highlight)" }}
+          fillOpacity="0.16"
+        />
+      </svg>
+    );
+  }
+
+  return (
+    <svg
+      data-stage-art="schale"
+      className="h-full w-full"
+      fill="none"
+      preserveAspectRatio="xMinYMin slice"
+      viewBox={STAGE_BACKDROP_VIEW_BOX}
+      xmlns="http://www.w3.org/2000/svg"
+    >
+      <defs>
+        <linearGradient
+          id={skyId}
+          x1="28"
+          y1="0"
+          x2="240"
+          y2="96"
+          gradientUnits="userSpaceOnUse"
+          spreadMethod="reflect"
+        >
+          <stop style={{ stopColor: "var(--stage-art-bottom)" }} />
+          <stop offset="0.5" style={{ stopColor: "var(--stage-art-mid)" }} />
+          <stop offset="1" style={{ stopColor: "var(--stage-art-top)" }} />
+        </linearGradient>
+        <radialGradient
+          id={haloGlowId}
+          cx="0"
+          cy="0"
+          r="1"
+          gradientTransform="translate(212 24) rotate(140) scale(118 76)"
+          gradientUnits="userSpaceOnUse"
+        >
+          <stop style={{ stopColor: "var(--stage-art-highlight)" }} stopOpacity="0.44" />
+          <stop
+            offset="0.52"
+            style={{ stopColor: "var(--stage-art-secondary)" }}
+            stopOpacity="0.18"
+          />
+          <stop offset="1" style={{ stopColor: "var(--stage-art-bottom)" }} stopOpacity="0" />
+        </radialGradient>
+        <radialGradient
+          id={accentGlowId}
+          cx="0"
+          cy="0"
+          r="1"
+          gradientTransform="translate(256 64) rotate(160) scale(112 64)"
+          gradientUnits="userSpaceOnUse"
+        >
+          <stop style={{ stopColor: "var(--stage-art-tertiary)" }} stopOpacity="0.34" />
+          <stop offset="1" style={{ stopColor: "var(--stage-art-bottom)" }} stopOpacity="0" />
+        </radialGradient>
+        <pattern id={rulerId} width="24" height="5" patternUnits="userSpaceOnUse">
+          <path
+            d="M4 0V2M12 0V3.5M20 0V2"
+            style={{ stroke: "var(--stage-art-line)" }}
+            strokeOpacity="0.38"
+            strokeWidth="0.5"
+          />
+        </pattern>
+      </defs>
+
+      <rect width="100%" height="96" fill={`url(#${skyId})`} />
+      <rect width="100%" height="96" fill={`url(#${haloGlowId})`} />
+      <rect width="100%" height="96" fill={`url(#${accentGlowId})`} />
+      <rect width="100%" height="5" fill={`url(#${rulerId})`} />
+
+      <g style={{ fill: "var(--stage-art-highlight)" }}>
+        <path d="M168 0H186L158 96H140L168 0Z" fillOpacity="0.09" />
+        <path d="M196 0H204L176 96H168L196 0Z" fillOpacity="0.13" />
+        <path d="M236 0H252L224 96H208L236 0Z" fillOpacity="0.06" />
+      </g>
+
+      <g style={{ stroke: "var(--stage-art-line)" }} strokeLinecap="round" strokeLinejoin="round">
+        <circle
+          cx="212"
+          cy="28"
+          r="22"
+          strokeOpacity="0.46"
+          strokeWidth="1"
+          strokeDasharray="46 10 24 10"
+        />
+        <circle cx="212" cy="28" r="14.5" strokeOpacity="0.28" strokeWidth="0.7" />
+        <path
+          d="M184 28H191M233 28H240M212 0V7M212 49V56"
+          strokeOpacity="0.42"
+          strokeWidth="0.75"
+        />
+        <path d="M208.5 28H215.5M212 24.5V31.5" strokeOpacity="0.72" strokeWidth="0.85" />
+      </g>
+
+      <g style={{ fill: "var(--stage-art-line)" }}>
+        <path
+          d="M158 18L159.4 21.6L163 23L159.4 24.4L158 28L156.6 24.4L153 23L156.6 21.6Z"
+          fillOpacity="0.7"
+        />
+        <path
+          d="M244 12L244.9 14.3L247.2 15.2L244.9 16.1L244 18.4L243.1 16.1L240.8 15.2L243.1 14.3Z"
+          fillOpacity="0.62"
+        />
+        <path
+          d="M184 56L184.8 58L186.8 58.8L184.8 59.6L184 61.6L183.2 59.6L181.2 58.8L183.2 58Z"
+          fillOpacity="0.45"
+        />
+      </g>
     </svg>
   );
 }

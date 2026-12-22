@@ -122,6 +122,20 @@
               chrome: "oklch(0.225975 0.031062 293.741)",
             },
           },
+          schale: {
+            light: {
+              background: "oklch(0.990872 0.002856 264.542)",
+              foreground: "oklch(0.249593 0.036688 257.136)",
+              accent: "oklch(0.563059 0.181243 255.083)",
+              chrome: "oklch(0.990872 0.002856 264.542)",
+            },
+            dark: {
+              background: "oklch(0.163465 0.013631 264.091)",
+              foreground: "oklch(0.959379 0.010812 256.695)",
+              accent: "oklch(0.779725 0.136196 226.626)",
+              chrome: "oklch(0.163465 0.013631 264.091)",
+            },
+          },
         };
         const BUILT_IN_THEME_MODES = Object.fromEntries(
           Object.entries(BUILT_IN_THEME_PALETTES).map(([id, palettes]) => [
@@ -138,6 +152,7 @@
           "ocean",
           "ember",
           "iris",
+          "schale",
           "t3-chat-dark",
           "t3-grove",
           "t3-ocean",
@@ -218,6 +233,7 @@
           );
         };
 
+        const DEFAULT_THEME_ID = "schale";
         try {
           const storedTheme = window.localStorage.getItem("t3code:theme");
           const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
@@ -229,25 +245,32 @@
             "t3-iris": "iris",
           };
           const isLegacyT3ChatDark = storedTheme === "t3-chat-dark";
-          const themeId =
+          const storedThemeId =
             storedTheme === null ? "" : (LEGACY_THEME_IDS[storedTheme] ?? storedTheme);
           const legacyMode = isLegacyT3ChatDark ? "dark" : null;
-          const builtInModes = BUILT_IN_THEME_MODES[themeId] ?? null;
-          const customTheme = builtInModes ? null : findCustomTheme(themeId);
-          const themeModes =
-            builtInModes ??
-            (customTheme
+          const storedBuiltInModes = BUILT_IN_THEME_MODES[storedThemeId] ?? null;
+          const storedCustomTheme = storedBuiltInModes ? null : findCustomTheme(storedThemeId);
+          const storedThemeModes =
+            storedBuiltInModes ??
+            (storedCustomTheme
               ? ["light", "dark"].filter(
-                  (mode) => mode === customTheme.appearance || customTheme.variants?.[mode],
+                  (mode) =>
+                    mode === storedCustomTheme.appearance || storedCustomTheme.variants?.[mode],
                 )
               : null);
           const isKnownTheme =
             storedTheme === "light" ||
             storedTheme === "dark" ||
             storedTheme === "system" ||
-            themeModes !== null;
-          const theme = isKnownTheme && storedTheme ? storedTheme : "system";
-          const isThemed = isKnownTheme && themeModes !== null;
+            storedThemeModes !== null;
+          const theme = isKnownTheme && storedTheme ? storedTheme : DEFAULT_THEME_ID;
+          const themeId = isKnownTheme && storedTheme ? storedThemeId : DEFAULT_THEME_ID;
+          const customTheme = isKnownTheme && storedTheme ? storedCustomTheme : null;
+          const themeModes =
+            isKnownTheme && storedTheme
+              ? storedThemeModes
+              : (BUILT_IN_THEME_MODES[DEFAULT_THEME_ID] ?? null);
+          const isThemed = themeModes !== null;
           const baseAppearance = customTheme ? customTheme.appearance : "light";
           const systemMode = prefersDark ? "dark" : "light";
           const storedAppearanceMode = window.localStorage.getItem(
@@ -262,7 +285,7 @@
               ? "system"
               : storedFollowSystem === "false"
                 ? preferenceMode
-                : theme === "system"
+                : theme === "system" || theme === DEFAULT_THEME_ID
                   ? "system"
                   : preferenceMode;
           // A valid mix half for the wanted appearance takes over: it decides
@@ -354,7 +377,7 @@
           }
           // A resolved half is a selection even when the base theme is gone
           // (deleting the base leaves the mix pointing at a real theme).
-          const hasSelection = halfThemeId !== null || (isKnownTheme && storedTheme !== null);
+          const hasSelection = effectiveIsThemed || (isKnownTheme && storedTheme !== null);
           if (hasSelection) {
             document.documentElement.dataset.themeSelected = "true";
           } else {
@@ -383,12 +406,24 @@
           try {
             prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
           } catch {}
-          delete document.documentElement.dataset.themeId;
-          delete document.documentElement.dataset.themeSelected;
+          const fallbackMode = prefersDark ? "dark" : "light";
+          const defaultSplash = BUILT_IN_THEME_PALETTES[DEFAULT_THEME_ID]?.[fallbackMode];
           document.documentElement.classList.toggle("dark", prefersDark);
-          const fallbackColor = prefersDark ? DARK_BACKGROUND : LIGHT_BACKGROUND;
-          document.documentElement.style.backgroundColor = fallbackColor;
-          setThemeColor(fallbackColor);
+          if (defaultSplash) {
+            document.documentElement.dataset.themeId = DEFAULT_THEME_ID;
+            document.documentElement.dataset.themeSelected = "true";
+            document.documentElement.style.backgroundColor = defaultSplash.chrome;
+            for (const [name, value] of Object.entries(defaultSplash)) {
+              document.documentElement.style.setProperty(`--boot-${name}`, value);
+            }
+            setThemeColor(defaultSplash.chrome);
+          } else {
+            delete document.documentElement.dataset.themeId;
+            delete document.documentElement.dataset.themeSelected;
+            const fallbackColor = prefersDark ? DARK_BACKGROUND : LIGHT_BACKGROUND;
+            document.documentElement.style.backgroundColor = fallbackColor;
+            setThemeColor(fallbackColor);
+          }
         }
       })();
     </script>

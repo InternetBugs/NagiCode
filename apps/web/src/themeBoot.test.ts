@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import indexHtml from "../index.html?raw";
 import {
   CUSTOM_THEMES_STORAGE_KEY,
+  DEFAULT_THEME_ID,
   getThemeColorsForMode,
   invalidateCustomThemes,
   isKnownThemePreference,
@@ -12,6 +13,7 @@ import {
   GROVE_THEME,
   IRIS_THEME,
   OCEAN_THEME,
+  SCHALE_THEME,
   THEME_APPEARANCE_MODE_STORAGE_KEY,
   THEME_FOLLOW_SYSTEM_STORAGE_KEY,
   toCanonicalThemeColor,
@@ -108,7 +110,7 @@ function runtimeResolvedAppearance(
   invalidateCustomThemes();
   try {
     const raw = storage[THEME_STORAGE_KEY] ?? null;
-    const theme = raw !== null && isKnownThemePreference(raw) ? raw : "system";
+    const theme = raw !== null && isKnownThemePreference(raw) ? raw : DEFAULT_THEME_ID;
     const followRaw = storage[THEME_FOLLOW_SYSTEM_STORAGE_KEY] ?? null;
     const appearanceRaw = storage[THEME_APPEARANCE_MODE_STORAGE_KEY] ?? null;
     const appearanceMode =
@@ -118,7 +120,7 @@ function runtimeResolvedAppearance(
           ? "system"
           : followRaw === "false"
             ? null
-            : theme === "system"
+            : theme === "system" || theme === DEFAULT_THEME_ID
               ? "system"
               : null;
     const followSystem = appearanceMode === "system";
@@ -199,8 +201,39 @@ describe("index.html boot script", () => {
     expect(boot.isDark).toBe(runtimeResolvedAppearance(storage, prefersDark) === "dark");
   });
 
+  it("boots into Schale by default while keeping explicit stock T3 Code selectable", () => {
+    for (const mode of ["light", "dark"] as const) {
+      const colors = getThemeColorsForMode(SCHALE_THEME, mode)!;
+      const fresh = runBootScript({ storage: {}, prefersDark: mode === "dark" });
+      expect(fresh.themeId).toBe(DEFAULT_THEME_ID);
+      expect(fresh.themeSelected).toBe("true");
+      expect(fresh.isDark).toBe(mode === "dark");
+      expect(fresh.bootVariables["--boot-background"]).toBe(colors.canvas);
+      expect(fresh.backgroundColor).toBe(colors.chrome);
+
+      const blocked = runBootScript({ storageThrows: true, prefersDark: mode === "dark" });
+      expect(blocked.themeId).toBe(DEFAULT_THEME_ID);
+      expect(blocked.isDark).toBe(mode === "dark");
+      expect(blocked.backgroundColor).toBe(colors.chrome);
+
+      const explicitStock = runBootScript({
+        storage: { [THEME_STORAGE_KEY]: "system" },
+        prefersDark: mode === "dark",
+      });
+      expect(explicitStock.themeId).toBeUndefined();
+      expect(explicitStock.isDark).toBe(mode === "dark");
+    }
+  });
+
   it("keeps every built-in boot splash in sync with the real palettes", () => {
-    for (const theme of [T3_CHAT_THEME, GROVE_THEME, OCEAN_THEME, EMBER_THEME, IRIS_THEME]) {
+    for (const theme of [
+      T3_CHAT_THEME,
+      GROVE_THEME,
+      OCEAN_THEME,
+      EMBER_THEME,
+      IRIS_THEME,
+      SCHALE_THEME,
+    ]) {
       expect(theme.appearance).toBe("light");
       for (const mode of ["light", "dark"] as const) {
         const colors = getThemeColorsForMode(theme, mode);

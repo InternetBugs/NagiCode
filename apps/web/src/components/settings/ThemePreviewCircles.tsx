@@ -59,7 +59,7 @@ const STANDARD_THEME_PREVIEW_COLORS: Record<
 export const STANDARD_THEME_CARDS: ReadonlyArray<ThemeCardDefinition> = [
   {
     id: "default",
-    label: "NagiCode",
+    label: "T3 Code",
     previews: (["light", "dark"] as const).map((mode) => ({
       mode,
       colors: STANDARD_THEME_PREVIEW_COLORS[mode],
@@ -89,7 +89,7 @@ export function getThemeCardDefinition(theme: ThemeDefinition): ThemeCardDefinit
           accentSurface: colors.accentSurface,
           accent: colors.accent,
           messageSurface: colors.messageSurface,
-          messageAction: colors.messageAction,
+          messageAction: theme.previewSecondary?.[mode] ?? colors.messageAction,
         },
       };
     }),

@@ -15,6 +15,7 @@ import { readThemeHalvesRaw } from "../../hooks/useTheme";
 import { cn } from "../../lib/utils";
 import { textDirection } from "../../textDirection";
 import {
+  DEFAULT_THEME_ID,
   getThemeDefinition,
   singleAppearanceOf,
   getThemeModes,
@@ -28,6 +29,7 @@ import {
   GROVE_THEME,
   IRIS_THEME,
   OCEAN_THEME,
+  SCHALE_THEME,
 } from "../../themePalette";
 import {
   AlertDialog,
@@ -624,7 +626,7 @@ export function ThemeLibrary({
     // Read raw halves before persistTheme clears them; themeHalves omits published themes not yet streamed
     // in.
     const storedHalves = readThemeHalvesRaw();
-    if (removesBase && !persistTheme(appearanceMode === "system" ? "system" : appearanceMode)) {
+    if (removesBase && !persistTheme(DEFAULT_THEME_ID)) {
       return;
     }
     for (const appearance of ["light", "dark"] as const) {
@@ -774,6 +776,22 @@ export function ThemeLibrary({
       className="grid w-full gap-2"
       style={{ gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 16rem), 1fr))" }}
     >
+      <ThemeLibraryCard
+        activeModes={pickedModesFor(SCHALE_THEME.id)}
+        isActive={false}
+        key={SCHALE_THEME.id}
+        onDuplicate={() =>
+          openThemeEditor({
+            editingThemeId: null,
+            seedThemeId: SCHALE_THEME.id,
+            seedName: gt`${{ label: SCHALE_THEME.label }} copy`,
+            initialAppearance,
+          })
+        }
+        onUse={() => persistTheme(SCHALE_THEME.id)}
+        onUseMode={handlePairPick(SCHALE_THEME.id)}
+        theme={getThemeCardDefinition(SCHALE_THEME)}
+      />
       {STANDARD_THEME_CARDS.map((standardTheme) => (
         <ThemeLibraryCard
           activeModes={pickedModesFor(null)}

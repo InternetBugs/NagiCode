@@ -16,6 +16,7 @@ import { getMobileThemeRuntimeVariables } from "./mobileThemeVariables";
 import {
   createMobileThemeVariables,
   DEFAULT_MOBILE_THEME_ID,
+  INITIAL_MOBILE_THEME_ID,
   flattenThemeColor,
   getMobileThemeVariables,
   resolveMobileThemeIds,
@@ -195,6 +196,14 @@ describe("mobile themes", () => {
   });
 
   it("migrates one theme choice to both appearances and preserves independent choices", () => {
+    expect(resolveMobileThemeIds({})).toEqual({
+      light: INITIAL_MOBILE_THEME_ID,
+      dark: INITIAL_MOBILE_THEME_ID,
+    });
+    expect(resolveMobileThemeIds({ themeId: DEFAULT_MOBILE_THEME_ID })).toEqual({
+      light: DEFAULT_MOBILE_THEME_ID,
+      dark: DEFAULT_MOBILE_THEME_ID,
+    });
     expect(resolveMobileThemeIds({ themeId: "grove" })).toEqual({
       light: "grove",
       dark: "grove",
@@ -203,7 +212,7 @@ describe("mobile themes", () => {
       resolveMobileThemeIds({ themeId: "grove", lightThemeId: "iris", darkThemeId: "ocean" }),
     ).toEqual({ light: "iris", dark: "ocean" });
     expect(resolveMobileThemeIds({ themeId: "grove", lightThemeId: "missing" })).toEqual({
-      light: DEFAULT_MOBILE_THEME_ID,
+      light: INITIAL_MOBILE_THEME_ID,
       dark: "grove",
     });
   });

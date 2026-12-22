@@ -486,8 +486,8 @@ function resolveDisplayedAction(
 }
 
 function resolveMedallionSize(size: number): 64 | 80 | 96 {
-  if (size <= 180) return 64;
-  if (size >= 300) return 96;
+  if (size <= 280) return 64;
+  if (size >= 480) return 96;
   return 80;
 }
 

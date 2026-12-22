@@ -179,7 +179,8 @@ export function createPackedAlphaRenderer(
         gl.deleteTexture(texture);
         gl.deleteBuffer(buffer);
         gl.deleteProgram(program);
-        gl.getExtension("WEBGL_lose_context")?.loseContext();
+        // React Strict Mode replays effects on the same canvas. Losing its context would break the next draw.
+        if (!canvas.isConnected) gl.getExtension("WEBGL_lose_context")?.loseContext();
       }
     },
   };

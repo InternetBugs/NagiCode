@@ -4,8 +4,10 @@ import {
   type CompanionPortraitContentType,
   type CompanionPortraitMetadata,
   type EnvironmentId,
+  type RunId,
 } from "@t3tools/contracts";
 import { companionApi } from "@t3tools/client-runtime/companion";
+import type { ThreadStructureVisibleTurnItem } from "@t3tools/client-runtime/state/shell";
 import { msg, useGT } from "gt-react";
 import { createContext, useEffect } from "react";
 import { create } from "zustand";
@@ -35,7 +37,8 @@ export function currentAction(input: {
   waiting: boolean;
   working: boolean;
   status?: string | undefined;
-  activity?: string | undefined;
+  runId: RunId | undefined;
+  items: readonly ThreadStructureVisibleTurnItem[];
   latestMessage?: string | undefined;
 }): Action {
   if (input.waiting || input.status === "waiting") return "waiting";
@@ -50,7 +53,16 @@ export function currentAction(input: {
       return "happy";
     return input.status === "completed" ? "success" : "idle";
   }
-  switch (input.activity) {
+  // Progress updates between tools don't signal a new reasoning step.
+  const activity = input.items.findLast(
+    ({ item }) =>
+      item.type !== "todo_list" &&
+      item.type !== "checkpoint" &&
+      item.type !== "notification" &&
+      item.type !== "system_notice",
+  )?.item;
+  if (!activity || activity.runId !== input.runId) return "thinking";
+  switch (activity.type) {
     case "command_execution":
       return "running";
     case "web_search":
@@ -64,12 +76,12 @@ export function currentAction(input: {
   }
 }
 
-export const portraitSizes = [180, 240, 300] as const;
+export const portraitSizes = [280, 380, 480] as const;
 
 const defaultDisplay = {
   avatar: true,
   floating: true,
-  size: 240,
+  size: 380,
 };
 
 export type Display = typeof defaultDisplay;
@@ -254,11 +266,15 @@ async function loadPortraits(key: string, originalKey: string) {
         avatar: saved?.avatar ?? defaultDisplay.avatar,
         floating: saved?.floating ?? saved?.composer ?? defaultDisplay.floating,
         size:
-          saved?.size === 180 || saved?.size === 240 || saved?.size === 300
+          saved?.size === 280 || saved?.size === 380 || saved?.size === 480
             ? saved.size
-            : saved?.size === 48 || saved?.size === 160
-              ? 180
-              : defaultDisplay.size,
+            : saved?.size === 48 || saved?.size === 160 || saved?.size === 180
+              ? 280
+              : saved?.size === 240
+                ? 380
+                : saved?.size === 300
+                  ? 480
+                  : defaultDisplay.size,
       };
       resolve();
     };

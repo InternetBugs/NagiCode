@@ -77,76 +77,6 @@ type FaceProps = {
   frameless?: boolean;
 };
 
-const COMPACT_PORTRAIT_HEIGHT = 544;
-
-interface DevicePixelRatioState {
-  readonly listeners: Set<() => void>;
-  ratio: number;
-  media: MediaQueryList | null;
-  readonly handleChange: () => void;
-}
-
-const dprStates = new WeakMap<Window, DevicePixelRatioState>();
-const noopSubscribe = () => () => {};
-const unitRatio = () => 1;
-
-function readDevicePixelRatio(view: Window) {
-  return view.devicePixelRatio || 1;
-}
-
-function bindDevicePixelRatioMedia(view: Window, state: DevicePixelRatioState) {
-  state.media?.removeEventListener("change", state.handleChange);
-  const media = view.matchMedia(`(resolution: ${state.ratio}dppx)`);
-  media.addEventListener("change", state.handleChange, { once: true });
-  state.media = media;
-}
-
-function devicePixelRatioState(view: Window): DevicePixelRatioState {
-  const existing = dprStates.get(view);
-  if (existing) return existing;
-  const state: DevicePixelRatioState = {
-    listeners: new Set(),
-    ratio: readDevicePixelRatio(view),
-    media: null,
-    handleChange: () => {
-      state.ratio = readDevicePixelRatio(view);
-      if (state.listeners.size > 0) bindDevicePixelRatioMedia(view, state);
-      for (const listener of state.listeners) listener();
-    },
-  };
-  dprStates.set(view, state);
-  return state;
-}
-
-function getDevicePixelRatio(view: Window) {
-  const state = devicePixelRatioState(view);
-  if (state.listeners.size === 0) state.ratio = readDevicePixelRatio(view);
-  return state.ratio;
-}
-
-function subscribeDevicePixelRatio(view: Window, listener: () => void) {
-  const state = devicePixelRatioState(view);
-  if (state.listeners.size === 0) {
-    state.ratio = readDevicePixelRatio(view);
-    bindDevicePixelRatioMedia(view, state);
-  }
-  state.listeners.add(listener);
-  return () => {
-    if (!state.listeners.delete(listener) || state.listeners.size > 0) return;
-    state.media?.removeEventListener("change", state.handleChange);
-    state.media = null;
-  };
-}
-
-function useFigureNeedsLarge(view: Window, frameless: boolean, size: number | undefined) {
-  const track = frameless && size !== undefined;
-  const dpr = useSyncExternalStore(
-    track ? (notify) => subscribeDevicePixelRatio(view, notify) : noopSubscribe,
-    track ? () => getDevicePixelRatio(view) : unitRatio,
-  );
-  return frameless && (size === undefined || size * dpr > COMPACT_PORTRAIT_HEIGHT);
-}
-
 function PackedAlphaPortraitVideo({
   source,
   poster,
@@ -357,6 +287,11 @@ function PortraitVideo({
   );
 }
 
+function animationSource(portrait: Portrait | BuiltInPortrait) {
+  if (portrait.video !== undefined) return portrait.video;
+  return portrait.frames ?? portrait.url;
+}
+
 function AnimatedPortrait({
   portrait,
   wide,
@@ -378,23 +313,21 @@ function AnimatedPortrait({
   const [inView, setInView] = useState(false);
   const [activated, setActivated] = useState(false);
   const [frame, setFrame] = useState(0);
-  const [shown, setShown] = useState({ portrait, wide });
-  const [leaving, setLeaving] = useState<{
-    portrait: Portrait | BuiltInPortrait;
-    wide: boolean;
-  } | null>(null);
+  const source = animationSource(portrait);
+  const [shown, setShown] = useState({ source, preview: portrait.preview, wide });
+  const [leaving, setLeaving] = useState<typeof shown | null>(null);
   const [version, setVersion] = useState(0);
   const playing = inView && active && !reduced && !hiddenThread;
   if (playing && !activated) setActivated(true);
   if (reduced && activated) setActivated(false);
-  if (shown.portrait !== portrait || shown.wide !== wide) {
+  if (shown.source !== source) {
     setLeaving(playing ? shown : null);
-    setShown({ portrait, wide });
+    setShown({ source, preview: portrait.preview, wide });
     setVersion((count) => count + 1);
   } else if (!playing && leaving !== null) {
     setLeaving(null);
   }
-  const frames = "frames" in shown.portrait ? shown.portrait.frames : undefined;
+  const frames = "frames" in portrait ? portrait.frames : undefined;
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Tracks whether the portrait is inside the viewport so off-screen animations pause.
   useEffect(() => {
@@ -434,32 +367,28 @@ function AnimatedPortrait({
           data-companion-wide={leaving.wide || undefined}
           onAnimationEnd={() => setLeaving(null)}
         >
-          <img src={leaving.portrait.preview} alt="" />
+          <img src={leaving.preview} alt="" />
         </span>
       ) : null}
       <span
         className="relative block size-full"
         data-companion-portrait-state={enterState}
-        data-companion-wide={shown.wide || undefined}
+        data-companion-wide={wide || undefined}
       >
         {!activated ? (
-          <img src={shown.portrait.preview} alt="" />
-        ) : shown.portrait.video !== undefined ? (
-          "packedAlpha" in shown.portrait ? (
+          <img src={portrait.preview} alt="" />
+        ) : portrait.video !== undefined ? (
+          "packedAlpha" in portrait ? (
             <PackedAlphaPortraitVideo
-              source={shown.portrait.video}
-              poster={shown.portrait.preview}
+              source={portrait.video}
+              poster={portrait.preview}
               playing={playing}
             />
           ) : (
-            <PortraitVideo
-              source={shown.portrait.video}
-              poster={shown.portrait.preview}
-              playing={playing}
-            />
+            <PortraitVideo source={portrait.video} poster={portrait.preview} playing={playing} />
           )
         ) : (
-          <img src={frames?.[frame] ?? shown.portrait.url} alt="" />
+          <img src={frames?.[frame] ?? portrait.url} alt="" />
         )}
       </span>
     </span>
@@ -467,15 +396,13 @@ function AnimatedPortrait({
 }
 
 export function Face({ action, name, size, full, frameless, animate }: FaceProps) {
-  const view = useOwnerWindow();
-  const useLarge = useFigureNeedsLarge(view, !!frameless, size);
   const { key, id } = use(PortraitContext);
   const custom = usePortraits(
     (library) => library.images[key]?.[action] ?? library.images[key]?.idle,
   );
   const placeholder = !custom && id !== IROHA_COMPANION_ID && id !== "legacy";
   const preset = defaults[action];
-  const portrait = custom ?? (useLarge ? preset.figure : preset.compact);
+  const portrait = custom ?? (frameless ? preset.figure : preset.compact);
   const wide = !custom && (preset === laptop || preset === defaults.waiting);
   const resolvedSize = size ?? 28;
   const mode = frameless ? "figure" : resolvedSize <= 32 ? "small" : full ? "full" : "avatar";

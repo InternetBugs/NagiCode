@@ -125,14 +125,7 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
   const expired = useDeadlinePassed(completedAt ? Date.parse(completedAt) + 8_000 : null);
   const tasks =
     visible.tasks && activity && !expired
-      ? threadTasks(
-          activity,
-          props.taskList,
-          toolVisibility,
-          props.gitCwd ?? undefined,
-          serverConfig?.environment.platform.os === "windows",
-          messages,
-        )
+      ? threadTasks(activity, props.taskList, toolVisibility, messages)
       : null;
   const { placement, mode, showSummary } = useTaskCardPlacement();
   const inlineOpen = useRightPanelStore((state) =>

@@ -397,7 +397,7 @@ function providerErrorPresentation(
   };
 }
 
-export function projectedWorkEntry(
+function projectedWorkEntry(
   row: OrchestrationV2ProjectedTurnItem,
   resolve: MessageResolver,
 ): WorkLogEntry {

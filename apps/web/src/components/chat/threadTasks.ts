@@ -2,19 +2,13 @@ import type {
   ThreadRunSummary,
   ThreadStructureVisibleTurnItem,
 } from "@t3tools/client-runtime/state/models";
-import { isCompleteTurnItemRow } from "@t3tools/client-runtime/state/threads";
-import { workEntryHiddenByToolCallVisibility } from "@t3tools/client-runtime/work-log/presentation";
+import { deriveThreadTitleSeed } from "@t3tools/client-runtime/operations";
+import { resolveUserMessagePresentation } from "@t3tools/client-runtime/user-message";
 import type { OrchestrationV2PlanStep } from "@t3tools/contracts";
 import type { ToolCallVisibility } from "@t3tools/contracts/settings";
 import { msg } from "gt-react";
 import type { MessageResolver } from "../../i18n/messages";
-import {
-  projectedWorkEntry,
-  workEntryDisplayIndicatesToolFailure,
-  type TaskListPlan,
-  type WorkLogEntry,
-} from "../../session-logic";
-import { liveWorkEntryLabel } from "./MessagesTimeline.logic";
+import type { TaskListPlan } from "../../session-logic";
 
 export interface ThreadTaskActivity {
   readonly run: ThreadRunSummary;
@@ -26,63 +20,40 @@ type TaskRow = Omit<OrchestrationV2PlanStep, "status"> & {
   readonly status: OrchestrationV2PlanStep["status"] | "failed" | "stopped";
 };
 
-function toolStatus(entry: WorkLogEntry, run: ThreadRunSummary): TaskRow["status"] {
-  const state = entry.toolLifecycleStatus;
-  if (state === "stopped" || state === "declined" || state === "idle") return "stopped";
-  if (workEntryDisplayIndicatesToolFailure(entry)) return "failed";
-  if (state === "completed") return "completed";
-  if (run.completedAt === null) return "running";
-  return run.status === "failed" ? "failed" : "stopped";
-}
-
-function recentTools(
-  activity: ThreadTaskActivity,
-  visibility: ToolCallVisibility,
-  workspaceRoot: string | undefined,
-  windowsHost: boolean,
-  resolve: MessageResolver,
-) {
-  const { run, items } = activity;
-  if (visibility === "hideAll" || visibility === "zen") return [];
-
-  const steps: TaskRow[] = [];
-  for (let index = items.length - 1; index >= 0 && steps.length < 4; index--) {
-    const row = items[index]!;
-    if (row.item.runId !== run.runId) continue;
-    if (
-      row.item.type === "user_message" &&
-      (row.item.inputIntent === "turn_start" || row.item.inputIntent === "queued_turn")
-    )
-      break;
-    if (!isCompleteTurnItemRow(row)) continue;
-    switch (row.item.type) {
-      case "command_execution":
-      case "file_change":
-      case "file_search":
-      case "web_search":
-      case "dynamic_tool":
-      case "subagent":
-        break;
-      default:
-        continue;
+function requestTask({ run, items }: ThreadTaskActivity, resolve: MessageResolver): TaskRow[] {
+  // Wait for work to start so conversational replies don't create a checklist.
+  let hasWork = false;
+  for (let index = items.length - 1; index >= 0; index--) {
+    const { item } = items[index]!;
+    if (item.runId !== run.runId) continue;
+    if (item.type === "user_message") {
+      if (item.inputIntent !== "turn_start" && item.inputIntent !== "queued_turn") continue;
+      if (!hasWork || item.idleCompaction || item.workflowScript) return [];
+      const { text } = resolveUserMessagePresentation({
+        ...item,
+        role: "user",
+        id: item.messageId,
+      });
+      if (!text.trim() && !item.attachments.length) return [];
+      return [
+        {
+          id: item.messageId,
+          text: deriveThreadTitleSeed({ text, attachments: item.attachments }, resolve),
+          status: run.status === "completed" ? "completed" : "running",
+        },
+      ];
     }
-    const entry = projectedWorkEntry(row, resolve);
-    if (workEntryHiddenByToolCallVisibility(entry, visibility)) continue;
-    const status = toolStatus(entry, run);
-    const displayEntry =
-      (status === "stopped" || status === "failed") && entry.toolLifecycleStatus !== "declined"
-        ? { ...entry, toolLifecycleStatus: status }
-        : entry;
-    steps.push({
-      id: entry.id,
-      text:
-        row.item.type === "subagent"
-          ? row.item.title || resolve(msg("Subagent"))
-          : liveWorkEntryLabel(displayEntry, workspaceRoot, false, resolve, windowsHost),
-      status,
-    });
+    if (
+      item.type === "command_execution" ||
+      item.type === "file_change" ||
+      item.type === "file_search" ||
+      item.type === "web_search" ||
+      item.type === "dynamic_tool" ||
+      item.type === "subagent"
+    )
+      hasWork = true;
   }
-  return steps.reverse();
+  return [];
 }
 
 export const taskStatusLabels = {
@@ -97,24 +68,20 @@ export function threadTasks(
   activity: ThreadTaskActivity,
   plan: TaskListPlan | null,
   visibility: ToolCallVisibility,
-  workspaceRoot: string | undefined,
-  windowsHost: boolean,
   resolve: MessageResolver,
 ) {
   const { run } = activity;
   if (run.status === "queued" || run.status === "rolled_back") return null;
-  const planned = plan?.runId === run.runId;
-  const rows = planned
-    ? plan.steps
-    : recentTools(activity, visibility, workspaceRoot, windowsHost, resolve);
+  const planned = plan?.runId === run.runId && plan.steps.length > 0;
+  if (!planned && (visibility === "hideAll" || visibility === "zen")) return null;
+  const rows = planned ? plan.steps : requestTask(activity, resolve);
   if (!rows.length) return null;
   const ended = run.completedAt !== null;
   const waiting = !ended && (activity.waiting || run.status === "waiting");
   const endStatus = run.status === "failed" ? "failed" : "stopped";
-  const steps =
-    planned && ended
-      ? rows.map((row): TaskRow => (row.status === "running" ? { ...row, status: endStatus } : row))
-      : rows;
+  const steps = ended
+    ? rows.map((row): TaskRow => (row.status === "running" ? { ...row, status: endStatus } : row))
+    : rows;
   const done = steps.filter((step) => step.status === "completed").length;
   const current = ended
     ? undefined

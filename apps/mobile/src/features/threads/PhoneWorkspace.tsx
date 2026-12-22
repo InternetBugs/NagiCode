@@ -22,6 +22,7 @@ import { useSavedEnvironmentLabels } from "../../state/use-remote-environment-re
 
 export const PhoneWorkspaceContext = createContext<{
   readonly open: () => void;
+  readonly drawerVisible: boolean;
   readonly reading: boolean;
   readonly setReading: (reading: boolean) => void;
 } | null>(null);
@@ -162,7 +163,7 @@ export function PhoneWorkspace({ children }: { readonly children: ReactNode }) {
   );
   const origin = useRef({ x: 0, y: 0 });
   return (
-    <PhoneWorkspaceContext value={{ open, reading, setReading }}>
+    <PhoneWorkspaceContext value={{ open, reading, setReading, drawerVisible: visible }}>
       <View
         className="flex-1 overflow-hidden bg-drawer"
         onStartShouldSetResponderCapture={(event) => {

@@ -16,17 +16,38 @@ import { environmentSession } from "../../state/session";
 import { serverEnvironment } from "../../state/server";
 import { useEnvironmentQuery } from "../../state/query";
 import { AppText } from "../../components/ui/AppText";
+import { PackedPortrait } from "./PackedPortrait";
 
-// Decode a poster once. Changing the header transform never switches image resolution.
-const stills = {
-  idle: require("../../../../web/src/components/companion/iroha/idle.webp"),
-  thinking: require("../../../../web/src/components/companion/iroha/thinking.webp"),
-  coding: require("../../../../web/src/components/companion/iroha/laptop.webp"),
-  success: require("../../../../web/src/components/companion/iroha/success.webp"),
-  failed: require("../../../../web/src/components/companion/iroha/failed.webp"),
-  waiting: require("../../../../web/src/components/companion/iroha/waiting.webp"),
+const loops = {
+  idle: {
+    video: require("../../../../web/src/components/companion/iroha/idle.mp4"),
+    poster: require("../../../../web/src/components/companion/iroha/idle.webp"),
+  },
+  thinking: {
+    video: require("../../../../web/src/components/companion/iroha/thinking.mp4"),
+    poster: require("../../../../web/src/components/companion/iroha/thinking.webp"),
+  },
+  coding: {
+    video: require("../../../../web/src/components/companion/iroha/laptop.mp4"),
+    poster: require("../../../../web/src/components/companion/iroha/laptop.webp"),
+  },
+  success: {
+    video: require("../../../../web/src/components/companion/iroha/success.mp4"),
+    poster: require("../../../../web/src/components/companion/iroha/success.webp"),
+  },
+  failed: {
+    video: require("../../../../web/src/components/companion/iroha/failed.mp4"),
+    poster: require("../../../../web/src/components/companion/iroha/failed.webp"),
+  },
+  waiting: {
+    video: require("../../../../web/src/components/companion/iroha/waiting.mp4"),
+    poster: require("../../../../web/src/components/companion/iroha/waiting.webp"),
+  },
 };
-const largeIdle = require("../../../../web/src/components/companion/iroha/large/idle.webp");
+const largeIdle = {
+  video: require("../../../../web/src/components/companion/iroha/large/idle.mp4"),
+  poster: require("../../../../web/src/components/companion/iroha/large/idle.webp"),
+};
 
 const portraitOwner = Atom.family((environmentId: EnvironmentId) =>
   Atom.map(serverEnvironment.settingsValueAtom(environmentId), (settings) =>
@@ -66,7 +87,7 @@ export function useCompanion(environmentId: EnvironmentId | null) {
 export function MobileCompanion(props: {
   readonly environmentId: EnvironmentId;
   readonly height: number;
-  readonly action: keyof typeof stills;
+  readonly action: keyof typeof loops;
 }) {
   const { profile, id } = useCompanion(props.environmentId);
   const query = useEnvironmentQuery(profile.enabled ? previews(props.environmentId) : null);
@@ -77,11 +98,14 @@ export function MobileCompanion(props: {
         item.companionId === id && item.action === action && item.preview.startsWith("data:image/"),
     )?.preview;
   const uri = preview(props.action) ?? preview("idle");
-  const source =
-    props.action === "idle" && PixelRatio.getPixelSizeForLayoutSize(props.height) > 544
-      ? largeIdle
-      : stills[props.action];
-  if (!uri && id !== IROHA_COMPANION_ID) {
+  if (!uri && id === IROHA_COMPANION_ID) {
+    const loop =
+      props.action === "idle" && PixelRatio.getPixelSizeForLayoutSize(props.height) > 544
+        ? largeIdle
+        : loops[props.action];
+    return <PackedPortrait {...loop} label={profile.name} height={props.height} />;
+  }
+  if (!uri) {
     return (
       <View style={{ height: Math.min(props.height, 72) }} className="items-center justify-center">
         <AppText className="font-t3-medium text-foreground">{profile.name}</AppText>
@@ -90,7 +114,7 @@ export function MobileCompanion(props: {
   }
   return (
     <Image
-      source={uri ? { uri } : source}
+      source={{ uri }}
       contentFit="contain"
       accessibilityLabel={profile.name}
       cachePolicy="memory"

@@ -64,11 +64,7 @@ function HeaderPortrait({
   }, [scale, small]);
   return (
     <View style={{ height: small ? 54 : 96, justifyContent: "center" }}>
-      <Animated.View
-        renderToHardwareTextureAndroid
-        shouldRasterizeIOS
-        style={{ transform: [{ scale }] }}
-      >
+      <Animated.View style={{ transform: [{ scale }] }}>
         <MobileCompanion
           height={104}
           action={portraitAction(status)}

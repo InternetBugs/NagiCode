@@ -1,14 +1,12 @@
 import { EnvironmentId, ThreadId } from "@t3tools/contracts";
-import type { RelayAgentActivityAggregateState } from "@t3tools/contracts/relay";
 import { describe, expect, it } from "vite-plus/test";
 import {
   AGENT_ACTIVITY_WIDGET_STALE_AFTER_MS,
+  type AgentActivityProps,
   buildAgentActivityWidgetPayload,
 } from "./agentActivityWidgetTimeline.ts";
 
-function makeAggregate(
-  activities: RelayAgentActivityAggregateState["activities"],
-): RelayAgentActivityAggregateState {
+function makeAggregate(activities: AgentActivityProps["activities"]): AgentActivityProps {
   return {
     title: "T3 Code",
     subtitle: "Agent activity",

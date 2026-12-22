@@ -312,7 +312,7 @@ export type SettingsRoutes = {
   Environments: undefined;
   Environment: { readonly environmentId: EnvironmentId };
   /** `pairingUrl` (from a pairing link) fills in the address and code. */
-  AddEnvironment: { readonly pairingUrl?: string; readonly mode?: "direct" } | undefined;
+  AddEnvironment: { readonly pairingUrl?: string } | undefined;
   Notifications: undefined;
   General: undefined;
   Language: undefined;
@@ -350,8 +350,6 @@ export type SettingsRoutes = {
   Legal: undefined;
   Labs: undefined;
   Archive: undefined;
-  /** apps/mobile's ConnectOnboarding: the account's environments, after a T3 Connect sign-in. */
-  ConnectOnboarding: undefined;
   /** Overflow navigation tabs opened from the top of Settings when not pinned to the tab bar. */
   OverflowChats: undefined;
   OverflowPullRequests: undefined;

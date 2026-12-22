@@ -8,7 +8,7 @@ internal import UIKit
 internal import WidgetKit
 #endif
 
-/// Wire-compatible with T3 Connect's relay APNs Live Activity pushes (`content-state: { name, props }`).
+/// APNs Live Activity content state uses the same `{ name, props }` envelope as the widget.
 #if canImport(ActivityKit)
 @available(iOS 16.2, *)
 public struct LiveActivityAttributes: ActivityAttributes {

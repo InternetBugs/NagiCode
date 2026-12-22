@@ -2,7 +2,7 @@ import ActivityKit
 import Foundation
 import SwiftUI
 
-/// Matches the relay APNs `content-state: { name, props }` schema used by T3 Connect.
+/// APNs Live Activity content state uses the same `{ name, props }` envelope as the widget.
 public struct LiveActivityAttributes: ActivityAttributes {
   public var url: String?
 

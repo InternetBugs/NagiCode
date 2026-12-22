@@ -118,7 +118,6 @@ describe("decodePreferences", () => {
       threadListCollapsedProjectFolders: ["repo:github.com/t3/code"],
       threadListSnoozedShelfExpanded: true,
       threadListSettledShelfExpanded: false,
-      connectOnboardingOptOutAccounts: ["user_1"],
       workflowQuestionKind: "approval",
       hostPressureDismissals: [
         {
@@ -128,11 +127,8 @@ describe("decodePreferences", () => {
           until: 1_800_000_000_000,
         },
       ],
-      connectDevicesSeenThrough: { "env-1": 1_750_000_000_000 },
       microphones: [{ kind: "bluetooth", uid: "bt-1", name: "AirPods Pro" }, { kind: "builtIn" }],
       dictationEnabled: false,
-      liveActivitiesEnabled: false,
-      notificationsOnlyWhenNeeded: true,
       streamingHapticsEnabled: true,
       resizeImageAttachments: false,
       usageLimitsShowUsed: true,

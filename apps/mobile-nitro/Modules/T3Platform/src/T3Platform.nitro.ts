@@ -8,7 +8,7 @@ export interface NetworkPath {
   readonly kind: string;
 }
 
-/** What the relay needs to know about this build to reach it with pushes. */
+/** Build and device information, including the APNs environment. */
 export interface AppBuild {
   readonly bundleId: string;
   readonly version: string;
@@ -178,8 +178,8 @@ export declare class T3Platform extends HybridObject {
   registerForPushNotifications(): Promise<string>;
 
   /**
-   * Calls `listener` with the JSON of each opened notification's `body` (the relay's
-   * `{ environmentId, threadId, deepLink }`), starting with the tap that launched the app.
+   * Calls `listener` with the JSON of each opened notification's `body`, starting with the
+   * tap that launched the app.
    */
   setNotificationResponseListener(listener: ((body: string) => void) | undefined): void;
 
@@ -260,7 +260,7 @@ export declare class T3Platform extends HybridObject {
     ongoingEnabled: boolean,
   ): void;
 
-  /** Clears Android native agent-activity notifications and stored relay identity. */
+  /** Clears Android native agent-activity notifications and stored notification identity. */
   clearAndroidAgentNotifications(): void;
 
   /** Opens Android 16+ Live Update / promoted notification settings; returns false when unsupported. */

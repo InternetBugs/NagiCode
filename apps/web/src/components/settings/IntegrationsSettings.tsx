@@ -1,7 +1,12 @@
 import { managedCapabilityDenial } from "@t3tools/client-runtime/contract-labels";
+import { Link } from "@tanstack/react-router";
 import { DeviceHostUpdates } from "../device/DeviceHostUpdates";
 import { DeviceToolVersions } from "../device/DeviceToolVersions";
-import { useScopedSettings, useUpdateScopedSettings } from "./useScopedSettings";
+import {
+  useScopedSettings,
+  useScopedSettingsMixed,
+  useUpdateScopedSettings,
+} from "./useScopedSettings";
 import { ScopedSwitch } from "./ScopedSwitch";
 import { DeviceSourcesSettings } from "./DeviceSourcesSettings";
 import {
@@ -39,7 +44,7 @@ import {
 import { usePrimaryManagedPolicy } from "~/state/managedPolicy";
 import { isValidSearchUrlTemplate } from "@t3tools/shared/preview";
 import { PREVIEW_VIEWPORT_PRESETS } from "@t3tools/shared/previewViewport";
-import { MoreVertical, Plus as PlusIcon } from "lucide-react";
+import { Download, MoreVertical, Plus as PlusIcon } from "lucide-react";
 import * as Schema from "effect/Schema";
 import { useRef, useState } from "react";
 import { msg, T, useGT, useMessages, Var, type Msg } from "gt-react";
@@ -1132,6 +1137,63 @@ function AgentBrowserAccessSetting() {
   );
 }
 
+function ExternalBrowserAccessSetting() {
+  const searchableSetting = useSearchableSetting();
+  const gt = useGT();
+  const enabled = useScopedSettings((settings) => settings.enableExternalBrowserAccess);
+  const mixed = useScopedSettingsMixed(["enableExternalBrowserAccess"]);
+  const updateSettings = useUpdateScopedSettings();
+
+  return (
+    <SettingsRow
+      serverScoped
+      settingKeys={["enableExternalBrowserAccess"]}
+      {...searchableSetting("external-browser-access")}
+      description={gt`Let agents choose between the built-in browser and new tabs in your signed-in Chrome or Edge profile. Turning this off disconnects Nagi Browser.`}
+      control={
+        <ScopedSwitch
+          settingKeys={["enableExternalBrowserAccess"]}
+          aria-label={gt`External browser access`}
+          checked={enabled}
+          onCheckedChange={(checked) => updateSettings({ enableExternalBrowserAccess: checked })}
+        />
+      }
+    >
+      {enabled && !mixed ? (
+        <div className="space-y-3 py-3">
+          <Button size="sm" render={<a href="/Nagi-Browser.zip" download="Nagi-Browser.zip" />}>
+            <Download />
+            <T>Download Nagi Browser</T>
+          </Button>
+          <ol className="max-w-2xl list-decimal space-y-1.5 ps-4 text-xs leading-relaxed text-muted-foreground">
+            <li>
+              <T>
+                Unzip the download. Open chrome://extensions or edge://extensions and turn on
+                Developer mode.
+              </T>
+            </li>
+            <li>
+              <T>Choose Load unpacked and select the folder containing manifest.json.</T>
+            </li>
+            <li>
+              <T>
+                Create a one-time pairing link in{" "}
+                <Link
+                  to="/settings/access"
+                  className="text-foreground underline underline-offset-2"
+                >
+                  Sharing & access
+                </Link>
+                . Click the Nagi Browser icon and paste the link in the side panel.
+              </T>
+            </li>
+          </ol>
+        </div>
+      ) : null}
+    </SettingsRow>
+  );
+}
+
 function BrowserAutoShowFloatingPreviewSetting({ disabled }: { readonly disabled: boolean }) {
   const searchableSetting = useSearchableSetting();
   const gt = useGT();
@@ -1683,6 +1745,7 @@ export function BrowserSettingsPanel() {
     <SettingsPageContainer>
       <SettingsSection id="browser-agent-access" title={gt`Agent access`}>
         <AgentBrowserAccessSetting />
+        <ExternalBrowserAccessSetting />
       </SettingsSection>
       <SettingsSection id="browser" title={gt`Browsing`}>
         <SettingsUnavailableGroup message={desktopOnlyMessage}>

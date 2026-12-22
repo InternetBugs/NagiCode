@@ -1309,6 +1309,13 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("allow disable enable open drive preview tools sessions project override")],
   },
   {
+    id: "external-browser-access",
+    title: msg("External browser access"),
+    to: "/settings/browser",
+    scope: "environment-defaults",
+    searchTerms: [msg("Nagi Browser Chrome Edge extension download install pair side panel")],
+  },
+  {
     id: "device-sources",
     title: msg("Device sources"),
     to: "/settings/devices",

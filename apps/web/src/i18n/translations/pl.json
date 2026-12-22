@@ -19305,6 +19305,8 @@
   "b8769de4131b9f99": "Pozwól agentom korzystać z udostępnionej przeglądarki. Projekty mogą to nadpisać.",
   "02115dc63dd76d95": "Resetuj dostęp domyślnej przeglądarki do wartości domyślnej",
   "cc274ca68179cb42": "Dostęp agentów do przeglądarki",
+  "943093107228828b": "Pozwól agentom korzystać z wbudowanej przeglądarki lub nowych kart w zalogowanym profilu Chrome lub Edge. Wyłączenie tej opcji rozłącza Nagi Browser.",
+  "ac1457b5aa54b51e": "Dostęp do zewnętrznej przeglądarki",
   "3d0196e1070ccbe0": "Pokazuj pływający podgląd, gdy agent otwiera przeglądarkę lub urządzenie, chyba że agent wskaże inaczej, oraz gdy zamykasz prawy panel.",
   "764b9b9c1633148c": "Resetuj automatyczne pokazywanie pływającego podglądu do wartości domyślnej",
   "895464babf5c9670": "Automatyczne pokazywanie pływającego podglądu",
@@ -19342,6 +19344,19 @@
       "t": "DeviceToolVersions",
       "i": 1
     }
+  ],
+  "f9801629d9ad4c3a": "Pobierz Nagi Browser",
+  "c59ccbfbe321d780": "Rozpakuj pobrany plik. Otwórz chrome://extensions lub edge://extensions i włącz tryb programisty.",
+  "a6b9668f83970a48": "Kliknij „Załaduj rozpakowane” i wybierz folder zawierający manifest.json.",
+  "e78cd9d2ae34265c": [
+    "Utwórz jednorazowy link do parowania w sekcji",
+    " ",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "Udostępnianie i dostęp"
+    },
+    ". Kliknij ikonę Nagi Browser i wklej link w panelu bocznym."
   ],
   "093c68324c1b1280": "Dodaj profil",
   "1f404c456e5b2a0b": "Pusty profil",
@@ -21970,6 +21985,7 @@
   "d0a704131bf21945": "narzędzia tools mcp serwer dodaj edytuj usuń zaloguj wyloguj oauth brama konektor token unieważnij",
   "152ac21fae301582": "importuj mcp serwery claude codex grok cursor kiro antigravity konfiguracja",
   "9218dce2812c9f0d": "zezwól wyłącz włącz otwórz steruj podgląd narzędzia sesje nadpisanie projektu",
+  "726a45844365dda4": "Nagi Browser Chrome Edge rozszerzenie pobierz zainstaluj parowanie panel boczny",
   "81aca3de1b2118ca": "hosty urządzeń ssh zdalny mac mini tożsamość klucz połączenie eas expo cloud simlock pula brama lokalne symulatory",
   "13af20be1cca2a7e": "Agenci mogą używać urządzeń",
   "6acc981c55b72099": "zezwól symulator emulator ios android sterowanie narzędzia sesje",

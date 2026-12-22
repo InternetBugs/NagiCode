@@ -32,10 +32,13 @@ Agents can open tabs, navigate, click, type, inspect accessibility snapshots, an
 
 ## Use your signed-in browser
 
-Pair **T3 Browser** to let agents choose between the built-in browser and new tabs in your Chrome or Edge profile. Each environment can connect to one browser at a time.
+External browser access is off by default. Pair **Nagi Browser** to let agents choose between the built-in browser and new tabs in your signed-in Chrome or Edge profile. Each environment can connect to one browser at a time.
 
-1. Open `chrome://extensions` or `edge://extensions`, enable **Developer mode**, choose **Load unpacked**, and select the extracted T3 Browser folder containing `manifest.json`.
-2. In T3 Code, create a one-time link under **Settings → Sharing & access**. You can also run `t3 pair` on the host.
-3. Click the T3 Browser icon to open the side panel. Paste the pairing URL and choose **Connect**. Ask an agent in T3 Code to use your signed-in browser.
+1. In **Settings → Browser**, turn on **External browser access** for the environment. Choose **Download Nagi Browser** and extract the ZIP.
+2. Open `chrome://extensions` or `edge://extensions`, enable **Developer mode**, choose **Load unpacked**, and select the folder containing `manifest.json`.
+3. Create a one-time link under **Settings → Sharing & access** for the same environment. You can also run `t3 pair` on the host.
+4. Click the Nagi Browser icon to open the side panel. Paste the pairing URL and choose **Connect**.
 
-The panel lists the tabs the agent opens. Click a controlled page once or choose **Take control** in the panel to pause the agent on that tab. The first click only transfers control. Use **Return to Iroha** to let the agent resume. To stop sharing the browser, choose **Disconnect** from the panel menu.
+The panel lists the tabs the agent opens. Click a controlled page once or choose **Take control** in the panel to pause the agent on that tab. The first click only transfers control. Use **Return to Iroha** to let the agent resume.
+
+Turning off **External browser access** disconnects the extension immediately. After enabling it again, choose **Reconnect** in the panel. To forget the pairing, choose **Disconnect** from the panel menu.

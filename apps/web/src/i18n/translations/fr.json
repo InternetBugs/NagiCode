@@ -17954,6 +17954,8 @@
   "b8769de4131b9f99": "Autorise les agents à utiliser le navigateur partagé. Les projets peuvent remplacer ce paramètre.",
   "02115dc63dd76d95": "Réinitialiser l’accès par défaut au navigateur à la valeur par défaut",
   "cc274ca68179cb42": "Accès des agents au navigateur",
+  "943093107228828b": "Les agents peuvent utiliser le navigateur intégré ou ouvrir des onglets dans votre profil Chrome ou Edge connecté. Désactiver cette option déconnecte Nagi Browser.",
+  "ac1457b5aa54b51e": "Accès au navigateur externe",
   "3d0196e1070ccbe0": "Affiche l’aperçu flottant quand un agent ouvre un navigateur ou un appareil, sauf si l’agent indique le contraire, et quand vous fermez le panneau de droite.",
   "764b9b9c1633148c": "Réinitialiser l’affichage automatique de l’aperçu flottant à la valeur par défaut",
   "895464babf5c9670": "Afficher automatiquement l’aperçu flottant",
@@ -17991,6 +17993,19 @@
       "t": "DeviceToolVersions",
       "i": 1
     }
+  ],
+  "f9801629d9ad4c3a": "Télécharger Nagi Browser",
+  "c59ccbfbe321d780": "Décompressez le fichier. Ouvrez chrome://extensions ou edge://extensions et activez le mode développeur.",
+  "a6b9668f83970a48": "Cliquez sur « Charger l’extension non empaquetée » et sélectionnez le dossier contenant manifest.json.",
+  "e78cd9d2ae34265c": [
+    "Créez un lien d’association à usage unique dans",
+    " ",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "Partage et accès"
+    },
+    ". Cliquez sur l’icône Nagi Browser et collez le lien dans le panneau latéral."
   ],
   "093c68324c1b1280": "Ajouter un profil",
   "1f404c456e5b2a0b": "Profil vierge",
@@ -20613,6 +20628,7 @@
   "d0a704131bf21945": "outils tools mcp serveur ajouter modifier retirer connexion déconnexion oauth passerelle connecteur jeton révoquer",
   "152ac21fae301582": "importer mcp serveurs claude codex grok cursor kiro antigravity configuration",
   "9218dce2812c9f0d": "autoriser désactiver activer ouvrir piloter aperçu outils sessions remplacement par projet",
+  "726a45844365dda4": "Nagi Browser Chrome Edge extension télécharger installer associer panneau latéral",
   "81aca3de1b2118ca": "appareil hôtes ssh distant mac mini identité clé connexion eas expo cloud simlock pool passerelle simulateurs locaux",
   "13af20be1cca2a7e": "Les agents peuvent utiliser les appareils",
   "6acc981c55b72099": "autoriser simulateur émulateur ios android piloter outils sessions",

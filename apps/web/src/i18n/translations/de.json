@@ -17953,6 +17953,8 @@
   "b8769de4131b9f99": "Agenten den gemeinsamen Browser nutzen lassen. Projekte können das überschreiben.",
   "02115dc63dd76d95": "Standard-Browserzugriff auf Standard zurücksetzen",
   "cc274ca68179cb42": "Browserzugriff für Agenten",
+  "943093107228828b": "Agenten können den integrierten Browser oder neue Tabs in deinem angemeldeten Chrome- oder Edge-Profil verwenden. Beim Deaktivieren wird die Verbindung zu Nagi Browser getrennt.",
+  "ac1457b5aa54b51e": "Zugriff auf externe Browser",
   "3d0196e1070ccbe0": "Die schwebende Vorschau anzeigen, wenn ein Agent einen Browser oder ein Gerät öffnet, sofern der Agent nichts anderes angibt, und wenn du das rechte Panel schließt.",
   "764b9b9c1633148c": "Schwebende Vorschau automatisch anzeigen auf Standard zurücksetzen",
   "895464babf5c9670": "Schwebende Vorschau automatisch anzeigen",
@@ -17990,6 +17992,19 @@
       "t": "DeviceToolVersions",
       "i": 1
     }
+  ],
+  "f9801629d9ad4c3a": "Nagi Browser herunterladen",
+  "c59ccbfbe321d780": "Entpacke die ZIP-Datei. Öffne chrome://extensions oder edge://extensions und aktiviere den Entwicklermodus.",
+  "a6b9668f83970a48": "Wähle „Entpackte Erweiterung laden“ und dann den Ordner mit manifest.json.",
+  "e78cd9d2ae34265c": [
+    "Erstelle unter",
+    " ",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "Freigabe & Zugriff"
+    },
+    " einen einmaligen Kopplungslink. Klicke auf das Symbol von Nagi Browser und füge den Link in die Seitenleiste ein."
   ],
   "093c68324c1b1280": "Profil hinzufügen",
   "1f404c456e5b2a0b": "Leeres Profil",
@@ -20575,6 +20590,7 @@
   "d0a704131bf21945": "werkzeuge tools mcp server hinzufügen bearbeiten entfernen anmelden abmelden oauth gateway connector token widerrufen",
   "152ac21fae301582": "importieren übernehmen mcp server claude codex grok cursor kiro antigravity konfiguration",
   "9218dce2812c9f0d": "erlauben deaktivieren aktivieren öffnen steuern vorschau tools sitzungen projekt überschreiben",
+  "726a45844365dda4": "Nagi Browser Chrome Edge Erweiterung herunterladen installieren koppeln Seitenleiste",
   "81aca3de1b2118ca": "gerät hosts ssh remote mac mini identität schlüssel verbindung eas expo cloud simlock pool gateway lokale simulatoren",
   "13af20be1cca2a7e": "Agenten können Geräte nutzen",
   "6acc981c55b72099": "erlauben simulator emulator ios android steuern tools sitzungen",

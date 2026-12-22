@@ -10,6 +10,7 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
+import sharp from "sharp";
 import { Command, Flag } from "effect/cli";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
@@ -157,7 +158,7 @@ export class IconExportSourceMissingError extends Schema.TaggedError<IconExportS
   },
 ) {
   override get message(): string {
-    return `Missing Icon Composer source project: ${this.sourcePath}`;
+    return `Missing icon artwork: ${this.sourcePath}`;
   }
 }
 
@@ -177,7 +178,7 @@ export class IconExportRenditionError extends Schema.TaggedError<IconExportRendi
       this.actualWidth === undefined || this.actualHeight === undefined
         ? "an invalid PNG"
         : `${this.actualWidth}x${this.actualHeight}`;
-    return `Icon Composer produced ${actual}; expected ${this.expectedSize}x${this.expectedSize} for ${this.sourcePath}.`;
+    return `Icon export produced ${actual}; expected ${this.expectedSize}x${this.expectedSize} for ${this.sourcePath}.`;
   }
 }
 
@@ -547,66 +548,99 @@ const renderIcon = Effect.fn("iconExport.renderIcon")(function* (
   return buffer;
 });
 
+function svgCanvas(body: string) {
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+${body}
+</svg>
+`;
+}
+
+const renderSvg = Effect.fn("iconExport.renderSvg")(function* (
+  source: string,
+  size: number,
+  sourcePath: string,
+) {
+  return yield* Effect.tryPromise({
+    try: () =>
+      sharp(Buffer.from(source), { density: 1152 })
+        .resize(size)
+        .png({ compressionLevel: 9 })
+        .toBuffer(),
+    catch: (cause) =>
+      new IconExportRenditionError({ sourcePath, expectedSize: size, outputPath: "PNG", cause }),
+  });
+});
+
 const renderVariant = Effect.fn("iconExport.renderVariant")(function* (
-  toolPath: string,
   repositoryRoot: string,
-  temporaryDirectory: string,
   variant: IconVariant,
+  native: { readonly toolPath: string; readonly temporaryDirectory: string } | undefined,
 ) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const sourcePath = path.join(repositoryRoot, variant.source);
-  const sourceExists = yield* fs.exists(sourcePath).pipe(
+  const artwork = path.join(path.dirname(sourcePath), "nagicode.svg");
+  const sourceExists = yield* fs.exists(artwork).pipe(
     Effect.mapError(
       (cause) =>
         new IconExportFileSystemError({
           operation: "check-path",
-          path: sourcePath,
+          path: artwork,
           cause,
         }),
     ),
   );
   if (!sourceExists) {
-    return yield* new IconExportSourceMissingError({ sourcePath: variant.source });
+    return yield* new IconExportSourceMissingError({ sourcePath: artwork });
   }
 
-  const renditionCache = new Map<string, Buffer>();
-  const render = Effect.fn("iconExport.renderVariant.rendition")(function* (
-    platform: IconPlatform,
-    size: number,
-  ) {
-    const cacheKey = `${platform}-${size}`;
-    const cached = renditionCache.get(cacheKey);
-    if (cached) return cached;
-
-    const outputPath = path.join(temporaryDirectory, `${variant.label}-${platform}-${size}.png`);
-    const contents = yield* renderIcon(toolPath, sourcePath, outputPath, platform, size);
-    renditionCache.set(cacheKey, contents);
-    return contents;
-  });
-
-  const ios = yield* render("iOS", 1024);
-  const icoRenditions = yield* Effect.forEach(
-    WINDOWS_ICON_SIZES,
-    (size) => render("iOS", size).pipe(Effect.map((contents) => ({ size, contents }))),
-    { concurrency: 1 },
+  const square = (yield* fs.readFileString(artwork)).trim().replaceAll("\r\n", "\n");
+  const tile = svgCanvas(`<clipPath id="tile"><rect width="128" height="128" rx="29"/></clipPath>
+<g clip-path="url(#tile)">
+${square}
+</g>`);
+  // The macOS 824pt body sits 100pt inside a 1024pt canvas.
+  const mac = svgCanvas(`<defs>
+  <filter id="drop" x="-35%" y="-35%" width="170%" height="170%">
+    <feGaussianBlur stdDeviation="2.6"/>
+  </filter>
+</defs>
+<rect x="12.5" y="14.5" width="103" height="103" rx="23.34" fill="#051429" opacity=".28" filter="url(#drop)"/>
+<g transform="translate(12.5 12.5) scale(.8046875)">${tile}</g>`);
+  const render = (size: number) => renderSvg(tile, size, artwork);
+  const icoRenditions = yield* Effect.forEach(WINDOWS_ICON_SIZES, (size) =>
+    render(size).pipe(Effect.map((contents) => ({ size, contents }))),
   );
   const ico = yield* Effect.try({
     try: () => encodePngIco(icoRenditions),
     catch: (cause) => new IconExportEncodingError({ variant: variant.label, cause }),
   });
 
-  return new Map<string, Buffer>([
-    [variant.outputs.ios, ios],
-    [variant.outputs.universal, ios],
-    [variant.outputs.appleTouch, yield* render("iOS", 180)],
-    [variant.outputs.webIcon192, yield* render("iOS", 192)],
-    [variant.outputs.webIcon512, yield* render("iOS", 512)],
-    [variant.outputs.favicon16, yield* render("iOS", 16)],
-    [variant.outputs.favicon32, yield* render("iOS", 32)],
+  const outputs = new Map<string, Buffer>([
+    [variant.outputs.universal, yield* render(1024)],
+    [variant.outputs.macos, yield* renderSvg(mac, 1024, artwork)],
+    [variant.outputs.appleTouch, yield* renderSvg(square, 180, artwork)],
+    [variant.outputs.webIcon192, yield* render(192)],
+    [variant.outputs.webIcon512, yield* render(512)],
+    [variant.outputs.favicon16, yield* render(16)],
+    [variant.outputs.favicon32, yield* render(32)],
     [variant.outputs.faviconIco, ico],
     [variant.outputs.windowsIco, ico],
   ]);
+  if (native) {
+    const ios = yield* renderIcon(
+      native.toolPath,
+      sourcePath,
+      path.join(native.temporaryDirectory, variant.label + ".png"),
+      "iOS",
+      1024,
+    );
+    outputs.set(variant.outputs.ios, ios);
+  }
+  if (variant.label === "production") {
+    outputs.set("assets/prod/logo.svg", Buffer.from(tile));
+  }
+  return outputs;
 });
 
 const writeAtomically = Effect.fn("iconExport.writeAtomically")(function* (
@@ -699,9 +733,8 @@ const isCurrent = Effect.fn("iconExport.isCurrent")(function* (
   return Buffer.from(actual).equals(expected);
 });
 
-export const exportBrandIcons = Effect.fn("exportBrandIcons")(function* (checkOnly: boolean) {
+const nativeRenderer = Effect.fn("iconExport.nativeRenderer")(function* () {
   const fs = yield* FileSystem.FileSystem;
-  const repositoryRoot = yield* RepositoryRoot;
   const tool = yield* resolveIconComposerTool();
   const temporaryDirectory = yield* fs
     .makeTempDirectoryScoped({
@@ -721,15 +754,19 @@ export const exportBrandIcons = Effect.fn("exportBrandIcons")(function* (checkOn
     `Exporting icons with Icon Composer ${tool.version}, design generation ${DESIGN_GENERATION}.`,
   );
 
+  return { toolPath: tool.path, temporaryDirectory };
+});
+
+export const exportBrandIcons = Effect.fn("exportBrandIcons")(function* (
+  checkOnly: boolean,
+  useNative = false,
+) {
+  const repositoryRoot = yield* RepositoryRoot;
+  const native = useNative ? yield* nativeRenderer() : undefined;
   const generated = new Map<string, Buffer>();
   for (const variant of ICON_VARIANTS) {
-    yield* Console.log(`Rendering ${variant.label} from ${variant.source}...`);
-    const variantAssets = yield* renderVariant(
-      tool.path,
-      repositoryRoot,
-      temporaryDirectory,
-      variant,
-    );
+    yield* Console.log(`Rendering ${variant.label} icons...`);
+    const variantAssets = yield* renderVariant(repositoryRoot, variant, native);
     for (const [relativePath, contents] of variantAssets) {
       generated.set(relativePath, contents);
     }
@@ -772,17 +809,17 @@ export const exportBrandIcons = Effect.fn("exportBrandIcons")(function* (checkOn
 export const exportBrandIconsCommand = Command.make(
   "export-brand-icons",
   {
+    native: Flag.Boolean("native").pipe(
+      Flag.withDescription("Also export the separate iOS icons with Apple Icon Composer."),
+      Flag.withDefault(false),
+    ),
     check: Flag.Boolean("check").pipe(
       Flag.withDescription("Verify generated icon assets without modifying files."),
       Flag.withDefault(false),
     ),
   },
-  ({ check }) => exportBrandIcons(check).pipe(Effect.scoped),
-).pipe(
-  Command.withDescription(
-    "Export development, preview, and production assets from Icon Composer projects.",
-  ),
-);
+  ({ check, native }) => exportBrandIcons(check, native).pipe(Effect.scoped),
+).pipe(Command.withDescription("Export NagiCode desktop and web icons."));
 
 if (import.meta.main) {
   Command.run(exportBrandIconsCommand, { version: "0.0.0" }).pipe(

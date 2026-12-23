@@ -89,11 +89,14 @@ export const BrowserExtensionEvent = Schema.Union([
     error: Schema.optional(Schema.String),
   }),
 ]);
+export type BrowserExtensionTaskStatus = "idle" | "running" | "waiting" | "completed" | "failed";
 export type BrowserExtensionCommand =
   | { type: "ready"; protocol: string; chatPort?: number | undefined; panelAuth: true }
   | { type: "panel-session"; token: string | null }
   | { type: "pong" }
   | { type: "theme"; accent: string }
+  | { type: "companion"; name: string }
+  | { type: "status"; tabId: string; status: BrowserExtensionTaskStatus }
   | { type: "open"; tabId: string; id: number; active: boolean }
   | { type: "close"; tabId: string }
   | { type: "control"; tabId: string; owner: "agent" | "browser" | "viewer" }

@@ -473,19 +473,22 @@ const makeStaticRequest = Effect.fn("HttpTest.makeStaticRequest")(function* (
 ) {
   const config = yield* ServerConfig.ServerConfig;
   const fileSystem = yield* FileSystem.FileSystem;
+  // The server provides the extension while building routes, inside HttpRouter.serve.
   const layerApp = Layer.merge(
     ServerHttp.layerStaticAndDevRoute,
     ServerHttp.layerHttpCompression,
-  ).pipe(Layer.provideMerge(NodeHttpPlatform.layer));
+  ).pipe(
+    Layer.updateService(BrowserExtension.BrowserExtension, (extension) => ({
+      ...extension,
+      connected,
+    })),
+    Layer.provide(BrowserExtension.layer),
+    Layer.provideMerge(NodeHttpPlatform.layer),
+  );
   // HttpRouter.serve prefers outer services; inject the test FileSystem between it and NodeHttpServer.layerTest.
   const services = yield* Layer.build(
     HttpRouter.serve(layerApp, { disableListenLog: true }).pipe(
       Layer.provideMerge(ServerConfig.layer({ ...config, staticDir })),
-      Layer.updateService(BrowserExtension.BrowserExtension, (extension) => ({
-        ...extension,
-        connected,
-      })),
-      Layer.provide(BrowserExtension.layer),
       Layer.provideMerge(Layer.succeed(FileSystem.FileSystem, fileSystem)),
       Layer.provideMerge(NodeHttpServer.layerTest),
     ),
@@ -510,6 +513,8 @@ it.layer(
       const request = yield* makeStaticRequest(staticDir, () => connected);
       const frame = { headers: { "sec-fetch-dest": "iframe" } };
       const panel = yield* request("/", frame);
+      expect(panel.status).toBe(200);
+      expect(yield* panel.text).toBe("<html></html>");
       expect(panel.headers["content-security-policy"]).toBe(
         "frame-ancestors chrome-extension://pndmbfckaibcckfekhmlfbjblahokoom",
       );

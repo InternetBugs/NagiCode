@@ -3,9 +3,37 @@ import { installGuard } from "./guard.js";
 
 const world = "t3-browser-control";
 const binding = "t3BrowserRequest";
+const GROUP_COLOR_HUES = [
+  ["red", 4],
+  ["orange", 28],
+  ["yellow", 46],
+  ["green", 138],
+  ["cyan", 184],
+  ["blue", 214],
+  ["purple", 272],
+  ["pink", 328],
+];
+const STATUS_EMOJI = {
+  waiting: "⏳",
+  paused: "⏸️",
+  running: "▶️",
+  failed: "❌",
+  completed: "✅",
+  idle: "💤",
+};
+const STATUS_PRIORITY = ["waiting", "paused", "running", "failed", "completed", "idle"];
+const inputMethods = new Set([
+  "Input.dispatchMouseEvent",
+  "Input.dispatchKeyEvent",
+  "Input.dispatchTouchEvent",
+]);
 const tabs = new Map();
 const byBrowserId = new Map();
+const windowGroups = new Map();
+const managedGroups = new Set();
+const groupLocks = new Map();
 let themeAccent;
+let companionName;
 const portrait = fetch(chrome.runtime.getURL("idle.webp"))
   .then((response) => response.arrayBuffer())
   .then(
@@ -77,26 +105,174 @@ async function install(tab, sessionId) {
   );
 }
 
-async function render(tab, owner = tab.owner) {
+async function evaluateContexts(tab, expression) {
   await Promise.all(
     [...tab.contexts].map(async ([key, { contextId, sessionId }]) => {
       try {
-        const result = await debug(
-          tab,
-          "Runtime.evaluate",
-          {
-            contextId,
-            expression:
-              "globalThis.t3BrowserControl?.(..." + JSON.stringify([owner, themeAccent]) + ")",
-          },
-          sessionId,
-        );
+        const result = await debug(tab, "Runtime.evaluate", { contextId, expression }, sessionId);
         if (result.exceptionDetails) tab.contexts.delete(key);
       } catch {
         tab.contexts.delete(key);
       }
     }),
   );
+}
+
+function render(tab, owner = tab.owner) {
+  return evaluateContexts(
+    tab,
+    "globalThis.t3BrowserControl?.(..." + JSON.stringify([owner, themeAccent]) + ")",
+  );
+}
+
+function setInput(tab, active) {
+  return evaluateContexts(tab, "globalThis.t3BrowserInput?.(" + JSON.stringify(active) + ")");
+}
+
+async function trackInput(tab, run) {
+  if (tab.owner === "browser" || !tab.contexts.size) return run();
+  const first = tab.dispatching === 0;
+  tab.dispatching++;
+  if (first) tab.inputGate = setInput(tab, true);
+  const gate = tab.inputGate;
+  try {
+    await gate;
+    return await run();
+  } finally {
+    tab.dispatching = Math.max(0, tab.dispatching - 1);
+    if (tab.dispatching === 0) {
+      tab.inputGate = undefined;
+      void setInput(tab, false);
+    }
+  }
+}
+
+function accentToGroupColor(hex) {
+  if (!/^#[0-9a-f]{6}$/i.test(hex)) return "grey";
+  const r = parseInt(hex.slice(1, 3), 16) / 255;
+  const g = parseInt(hex.slice(3, 5), 16) / 255;
+  const b = parseInt(hex.slice(5, 7), 16) / 255;
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const delta = max - min;
+  const l = (max + min) / 2;
+  const s = delta === 0 ? 0 : delta / (1 - Math.abs(2 * l - 1));
+  if (s < 0.14 || l < 0.08 || l > 0.96) return "grey";
+  let h;
+  if (max === r) h = ((g - b) / delta + 6) % 6;
+  else if (max === g) h = (b - r) / delta + 2;
+  else h = (r - g) / delta + 4;
+  h *= 60;
+  let best = "grey";
+  let bestDistance = Infinity;
+  for (const [color, anchor] of GROUP_COLOR_HUES) {
+    const diff = Math.abs(h - anchor);
+    const distance = Math.min(diff, 360 - diff);
+    if (distance < bestDistance) {
+      best = color;
+      bestDistance = distance;
+    }
+  }
+  return best;
+}
+
+function groupColor() {
+  return themeAccent ? accentToGroupColor(themeAccent) : "grey";
+}
+
+function groupName() {
+  return companionName ?? copy.name;
+}
+
+function effectiveTabStatus(tab) {
+  if (tab.taskStatus === "waiting") return "waiting";
+  if (tab.owner === "browser") return "paused";
+  return tab.taskStatus ?? "running";
+}
+
+function groupTitleFor(groupId) {
+  let best;
+  let bestRank = STATUS_PRIORITY.length;
+  for (const tab of tabs.values()) {
+    if (tab.groupId !== groupId) continue;
+    const rank = STATUS_PRIORITY.indexOf(effectiveTabStatus(tab));
+    if (rank !== -1 && rank < bestRank) {
+      best = STATUS_PRIORITY[rank];
+      bestRank = rank;
+    }
+  }
+  const name = groupName();
+  return best ? STATUS_EMOJI[best] + " " + name : name;
+}
+
+function dropManagedGroup(groupId) {
+  managedGroups.delete(groupId);
+  for (const [windowId, id] of windowGroups) {
+    if (id === groupId) windowGroups.delete(windowId);
+  }
+}
+
+async function refreshGroup(groupId, setColor = false) {
+  if (groupId === undefined || !managedGroups.has(groupId) || !chrome.tabGroups) return;
+  const properties = setColor
+    ? { title: groupTitleFor(groupId), color: groupColor() }
+    : { title: groupTitleFor(groupId) };
+  try {
+    await chrome.tabGroups.update(groupId, properties);
+  } catch {
+    dropManagedGroup(groupId);
+  }
+}
+
+function refreshAllGroups(setColor = false) {
+  for (const groupId of managedGroups) void refreshGroup(groupId, setColor);
+}
+
+function assignToGroup(tab, created) {
+  const windowId = created.windowId;
+  const previous = groupLocks.get(windowId) ?? Promise.resolve();
+  const task = previous.then(async () => {
+    if (tabs.get(tab.tabId) !== tab || !chrome.tabGroups) return;
+    let groupId = windowGroups.get(windowId);
+    let isNew = false;
+    if (groupId !== undefined) {
+      try {
+        await chrome.tabs.group({ tabIds: [created.id], groupId });
+      } catch {
+        dropManagedGroup(groupId);
+        groupId = undefined;
+      }
+    }
+    if (groupId === undefined) {
+      groupId = await chrome.tabs.group({
+        tabIds: [created.id],
+        createProperties: { windowId },
+      });
+      managedGroups.add(groupId);
+      windowGroups.set(windowId, groupId);
+      isNew = true;
+    }
+    if (tabs.get(tab.tabId) !== tab) {
+      await refreshGroup(groupId, isNew);
+      return;
+    }
+    tab.groupId = groupId;
+    await refreshGroup(groupId, isNew);
+  });
+  const settled = task.catch(() => {});
+  groupLocks.set(windowId, settled);
+  void settled.then(() => {
+    if (groupLocks.get(windowId) === settled) groupLocks.delete(windowId);
+  });
+  return settled;
+}
+
+function setTaskStatus(tabId, status) {
+  if (!Object.hasOwn(STATUS_EMOJI, status)) return;
+  const tab = tabs.get(tabId);
+  if (!tab || tab.taskStatus === status) return;
+  tab.taskStatus = status;
+  void refreshGroup(tab.groupId);
 }
 
 async function setOwner(tab, owner) {
@@ -112,6 +288,7 @@ async function setOwner(tab, owner) {
     });
   }
   tab.owner = owner;
+  void refreshGroup(tab.groupId);
   await render(tab);
   tab.changed();
 }
@@ -122,8 +299,10 @@ export function refreshGuards() {
 
 async function detach(tab, closePage) {
   if (tabs.get(tab.tabId) !== tab) return;
+  const { groupId } = tab;
   tabs.delete(tab.tabId);
   byBrowserId.delete(tab.id);
+  void refreshGroup(groupId);
   tab.changed();
   if (tab.id === undefined) return;
   await render(tab, "off");
@@ -132,8 +311,18 @@ async function detach(tab, closePage) {
 }
 
 export function detachAll() {
+  const title = groupName();
   themeAccent = undefined;
+  companionName = undefined;
+  const groups = [...managedGroups];
+  managedGroups.clear();
+  windowGroups.clear();
   for (const tab of tabs.values()) void detach(tab, false);
+  if (chrome.tabGroups) {
+    for (const groupId of groups) {
+      void chrome.tabGroups.update(groupId, { title }).catch(() => {});
+    }
+  }
 }
 
 export function panelAction({ type, tabId }) {
@@ -158,6 +347,8 @@ async function openTab(message, socket, changed) {
     title: "",
     url: "",
     revision: 0,
+    dispatching: 0,
+    inputGate: undefined,
     handoff: Promise.resolve(),
   };
   tabs.set(tabId, tab);
@@ -166,6 +357,7 @@ async function openTab(message, socket, changed) {
     if (tabs.get(tabId) !== tab) return chrome.tabs.remove(created.id);
     tab.id = created.id;
     byBrowserId.set(tab.id, tab);
+    await assignToGroup(tab, created);
     await chrome.debugger.attach({ tabId: tab.id }, "1.3");
     const { frameTree } = await debug(tab, "Page.getFrameTree");
     changed();
@@ -194,19 +386,15 @@ async function handle(message, socket, changed) {
   ) {
     throw new Error("Unsupported tab command.");
   }
-  // Chrome delivers debugger and physical input as trusted events. Mark the former for the guard.
-  if (
-    method === "Input.dispatchMouseEvent" ||
-    method === "Input.dispatchKeyEvent" ||
-    method === "Input.dispatchTouchEvent"
-  )
-    params.timestamp = 1;
   // Playwright resets Runtime during attach. Install the binding after that reset.
   if (method === "Runtime.enable" && !sessionId && !tab.installed) {
     const result = await debug(tab, method, params);
     await install(tab);
     tab.installed = true;
     return result;
+  }
+  if (inputMethods.has(method)) {
+    return trackInput(tab, () => debug(tab, method, params, sessionId));
   }
   return debug(tab, method, params, sessionId);
 }
@@ -216,7 +404,19 @@ export async function command(message, socket, changed) {
     if (/^#[0-9a-f]{6}$/i.test(message.accent)) {
       themeAccent = message.accent;
       refreshGuards();
+      refreshAllGroups(true);
     }
+    return;
+  }
+  if (message.type === "companion") {
+    const next = typeof message.name === "string" ? message.name.trim() : "";
+    if (!next || companionName === next) return;
+    companionName = next;
+    refreshAllGroups();
+    return;
+  }
+  if (message.type === "status") {
+    setTaskStatus(message.tabId, message.status);
     return;
   }
   const reply = { type: "reply", tabId: message.tabId, id: message.id };
@@ -239,6 +439,7 @@ chrome.debugger.onEvent.addListener(async ({ tabId, sessionId }, method, params 
         sessionId,
       });
       if (tab.owner !== "agent" || themeAccent) void render(tab);
+      if (tab.dispatching > 0) void setInput(tab, true);
     } else if (params.payload === "take" || params.payload === "release") {
       send(tab, { type: "control", take: params.payload === "take" });
     }
@@ -259,7 +460,17 @@ chrome.debugger.onEvent.addListener(async ({ tabId, sessionId }, method, params 
 
 chrome.tabs.onUpdated.addListener(async (id, change) => {
   const tab = byBrowserId.get(id);
-  if (!tab || change.status !== "complete") return;
+  if (!tab) return;
+  if ("groupId" in change) {
+    const previousGroupId = tab.groupId;
+    const none = chrome.tabGroups?.TAB_GROUP_ID_NONE ?? -1;
+    tab.groupId = change.groupId === none ? undefined : change.groupId;
+    if (previousGroupId !== tab.groupId) {
+      void refreshGroup(previousGroupId);
+      void refreshGroup(tab.groupId);
+    }
+  }
+  if (change.status !== "complete") return;
   const result = await debug(tab, "Runtime.evaluate", {
     expression: "document.title",
     returnByValue: true,
@@ -268,6 +479,7 @@ chrome.tabs.onUpdated.addListener(async (id, change) => {
   tab.revision++;
   tab.changed();
 });
+chrome.tabGroups?.onRemoved.addListener(({ id }) => dropManagedGroup(id));
 function removed(id) {
   const tab = byBrowserId.get(id);
   if (!tab) return;

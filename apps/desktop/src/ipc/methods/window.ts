@@ -3,6 +3,7 @@ import {
   ContextMenuSource,
   DesktopAppBrandingSchema,
   DatabaseMigrationProgress,
+  DesktopCompanionResizeInputSchema,
   DesktopEnvironmentBootstrapSchema,
   DesktopMediaReadSchema,
   DesktopThemeSchema,
@@ -628,6 +629,25 @@ export const revealThreadPopout = DesktopIpc.makeIpcMethod({
   result: Schema.Void,
   handler: Effect.fn("desktop.ipc.window.revealThreadPopout")(function* (name) {
     yield* (yield* DesktopWindow.DesktopWindow).revealThreadPopout(name);
+  }),
+});
+
+export const resizeCompanionWindow = DesktopIpc.makeIpcMethod({
+  channel: IpcChannels.RESIZE_COMPANION_WINDOW_CHANNEL,
+  payload: DesktopCompanionResizeInputSchema,
+  result: Schema.NullOr(Schema.Number),
+  handler: Effect.fn("desktop.ipc.window.resizeCompanionWindow")(function* (input, event) {
+    const electronWindow = yield* ElectronWindow.ElectronWindow;
+    const window = yield* electronWindow.main;
+    if (
+      event === undefined ||
+      Option.isNone(window) ||
+      window.value.isDestroyed() ||
+      window.value.webContents.id !== event.sender.id
+    ) {
+      return null;
+    }
+    return yield* (yield* DesktopWindow.DesktopWindow).resizeCompanionWindow(input);
   }),
 });
 

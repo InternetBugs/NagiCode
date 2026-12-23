@@ -14,6 +14,7 @@ import { msg } from "gt-i18n";
 
 import {
   type DatabaseMigrationProgress,
+  type DesktopCompanionResizeInput,
   type DesktopSnapShotEvent,
   DEFAULT_CLIENT_SETTINGS,
 } from "@t3tools/contracts";
@@ -158,6 +159,9 @@ export class DesktopWindow extends Context.Service<
     /** Lets the app's next `window.open("about:blank", name)` become a thread pop-out window. */
     readonly allowThreadPopout: (name: string) => Effect.Effect<void>;
     readonly revealThreadPopout: (name: string) => Effect.Effect<void>;
+    readonly resizeCompanionWindow: (
+      input: DesktopCompanionResizeInput,
+    ) => Effect.Effect<number | null>;
     /** The open thread pop-out window that was admitted under `name`. */
     readonly threadPopout: (name: string) => Effect.Effect<Option.Option<Electron.BrowserWindow>>;
     readonly runMainContentsCommand: (command: MainWindowContentsCommand) => Effect.Effect<void>;
@@ -700,6 +704,7 @@ export const make = Effect.gen(function* () {
       if (contextMenuContents.has(contents)) return;
       contextMenuContents.add(contents);
       contents.on("context-menu", (event, params) => {
+        if (companionWindow?.owns(ownerWindow)) return;
         event.preventDefault();
         if (contents.isDestroyed() || ownerWindow.isDestroyed()) return;
         // Right-clicking a guest may leave native editing roles targeting the host renderer.
@@ -824,14 +829,20 @@ export const make = Effect.gen(function* () {
       }
       return { action: "deny" } as const;
     };
-    const companion = installCompanionWindow(
-      window,
-      persistedSettings.companionWindowPosition,
-      (position) => {
+    const companion = installCompanionWindow(window, persistedSettings.companionWindowPosition, {
+      onPositionChange: (position) => {
         movedPosition = position;
         companionPosition.schedule();
       },
-    );
+      onReveal: () => {
+        void runPromise(revealMain(window));
+      },
+      onShowContextMenu: (target, template) => {
+        void runPromise(
+          electronMenu.popupTemplate({ window: target, template, source: Option.none() }),
+        );
+      },
+    });
     companionWindow = companion;
     window.webContents.setWindowOpenHandler((details) => {
       if (details.url !== "about:blank") return openWebLink(details);
@@ -1461,6 +1472,9 @@ export const make = Effect.gen(function* () {
     revealThreadPopout: Effect.fn("desktop.window.revealThreadPopout")(function* (name) {
       const popout = threadPopouts.get(name);
       if (popout && !popout.isDestroyed()) yield* electronWindow.reveal(popout);
+    }),
+    resizeCompanionWindow: Effect.fn("desktop.window.resizeCompanionWindow")(function* (input) {
+      return yield* Effect.sync(() => companionWindow?.resize(input) ?? null);
     }),
     threadPopout: Effect.fn("desktop.window.threadPopout")(function* (name) {
       const popout = yield* Effect.sync(() => threadPopouts.get(name));

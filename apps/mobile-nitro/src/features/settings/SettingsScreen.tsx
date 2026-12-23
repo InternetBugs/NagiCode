@@ -79,8 +79,9 @@ function selectedSettingsRowId(detail: SelectedSplitDetail | null): string | nul
   switch (detail.name) {
     case "Environments":
     case "Environment":
-    case "AddEnvironment":
       return "environments";
+    case "AddEnvironment":
+      return "add-environment";
     case "Notifications":
       return "notifications";
     case "General":
@@ -187,6 +188,19 @@ function settingsSections(input: {
             "tailscale",
           ],
           open: openPage("Environments"),
+        },
+        {
+          id: "add-environment",
+          icon: "qrcode.viewfinder",
+          title: m(msg("Pair environment")),
+          terms: [
+            msg({ context: "settings search keyword" })`pair`,
+            msg({ context: "settings search keyword" })`qr`,
+            msg({ context: "settings search keyword" })`pairing code`,
+            msg({ context: "settings search keyword" })`relay`,
+            msg({ context: "settings search keyword" })`add environment`,
+          ],
+          open: openPage("AddEnvironment"),
         },
         {
           id: "notifications",

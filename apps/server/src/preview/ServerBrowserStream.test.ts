@@ -156,6 +156,12 @@ it.effect.each([
             panelAuth: true,
           }),
         );
+        expect(yield* Queue.take(messages)).toBe(
+          JSON.stringify({
+            type: "companion",
+            name: DEFAULT_SERVER_SETTINGS.companion!.name,
+          }),
+        );
         expect(grants).toEqual([]);
         socket.send(JSON.stringify({ type: "panel", open: true }));
         expect(yield* Queue.take(messages)).toBe(

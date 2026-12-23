@@ -17,6 +17,13 @@ const SETTINGS_SEARCH_TERMS = {
     msg({ context: "settings search keyword" })`link machine`,
     "tailscale",
   ],
+  SettingsEnvironmentNew: [
+    msg({ context: "settings search keyword" })`pair`,
+    msg({ context: "settings search keyword" })`qr`,
+    msg({ context: "settings search keyword" })`pairing code`,
+    msg({ context: "settings search keyword" })`relay`,
+    msg({ context: "settings search keyword" })`add environment`,
+  ],
   SettingsAppearance: [
     msg({ context: "settings search keyword" })`show usage consumed`,
     msg({ context: "settings search keyword" })`usage limits`,

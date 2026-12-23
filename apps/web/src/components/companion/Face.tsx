@@ -1,4 +1,4 @@
-import { IROHA_COMPANION_ID } from "@t3tools/contracts";
+import { HARE_COMPANION_ID, isBuiltInCompanionId } from "@t3tools/contracts";
 import { use, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { useMediaQuery } from "~/hooks/useMediaQuery";
 import { getDocumentActivity, subscribeDocumentActivity } from "~/lib/documentActivity";
@@ -6,6 +6,7 @@ import { useOwnerWindow } from "~/lib/ownerWindow";
 import { HiddenThreadContext } from "../chat/backgroundThread";
 import { PortraitContext, usePortraits, type Action, type Portrait } from "./portraits";
 import { createPackedAlphaRenderer, type PackedAlphaRenderer } from "./packedAlphaVideo";
+import "./companion.css";
 import idleVideo from "./iroha/idle.mp4";
 import idlePoster from "./iroha/idle.webp";
 import laptopVideo from "./iroha/laptop.mp4";
@@ -42,6 +43,11 @@ import sleepyLargeVideo from "./iroha/large/sleepy.mp4";
 import sleepyLargePoster from "./iroha/large/sleepy.webp";
 import sleepingLargeVideo from "./iroha/large/sleeping.mp4";
 import sleepingLargePoster from "./iroha/large/sleeping.webp";
+import harePoster from "./hare/idle.png";
+import hareIdleVideo from "./hare/idle.mp4";
+import hareIdlePoster from "./hare/idle.webp";
+import hareLargeIdleVideo from "./hare/large/idle.mp4";
+import hareLargeIdlePoster from "./hare/large/idle.webp";
 
 type BuiltInPortrait = { video: string; preview: string; packedAlpha: true };
 
@@ -52,6 +58,7 @@ function builtIn(video: string, preview: string, largeVideo: string, largePrevie
   };
 }
 
+const hareIdle = builtIn(hareIdleVideo, hareIdlePoster, hareLargeIdleVideo, hareLargeIdlePoster);
 const laptop = builtIn(laptopVideo, laptopPoster, laptopLargeVideo, laptopLargePoster);
 const defaults = {
   idle: builtIn(idleVideo, idlePoster, idleLargeVideo, idleLargePoster),
@@ -659,10 +666,12 @@ export function Face({ action, name, size, full, frameless, animate }: FaceProps
   const custom = usePortraits(
     (library) => library.images[key]?.[action] ?? library.images[key]?.idle,
   );
-  const placeholder = !custom && id !== IROHA_COMPANION_ID && id !== "legacy";
-  const preset = defaults[action];
+  const placeholder = !custom && !isBuiltInCompanionId(id) && id !== "legacy";
+  const hare = id === HARE_COMPANION_ID;
+  const preset = hare ? hareIdle : defaults[action];
   const portrait = custom ?? (frameless ? preset.figure : preset.compact);
-  const wide = !custom && (preset === laptop || preset === defaults.waiting);
+  const wide = preset === laptop || preset === defaults.waiting;
+  const pose = custom ? "custom" : hare ? "hare" : wide ? "wide" : "standard";
   const resolvedSize = size ?? 28;
   const mode = frameless ? "figure" : resolvedSize <= 32 ? "small" : full ? "full" : "avatar";
   const style = frameless
@@ -671,12 +680,7 @@ export function Face({ action, name, size, full, frameless, animate }: FaceProps
       : undefined
     : { width: resolvedSize, height: resolvedSize };
   return (
-    <span
-      data-companion-portrait={mode}
-      data-pose={custom ? "custom" : wide ? "wide" : "standard"}
-      style={style}
-      aria-hidden="true"
-    >
+    <span data-companion-portrait={mode} data-pose={pose} style={style} aria-hidden="true">
       {placeholder ? (
         <span
           className="flex size-full items-center justify-center text-primary"
@@ -692,8 +696,14 @@ export function Face({ action, name, size, full, frameless, animate }: FaceProps
             {Array.from(name)[0]}
           </span>
         </span>
+      ) : pose === "hare" && action !== "idle" ? (
+        <img src={harePoster} alt={name} />
       ) : animate ? (
-        <AnimatedPortrait portrait={portrait} wide={wide} desktop={animate === "desktop"} />
+        <AnimatedPortrait
+          portrait={portrait}
+          wide={pose === "wide"}
+          desktop={animate === "desktop"}
+        />
       ) : (
         <img src={portrait.preview} alt={name} />
       )}

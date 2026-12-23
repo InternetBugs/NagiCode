@@ -135,6 +135,7 @@ interface ThreadNavigationSidebarProps {
   readonly selectedThreadKey: string | null;
   readonly onOpenSettings: () => void;
   readonly onOpenEnvironmentSettings: () => void;
+  readonly onAddEnvironment?: () => void;
   readonly onNewThreadOnBranch: (thread: EnvironmentThreadShell) => void;
   readonly onNewThreadInProject: (project: EnvironmentProject) => void;
   readonly onOpenPendingTask: (pendingTask: PendingNewTask) => void;
@@ -824,9 +825,9 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
           <Button
             tone="primary"
             size="compact"
-            icon="plus"
-            label={gt`Add environment`}
-            onPress={props.onOpenEnvironmentSettings}
+            icon="qrcode.viewfinder"
+            label={gt`Pair environment`}
+            onPress={props.onAddEnvironment ?? props.onOpenEnvironmentSettings}
           />
         </View>
       ) : null}

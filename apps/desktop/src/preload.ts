@@ -111,6 +111,11 @@ ipcRenderer.on(IpcChannels.COMPANION_WINDOW_CHANNEL, (_event, name: unknown) => 
   companionWindowName = name;
   for (const listener of companionListeners) listener(name);
 });
+const companionHeightListeners = new Set<(height: number) => void>();
+ipcRenderer.on(IpcChannels.COMPANION_WINDOW_HEIGHT_CHANNEL, (_event, height: unknown) => {
+  if (typeof height !== "number" || !Number.isFinite(height)) return;
+  for (const listener of companionHeightListeners) listener(height);
+});
 
 contextBridge.exposeInMainWorld("desktopBridge", {
   isCustomFrontend: () => ipcRenderer.sendSync(IpcChannels.IS_CUSTOM_FRONTEND_CHANNEL) === true,
@@ -151,6 +156,14 @@ contextBridge.exposeInMainWorld("desktopBridge", {
     if (companionWindowName !== null) listener(companionWindowName);
     return () => {
       companionListeners.delete(listener);
+    };
+  },
+  resizeCompanionWindow: (input) =>
+    ipcRenderer.invoke(IpcChannels.RESIZE_COMPANION_WINDOW_CHANNEL, input),
+  onCompanionHeightChange: (listener) => {
+    companionHeightListeners.add(listener);
+    return () => {
+      companionHeightListeners.delete(listener);
     };
   },
   allowThreadPopout: (name) => ipcRenderer.invoke(IpcChannels.ALLOW_THREAD_POPOUT_CHANNEL, name),

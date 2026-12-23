@@ -3,6 +3,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import {
   DEFAULT_COMPANION_PROFILE,
   DEFAULT_SERVER_SETTINGS,
+  HARE_COMPANION_ID,
   IROHA_COMPANION_ID,
   type ManagedPolicyDocument,
   ModelSelection,
@@ -135,6 +136,21 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
         const previous = { enabled: false, name: "Nova", greetings: { sleepy: "Rest?" } };
         yield* fs.writeFileString(config.settingsPath, JSON.stringify({ companion: previous }));
         yield* service.start;
+        const hare = yield* service.updateSettings({
+          companionLibrary: { type: "select", id: HARE_COMPANION_ID },
+        });
+        assert.equal(hare.companion?.name, "小钩晴");
+        assert.deepEqual(
+          hare.companionLibrary?.inactive.map((entry) => entry.profile.name),
+          ["Nova"],
+        );
+        yield* service.updateSettings({
+          companionLibrary: { type: "select", id: IROHA_COMPANION_ID },
+        });
+        assert.deepEqual(
+          (yield* readSettings).companionLibrary?.inactive.map((entry) => entry.profile.name),
+          ["Nova"],
+        );
         const id = "de809897-8629-40bb-8632-59c9fb1bb075";
         const profile = {
           ...DEFAULT_COMPANION_PROFILE,

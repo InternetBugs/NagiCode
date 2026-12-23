@@ -9,8 +9,10 @@ import { msg } from "gt-i18n";
 import { useMessages } from "../../i18n/messages.ts";
 import type { SettingsRoutes } from "../../routes.ts";
 import { environmentPresentations } from "../../state/environments.ts";
+import { GroupedRow, GroupedSection } from "../../ui/Grouped.tsx";
 import { Icon } from "../../ui/Icon.tsx";
 import { NavigationBar } from "../../ui/NavigationBar.tsx";
+import { Pressable } from "../../ui/Pressable.tsx";
 import { ScrollPage } from "../../ui/ScrollPage.tsx";
 import { useTheme } from "../../ui/theme.ts";
 import { ConnectionEnvironmentRow } from "./EnvironmentRows.tsx";
@@ -102,9 +104,24 @@ export function EnvironmentsScreen() {
             <Text fontSize={14} color={theme.secondary} numberOfLines={0}>
               {m(msg("No environments connected yet."))}
             </Text>
-            <Text fontSize={14} color={theme.secondary} numberOfLines={0}>
-              {m(msg("Tap + to add one."))}
-            </Text>
+            <Pressable
+              onPress={() => navigation.push("AddEnvironment", undefined)}
+              layout={{
+                marginTop: 4,
+                height: 44,
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 8,
+                paddingLeft: 20,
+                paddingRight: 20,
+              }}
+              style={{ background: theme.primary, cornerRadius: 22 }}
+            >
+              <Icon name="qrcode.viewfinder" size={18} color={theme.primaryForeground} />
+              <Text fontSize={16} fontWeight="semibold" color={theme.primaryForeground}>
+                {m(msg("Pair environment"))}
+              </Text>
+            </Pressable>
           </View>
         ) : local.length > 0 ? (
           pinned.length > 0 ? (
@@ -124,6 +141,18 @@ export function EnvironmentsScreen() {
           ) : (
             renderCard("local", local)
           )
+        ) : null}
+        {presentations.length > 0 ? (
+          <View key="pair-action" layout={{ paddingTop: 20 }}>
+            <GroupedSection>
+              <GroupedRow
+                icon="qrcode.viewfinder"
+                title={m(msg("Pair environment"))}
+                chevron
+                onPress={() => navigation.push("AddEnvironment", undefined)}
+              />
+            </GroupedSection>
+          </View>
         ) : null}
       </ScrollPage>
     </View>

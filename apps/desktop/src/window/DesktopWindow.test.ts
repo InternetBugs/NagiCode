@@ -27,7 +27,12 @@ vi.mock("electron", async (importOriginal) => ({
         bounds: { x: 0, y: 0, width: 1920, height: 1080 },
       },
     ]),
+    getCursorScreenPoint: vi.fn(() => ({ x: 0, y: 0 })),
     getDisplayMatching: vi.fn(() => ({
+      workAreaSize: { width: 1024, height: 1040 },
+      workArea: { x: 0, y: 0, width: 1024, height: 1040 },
+    })),
+    getDisplayNearestPoint: vi.fn(() => ({
       workAreaSize: { width: 1024, height: 1040 },
       workArea: { x: 0, y: 0, width: 1024, height: 1040 },
     })),
@@ -47,7 +52,11 @@ import * as ElectronMenu from "../electron/ElectronMenu.ts";
 import * as ElectronShell from "../electron/ElectronShell.ts";
 import * as ElectronTheme from "../electron/ElectronTheme.ts";
 import * as ElectronWindow from "../electron/ElectronWindow.ts";
-import { COMPANION_WINDOW_CHANNEL, SNAP_SHOT_EVENT_CHANNEL } from "../ipc/channels.ts";
+import {
+  COMPANION_WINDOW_CHANNEL,
+  COMPANION_WINDOW_HEIGHT_CHANNEL,
+  SNAP_SHOT_EVENT_CHANNEL,
+} from "../ipc/channels.ts";
 import * as DesktopServerExposure from "../backend/DesktopServerExposure.ts";
 import * as DesktopWindow from "./DesktopWindow.ts";
 import {
@@ -1073,5 +1082,161 @@ describe("DesktopWindow", () => {
           assert.equal(overlay.height, expectedHeight);
         }
       }),
+  );
+
+  it.effect("resizes the companion window from its context menu and edge drags", () =>
+    Effect.gen(function* () {
+      const fakeWindow = makeFakeBrowserWindow();
+      const didCreateListeners: Array<
+        (child: Electron.BrowserWindow, details: Electron.DidCreateWindowDetails) => void
+      > = [];
+      const originalOn = fakeWindow.window.webContents.on as ReturnType<typeof vi.fn>;
+      originalOn.mockImplementation(
+        (eventName: string, listener: (...args: readonly unknown[]) => void) => {
+          if (eventName === "did-create-window") {
+            didCreateListeners.push(
+              listener as (
+                child: Electron.BrowserWindow,
+                details: Electron.DidCreateWindowDetails,
+              ) => void,
+            );
+          }
+          fakeWindow.webContentsListeners.set(eventName, listener);
+        },
+      );
+
+      const poppedMenus: ElectronMenu.ElectronMenuTemplateInput[] = [];
+      let companionBounds = { x: 820, y: 736, width: 180, height: 280 };
+      const childWindowListeners = new Map<string, Array<(...args: readonly unknown[]) => void>>();
+      const childWebContentsListeners = new Map<
+        string,
+        Array<(...args: readonly unknown[]) => void>
+      >();
+      const pushListener = (
+        map: Map<string, Array<(...args: readonly unknown[]) => void>>,
+        eventName: string,
+        listener: (...args: readonly unknown[]) => void,
+      ) => {
+        const list = map.get(eventName) ?? [];
+        list.push(listener);
+        map.set(eventName, list);
+      };
+      const childWindow = {
+        close: vi.fn(),
+        destroy: vi.fn(),
+        getBounds: vi.fn(() => ({ ...companionBounds })),
+        isDestroyed: vi.fn(() => false),
+        on: vi.fn((eventName: string, listener: (...args: readonly unknown[]) => void) => {
+          pushListener(childWindowListeners, eventName, listener);
+        }),
+        once: vi.fn((eventName: string, listener: (...args: readonly unknown[]) => void) => {
+          pushListener(childWindowListeners, eventName, listener);
+        }),
+        setBounds: vi.fn((next: Electron.Rectangle) => {
+          companionBounds = { ...next };
+          for (const listener of childWindowListeners.get("move") ?? []) listener();
+        }),
+        showInactive: vi.fn(),
+        webContents: {
+          focus: vi.fn(),
+          isDestroyed: vi.fn(() => false),
+          on: vi.fn((eventName: string, listener: (...args: readonly unknown[]) => void) => {
+            pushListener(childWebContentsListeners, eventName, listener);
+          }),
+          setWindowOpenHandler: vi.fn(),
+        },
+      } as unknown as Electron.BrowserWindow;
+
+      const cursorMock = vi.mocked(Electron.screen.getCursorScreenPoint);
+      cursorMock.mockReturnValue({ x: 820, y: 736 });
+
+      const layer = layerTest({
+        window: fakeWindow.window,
+        createCount: yield* Ref.make(0),
+        mainWindow: yield* Ref.make<Option.Option<Electron.BrowserWindow>>(Option.none()),
+        onPopupTemplate: (input) =>
+          Effect.sync(() => {
+            poppedMenus.push(input);
+          }),
+      });
+
+      yield* Effect.gen(function* () {
+        const desktopWindow = yield* DesktopWindow.DesktopWindow;
+        yield* desktopWindow.handleBackendReady(new URL("http://127.0.0.1:3773"));
+        const openHandler = vi.mocked(fakeWindow.window.webContents.setWindowOpenHandler).mock
+          .lastCall?.[0];
+        if (!openHandler) return yield* Effect.die("window open handler was not registered");
+
+        fakeWindow.windowListeners.get("minimize")?.();
+        const [channel, frameName] = fakeWindow.send.mock.lastCall ?? [];
+        assert.equal(channel, COMPANION_WINDOW_CHANNEL);
+        const admitted = openHandler({
+          url: "about:blank",
+          frameName,
+          features: "popup,height=280",
+        } as Electron.HandlerDetails);
+        assert.strictEqual(admitted.action, "allow");
+        for (const listener of didCreateListeners) {
+          listener(childWindow, { frameName } as Electron.DidCreateWindowDetails);
+        }
+
+        // Right-clicking over the drag region on Windows fires system-context-menu.
+        const sysEvent = { preventDefault: vi.fn() };
+        for (const listener of childWindowListeners.get("system-context-menu") ?? []) {
+          listener(sysEvent);
+        }
+        assert.strictEqual(sysEvent.preventDefault.mock.calls.length, 1);
+        assert.equal(poppedMenus.length, 1);
+        const menuTemplate = poppedMenus[0]!.template;
+        const defaultItem = menuTemplate.find((item) => item.label === "280 px (Default)");
+        const mediumItem = menuTemplate.find((item) => item.label === "380 px");
+        assert.isTrue(defaultItem?.checked);
+        assert.isFalse(mediumItem?.checked);
+
+        // The generic edit menu must stay suppressed for the companion window.
+        const ctxEvent = { preventDefault: vi.fn() };
+        for (const listener of childWebContentsListeners.get("context-menu") ?? []) {
+          listener(ctxEvent, {
+            editFlags: {},
+            dictionarySuggestions: [],
+            linkURL: "",
+            mediaType: "none",
+            misspelledWord: "",
+            menuSourceType: "mouse",
+          });
+        }
+        assert.equal(poppedMenus.length, 2);
+        assert.isUndefined(poppedMenus[1]!.template.find((item) => item.role === "copy"));
+
+        // Selecting a preset resizes bottom-center anchored and notifies the renderer.
+        mediumItem?.click?.({} as Electron.MenuItem, childWindow, {} as Electron.KeyboardEvent);
+        assert.equal(companionBounds.height, 380);
+        assert.equal(companionBounds.width, 215);
+        assert.equal(companionBounds.y + companionBounds.height, 1016);
+        assert.deepEqual(fakeWindow.send.mock.lastCall, [COMPANION_WINDOW_HEIGHT_CHANNEL, 380]);
+
+        // Dragging the east edge by +1 px from the default knee grows smoothly without jumping.
+        companionBounds = { x: 820, y: 736, width: 180, height: 280 };
+        cursorMock.mockReturnValue({ x: 1000, y: 900 });
+        assert.equal(
+          yield* desktopWindow.resizeCompanionWindow({ phase: "start", edge: "e" }),
+          280,
+        );
+        cursorMock.mockReturnValue({ x: 1001, y: 900 });
+        assert.equal(yield* desktopWindow.resizeCompanionWindow({ phase: "move", edge: "e" }), 282);
+        assert.equal(yield* desktopWindow.resizeCompanionWindow({ phase: "end", edge: "e" }), 282);
+        assert.equal(companionBounds.x, 820);
+        assert.equal(companionBounds.y + companionBounds.height, 1016);
+
+        // Dragging the north-west corner up-left keeps right and bottom pinned.
+        companionBounds = { x: 820, y: 736, width: 180, height: 280 };
+        cursorMock.mockReturnValue({ x: 820, y: 736 });
+        yield* desktopWindow.resizeCompanionWindow({ phase: "start", edge: "nw" });
+        cursorMock.mockReturnValue({ x: 810, y: 656 });
+        assert.equal(yield* desktopWindow.resizeCompanionWindow({ phase: "end", edge: "nw" }), 360);
+        assert.equal(companionBounds.x + companionBounds.width, 1000);
+        assert.equal(companionBounds.y + companionBounds.height, 1016);
+      }).pipe(Effect.provide(layer));
+    }),
   );
 });

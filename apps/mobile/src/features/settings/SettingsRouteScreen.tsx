@@ -131,8 +131,18 @@ function SettingsListContent() {
   const indexSections = useSettingsIndexSections();
   const { savedConnectionsById } = useSavedRemoteConnections();
   const environments = environmentsRow(gt`Environments`, Object.keys(savedConnectionsById).length);
+  const pairEnvironment: SettingsListRow = {
+    id: "SettingsEnvironmentNew",
+    icon: "qrcode.viewfinder",
+    label: gt`Pair environment`,
+    target: "SettingsEnvironmentNew",
+  };
   const sections = filterSettingsSections(
-    [{ rows: overflowRows }, { title: gt`Connections`, rows: [environments] }, ...indexSections],
+    [
+      { rows: overflowRows },
+      { title: gt`Connections`, rows: [environments, pairEnvironment] },
+      ...indexSections,
+    ],
     query,
     m,
   );

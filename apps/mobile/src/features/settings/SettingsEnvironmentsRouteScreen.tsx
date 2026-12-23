@@ -6,8 +6,10 @@ import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppText as Text } from "../../components/ui/AppText";
+import { ListActionRow } from "../../components/ui/ListActionRow";
 
 import { SettingsScreen } from "./components/SettingsScreen";
+import { SettingsSection } from "./components/SettingsSection";
 import { LocalEnvironmentList } from "../connection/LocalEnvironmentList";
 import { PullRequestRoutingSettings } from "../connection/PullRequestRoutingSettings";
 import { useUniwindTheme } from "../../lib/useUniwindTheme";
@@ -123,6 +125,7 @@ export function SettingsEnvironmentsRouteScreen() {
               environments={unpinnedLocalEnvironments}
               expandedId={null}
               onToggle={openEnvironment}
+              onAddEnvironment={() => navigation.navigate("SettingsEnvironmentNew")}
               opensDetails
               onReconnect={onReconnectEnvironment}
               onRemove={onRemoveEnvironmentPress}
@@ -130,6 +133,18 @@ export function SettingsEnvironmentsRouteScreen() {
               onSetPinned={onSetEnvironmentPinned}
               onUpdate={handleUpdateEnvironment}
             />
+          </View>
+        ) : null}
+
+        {localEnvironments.length > 0 ? (
+          <View collapsable={false} className="mt-5">
+            <SettingsSection>
+              <ListActionRow
+                icon="qrcode.viewfinder"
+                label={gt`Pair environment`}
+                onPress={() => navigation.navigate("SettingsEnvironmentNew")}
+              />
+            </SettingsSection>
           </View>
         ) : null}
 

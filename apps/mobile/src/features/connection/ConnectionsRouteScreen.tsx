@@ -9,6 +9,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppBar } from "../../components/ui/AppBar";
 import { AppText as Text } from "../../components/ui/AppText";
+import { ListActionRow } from "../../components/ui/ListActionRow";
+import { SettingsSection } from "../settings/components/SettingsSection";
 import { useRemoteConnections } from "../../state/use-remote-environment-registry";
 import { LocalEnvironmentList } from "./LocalEnvironmentList";
 import { PullRequestRoutingSettings } from "./PullRequestRoutingSettings";
@@ -110,6 +112,7 @@ export function ConnectionsRouteScreen() {
                 draftUrls={draftUrls}
                 onDraftUrlChange={handleDraftUrlChange}
                 onToggle={handleToggle}
+                onAddEnvironment={() => navigation.navigate("ConnectionsNew")}
                 onReconnect={onReconnectEnvironment}
                 onRemove={onRemoveEnvironmentPress}
                 onSetEnabled={onSetEnvironmentEnabled}
@@ -117,6 +120,15 @@ export function ConnectionsRouteScreen() {
                 onUpdate={onUpdateEnvironment}
               />
             </View>
+          ) : null}
+          {connectedEnvironments.length > 0 ? (
+            <SettingsSection>
+              <ListActionRow
+                icon="qrcode.viewfinder"
+                label={gt`Pair environment`}
+                onPress={() => navigation.navigate("ConnectionsNew")}
+              />
+            </SettingsSection>
           ) : null}
         </View>
         {connectedEnvironments

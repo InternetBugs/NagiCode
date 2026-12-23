@@ -1,10 +1,11 @@
-import { T } from "gt-react-native";
+import { T, useGT } from "gt-react-native";
 import type { EnvironmentId } from "@t3tools/contracts";
 import type { ComponentProps } from "react";
 import { View } from "react-native";
 
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
+import { Button } from "../../components/ui/Button";
 import { ConnectionEnvironmentRow } from "./ConnectionEnvironmentRow";
 
 type EnvironmentRowProps = ComponentProps<typeof ConnectionEnvironmentRow>;
@@ -13,6 +14,7 @@ export function LocalEnvironmentList({
   environments,
   expandedId,
   onToggle,
+  onAddEnvironment,
   draftUrls,
   ...rowActions
 }: Pick<
@@ -28,8 +30,10 @@ export function LocalEnvironmentList({
   readonly environments: ReadonlyArray<EnvironmentRowProps["environment"]>;
   readonly expandedId: EnvironmentId | null;
   readonly onToggle: (environmentId: EnvironmentId) => void;
+  readonly onAddEnvironment?: () => void;
   readonly draftUrls?: Readonly<Partial<Record<EnvironmentId, string>>>;
 }) {
+  const gt = useGT();
   if (environments.length === 0) {
     return (
       <View
@@ -45,12 +49,28 @@ export function LocalEnvironmentList({
           />
         </View>
         <Text className="text-center text-sm leading-normal text-foreground-muted">
-          <T>No environments connected yet.</T>
-          {"\n"}
-          <T>
-            Tap <Text className="font-t3-bold text-foreground">+</Text> to add one.
-          </T>
+          {onAddEnvironment ? (
+            <T>No environments connected yet.</T>
+          ) : (
+            <>
+              <T>No environments connected yet.</T>
+              {"\n"}
+              <T>
+                Tap <Text className="font-t3-bold text-foreground">+</Text> to add one.
+              </T>
+            </>
+          )}
         </Text>
+        {onAddEnvironment ? (
+          <View className="mt-1 items-center">
+            <Button
+              tone="primary"
+              icon="qrcode.viewfinder"
+              label={gt`Pair environment`}
+              onPress={onAddEnvironment}
+            />
+          </View>
+        ) : null}
       </View>
     );
   }

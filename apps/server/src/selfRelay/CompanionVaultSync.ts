@@ -1,9 +1,11 @@
 import {
   activeCompanionId,
+  builtInCompanionProfile,
   DEFAULT_COMPANION_PREFERENCES,
   type CompanionDiary,
   DEFAULT_COMPANION_PROFILE,
   IROHA_COMPANION_ID,
+  isBuiltInCompanionId,
   type CompanionCharacter,
   type CompanionNote,
   type CompanionPortraitAction,
@@ -171,7 +173,7 @@ function extractLocalCharacters(settings: Pick<ServerSettings, "companion" | "co
   for (const entry of settings.companionLibrary?.inactive ?? []) {
     characters[entry.id] = entry.profile;
   }
-  if (activeId !== IROHA_COMPANION_ID && settings.companion) {
+  if (!isBuiltInCompanionId(activeId) && settings.companion) {
     const { enabled: _enabled, ...profile } = settings.companion;
     characters[activeId] = profile;
   }
@@ -241,7 +243,7 @@ function mergeProfiles(
     }
   }
   let active = remote.active.updatedAt > local.active.updatedAt ? remote.active : local.active;
-  if (active.id !== IROHA_COMPANION_ID) {
+  if (!isBuiltInCompanionId(active.id)) {
     const chosen = characters[active.id];
     if (!chosen || chosen.deleted) {
       active = { ...active, id: IROHA_COMPANION_ID };
@@ -255,16 +257,16 @@ function toSettingsCompanionPatch(merged: SyncedProfilesPayload): {
   readonly companionLibrary: NonNullable<ServerSettings["companionLibrary"]>;
 } {
   const activeId =
+    isBuiltInCompanionId(merged.active.id) ||
     merged.active.id === "legacy" ||
-    merged.active.id === IROHA_COMPANION_ID ||
     /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(merged.active.id)
       ? merged.active.id
       : IROHA_COMPANION_ID;
-  const activeEntry = activeId === IROHA_COMPANION_ID ? undefined : merged.characters[activeId];
-  const { enabled: _defaultEnabled, ...irohaCharacter } = DEFAULT_COMPANION_PROFILE;
+  const activeEntry = merged.characters[activeId];
   const activeCharacter =
-    activeEntry && !activeEntry.deleted ? activeEntry.profile : irohaCharacter;
-  const resolvedActiveId = activeEntry && !activeEntry.deleted ? activeId : IROHA_COMPANION_ID;
+    builtInCompanionProfile(activeId) ??
+    (activeEntry && !activeEntry.deleted ? activeEntry.profile : undefined);
+  const resolvedActiveId = activeCharacter ? activeId : IROHA_COMPANION_ID;
   const inactive = Object.entries(merged.characters)
     .filter(
       (pair): pair is [string, Extract<SyncedCharacterEntry, { deleted: false }>] =>
@@ -276,7 +278,10 @@ function toSettingsCompanionPatch(merged: SyncedProfilesPayload): {
     .toSorted(([a], [b]) => a.localeCompare(b))
     .map(([id, entry]) => ({ id, profile: entry.profile }));
   return {
-    companion: { ...activeCharacter, enabled: merged.active.enabled },
+    companion: {
+      ...(activeCharacter ?? DEFAULT_COMPANION_PROFILE),
+      enabled: merged.active.enabled,
+    },
     companionLibrary: {
       activeId: resolvedActiveId as NonNullable<ServerSettings["companionLibrary"]>["activeId"],
       inactive: inactive as NonNullable<ServerSettings["companionLibrary"]>["inactive"],

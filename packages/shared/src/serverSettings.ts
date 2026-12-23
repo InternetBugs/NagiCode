@@ -1,8 +1,10 @@
 import type { ModelPreferences } from "@t3tools/contracts/settings";
 import {
   activeCompanionId,
+  builtInCompanionProfile,
   DEFAULT_COMPANION_PROFILE,
   IROHA_COMPANION_ID,
+  isBuiltInCompanionId,
   type CompanionLibraryChange,
   DEFAULT_MODEL_BY_PROVIDER,
   DEFAULT_TEXT_GENERATION_MODEL,
@@ -445,12 +447,10 @@ function applyCompanionChange(current: ServerSettings, change: CompanionLibraryC
       const selected =
         change.type === "create"
           ? change.profile
-          : change.id === IROHA_COMPANION_ID
-            ? DEFAULT_COMPANION_PROFILE
-            : saved?.profile;
+          : (builtInCompanionProfile(change.id) ?? saved?.profile);
       if (!selected) return {};
       const others = inactive.filter(({ id }) => id !== change.id);
-      if (activeId !== IROHA_COMPANION_ID) others.push({ id: activeId, profile });
+      if (!isBuiltInCompanionId(activeId)) others.push({ id: activeId, profile });
       return {
         companion: { ...selected, enabled },
         companionLibrary: { activeId: change.id, inactive: others },

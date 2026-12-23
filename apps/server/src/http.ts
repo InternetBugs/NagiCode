@@ -916,7 +916,7 @@ const PANEL_FRAME_HEADERS = {
 };
 
 const handleStaticAndDevRequest = Effect.fn("handleStaticAndDevRequest")(
-  function* (immutableBuildAssets: ReadonlySet<string>) {
+  function* (immutableBuildAssets: ReadonlySet<string>, isExtensionConnected: () => boolean) {
     const request = yield* HttpServerRequest.HttpServerRequest;
     const url = requestUrl(request);
 
@@ -999,7 +999,7 @@ const handleStaticAndDevRequest = Effect.fn("handleStaticAndDevRequest")(
       isHtml &&
       request.headers["sec-fetch-dest"] === "iframe" &&
       url.value.hostname === "127.0.0.1" &&
-      (yield* BrowserExtension.BrowserExtension).connected();
+      isExtensionConnected();
     const frameHeaders = isHtml ? (panel ? PANEL_FRAME_HEADERS : SPA_FRAME_HEADERS) : {};
 
     // A hash-like name is not enough: custom static files can use the same naming pattern.
@@ -1073,8 +1073,10 @@ const handleStaticAndDevRequest = Effect.fn("handleStaticAndDevRequest")(
   }),
 );
 
-export const layerStaticAndDevRoute = Layer.unwrap(
-  loadImmutableBuildAssets.pipe(
-    Effect.map((assets) => HttpRouter.add("GET", "*", handleStaticAndDevRequest(assets))),
-  ),
+export const layerStaticAndDevRoute = HttpRouter.use((router) =>
+  Effect.gen(function* () {
+    const assets = yield* loadImmutableBuildAssets;
+    const extension = yield* BrowserExtension.BrowserExtension;
+    yield* router.add("GET", "*", handleStaticAndDevRequest(assets, extension.connected));
+  }),
 );

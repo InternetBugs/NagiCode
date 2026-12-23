@@ -9,6 +9,8 @@ import {
   BROWSER_EXTENSION_ORIGIN,
   BrowserExtensionEvent,
   type BrowserExtensionCommand,
+  type BrowserExtensionTaskStatus,
+  type OrchestrationV2ThreadShell,
 } from "@t3tools/contracts";
 import * as LoopbackOwner from "@t3tools/shared/LoopbackOwner";
 import { createCdpRelayConnection } from "@t3tools/shared/previewCdpRelay";
@@ -17,9 +19,11 @@ import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as PubSub from "effect/PubSub";
 import * as Queue from "effect/Queue";
 import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
+import type * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 import { HttpRouter, HttpServer, HttpServerRequest, HttpServerResponse } from "effect/http";
 import * as NetAddress from "effect/net/NetAddress";
@@ -30,6 +34,10 @@ import * as EnvironmentAuth from "../auth/EnvironmentAuth.ts";
 import * as SessionStore from "../auth/SessionStore.ts";
 import * as ServerConfig from "../config.ts";
 import { ServerSettingsService } from "../serverSettings.ts";
+
+const companionNameOf = (current: {
+  readonly companion?: { readonly enabled: boolean; readonly name: string } | null;
+}) => (current.companion?.enabled ? current.companion.name.trim() || "NagiCode" : "NagiCode");
 
 const decode = Schema.decodeUnknownOption(Schema.fromJsonString(BrowserExtensionEvent));
 const decoder = new TextDecoder();
@@ -43,11 +51,24 @@ const disconnected = () =>
 type Send = (command: BrowserExtensionCommand) => void;
 type Owner = Extract<BrowserExtensionCommand, { type: "control" }>["owner"];
 
-function createTab(tabId: string, send: Send, remove: () => void) {
+function createTab(tabId: string, threadId: string | undefined, send: Send, remove: () => void) {
   let sequence = 0;
   let closed = false;
+  let opened = false;
   let owner: Owner = "agent";
+  let dialogPending = false;
+  let threadStatus: BrowserExtensionTaskStatus | undefined;
+  let sentStatus: BrowserExtensionTaskStatus | undefined;
   let onControl: ((take: boolean) => void) | undefined;
+  const syncStatus = () => {
+    if (closed || !opened) return;
+    const next: BrowserExtensionTaskStatus | undefined = dialogPending
+      ? "waiting"
+      : (threadStatus ?? (sentStatus !== undefined ? "idle" : undefined));
+    if (next === undefined || next === sentStatus) return;
+    sentStatus = next;
+    send({ type: "status", tabId, status: next });
+  };
   const pending = new Map<number, PromiseWithResolvers<unknown>>();
   const request = async (command: (id: number) => BrowserExtensionCommand) => {
     if (closed) throw disconnected();
@@ -118,6 +139,7 @@ function createTab(tabId: string, send: Send, remove: () => void) {
   );
 
   return {
+    threadId,
     transport,
     close,
     async open(active: boolean) {
@@ -125,6 +147,8 @@ function createTab(tabId: string, send: Send, remove: () => void) {
       if (!openedTab(info)) throw disconnected();
       targetId = info.targetId;
       userAgent = info.userAgent;
+      opened = true;
+      syncStatus();
     },
     listen(listener: (take: boolean) => void) {
       onControl = listener;
@@ -133,6 +157,16 @@ function createTab(tabId: string, send: Send, remove: () => void) {
       if (closed || owner === next) return;
       owner = next;
       send({ type: "control", tabId, owner });
+    },
+    setDialog(pending: boolean) {
+      if (closed || dialogPending === pending) return;
+      dialogPending = pending;
+      syncStatus();
+    },
+    setThreadStatus(status: BrowserExtensionTaskStatus) {
+      if (closed || threadStatus === status) return;
+      threadStatus = status;
+      syncStatus();
     },
     receive(event: Exclude<typeof BrowserExtensionEvent.Type, { type: "ping" | "panel" }>) {
       switch (event.type) {
@@ -179,12 +213,45 @@ const servePanel = Effect.fn("BrowserExtension.servePanel")(
     ),
 );
 
+export function deriveBrowserExtensionTaskStatus(
+  shell: Pick<
+    OrchestrationV2ThreadShell,
+    "status" | "activityRunStatus" | "pendingRuntimeRequest" | "blockedOnThreadWait"
+  >,
+): BrowserExtensionTaskStatus {
+  if (
+    shell.blockedOnThreadWait ||
+    (shell.pendingRuntimeRequest !== null && shell.pendingRuntimeRequest.blocking !== false) ||
+    shell.activityRunStatus === "waiting" ||
+    shell.status === "waiting"
+  ) {
+    return "waiting";
+  }
+  if (
+    shell.activityRunStatus === "preparing" ||
+    shell.activityRunStatus === "starting" ||
+    shell.activityRunStatus === "running" ||
+    shell.status === "queued" ||
+    shell.status === "preparing" ||
+    shell.status === "starting" ||
+    shell.status === "running"
+  ) {
+    return "running";
+  }
+  if (shell.status === "failed") return "failed";
+  if (shell.status === "completed") return "completed";
+  return "idle";
+}
+
 export class BrowserExtension extends Context.Service<
   BrowserExtension,
   {
     readonly connected: () => boolean;
     readonly setThemeAccent: (accent: string) => void;
-    readonly open: (tabId: string, active: boolean) => Promise<ExtensionTab>;
+    readonly hasThread: (threadId: string) => boolean;
+    readonly setThreadStatus: (threadId: string, status: BrowserExtensionTaskStatus) => void;
+    readonly openedThreads: Effect.Effect<PubSub.Subscription<string>, never, Scope.Scope>;
+    readonly open: (tabId: string, active: boolean, threadId?: string) => Promise<ExtensionTab>;
     readonly connect: (
       socket: Socket.Socket,
       chatPort: number | undefined,
@@ -192,7 +259,7 @@ export class BrowserExtension extends Context.Service<
     ) => Effect.Effect<
       void,
       Socket.SocketError,
-      | import("effect/Scope").Scope
+      | Scope.Scope
       | ServerSettingsService
       | EnvironmentAuth.EnvironmentAuth
       | SessionStore.SessionStore
@@ -200,101 +267,125 @@ export class BrowserExtension extends Context.Service<
   }
 >()("t3/preview/BrowserExtension") {}
 
-export const layer = Layer.sync(BrowserExtension, () => {
-  let send: Send | undefined;
-  let themeAccent: string | undefined;
-  const tabs = new Map<string, ExtensionTab>();
-  return BrowserExtension.of({
-    connected: () => send !== undefined,
-    setThemeAccent(accent) {
-      if (themeAccent === accent) return;
-      themeAccent = accent;
-      send?.({ type: "theme", accent });
-    },
-    open: async (tabId, active) => {
-      if (!send) throw disconnected();
-      const tab = createTab(tabId, send, () => tabs.delete(tabId));
-      tabs.set(tabId, tab);
-      try {
-        await tab.open(active);
-        return tab;
-      } catch (cause) {
-        tab.close();
-        throw cause;
-      }
-    },
-    connect: Effect.fn("BrowserExtension.connect")(function* (socket, chatPort, ownsConnection) {
-      const reader = yield* socket.reader;
-      const writer = yield* socket.writer;
-      const settings = yield* ServerSettingsService;
-      const changes = yield* settings.subscribeChanges;
-      const enabled = yield* settings.getSettings.pipe(
-        Effect.map((current) => current.enableExternalBrowserAccess),
-        Effect.orElseSucceed(() => false),
-      );
-      const disconnect = writer.write(
-        new Socket.CloseEvent(4403, "External browser access disabled"),
-      );
-      if (!enabled) return yield* disconnect;
-      const revoked = changes.pipe(
-        Stream.filter((current) => !current.enableExternalBrowserAccess),
-        Stream.runHead,
-        Effect.flatMap((change) => (Option.isSome(change) ? disconnect : Effect.never)),
-      );
-      const output = yield* Queue.dropping<BrowserExtensionCommand>(512);
-      if (send)
-        return yield* writer.write(new Socket.CloseEvent(4409, "Another browser is connected"));
-      const publish: Send = (message) => {
-        if (!Queue.offerUnsafe(output, message)) Queue.shutdownUnsafe(output);
-      };
-      send = publish;
-      if (themeAccent) send({ type: "theme", accent: themeAccent });
-      yield* Effect.addFinalizer(() =>
-        Effect.sync(() => {
-          send = undefined;
-          for (const tab of tabs.values()) tab.close(false);
-        }),
-      );
-      yield* writer.write(
-        encode({
-          type: "ready",
-          protocol,
-          chatPort,
-          panelAuth: true,
-        } satisfies BrowserExtensionCommand),
-      );
-      const panels = yield* Queue.dropping<boolean>(8);
-      const panel = Stream.fromQueue(panels).pipe(
-        Stream.changes,
-        Stream.switchMap((open) =>
-          open ? Stream.fromEffect(servePanel(ownsConnection, publish)) : Stream.empty,
-        ),
-        Stream.runDrain,
-      );
-      const incoming = reader.pull.pipe(
-        Effect.map((chunks) => {
-          for (const chunk of chunks) {
-            const message = decode(typeof chunk === "string" ? chunk : decoder.decode(chunk));
-            if (Option.isNone(message)) continue;
-            const event = message.value;
-            if (event.type === "ping") send?.({ type: "pong" });
-            else if (event.type === "panel") {
-              if (!Queue.offerUnsafe(panels, event.open)) Queue.shutdownUnsafe(output);
-            } else tabs.get(event.tabId)?.receive(event);
-          }
-        }),
-      );
-      const outgoing = Queue.take(output).pipe(
-        Effect.flatMap((message) => writer.write(encode(message))),
-      );
-      yield* Effect.raceFirst(Effect.forever(incoming), Effect.forever(outgoing)).pipe(
-        Effect.raceFirst(panel),
-        Effect.raceFirst(revoked),
-        Effect.ignoreCause,
-      );
-    }),
-  });
-});
+export const layer = Layer.effect(
+  BrowserExtension,
+  Effect.gen(function* () {
+    const openedThreads = yield* PubSub.unbounded<string>();
+    let send: Send | undefined;
+    let themeAccent: string | undefined;
+    const tabs = new Map<string, ExtensionTab>();
+    return BrowserExtension.of({
+      connected: () => send !== undefined,
+      setThemeAccent(accent) {
+        if (themeAccent === accent) return;
+        themeAccent = accent;
+        send?.({ type: "theme", accent });
+      },
+      hasThread(threadId) {
+        for (const tab of tabs.values()) {
+          if (tab.threadId === threadId) return true;
+        }
+        return false;
+      },
+      setThreadStatus(threadId, status) {
+        for (const tab of tabs.values()) {
+          if (tab.threadId === threadId) tab.setThreadStatus(status);
+        }
+      },
+      openedThreads: PubSub.subscribe(openedThreads),
+      open: async (tabId, active, threadId) => {
+        if (!send) throw disconnected();
+        const tab = createTab(tabId, threadId, send, () => tabs.delete(tabId));
+        tabs.set(tabId, tab);
+        try {
+          await tab.open(active);
+          if (threadId !== undefined) PubSub.publishUnsafe(openedThreads, threadId);
+          return tab;
+        } catch (cause) {
+          tab.close();
+          throw cause;
+        }
+      },
+      connect: Effect.fn("BrowserExtension.connect")(function* (socket, chatPort, ownsConnection) {
+        const reader = yield* socket.reader;
+        const writer = yield* socket.writer;
+        const settings = yield* ServerSettingsService;
+        const changes = yield* settings.subscribeChanges;
+        const currentSettings = yield* settings.getSettings.pipe(Effect.orElseSucceed(() => null));
+        const enabled = currentSettings?.enableExternalBrowserAccess ?? false;
+        const disconnect = writer.write(
+          new Socket.CloseEvent(4403, "External browser access disabled"),
+        );
+        if (!enabled) return yield* disconnect;
+        const output = yield* Queue.dropping<BrowserExtensionCommand>(512);
+        if (send)
+          return yield* writer.write(new Socket.CloseEvent(4409, "Another browser is connected"));
+        const publish: Send = (message) => {
+          if (!Queue.offerUnsafe(output, message)) Queue.shutdownUnsafe(output);
+        };
+        send = publish;
+        let lastCompanionName = companionNameOf(currentSettings ?? {});
+        const settingsWatcher = changes.pipe(
+          Stream.tap((current) => {
+            if (!current.enableExternalBrowserAccess) return Effect.void;
+            const nextName = companionNameOf(current);
+            if (nextName === lastCompanionName) return Effect.void;
+            lastCompanionName = nextName;
+            return Effect.sync(() => publish({ type: "companion", name: nextName }));
+          }),
+          Stream.filter((current) => !current.enableExternalBrowserAccess),
+          Stream.runHead,
+          Effect.flatMap((change) => (Option.isSome(change) ? disconnect : Effect.never)),
+        );
+        if (themeAccent) send({ type: "theme", accent: themeAccent });
+        send({ type: "companion", name: lastCompanionName });
+        yield* Effect.addFinalizer(() =>
+          Effect.sync(() => {
+            send = undefined;
+            for (const tab of tabs.values()) tab.close(false);
+          }),
+        );
+        yield* writer.write(
+          encode({
+            type: "ready",
+            protocol,
+            chatPort,
+            panelAuth: true,
+          } satisfies BrowserExtensionCommand),
+        );
+        const panels = yield* Queue.dropping<boolean>(8);
+        const panel = Stream.fromQueue(panels).pipe(
+          Stream.changes,
+          Stream.switchMap((open) =>
+            open ? Stream.fromEffect(servePanel(ownsConnection, publish)) : Stream.empty,
+          ),
+          Stream.runDrain,
+        );
+        const incoming = reader.pull.pipe(
+          Effect.map((chunks) => {
+            for (const chunk of chunks) {
+              const message = decode(typeof chunk === "string" ? chunk : decoder.decode(chunk));
+              if (Option.isNone(message)) continue;
+              const event = message.value;
+              if (event.type === "ping") send?.({ type: "pong" });
+              else if (event.type === "panel") {
+                if (!Queue.offerUnsafe(panels, event.open)) Queue.shutdownUnsafe(output);
+              } else tabs.get(event.tabId)?.receive(event);
+            }
+          }),
+        );
+        const outgoing = Queue.take(output).pipe(
+          Effect.flatMap((message) => writer.write(encode(message))),
+        );
+        yield* Effect.raceFirst(Effect.forever(incoming), Effect.forever(outgoing)).pipe(
+          Effect.raceFirst(panel),
+          Effect.raceFirst(settingsWatcher),
+          Effect.ignoreCause,
+        );
+      }),
+    });
+  }),
+);
 
 const localPorts = [13769, 13770, 13771, 13772];
 const protocol = "nagi-browser-v1";

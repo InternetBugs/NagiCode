@@ -1,8 +1,9 @@
 import {
   activeCompanionId,
   AuthSettingsWriteScope,
+  BUILT_IN_COMPANION_PROFILES,
   DEFAULT_COMPANION_PROFILE,
-  IROHA_COMPANION_ID,
+  isBuiltInCompanionId,
   type EnvironmentId,
 } from "@t3tools/contracts";
 import { useGT } from "gt-react";
@@ -26,18 +27,17 @@ export function CompanionPicker({
   const activeId = activeCompanionId(settings);
   const current = settings.companion ?? DEFAULT_COMPANION_PROFILE;
   const custom = [...(settings.companionLibrary?.inactive ?? [])];
-  if (activeId !== IROHA_COMPANION_ID) custom.push({ id: activeId, profile: current });
+  if (!isBuiltInCompanionId(activeId)) custom.push({ id: activeId, profile: current });
   const options = [
-    { id: IROHA_COMPANION_ID, profile: DEFAULT_COMPANION_PROFILE },
+    ...Object.entries(BUILT_IN_COMPANION_PROFILES).map(([id, profile]) => ({ id, profile })),
     ...custom.sort((a, b) => a.profile.name.localeCompare(b.profile.name)),
   ];
   const preset = gt`Preset`;
+  const isPreset = isBuiltInCompanionId(activeId);
   const selected = (
     <span className="flex min-w-0 items-center gap-2">
       <span className="truncate font-semibold text-foreground">{current.name}</span>
-      {activeId === IROHA_COMPANION_ID && (
-        <span className="shrink-0 text-xs text-muted-foreground">{preset}</span>
-      )}
+      {isPreset && <span className="shrink-0 text-xs text-muted-foreground">{preset}</span>}
     </span>
   );
   if (!canWrite || options.length === 1) return selected;
@@ -67,7 +67,7 @@ export function CompanionPicker({
             <SelectItem key={id} value={id} label={profile.name}>
               <span className="flex max-w-60 items-center gap-2">
                 <span className="truncate">{profile.name}</span>
-                {id === IROHA_COMPANION_ID && (
+                {isBuiltInCompanionId(id) && (
                   <span className="shrink-0 text-xs text-muted-foreground">{preset}</span>
                 )}
               </span>

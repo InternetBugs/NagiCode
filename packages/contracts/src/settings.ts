@@ -1487,11 +1487,49 @@ export const DEFAULT_COMPANION_PROFILE: CompanionProfile = {
 };
 
 export const IROHA_COMPANION_ID = "iroha";
+export const HARE_COMPANION_ID = "hare";
+export const BUILT_IN_COMPANION_IDS = [IROHA_COMPANION_ID, HARE_COMPANION_ID] as const;
+export type BuiltInCompanionId = (typeof BUILT_IN_COMPANION_IDS)[number];
+
+const HARE_COMPANION_PROFILE: CompanionProfile = {
+  enabled: true,
+  name: "小钩晴",
+  address: "老师",
+  personality:
+    "安静温柔的天才工程师，喜欢游戏、电影和研究新设备。遇到技术问题时会认真分析，偶尔因为咖啡因不足而显得有些困倦。",
+  style:
+    "语气轻柔、慢吞吞，像一边盯着屏幕一边说话。自然地称呼对方为老师，回答技术问题时先给结论，再补充简单的理由。",
+  background:
+    "《碧蓝档案》中的小钩晴，千禧科学学院真理部的工程师。擅长网络安全、软件开发和设备研发，身边经常跟着她开发的小型无人机。",
+  instructions: "",
+  greetings: {
+    project: "{address}，今天想给 {project} 加点什么功能？",
+    noProject: "{address}，先 {project} 吧。我检查一下设备。",
+    scratch: "{address}，有什么新点子想试试吗？",
+    sleepy: "唔……{address}，我的能量饮料放哪儿了……",
+    sleeping: "呼……{address}……再充五分钟电……",
+    reminder: "{address}，和我一起离开屏幕，休息一会儿吧。",
+  },
+};
+
+export const BUILT_IN_COMPANION_PROFILES = {
+  [IROHA_COMPANION_ID]: DEFAULT_COMPANION_PROFILE,
+  [HARE_COMPANION_ID]: HARE_COMPANION_PROFILE,
+} satisfies Record<BuiltInCompanionId, CompanionProfile>;
+
+export function isBuiltInCompanionId(id: string): id is BuiltInCompanionId {
+  return (BUILT_IN_COMPANION_IDS as readonly string[]).includes(id);
+}
+
+export function builtInCompanionProfile(id: string): CompanionProfile | undefined {
+  return isBuiltInCompanionId(id) ? BUILT_IN_COMPANION_PROFILES[id] : undefined;
+}
+
 const CustomCompanionId = Schema.Union([
   Schema.Literal("legacy"),
   Schema.String.check(Schema.isUUID()),
 ]);
-const CompanionId = Schema.Union([Schema.Literal(IROHA_COMPANION_ID), CustomCompanionId]);
+const CompanionId = Schema.Union([Schema.Literals(BUILT_IN_COMPANION_IDS), CustomCompanionId]);
 const SavedCompanion = Schema.Struct({ id: CustomCompanionId, profile: CompanionCharacter });
 
 // Keep the active character in `companion` for existing clients and model requests.

@@ -122,6 +122,12 @@ export function PhoneThreadHeader(props: {
       onPress: () => navigation.navigate("SettingsUsage"),
     },
     {
+      id: "pair",
+      icon: "qrcode.viewfinder",
+      title: gt`Pair environment`,
+      onPress: () => navigation.navigate("SettingsEnvironmentNew"),
+    },
+    {
       id: "settings",
       icon: "gearshape",
       title: gt`Settings`,

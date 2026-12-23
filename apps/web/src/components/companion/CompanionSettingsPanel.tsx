@@ -4,7 +4,7 @@ import {
   AuthProvidersManageScope,
   AuthSettingsWriteScope,
   DEFAULT_COMPANION_PROFILE,
-  IROHA_COMPANION_ID,
+  isBuiltInCompanionId,
   type CompanionCharacter,
   type CompanionGreetings,
   type CompanionLibraryChange,
@@ -323,7 +323,7 @@ function CompanionEditor({
   const [creating, setCreating] = useState(false);
   const [draft, setDraft] = useState<CompanionCharacter>(profile);
   const dirty = creating || isProfileDirty(draft, profile);
-  const preset = id === IROHA_COMPANION_ID;
+  const preset = isBuiltInCompanionId(id);
   const busy = pending || generationStartedAt !== null;
   const canViewJournal = canWrite && manage;
   const activeTab: CompanionSettingsTab = tab === "journal" && !canViewJournal ? "profile" : tab;

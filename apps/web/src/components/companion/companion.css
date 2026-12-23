@@ -114,6 +114,14 @@ html:has(> [data-desktop-companion]) {
   width: 192%;
   translate: -47% -31%;
 }
+[data-companion-portrait="avatar"][data-pose="hare"] :is(img, canvas) {
+  width: 195%;
+  translate: -69% -26%;
+}
+[data-companion-portrait="small"][data-pose="hare"] :is(img, canvas) {
+  width: 260%;
+  translate: -69% -25%;
+}
 [data-companion-portrait="figure"] {
   width: auto;
   height: var(--companion-figure-height, 200px);

@@ -3,6 +3,7 @@ import { companionApi } from "@t3tools/client-runtime/companion";
 import {
   activeCompanionId,
   DEFAULT_COMPANION_PROFILE,
+  HARE_COMPANION_ID,
   IROHA_COMPANION_ID,
   type CompanionPortraitAction,
   type EnvironmentId,
@@ -47,6 +48,15 @@ const loops = {
 const largeIdle = {
   video: require("../../../../web/src/components/companion/iroha/large/idle.mp4"),
   poster: require("../../../../web/src/components/companion/iroha/large/idle.webp"),
+};
+const harePoster = require("../../../../web/src/components/companion/hare/idle.png");
+const hareIdle = {
+  video: require("../../../../web/src/components/companion/hare/idle.mp4"),
+  poster: require("../../../../web/src/components/companion/hare/idle.webp"),
+};
+const hareLargeIdle = {
+  video: require("../../../../web/src/components/companion/hare/large/idle.mp4"),
+  poster: require("../../../../web/src/components/companion/hare/large/idle.webp"),
 };
 
 const portraitOwner = Atom.family((environmentId: EnvironmentId) =>
@@ -100,14 +110,16 @@ export function MobileCompanion(props: {
         item.companionId === id && item.action === action && item.preview.startsWith("data:image/"),
     )?.preview;
   const uri = preview(props.action) ?? preview("idle");
-  if (!uri && id === IROHA_COMPANION_ID) {
-    const loop =
-      props.action === "idle" && PixelRatio.getPixelSizeForLayoutSize(props.height) > 544
-        ? largeIdle
-        : loops[props.action];
+  const large = props.action === "idle" && PixelRatio.getPixelSizeForLayoutSize(props.height) > 544;
+  if (!uri && id === HARE_COMPANION_ID && props.action === "idle") {
+    const loop = large ? hareLargeIdle : hareIdle;
     return <PackedPortrait {...loop} label={profile.name} height={props.height} />;
   }
-  if (!uri) {
+  if (!uri && id === IROHA_COMPANION_ID) {
+    const loop = large ? largeIdle : loops[props.action];
+    return <PackedPortrait {...loop} label={profile.name} height={props.height} />;
+  }
+  if (!uri && id !== HARE_COMPANION_ID) {
     return (
       <View style={{ height: Math.min(props.height, 72) }} className="items-center justify-center">
         <AppText className="font-t3-medium text-foreground">{profile.name}</AppText>
@@ -116,7 +128,7 @@ export function MobileCompanion(props: {
   }
   return (
     <Image
-      source={{ uri }}
+      source={uri ? { uri } : harePoster}
       contentFit="contain"
       accessibilityLabel={profile.name}
       cachePolicy="memory"

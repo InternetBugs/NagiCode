@@ -217,7 +217,10 @@ import * as CursorAccountReader from "@t3tools/provider-cursor/server/CursorAcco
 import * as CursorUsageAccounts from "@t3tools/provider-cursor/server/CursorUsageAccounts";
 import * as UsageService from "./usage/UsageService.ts";
 import * as CodexUsageHistory from "./usage/CodexUsageHistory.ts";
+import { ThreadId } from "@t3tools/contracts";
+import { turnItemCanChangeUserWait } from "@t3tools/shared/agentAwareness";
 import * as RuntimeLayer from "./orchestration-v2/runtimeLayer.ts";
+import * as OrchestratorV2 from "./orchestration-v2/Orchestrator.ts";
 import * as ThreadViewers from "./orchestration-v2/ThreadViewers.ts";
 import * as WorkflowForge from "./workflows/WorkflowForge.ts";
 import * as ProjectStore from "./orchestration-v2/ProjectStore.ts";
@@ -918,6 +921,53 @@ const layerMakeRoutes = Layer.mergeAll(
   Layer.effectDiscard(
     ThreadHandoff.ThreadHandoff.pipe(Effect.flatMap((handoff) => handoff.start_())),
   ),
+  // Mirrors thread status to open external browser tab groups without scanning idle threads.
+  Layer.effectDiscard(
+    Effect.gen(function* () {
+      const extension = yield* BrowserExtension.BrowserExtension;
+      const engine = yield* OrchestratorV2.OrchestratorV2;
+      const projections = yield* ProjectionStoreV2.ProjectionStoreV2;
+      const syncThread = (threadId: ThreadId) =>
+        projections.getThreadShell(threadId).pipe(
+          Effect.tap((shell) =>
+            Effect.sync(() => {
+              if (shell !== null) {
+                extension.setThreadStatus(
+                  threadId,
+                  BrowserExtension.deriveBrowserExtensionTaskStatus(shell),
+                );
+              }
+            }),
+          ),
+          Effect.ignore,
+        );
+      const opened = yield* extension.openedThreads;
+      yield* ServerActivation.forkParked(
+        Stream.fromSubscription(opened).pipe(
+          Stream.runForEach((threadId) => syncThread(ThreadId.make(threadId))),
+        ),
+      );
+      yield* ServerActivation.forkParked(
+        Stream.runForEach(engine.streamDomainEvents, (event) => {
+          if (
+            event.type !== "run.created" &&
+            event.type !== "run.updated" &&
+            event.type !== "runtime-request.updated" &&
+            event.type !== "provider-thread.updated" &&
+            !(event.type === "turn-item.updated" && turnItemCanChangeUserWait(event.payload))
+          ) {
+            return Effect.void;
+          }
+          if (!extension.hasThread(event.threadId)) return Effect.void;
+          return syncThread(event.threadId);
+        }).pipe(
+          Effect.catchCause((cause) =>
+            Effect.logWarning("browser extension status stream failed", { cause }),
+          ),
+        ),
+      );
+    }),
+  ).pipe(Layer.provide(ProjectionStoreV2.layer)),
 ).pipe(
   Layer.provide(
     PullRequestReviewGuideService.layer.pipe(Layer.provide(PullRequestReviewGuides.layer)),

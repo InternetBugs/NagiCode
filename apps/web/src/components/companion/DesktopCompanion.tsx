@@ -1,7 +1,12 @@
-import type { EnvironmentId, OrchestrationV2RunStatus } from "@t3tools/contracts";
+import {
+  DESKTOP_COMPANION_HEIGHT,
+  type DesktopCompanionResizeEdge,
+  type EnvironmentId,
+  type OrchestrationV2RunStatus,
+} from "@t3tools/contracts";
 import { msg, useGT, useMessages } from "gt-react";
 import { ArrowUpRightIcon, XIcon } from "lucide-react";
-import { use, useEffect, useState } from "react";
+import { use, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 import { usePrimarySettings } from "~/hooks/useSettings";
@@ -13,11 +18,100 @@ import { Face } from "./Face";
 import {
   actions,
   PortraitContext,
+  saveDisplay,
   usePortraitLibrary,
   usePortraits,
   type Action,
 } from "./portraits";
 import "./companion.css";
+
+const RESIZE_HANDLES: readonly { edge: DesktopCompanionResizeEdge; className: string }[] = [
+  { edge: "n", className: "fixed inset-x-3.5 top-0 z-20 h-2 cursor-ns-resize" },
+  { edge: "s", className: "fixed inset-x-3.5 bottom-0 z-20 h-2 cursor-ns-resize" },
+  { edge: "w", className: "fixed inset-y-3.5 left-0 z-20 w-2 cursor-ew-resize" },
+  { edge: "e", className: "fixed inset-y-3.5 right-0 z-20 w-2 cursor-ew-resize" },
+  { edge: "nw", className: "fixed top-0 left-0 z-20 size-3.5 cursor-nwse-resize" },
+  { edge: "ne", className: "fixed top-0 right-0 z-20 size-3.5 cursor-nesw-resize" },
+  { edge: "sw", className: "fixed bottom-0 left-0 z-20 size-3.5 cursor-nesw-resize" },
+  { edge: "se", className: "fixed right-0 bottom-0 z-20 size-3.5 cursor-nwse-resize" },
+];
+
+function persistDesktopHeight(nextHeight: number) {
+  const current = usePortraits.getState().display;
+  const clamped = Math.min(
+    DESKTOP_COMPANION_HEIGHT.max,
+    Math.max(DESKTOP_COMPANION_HEIGHT.min, Math.round(nextHeight)),
+  );
+  if (current.desktopHeight === clamped) return;
+  void saveDisplay({ ...current, desktopHeight: clamped }).catch(() => undefined);
+}
+
+function CompanionResizeHandles({ view }: { view: Window }) {
+  const activeRef = useRef<{
+    pointerId: number;
+    edge: DesktopCompanionResizeEdge;
+    rafId: number | null;
+  } | null>(null);
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Cancel any queued resize frame if the companion popup closes mid-drag.
+  useEffect(() => {
+    return () => {
+      const active = activeRef.current;
+      if (!active) return;
+      if (active.rafId !== null && !view.closed) {
+        view.cancelAnimationFrame(active.rafId);
+      }
+      activeRef.current = null;
+      void window.desktopBridge?.resizeCompanionWindow?.({ phase: "end", edge: active.edge });
+    };
+  }, [view]);
+
+  const finishResize = (pointerId: number) => {
+    const active = activeRef.current;
+    if (!active || active.pointerId !== pointerId) return;
+    if (active.rafId !== null) view.cancelAnimationFrame(active.rafId);
+    activeRef.current = null;
+    void window.desktopBridge
+      ?.resizeCompanionWindow?.({ phase: "end", edge: active.edge })
+      .then((height) => {
+        if (height !== null) persistDesktopHeight(height);
+      });
+  };
+
+  if (!window.desktopBridge?.resizeCompanionWindow) return null;
+
+  return RESIZE_HANDLES.map(({ edge, className }) => (
+    <div
+      key={edge}
+      aria-hidden="true"
+      className={`${className} [-webkit-app-region:no-drag]`}
+      onPointerDown={(event) => {
+        if (event.button !== 0) return;
+        event.preventDefault();
+        event.stopPropagation();
+        event.currentTarget.setPointerCapture(event.pointerId);
+        activeRef.current = { pointerId: event.pointerId, edge, rafId: null };
+        void window.desktopBridge?.resizeCompanionWindow?.({ phase: "start", edge });
+      }}
+      onPointerMove={(event) => {
+        const active = activeRef.current;
+        if (!active || active.pointerId !== event.pointerId || active.rafId !== null) return;
+        active.rafId = view.requestAnimationFrame(() => {
+          const current = activeRef.current;
+          if (!current || current.pointerId !== event.pointerId) return;
+          current.rafId = null;
+          void window.desktopBridge?.resizeCompanionWindow?.({
+            phase: "move",
+            edge: current.edge,
+          });
+        });
+      }}
+      onPointerUp={(event) => finishResize(event.pointerId)}
+      onPointerCancel={(event) => finishResize(event.pointerId)}
+      onLostPointerCapture={(event) => finishResize(event.pointerId)}
+    />
+  ));
+}
 
 export function IdleDesktopCompanion() {
   const environmentId = usePrimaryEnvironmentId();
@@ -79,9 +173,15 @@ export function DesktopCompanion(props: DesktopCompanionProps) {
   const { name, action } = props;
   const { key } = use(PortraitContext);
   const enabled = usePortraits((state) => state.display.desktop && !!state.images[key]);
-  const height = usePortraits((state) => state.display.desktopHeight);
   const [child, setChild] = useState<Window | null>(null);
   const gt = useGT();
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Persist sizes chosen from the native companion context menu without reopening the popup.
+  useEffect(() => {
+    return window.desktopBridge?.onCompanionHeightChange?.((nextHeight) => {
+      persistDesktopHeight(nextHeight);
+    });
+  }, []);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Electron requests a blank window on minimize and releases it on restore.
   useEffect(() => {
@@ -90,6 +190,7 @@ export function DesktopCompanion(props: DesktopCompanionProps) {
     const unsubscribe = window.desktopBridge?.onCompanionWindowChange?.((frameName) => {
       dispose?.();
       dispose = undefined;
+      const height = usePortraits.getState().display.desktopHeight;
       const view = frameName
         ? window.open("about:blank", frameName, `popup,height=${height}`)
         : null;
@@ -109,13 +210,14 @@ export function DesktopCompanion(props: DesktopCompanionProps) {
       unsubscribe?.();
       dispose?.();
     };
-  }, [enabled, height]);
+  }, [enabled]);
 
   if (!enabled || !child || child.closed) return null;
   const restore = gt`Return to main window`;
   const close = gt`Close`;
   return createPortal(
     <OwnerWindowContext value={child}>
+      <CompanionResizeHandles view={child} />
       <div className="flex h-screen flex-col items-center justify-end gap-1 pb-2 select-none">
         <div className="flex min-h-0 w-full flex-1 justify-center [-webkit-app-region:drag]">
           <Face name={name} action={action} animate="desktop" frameless />

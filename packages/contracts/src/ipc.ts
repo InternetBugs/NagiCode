@@ -1119,6 +1119,25 @@ export const SystemSettingsPaneSchema = Schema.Literals(["full-disk-access"]);
 export type SystemSettingsPane = typeof SystemSettingsPaneSchema.Type;
 
 export const DESKTOP_COMPANION_HEIGHT = { min: 180, max: 560, default: 280 } as const;
+export const DESKTOP_COMPANION_HEIGHT_PRESETS = [200, 280, 380, 480, 560] as const;
+
+export const DesktopCompanionResizeEdgeSchema = Schema.Literals([
+  "n",
+  "s",
+  "e",
+  "w",
+  "ne",
+  "nw",
+  "se",
+  "sw",
+]);
+export type DesktopCompanionResizeEdge = typeof DesktopCompanionResizeEdgeSchema.Type;
+
+export const DesktopCompanionResizeInputSchema = Schema.Struct({
+  phase: Schema.Literals(["start", "move", "end"]),
+  edge: DesktopCompanionResizeEdgeSchema,
+});
+export type DesktopCompanionResizeInput = typeof DesktopCompanionResizeInputSchema.Type;
 
 export interface DesktopBridge {
   isCustomFrontend?: () => boolean;
@@ -1140,6 +1159,8 @@ export interface DesktopBridge {
   revealWindow: () => Promise<void>;
   /** A one-use blank window name while the main window is away, null when it returns. */
   onCompanionWindowChange: (listener: (name: string | null) => void) => () => void;
+  resizeCompanionWindow?: (input: DesktopCompanionResizeInput) => Promise<number | null>;
+  onCompanionHeightChange?: (listener: (height: number) => void) => () => void;
   /**
    * A thread pop-out is an empty window this page draws into. The main process refuses
    * `window.open`, so this lets the next `window.open("about:blank", name)` through.

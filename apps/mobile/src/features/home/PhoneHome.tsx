@@ -153,9 +153,9 @@ function PhoneHomeContent() {
           ) : (
             <Button
               tone="primary"
-              icon="plus"
-              label={gt`Add environment`}
-              onPress={() => openSettings(navigation, "SettingsEnvironmentNew")}
+              icon="qrcode.viewfinder"
+              label={gt`Pair environment`}
+              onPress={() => navigation.navigate("SettingsEnvironmentNew")}
             />
           )}
         </View>

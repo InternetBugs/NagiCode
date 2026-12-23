@@ -8,7 +8,7 @@ import {
   RunId,
   ThreadId,
   DEFAULT_COMPANION_PREFERENCES,
-  IROHA_COMPANION_ID,
+  builtInCompanionProfile,
   activeCompanionId,
   companionForgetImpact,
   companionSourceKey,
@@ -17,7 +17,6 @@ import {
   type ProjectId,
   type ServerSettings as ServerSettingsData,
   type CompanionJournalStatus,
-  DEFAULT_COMPANION_PROFILE,
   type CompanionGreetings,
   type CompanionGreetingsRequest,
   type CompanionReactionRequest,
@@ -123,7 +122,8 @@ function journalStatus(state: Store, now: number): CompanionJournalStatus {
 }
 function character(settings: ServerSettingsData, id: string) {
   if (id === activeCompanionId(settings)) return settings.companion;
-  if (id === IROHA_COMPANION_ID) return DEFAULT_COMPANION_PROFILE;
+  const builtIn = builtInCompanionProfile(id);
+  if (builtIn) return builtIn;
   return settings.companionLibrary?.inactive.find((item) => item.id === id)?.profile;
 }
 function dailyId(author: CompanionAuthor, day: string) {

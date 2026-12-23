@@ -918,6 +918,7 @@ const make = Effect.gen(function* () {
 
   const broadcastControl = (tab: ServerTab) => {
     updateFileChooserInterception(tab);
+    tab.external?.setDialog(tab.dialog !== null);
     if (tab.control.controller !== "browser") {
       tab.external?.control(tab.control.controller === null ? "agent" : "viewer");
     }
@@ -1431,7 +1432,7 @@ const make = Effect.gen(function* () {
       );
     }
     const external = snapshot.external
-      ? await extension.open(snapshot.tabId, snapshot.reveal !== false)
+      ? await extension.open(snapshot.tabId, snapshot.reveal !== false, snapshot.threadId)
       : null;
     if (external) opened.push(async () => external.close());
     const externalPage = external ? (await contexts.connectPage(external.transport)).page : null;

@@ -71,6 +71,11 @@ export function WorkspaceThreadSidebar({
         drawer?.close();
         openSettings(navigation, "SettingsEnvironments");
       }}
+      onAddEnvironment={() => {
+        drawer?.close();
+        if (drawer) navigation.navigate("SettingsEnvironmentNew");
+        else openSettings(navigation, "SettingsEnvironmentNew");
+      }}
       onNewThreadInProject={(project: EnvironmentProject) =>
         selectThreadRoute({
           draft: {

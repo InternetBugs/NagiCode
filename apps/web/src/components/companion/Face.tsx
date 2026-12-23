@@ -302,12 +302,9 @@ function AnimatedPortrait({
   const view = useOwnerWindow();
   const hiddenThread = use(HiddenThreadContext);
   const reduced = useMediaQuery("(prefers-reduced-motion: reduce)");
-  const active = useSyncExternalStore(
+  const visible = useSyncExternalStore(
     (notify) => subscribeDocumentActivity(notify, view),
-    () => {
-      const activity = getDocumentActivity(view);
-      return activity.visible && activity.focused;
-    },
+    () => getDocumentActivity(view).visible,
   );
   const target = useRef<HTMLSpanElement>(null);
   const [inView, setInView] = useState(false);
@@ -317,7 +314,7 @@ function AnimatedPortrait({
   const [shown, setShown] = useState({ source, preview: portrait.preview, wide });
   const [leaving, setLeaving] = useState<typeof shown | null>(null);
   const [version, setVersion] = useState(0);
-  const playing = inView && active && !reduced && !hiddenThread;
+  const playing = inView && visible && !reduced && !hiddenThread;
   if (playing && !activated) setActivated(true);
   if (reduced && activated) setActivated(false);
   if (shown.source !== source) {

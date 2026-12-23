@@ -1,18 +1,24 @@
 import { Link } from "@tanstack/react-router";
-import { T } from "gt-react";
-import { type ReactNode } from "react";
+import { T, useGT } from "gt-react";
+import { useState, type ReactNode } from "react";
+import { getPairingTokenFromUrl } from "@t3tools/shared/remote";
 
 import { APP_DISPLAY_NAME, DESKTOP_DOWNLOAD_URL } from "~/branding";
+import { connectPairing } from "../connection/onboarding";
 import { isElectron } from "../env";
+import { isBrowserExtensionPanel } from "../hostedPairing";
 import { isLocalEnvironmentDisabled } from "../localEnvironment";
+import { useAtomCommand } from "../state/use-atom-command";
 import { InstallT3Commands } from "./InstallT3Commands";
 import { Button } from "./ui/button";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "./ui/empty";
+import { Input } from "./ui/input";
 import { SidebarInset } from "./ui/sidebar";
 import { WorkspacePageHeader } from "./WorkspacePageHeader";
 
 /** Home screen for the hosted app before any computer is added. */
 export function HostedEmptyState() {
+  if (isBrowserExtensionPanel()) return <BrowserPanelPairing />;
   const localEnvironmentOff = isLocalEnvironmentDisabled();
 
   return (
@@ -52,6 +58,65 @@ export function HostedEmptyState() {
           </EmptyContent>
         </Empty>
       </div>
+    </SidebarInset>
+  );
+}
+
+function BrowserPanelPairing() {
+  const gt = useGT();
+  const pair = useAtomCommand(connectPairing, { reportFailure: false });
+  const [code, setCode] = useState("");
+  const [status, setStatus] = useState<"idle" | "pending" | "failed">("idle");
+  const pending = status === "pending";
+
+  async function submit() {
+    const value = code.trim();
+    if (!value || pending) return;
+    setStatus("pending");
+    const pairingCode = URL.canParse(value) ? getPairingTokenFromUrl(new URL(value)) : value;
+    if (!pairingCode) return setStatus("failed");
+    const result = await pair({ host: window.location.origin, pairingCode });
+    if (result._tag !== "Success") setStatus("failed");
+  }
+
+  return (
+    <SidebarInset className="h-dvh overflow-y-auto scrollbar-gutter-both">
+      <form
+        className="m-auto flex w-full max-w-sm flex-col gap-3 p-6"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void submit();
+        }}
+      >
+        <h1 className="text-lg font-semibold tracking-tight">{gt`Pair with this environment`}</h1>
+        <p className="text-sm text-muted-foreground">
+          <T>
+            Create a link on a machine: Settings → Sharing & access → Authorized clients → Create
+            link, then paste its code here.
+          </T>
+        </p>
+        <Input
+          nativeInput
+          type="password"
+          autoComplete="one-time-code"
+          aria-label={gt`Pairing code`}
+          placeholder={gt`Paste a code`}
+          value={code}
+          disabled={pending}
+          onChange={(event) => {
+            setCode(event.currentTarget.value);
+            setStatus("idle");
+          }}
+        />
+        {status === "failed" ? (
+          <p role="alert" className="text-sm text-destructive">
+            {gt`Pairing failed`}
+          </p>
+        ) : null}
+        <Button type="submit" disabled={pending || !code.trim()}>
+          {pending ? gt`Pairing...` : gt`Continue`}
+        </Button>
+      </form>
     </SidebarInset>
   );
 }

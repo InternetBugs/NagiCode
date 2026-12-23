@@ -197,6 +197,7 @@ import {
 } from "@t3tools/client-runtime/state/runtime";
 import { AsyncResult } from "effect/reactivity";
 import { isElectron } from "../env";
+import { isBrowserExtensionPanel } from "../hostedPairing";
 import { useActiveThreadRef } from "../hooks/useActiveThreadRef";
 import { composerRequiresModifier, formatAssistantCitationForComposer } from "../composer-logic";
 import {
@@ -4128,9 +4129,12 @@ export default function ChatView(props: ChatViewProps) {
               {...conversationArea}
               className="relative flex min-h-0 flex-1 flex-col bg-background"
             >
-              {!isDraftHeroState && !isThreadFindActive && !rightPanelMaximized && (
-                <CompanionPortrait listRef={legendListRef} rightPanelOpen={rightPanelOpen} />
-              )}
+              {!isDraftHeroState &&
+                !isThreadFindActive &&
+                !rightPanelMaximized &&
+                !isBrowserExtensionPanel() && (
+                  <CompanionPortrait listRef={legendListRef} rightPanelOpen={rightPanelOpen} />
+                )}
               <WorkspaceMutationIdContext value={workspaceMutationId}>
                 <ThreadTimeline
                   pendingApprovals={pendingApprovals}

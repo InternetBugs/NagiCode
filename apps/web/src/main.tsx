@@ -6,6 +6,10 @@ import "./index.css";
 
 import { trackKeyboardLayout } from "./keyboardLayout";
 import { isElectron } from "./env";
+import { BROWSER_EXTENSION_ORIGIN } from "@t3tools/contracts";
+import { isBrowserExtensionPanel } from "./hostedPairing";
+import { rememberPanelThread } from "./clientPersistenceStorage";
+import { resolveThreadRouteTarget } from "./threadRoutes";
 import { startAppServices } from "./appInit";
 import { AppRoot } from "./AppRoot";
 import { whenLocaleReady } from "./i18n/runtime";
@@ -15,6 +19,12 @@ const stopTrackingKeyboardLayout = trackKeyboardLayout();
 import.meta.hot?.dispose(stopTrackingKeyboardLayout);
 
 const router = startAppServices();
+if (isBrowserExtensionPanel()) {
+  router.subscribe("onResolved", () => {
+    const target = resolveThreadRouteTarget(router.state.matches.at(-1)?.params ?? {});
+    if (target) rememberPanelThread(target.kind === "server" ? target.threadRef : null);
+  });
+}
 
 const initialRouteLoad = router.load();
 if (isElectron) {
@@ -36,6 +46,9 @@ export const startup = initialRouteLoad
         <AppRoot router={router} />
       </React.StrictMode>,
     );
+    if (isBrowserExtensionPanel()) {
+      window.parent.postMessage("nagi-chat-ready", BROWSER_EXTENSION_ORIGIN);
+    }
   })
   .catch((error: unknown) => {
     if (chunkLoadState.reloadScheduled) return;

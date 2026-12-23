@@ -7,6 +7,7 @@ import { T, useGT } from "gt-react";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { isElectron } from "../env";
+import { readPanelThread } from "../clientPersistenceStorage";
 import { NoProjectsHero } from "../components/NoProjectsHero";
 import { sortScopedProjectsForSidebar } from "../components/Sidebar.logic";
 import { Button } from "../components/ui/button";
@@ -44,6 +45,7 @@ function ChatIndexRouteView() {
 }
 
 function IndexDraftLanding() {
+  const [panelThread] = useState(readPanelThread);
   const projects = useProjects();
   const threads = useVisibleThreadShells();
   const bootstrapped = useAllEnvironmentShellsBootstrapped();
@@ -91,6 +93,24 @@ function IndexDraftLanding() {
     if (mostRecentProject === null || startedAttemptRef.current === attempt || !isStillOnIndex()) {
       return;
     }
+    if (panelThread) {
+      if (!bootstrapped && !timedOut) return;
+      if (
+        threads.some(
+          (thread) =>
+            thread.environmentId === panelThread.environmentId &&
+            thread.id === panelThread.threadId,
+        )
+      ) {
+        startedAttemptRef.current = attempt;
+        void router.navigate({
+          to: "/$environmentId/$threadId",
+          params: panelThread,
+          replace: true,
+        });
+        return;
+      }
+    }
     const projectRef = scopeProjectRef(mostRecentProject.environmentId, mostRecentProject.id);
     if (readProject(projectRef) === null) {
       return;
@@ -105,7 +125,16 @@ function IndexDraftLanding() {
       .catch(() => {
         setStartState((state) => ({ ...state, failed: true }));
       });
-  }, [attempt, handleNewThread, mostRecentProject]);
+  }, [
+    attempt,
+    handleNewThread,
+    mostRecentProject,
+    panelThread,
+    bootstrapped,
+    timedOut,
+    threads,
+    router,
+  ]);
 
   if (mostRecentProject !== null) {
     return startState.failed ? (

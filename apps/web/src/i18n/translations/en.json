@@ -16906,6 +16906,7 @@
   "cc274ca68179cb42": "Agent browser access",
   "943093107228828b": "Let agents choose between the built-in browser and new tabs in your signed-in Chrome or Edge profile. Turning this off disconnects Nagi Browser.",
   "ac1457b5aa54b51e": "External browser access",
+  "0a250a5ee56fd22b": "Could not open the Nagi Browser folder.",
   "3d0196e1070ccbe0": "Show the floating preview when an agent opens a browser or device unless the agent says otherwise, and when you close the right panel.",
   "764b9b9c1633148c": "Reset auto-show floating preview to default",
   "895464babf5c9670": "Auto-show floating preview",
@@ -16944,8 +16945,11 @@
       "i": 1
     }
   ],
+  "add06ac1ad25021b": "Open extension folder",
   "f9801629d9ad4c3a": "Download Nagi Browser",
-  "c59ccbfbe321d780": "Unzip the download. Open chrome://extensions or edge://extensions and turn on Developer mode.",
+  "b7290925cf71718b": "Extract the ZIP to a permanent folder. Keep this folder after installation.",
+  "365ce3510c233620": "Open chrome://extensions or edge://extensions and turn on Developer mode.",
+  "841106fa2d1393bb": "If you loaded Nagi Browser from another folder, remove it first.",
   "a6b9668f83970a48": "Choose Load unpacked and select the folder containing manifest.json.",
   "dbe08b3dfe049244": "Nagi Browser connects automatically to NagiCode on this computer. Click the extension icon to open the side panel.",
   "093c68324c1b1280": "Add profile",

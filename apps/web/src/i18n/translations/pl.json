@@ -18522,6 +18522,7 @@
   "cc274ca68179cb42": "Dostęp agentów do przeglądarki",
   "943093107228828b": "Pozwól agentom korzystać z wbudowanej przeglądarki lub nowych kart w zalogowanym profilu Chrome lub Edge. Wyłączenie tej opcji rozłącza Nagi Browser.",
   "ac1457b5aa54b51e": "Dostęp do zewnętrznej przeglądarki",
+  "0a250a5ee56fd22b": "Nie udało się otworzyć folderu Nagi Browser.",
   "3d0196e1070ccbe0": "Pokazuj pływający podgląd, gdy agent otwiera przeglądarkę lub urządzenie, chyba że agent wskaże inaczej, oraz gdy zamykasz prawy panel.",
   "764b9b9c1633148c": "Resetuj automatyczne pokazywanie pływającego podglądu do wartości domyślnej",
   "895464babf5c9670": "Automatyczne pokazywanie pływającego podglądu",
@@ -18560,8 +18561,11 @@
       "i": 1
     }
   ],
+  "add06ac1ad25021b": "Otwórz folder rozszerzenia",
   "f9801629d9ad4c3a": "Pobierz Nagi Browser",
-  "c59ccbfbe321d780": "Rozpakuj pobrany plik. Otwórz chrome://extensions lub edge://extensions i włącz tryb programisty.",
+  "b7290925cf71718b": "Rozpakuj archiwum ZIP do stałego folderu. Zachowaj go po instalacji.",
+  "365ce3510c233620": "Otwórz chrome://extensions lub edge://extensions i włącz tryb programisty.",
+  "841106fa2d1393bb": "Jeśli rozszerzenie Nagi Browser zostało wczytane z innego folderu, najpierw je usuń.",
   "a6b9668f83970a48": "Kliknij „Załaduj rozpakowane” i wybierz folder zawierający manifest.json.",
   "dbe08b3dfe049244": "Nagi Browser automatycznie połączy się z NagiCode na tym komputerze. Kliknij ikonę rozszerzenia, aby otworzyć panel boczny.",
   "093c68324c1b1280": "Dodaj profil",

@@ -43,7 +43,8 @@ import {
 import { usePrimaryManagedPolicy } from "~/state/managedPolicy";
 import { isValidSearchUrlTemplate } from "@t3tools/shared/preview";
 import { PREVIEW_VIEWPORT_PRESETS } from "@t3tools/shared/previewViewport";
-import { Download, MoreVertical, Plus as PlusIcon } from "lucide-react";
+import { Download, FolderOpen, MoreVertical, Plus as PlusIcon } from "lucide-react";
+import { useAtomValue } from "@effect/atom-react";
 import * as Schema from "effect/Schema";
 import { useRef, useState } from "react";
 import { msg, T, useGT, useMessages, Var, type Msg } from "gt-react";
@@ -54,6 +55,7 @@ import { resolveEnvironmentOptionLabel } from "~/components/BranchToolbar.logic"
 import { previewBridge } from "~/components/preview/previewBridge";
 import { cn, randomUUID } from "~/lib/utils";
 import { useEnvironments, usePrimaryEnvironment } from "~/state/environments";
+import { localEnvironmentIdAtom } from "~/state/primaryEnvironment";
 import { deviceEnvironment, useDeviceState } from "~/state/device";
 import { readEnvironmentScope, useEnvironmentScope } from "~/state/session";
 import { useAtomCommand } from "~/state/use-atom-command";
@@ -1142,6 +1144,13 @@ function ExternalBrowserAccessSetting() {
   const enabled = useScopedSettings((settings) => settings.enableExternalBrowserAccess);
   const mixed = useScopedSettingsMixed(["enableExternalBrowserAccess"]);
   const updateSettings = useUpdateScopedSettings();
+  const { environment } = useSettingsScope();
+  const localEnvironmentId = useAtomValue(localEnvironmentIdAtom);
+  const openFolder =
+    environment?.environmentId === localEnvironmentId
+      ? window.desktopBridge?.openBrowserExtensionFolder
+      : undefined;
+  const [folder, setFolder] = useState<string | null>(null);
 
   return (
     <SettingsRow
@@ -1160,17 +1169,47 @@ function ExternalBrowserAccessSetting() {
     >
       {enabled && !mixed ? (
         <div className="space-y-3 py-3">
-          <Button size="sm" render={<a href="/Nagi-Browser.zip" download="Nagi-Browser.zip" />}>
-            <Download />
-            <T>Download Nagi Browser</T>
-          </Button>
+          {openFolder ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                size="sm"
+                onClick={async () => {
+                  try {
+                    setFolder(await openFolder());
+                  } catch {
+                    setFolder(null);
+                    toastManager.add({
+                      type: "error",
+                      title: gt`Could not open the Nagi Browser folder.`,
+                    });
+                  }
+                }}
+              >
+                <FolderOpen />
+                <T>Open extension folder</T>
+              </Button>
+              {folder && <code className="text-xs break-all select-all">{folder}</code>}
+            </div>
+          ) : (
+            <Button size="sm" render={<a href="/Nagi-Browser.zip" download="Nagi-Browser.zip" />}>
+              <Download />
+              <T>Download Nagi Browser</T>
+            </Button>
+          )}
           <ol className="max-w-2xl list-decimal space-y-1.5 ps-4 text-xs leading-relaxed text-muted-foreground">
+            {!openFolder && (
+              <li>
+                <T>Extract the ZIP to a permanent folder. Keep this folder after installation.</T>
+              </li>
+            )}
             <li>
-              <T>
-                Unzip the download. Open chrome://extensions or edge://extensions and turn on
-                Developer mode.
-              </T>
+              <T>Open chrome://extensions or edge://extensions and turn on Developer mode.</T>
             </li>
+            {openFolder && (
+              <li>
+                <T>If you loaded Nagi Browser from another folder, remove it first.</T>
+              </li>
+            )}
             <li>
               <T>Choose Load unpacked and select the folder containing manifest.json.</T>
             </li>

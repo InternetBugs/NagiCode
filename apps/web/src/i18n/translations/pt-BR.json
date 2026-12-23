@@ -17129,6 +17129,7 @@
   "cc274ca68179cb42": "Acesso dos agentes ao navegador",
   "943093107228828b": "Permita que os agentes usem o navegador integrado ou novas guias do seu perfil conectado no Chrome ou Edge. Desativar esta opção desconecta o Nagi Browser.",
   "ac1457b5aa54b51e": "Acesso ao navegador externo",
+  "0a250a5ee56fd22b": "Não foi possível abrir a pasta do Nagi Browser.",
   "3d0196e1070ccbe0": "Mostra a pré-visualização flutuante quando um agente abre um navegador ou dispositivo, a menos que o agente diga o contrário, e quando você fecha o painel direito.",
   "764b9b9c1633148c": "Redefinir \"Mostrar pré-visualização flutuante automaticamente\" para o padrão",
   "895464babf5c9670": "Mostrar pré-visualização flutuante automaticamente",
@@ -17167,8 +17168,11 @@
       "i": 1
     }
   ],
+  "add06ac1ad25021b": "Abrir pasta da extensão",
   "f9801629d9ad4c3a": "Baixar Nagi Browser",
-  "c59ccbfbe321d780": "Descompacte o arquivo. Abra chrome://extensions ou edge://extensions e ative o modo do desenvolvedor.",
+  "b7290925cf71718b": "Extraia o ZIP em uma pasta permanente. Mantenha essa pasta após a instalação.",
+  "365ce3510c233620": "Abra chrome://extensions ou edge://extensions e ative o modo de desenvolvedor.",
+  "841106fa2d1393bb": "Se você carregou o Nagi Browser de outra pasta, remova primeiro a extensão anterior.",
   "a6b9668f83970a48": "Escolha “Carregar sem compactação” e selecione a pasta que contém manifest.json.",
   "dbe08b3dfe049244": "O Nagi Browser se conecta automaticamente ao NagiCode neste computador. Clique no ícone da extensão para abrir o painel lateral.",
   "093c68324c1b1280": "Adicionar perfil",

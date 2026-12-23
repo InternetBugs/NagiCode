@@ -34,9 +34,11 @@ Agents can open tabs, navigate, click, type, inspect accessibility snapshots, an
 
 External browser access is off by default. Install **Nagi Browser** on the same computer as NagiCode to let agents choose between the built-in browser and new tabs in your signed-in Chrome or Edge profile. Each environment can connect to one browser at a time.
 
-1. In **Settings → Browser**, turn on **External browser access** for the environment. Choose **Download Nagi Browser** and extract the ZIP.
-2. Open `chrome://extensions` or `edge://extensions`, enable **Developer mode**, choose **Load unpacked**, and select the folder containing `manifest.json`.
-3. Nagi Browser connects automatically. Click its icon to open the side panel and check the connection.
+1. In **Settings → Browser**, turn on **External browser access** for the environment.
+2. On the desktop app, choose **Open extension folder**. NagiCode updates this folder on startup and restores missing files when you open it. If you see **Download Nagi Browser**, extract the ZIP to a permanent folder. You can delete the ZIP once you have extracted it.
+3. Open `chrome://extensions` or `edge://extensions` and enable **Developer mode**. If you previously loaded Nagi Browser from another folder, remove that copy first.
+4. Choose **Load unpacked** and select the folder containing `manifest.json`. Chrome and Edge read the files there, so keep the folder in place.
+5. Click the Nagi Browser icon to open the side panel and check the connection.
 
 The panel lists the tabs the agent opens. Click a controlled page once or choose **Take control** in the panel to pause the agent on that tab. The first click only transfers control. Use **Return to Iroha** to let the agent resume.
 

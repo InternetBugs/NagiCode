@@ -17148,6 +17148,7 @@
   "cc274ca68179cb42": "Browserzugriff für Agenten",
   "943093107228828b": "Agenten können den integrierten Browser oder neue Tabs in deinem angemeldeten Chrome- oder Edge-Profil verwenden. Beim Deaktivieren wird die Verbindung zu Nagi Browser getrennt.",
   "ac1457b5aa54b51e": "Zugriff auf externe Browser",
+  "0a250a5ee56fd22b": "Der Ordner von Nagi Browser konnte nicht geöffnet werden.",
   "3d0196e1070ccbe0": "Die schwebende Vorschau anzeigen, wenn ein Agent einen Browser oder ein Gerät öffnet, sofern der Agent nichts anderes angibt, und wenn du das rechte Panel schließt.",
   "764b9b9c1633148c": "Schwebende Vorschau automatisch anzeigen auf Standard zurücksetzen",
   "895464babf5c9670": "Schwebende Vorschau automatisch anzeigen",
@@ -17186,8 +17187,11 @@
       "i": 1
     }
   ],
+  "add06ac1ad25021b": "Erweiterungsordner öffnen",
   "f9801629d9ad4c3a": "Nagi Browser herunterladen",
-  "c59ccbfbe321d780": "Entpacke die ZIP-Datei. Öffne chrome://extensions oder edge://extensions und aktiviere den Entwicklermodus.",
+  "b7290925cf71718b": "Entpacke die ZIP-Datei in einen festen Ordner. Behalte den Ordner nach der Installation.",
+  "365ce3510c233620": "Öffne chrome://extensions oder edge://extensions und aktiviere den Entwicklermodus.",
+  "841106fa2d1393bb": "Falls du Nagi Browser aus einem anderen Ordner geladen hast, entferne zuerst die bisherige Erweiterung.",
   "a6b9668f83970a48": "Wähle „Entpackte Erweiterung laden“ und dann den Ordner mit manifest.json.",
   "dbe08b3dfe049244": "Nagi Browser verbindet sich automatisch mit NagiCode auf diesem Computer. Klicke auf das Erweiterungssymbol, um die Seitenleiste zu öffnen.",
   "093c68324c1b1280": "Profil hinzufügen",

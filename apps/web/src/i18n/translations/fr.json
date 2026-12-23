@@ -17153,6 +17153,7 @@
   "cc274ca68179cb42": "Accès des agents au navigateur",
   "943093107228828b": "Les agents peuvent utiliser le navigateur intégré ou ouvrir des onglets dans votre profil Chrome ou Edge connecté. Désactiver cette option déconnecte Nagi Browser.",
   "ac1457b5aa54b51e": "Accès au navigateur externe",
+  "0a250a5ee56fd22b": "Impossible d’ouvrir le dossier de Nagi Browser.",
   "3d0196e1070ccbe0": "Affiche l’aperçu flottant quand un agent ouvre un navigateur ou un appareil, sauf si l’agent indique le contraire, et quand vous fermez le panneau de droite.",
   "764b9b9c1633148c": "Réinitialiser l’affichage automatique de l’aperçu flottant à la valeur par défaut",
   "895464babf5c9670": "Afficher automatiquement l’aperçu flottant",
@@ -17191,8 +17192,11 @@
       "i": 1
     }
   ],
+  "add06ac1ad25021b": "Ouvrir le dossier de l’extension",
   "f9801629d9ad4c3a": "Télécharger Nagi Browser",
-  "c59ccbfbe321d780": "Décompressez le fichier. Ouvrez chrome://extensions ou edge://extensions et activez le mode développeur.",
+  "b7290925cf71718b": "Décompressez le ZIP dans un dossier permanent. Conservez ce dossier après l’installation.",
+  "365ce3510c233620": "Ouvrez chrome://extensions ou edge://extensions et activez le mode développeur.",
+  "841106fa2d1393bb": "Si vous avez chargé Nagi Browser depuis un autre dossier, supprimez d’abord l’ancienne extension.",
   "a6b9668f83970a48": "Cliquez sur « Charger l’extension non empaquetée » et sélectionnez le dossier contenant manifest.json.",
   "dbe08b3dfe049244": "Nagi Browser se connecte automatiquement à NagiCode sur cet ordinateur. Cliquez sur l’icône de l’extension pour ouvrir le panneau latéral.",
   "093c68324c1b1280": "Ajouter un profil",

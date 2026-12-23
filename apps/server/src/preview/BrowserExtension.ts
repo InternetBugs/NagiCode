@@ -2,7 +2,11 @@
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- NodeHttpServer binds the dedicated loopback listener.
 import * as NodeHttp from "node:http";
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
-import { BrowserExtensionEvent, type BrowserExtensionCommand } from "@t3tools/contracts";
+import {
+  BROWSER_EXTENSION_ORIGIN,
+  BrowserExtensionEvent,
+  type BrowserExtensionCommand,
+} from "@t3tools/contracts";
 import { createCdpRelayConnection } from "@t3tools/shared/previewCdpRelay";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -12,7 +16,8 @@ import * as Queue from "effect/Queue";
 import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
-import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
+import { HttpRouter, HttpServer, HttpServerRequest, HttpServerResponse } from "effect/http";
+import * as NetAddress from "effect/net/NetAddress";
 import * as Socket from "effect/socket/Socket";
 import type { ConnectOverCDPTransport } from "playwright-core";
 
@@ -148,6 +153,7 @@ export class BrowserExtension extends Context.Service<
     readonly open: (tabId: string, active: boolean) => Promise<ExtensionTab>;
     readonly connect: (
       socket: Socket.Socket,
+      chatPort: number | undefined,
     ) => Effect.Effect<
       void,
       Socket.SocketError,
@@ -179,7 +185,7 @@ export const layer = Layer.sync(BrowserExtension, () => {
         throw cause;
       }
     },
-    connect: Effect.fn("BrowserExtension.connect")(function* (socket) {
+    connect: Effect.fn("BrowserExtension.connect")(function* (socket, chatPort) {
       const reader = yield* socket.reader;
       const writer = yield* socket.writer;
       const settings = yield* ServerSettingsService;
@@ -210,7 +216,9 @@ export const layer = Layer.sync(BrowserExtension, () => {
           for (const tab of tabs.values()) tab.close(false);
         }),
       );
-      yield* writer.write(encode({ type: "ready", protocol }));
+      yield* writer.write(
+        encode({ type: "ready", protocol, chatPort } satisfies BrowserExtensionCommand),
+      );
       const incoming = reader.pull.pipe(
         Effect.map((chunks) => {
           for (const chunk of chunks) {
@@ -233,48 +241,51 @@ export const layer = Layer.sync(BrowserExtension, () => {
   });
 });
 
-// The unpacked extension's manifest key fixes its Chromium origin across installs.
-const extensionOrigin = "chrome-extension://pndmbfckaibcckfekhmlfbjblahokoom";
 const localPorts = [13769, 13770, 13771, 13772];
 const protocol = "nagi-browser-v1";
 
-export const localRoutes = HttpRouter.add(
-  "GET",
-  "/api/browser-extension/ws",
-  Effect.gen(function* () {
-    const request = yield* HttpServerRequest.HttpServerRequest;
-    if (
-      Option.getOrUndefined(request.remoteAddress) !== "127.0.0.1" ||
-      !/^127[.]0[.]0[.]1:[0-9]+$/.test(request.headers.host ?? "") ||
-      request.headers.origin !== extensionOrigin
-    ) {
-      return HttpServerResponse.empty({ status: 403 });
-    }
-    if (!request.headers.upgrade) {
-      return HttpServerResponse.empty({
-        status: 204,
-        headers: {
-          "access-control-allow-origin": extensionOrigin,
-          "access-control-expose-headers": "x-nagi-browser",
-          "cache-control": "no-store",
-          "x-nagi-browser": protocol,
-        },
-      });
-    }
-    if (
-      request.headers["sec-websocket-protocol"] !== protocol ||
-      request.headers.upgrade?.toLowerCase() !== "websocket"
-    ) {
-      return HttpServerResponse.empty({ status: 403 });
-    }
-    const extension = yield* BrowserExtension;
-    yield* request.upgrade.pipe(Effect.flatMap(extension.connect), Effect.scoped, Effect.ignore);
-    return HttpServerResponse.empty();
-  }),
-);
+export const localRoutes = (chatPort: number | undefined) =>
+  HttpRouter.add(
+    "GET",
+    "/api/browser-extension/ws",
+    Effect.gen(function* () {
+      const request = yield* HttpServerRequest.HttpServerRequest;
+      if (
+        Option.getOrUndefined(request.remoteAddress) !== "127.0.0.1" ||
+        !/^127[.]0[.]0[.]1:[0-9]+$/.test(request.headers.host ?? "") ||
+        request.headers.origin !== BROWSER_EXTENSION_ORIGIN
+      ) {
+        return HttpServerResponse.empty({ status: 403 });
+      }
+      if (!request.headers.upgrade) {
+        return HttpServerResponse.empty({
+          status: 204,
+          headers: {
+            "access-control-allow-origin": BROWSER_EXTENSION_ORIGIN,
+            "access-control-expose-headers": "x-nagi-browser",
+            "cache-control": "no-store",
+            "x-nagi-browser": protocol,
+          },
+        });
+      }
+      if (
+        request.headers["sec-websocket-protocol"] !== protocol ||
+        request.headers.upgrade?.toLowerCase() !== "websocket"
+      ) {
+        return HttpServerResponse.empty({ status: 403 });
+      }
+      const extension = yield* BrowserExtension;
+      yield* request.upgrade.pipe(
+        Effect.flatMap((socket) => extension.connect(socket, chatPort)),
+        Effect.scoped,
+        Effect.ignore,
+      );
+      return HttpServerResponse.empty();
+    }),
+  );
 
-const listen = (port: number) =>
-  HttpRouter.serve(localRoutes, { disableListenLog: true, disableLogger: true }).pipe(
+const listen = (port: number, chatPort: number | undefined) =>
+  HttpRouter.serve(localRoutes(chatPort), { disableListenLog: true, disableLogger: true }).pipe(
     Layer.provide(
       NodeHttpServer.layer(NodeHttp.createServer, {
         host: "127.0.0.1",
@@ -288,13 +299,15 @@ const listen = (port: number) =>
 // Bind directly so another process cannot claim a port between checking and listening.
 export const routeLayer = Layer.effectDiscard(
   Effect.gen(function* () {
+    const { address } = yield* HttpServer.HttpServer;
+    const chatPort = NetAddress.isInetAddress(address) ? address.port : undefined;
     const settings = yield* ServerSettingsService;
     const changes = yield* settings.subscribeChanges;
     const initial = yield* settings.getSettings.pipe(
       Effect.map((current) => current.enableExternalBrowserAccess),
       Effect.orElseSucceed(() => false),
     );
-    const serve = Effect.firstSuccessOf(localPorts.map(listen)).pipe(
+    const serve = Effect.firstSuccessOf(localPorts.map((port) => listen(port, chatPort))).pipe(
       // oxlint-disable-next-line t3code/no-unbounded-retry -- Releasing a busy port emits no event. Switching access off cancels the listener and retry schedule.
       Effect.retry(Schedule.spaced("10 seconds")),
     );

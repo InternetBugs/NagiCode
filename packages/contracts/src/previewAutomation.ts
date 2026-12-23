@@ -65,6 +65,9 @@ export type PreviewAutomationTabTargetInput = typeof PreviewAutomationTabTargetI
 export const PreviewAutomationTabOwner = Schema.Literals(["agent", "human", "unclaimed"]);
 const PreviewBrowserKind = Schema.Literals(["built-in", "external"]);
 
+// The unpacked extension's manifest key fixes its Chromium origin across installs.
+export const BROWSER_EXTENSION_ORIGIN = "chrome-extension://pndmbfckaibcckfekhmlfbjblahokoom";
+
 const ExtensionTab = { tabId: PreviewTabId };
 const DebuggerCommand = {
   ...ExtensionTab,
@@ -86,7 +89,8 @@ export const BrowserExtensionEvent = Schema.Union([
   }),
 ]);
 export type BrowserExtensionCommand =
-  | { type: "ready" | "pong" }
+  | { type: "ready"; protocol: string; chatPort?: number | undefined }
+  | { type: "pong" }
   | { type: "theme"; accent: string }
   | { type: "open"; tabId: string; id: number; active: boolean }
   | { type: "close"; tabId: string }

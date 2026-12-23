@@ -83,7 +83,7 @@ it.effect.each([false, true])(
         ),
       });
       const services = yield* Layer.build(
-        HttpRouter.serve(BrowserExtension.localRoutes, { disableListenLog: true }).pipe(
+        HttpRouter.serve(BrowserExtension.localRoutes(3773), { disableListenLog: true }).pipe(
           Layer.provideMerge(NodeHttpServer.layerTest),
           Layer.provide(BrowserExtension.layer),
           Layer.provide(settings),
@@ -117,7 +117,7 @@ it.effect.each([false, true])(
       socket.onclose = (event) => closed.resolve(event.code);
       if (enabled) {
         expect(yield* Effect.promise(() => ready.promise)).toBe(
-          JSON.stringify({ type: "ready", protocol: "nagi-browser-v1" }),
+          JSON.stringify({ type: "ready", protocol: "nagi-browser-v1", chatPort: 3773 }),
         );
         yield* Deferred.succeed(revoked, undefined);
       }

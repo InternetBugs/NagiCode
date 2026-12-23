@@ -50,6 +50,7 @@ import { FILE_PREVIEW_SCROLL_SCRIPT } from "@t3tools/shared/htmlRender";
 import { openMediaFile } from "./assets/MediaFile.ts";
 import * as EnvironmentAuth from "./auth/EnvironmentAuth.ts";
 import * as ServerConfig from "./config.ts";
+import * as BrowserExtension from "./preview/BrowserExtension.ts";
 import * as BrowserTraceCollector from "./observability/BrowserTraceCollector.ts";
 
 import { assetResponseHeaders, assetFileResponse, downloadContentDisposition } from "./http.ts";
@@ -466,7 +467,10 @@ const layerFileResponse = Layer.mergeAll(
   NodeCrypto.layerDigest,
 );
 
-const makeStaticRequest = Effect.fn("HttpTest.makeStaticRequest")(function* (staticDir: string) {
+const makeStaticRequest = Effect.fn("HttpTest.makeStaticRequest")(function* (
+  staticDir: string,
+  connected = () => false,
+) {
   const config = yield* ServerConfig.ServerConfig;
   const fileSystem = yield* FileSystem.FileSystem;
   const layerApp = Layer.merge(
@@ -477,6 +481,11 @@ const makeStaticRequest = Effect.fn("HttpTest.makeStaticRequest")(function* (sta
   const services = yield* Layer.build(
     HttpRouter.serve(layerApp, { disableListenLog: true }).pipe(
       Layer.provideMerge(ServerConfig.layer({ ...config, staticDir })),
+      Layer.updateService(BrowserExtension.BrowserExtension, (extension) => ({
+        ...extension,
+        connected,
+      })),
+      Layer.provide(BrowserExtension.layer),
       Layer.provideMerge(Layer.succeed(FileSystem.FileSystem, fileSystem)),
       Layer.provideMerge(NodeHttpServer.layerTest),
     ),
@@ -491,6 +500,26 @@ it.layer(
     Layer.provideMerge(NodeServices.layer),
   ),
 )("static HTTP responses", (it) => {
+  it.effect("only the connected extension can frame the loopback app", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const staticDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-panel-" });
+      yield* fs.writeFileString(path.join(staticDir, "index.html"), "<html></html>");
+      let connected = true;
+      const request = yield* makeStaticRequest(staticDir, () => connected);
+      const frame = { headers: { "sec-fetch-dest": "iframe" } };
+      const panel = yield* request("/", frame);
+      expect(panel.headers["content-security-policy"]).toBe(
+        "frame-ancestors chrome-extension://pndmbfckaibcckfekhmlfbjblahokoom",
+      );
+      expect(panel.headers["x-frame-options"]).toBeUndefined();
+      expect((yield* request("/")).headers["x-frame-options"]).toBe("DENY");
+      connected = false;
+      expect((yield* request("/", frame)).headers["x-frame-options"]).toBe("DENY");
+    }),
+  );
+
   it.effect("revalidates non-HTML files and returns changed contents", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;

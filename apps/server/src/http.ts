@@ -3,6 +3,7 @@ import * as Mime from "effect/http/Mime";
 import {
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
+  BROWSER_EXTENSION_ORIGIN,
   EnvironmentHttpApi,
   PROVIDER_SEND_TURN_MAX_FILE_BYTES,
 } from "@t3tools/contracts";
@@ -55,6 +56,7 @@ import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
 import { OtlpTracer, OtlpSerialization } from "effect/observability";
 
 import * as ServerConfig from "./config.ts";
+import * as BrowserExtension from "./preview/BrowserExtension.ts";
 import { ASSET_ROUTE_PREFIX, readMcpAppHtml, resolveAsset } from "./assets/AssetAccess.ts";
 import { sourceControlMediaResponse } from "./assets/sourceControlMediaResponse.ts";
 import { statMediaFile, streamMediaFile, type OpenMediaFile } from "./assets/MediaFile.ts";
@@ -903,10 +905,14 @@ const streamStaticFile = (file: FileSystem.File, size: bigint) =>
     }),
   );
 
-// The app can approve agents and start threads in one click, so no other site may frame it.
+// The app can approve agents and start threads in one click. Only the connected
+// extension may frame the loopback client, which still needs its own pairing.
 const SPA_FRAME_HEADERS = {
   "Content-Security-Policy": "frame-ancestors 'none'",
   "X-Frame-Options": "DENY",
+};
+const PANEL_FRAME_HEADERS = {
+  "Content-Security-Policy": `frame-ancestors ${BROWSER_EXTENSION_ORIGIN}`,
 };
 
 const handleStaticAndDevRequest = Effect.fn("handleStaticAndDevRequest")(
@@ -989,6 +995,12 @@ const handleStaticAndDevRequest = Effect.fn("handleStaticAndDevRequest")(
     const fileInfo = opened.info;
     const mimeType = Option.getOrElse(Mime.getType(filePath), () => "application/octet-stream");
     const isHtml = mimeType === "text/html";
+    const panel =
+      isHtml &&
+      request.headers["sec-fetch-dest"] === "iframe" &&
+      url.value.hostname === "127.0.0.1" &&
+      (yield* BrowserExtension.BrowserExtension).connected();
+    const frameHeaders = isHtml ? (panel ? PANEL_FRAME_HEADERS : SPA_FRAME_HEADERS) : {};
 
     // A hash-like name is not enough: custom static files can use the same naming pattern.
     const relativePath = path.relative(staticRoot, filePath).replaceAll("\\", "/");
@@ -1009,7 +1021,7 @@ const handleStaticAndDevRequest = Effect.fn("handleStaticAndDevRequest")(
     };
     const headers: Record<string, string> = {
       "Cache-Control": cacheControl,
-      ...(isHtml ? SPA_FRAME_HEADERS : {}),
+      ...frameHeaders,
       ...validators(fileInfo),
     };
     const etag = headers.ETag;
@@ -1038,7 +1050,7 @@ const handleStaticAndDevRequest = Effect.fn("handleStaticAndDevRequest")(
       return HttpServerResponse.uint8Array(bytes, {
         headers: {
           "Cache-Control": cacheControl,
-          ...(isHtml ? SPA_FRAME_HEADERS : {}),
+          ...frameHeaders,
           ...validators({ ...info, size: ByteSize.bytes(bytes.byteLength) }),
         },
         contentType,

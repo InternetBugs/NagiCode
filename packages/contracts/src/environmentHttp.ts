@@ -26,6 +26,7 @@ import {
   CompanionPortraitUpload,
   CompanionPreferences,
 } from "./companion.ts";
+import { CompanionTeam, CompanionTeamCommand } from "./companionTeam.ts";
 import {
   SelfRelayConfigureRequest,
   SelfRelayGenerateSyncKeyResult,
@@ -1047,6 +1048,14 @@ class EnvironmentWebhooksHttpApi extends HttpApiGroup.make("webhooks")
   .annotate(HttpApi.RedactedNames, { params: ["token"] }) {}
 
 class EnvironmentCompanionHttpApi extends HttpApiGroup.make("companion")
+  .add(
+    HttpApiEndpoint.post("team", "/api/companion/team", {
+      headers: OptionalBearerHeaders,
+      payload: CompanionTeamCommand,
+      success: CompanionTeam,
+      error: [...EnvironmentScopedOperationErrors, EnvironmentRequestInvalidError],
+    }).middleware(EnvironmentAuthenticatedAuth),
+  )
   .add(
     HttpApiEndpoint.get("preferences", "/api/companion/preferences", {
       headers: OptionalBearerHeaders,

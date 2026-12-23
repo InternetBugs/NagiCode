@@ -1565,6 +1565,13 @@ export function activeCompanionId(
   return sameJsonValue(character, DEFAULT_COMPANION_PROFILE) ? IROHA_COMPANION_ID : "legacy";
 }
 
+export function companionRoster(settings: Pick<ServerSettings, "companion" | "companionLibrary">) {
+  const roster = new Map<string, CompanionCharacter>(Object.entries(BUILT_IN_COMPANION_PROFILES));
+  for (const { id, profile } of settings.companionLibrary?.inactive ?? []) roster.set(id, profile);
+  if (settings.companion) roster.set(activeCompanionId(settings), settings.companion);
+  return roster;
+}
+
 export const ServerSettings = Schema.Struct({
   companionLibrary: Schema.NullOr(CompanionLibrary).pipe(
     Schema.withDecodingDefault(Effect.succeed(null)),

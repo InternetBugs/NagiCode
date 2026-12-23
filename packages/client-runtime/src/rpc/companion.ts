@@ -1,4 +1,5 @@
 import type {
+  CompanionTeamCommand,
   CompanionReactionRequest,
   CompanionGreetingsRequest,
   CompanionJournalCommand,
@@ -46,6 +47,12 @@ export function companionApi(prepared: PreparedConnection) {
     });
   });
   return {
+    team: (payload: CompanionTeamCommand) =>
+      request(
+        "team",
+        (client, headers) => client.team({ headers, payload }),
+        (urls) => urls.team(),
+      ),
     preferences: () =>
       request(
         "preferences",

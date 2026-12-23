@@ -149,6 +149,7 @@ export const CompanionUsage = Schema.Struct({
   tokens: Schema.Int,
 });
 export const CompanionJournalStatus = Schema.Struct({
+  teamRevision: Schema.optionalKey(Schema.Int),
   preferences: CompanionPreferences,
   ...CompanionUsage.fields,
   usage: Schema.Array(CompanionUsage),

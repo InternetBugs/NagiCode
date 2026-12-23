@@ -13381,5 +13381,18 @@
   "1ab119761e56e578": "Sets both light and dark appearances",
   "24acaf6376f08666": [["theme"], " theme"],
   "fc81bc22e1922b68": [["mode"], " appearance"],
-  "8d545d54c0a9e950": "Hide the commands, edits, and searches agents run. Hide successful keeps failures. Zen shows only final answers. Approvals, questions, and errors always show."
+  "8d545d54c0a9e950": "Hide the commands, edits, and searches agents run. Hide successful keeps failures. Zen shows only final answers. Approvals, questions, and errors always show.",
+  "484b4a0ab87beae6": "Memories and diary",
+  "e337050f764eaf8a": "Memories",
+  "60a64e547b4c74bf": "Could not load or save memories. Refresh and try again.",
+  "c84ff8fee28fe032": "Automatic memory",
+  "c534a4b1ef84847d": "Diary",
+  "e9b96d15b3da69e9": "No diary entries yet",
+  "fa1d41f297a1c07f": "No memories here yet",
+  "fc6c5967cd1d396e": "Diary draft",
+  "ea49315a6c681cb1": "Edit memory",
+  "8a1f9bbe21d7c3c8": "Previous",
+  "5eb8c8980296dbfb": "Next",
+  "9119efe941b9fc8c": "Locked",
+  "50003f8e86ff11a6": "Could not load or save memories. Refresh and try again."
 }

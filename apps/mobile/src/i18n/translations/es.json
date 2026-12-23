@@ -13575,5 +13575,18 @@
   "1ab119761e56e578": "Define las apariencias clara y oscura",
   "24acaf6376f08666": ["Tema ", ["theme"]],
   "fc81bc22e1922b68": ["Apariencia ", ["mode"]],
-  "8d545d54c0a9e950": "Oculta los comandos, ediciones y búsquedas que ejecutan los agentes. Ocultar las correctas mantiene los fallos. Zen solo muestra las respuestas finales. Las aprobaciones, preguntas y errores siempre se muestran."
+  "8d545d54c0a9e950": "Oculta los comandos, ediciones y búsquedas que ejecutan los agentes. Ocultar las correctas mantiene los fallos. Zen solo muestra las respuestas finales. Las aprobaciones, preguntas y errores siempre se muestran.",
+  "484b4a0ab87beae6": "Recuerdos y diario",
+  "e337050f764eaf8a": "Recuerdos",
+  "60a64e547b4c74bf": "No se pudieron cargar o guardar los recuerdos. Actualiza y vuelve a intentarlo.",
+  "c84ff8fee28fe032": "Memoria automática",
+  "c534a4b1ef84847d": "Diario",
+  "e9b96d15b3da69e9": "Aún no hay entradas",
+  "fa1d41f297a1c07f": "Aún no hay recuerdos",
+  "fc6c5967cd1d396e": "Borrador del diario",
+  "ea49315a6c681cb1": "Editar recuerdo",
+  "8a1f9bbe21d7c3c8": "Anterior",
+  "5eb8c8980296dbfb": "Siguiente",
+  "9119efe941b9fc8c": "Bloqueado",
+  "50003f8e86ff11a6": "No se pudieron cargar o guardar los recuerdos. Actualiza y vuelve a intentarlo."
 }

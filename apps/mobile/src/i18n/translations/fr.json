@@ -13598,5 +13598,18 @@
   "1ab119761e56e578": "Définit les apparences claire et sombre",
   "24acaf6376f08666": ["Thème ", ["theme"]],
   "fc81bc22e1922b68": ["Apparence ", ["mode"]],
-  "8d545d54c0a9e950": "Masque les commandes, modifications et recherches lancées par les agents. Masquer les réussis garde les échecs. Zen n’affiche que les réponses finales. Les approbations, questions et erreurs s’affichent toujours."
+  "8d545d54c0a9e950": "Masque les commandes, modifications et recherches lancées par les agents. Masquer les réussis garde les échecs. Zen n’affiche que les réponses finales. Les approbations, questions et erreurs s’affichent toujours.",
+  "484b4a0ab87beae6": "Souvenirs et journal",
+  "e337050f764eaf8a": "Souvenirs",
+  "60a64e547b4c74bf": "Impossible de charger ou d’enregistrer les souvenirs. Actualisez et réessayez.",
+  "c84ff8fee28fe032": "Mémoire automatique",
+  "c534a4b1ef84847d": "Journal",
+  "e9b96d15b3da69e9": "Aucune entrée pour le moment",
+  "fa1d41f297a1c07f": "Aucun souvenir pour le moment",
+  "fc6c5967cd1d396e": "Brouillon du journal",
+  "ea49315a6c681cb1": "Modifier le souvenir",
+  "8a1f9bbe21d7c3c8": "Précédent",
+  "5eb8c8980296dbfb": "Suivant",
+  "9119efe941b9fc8c": "Verrouillé",
+  "50003f8e86ff11a6": "Impossible de charger ou d’enregistrer les souvenirs. Actualisez et réessayez."
 }

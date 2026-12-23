@@ -14667,5 +14667,18 @@
   "1ab119761e56e578": "Ustawia zarówno jasny, jak i ciemny wygląd",
   "24acaf6376f08666": ["Motyw ", ["theme"]],
   "fc81bc22e1922b68": ["Wygląd ", ["mode"]],
-  "8d545d54c0a9e950": "Ukrywa polecenia, edycje i wyszukiwania uruchamiane przez agentów. Ukryj udane zachowuje niepowodzenia. Zen pokazuje tylko końcowe odpowiedzi. Zatwierdzenia, pytania i błędy są zawsze widoczne."
+  "8d545d54c0a9e950": "Ukrywa polecenia, edycje i wyszukiwania uruchamiane przez agentów. Ukryj udane zachowuje niepowodzenia. Zen pokazuje tylko końcowe odpowiedzi. Zatwierdzenia, pytania i błędy są zawsze widoczne.",
+  "484b4a0ab87beae6": "Wspomnienia i dziennik",
+  "e337050f764eaf8a": "Wspomnienia",
+  "60a64e547b4c74bf": "Nie udało się wczytać lub zapisać wspomnień. Odśwież i spróbuj ponownie.",
+  "c84ff8fee28fe032": "Automatyczna pamięć",
+  "c534a4b1ef84847d": "Dziennik",
+  "e9b96d15b3da69e9": "Nie ma jeszcze wpisów",
+  "fa1d41f297a1c07f": "Nie ma jeszcze wspomnień",
+  "fc6c5967cd1d396e": "Szkic wpisu",
+  "ea49315a6c681cb1": "Edytuj wspomnienie",
+  "8a1f9bbe21d7c3c8": "Wstecz",
+  "5eb8c8980296dbfb": "Dalej",
+  "9119efe941b9fc8c": "Zablokowane",
+  "50003f8e86ff11a6": "Nie udało się wczytać lub zapisać wspomnień. Odśwież i spróbuj ponownie."
 }

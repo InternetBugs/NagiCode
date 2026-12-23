@@ -13589,5 +13589,18 @@
   "1ab119761e56e578": "Legt helle und dunkle Darstellung fest",
   "24acaf6376f08666": ["Design ", ["theme"]],
   "fc81bc22e1922b68": ["Darstellung ", ["mode"]],
-  "8d545d54c0a9e950": "Die Befehle, Bearbeitungen und Suchen ausblenden, die Agenten ausführen. „Erfolgreiche ausblenden“ behält Fehler. „Zen“ zeigt nur endgültige Antworten. Genehmigungen, Fragen und Fehler werden immer angezeigt."
+  "8d545d54c0a9e950": "Die Befehle, Bearbeitungen und Suchen ausblenden, die Agenten ausführen. „Erfolgreiche ausblenden“ behält Fehler. „Zen“ zeigt nur endgültige Antworten. Genehmigungen, Fragen und Fehler werden immer angezeigt.",
+  "484b4a0ab87beae6": "Erinnerungen und Tagebuch",
+  "e337050f764eaf8a": "Erinnerungen",
+  "60a64e547b4c74bf": "Erinnerungen konnten nicht geladen oder gespeichert werden. Aktualisiere die Seite und versuche es erneut.",
+  "c84ff8fee28fe032": "Automatische Erinnerungen",
+  "c534a4b1ef84847d": "Tagebuch",
+  "e9b96d15b3da69e9": "Noch keine Einträge",
+  "fa1d41f297a1c07f": "Noch keine Erinnerungen",
+  "fc6c5967cd1d396e": "Tagebuchentwurf",
+  "ea49315a6c681cb1": "Erinnerung bearbeiten",
+  "8a1f9bbe21d7c3c8": "Zurück",
+  "5eb8c8980296dbfb": "Weiter",
+  "9119efe941b9fc8c": "Gesperrt",
+  "50003f8e86ff11a6": "Erinnerungen konnten nicht geladen oder gespeichert werden. Aktualisiere die Seite und versuche es erneut."
 }

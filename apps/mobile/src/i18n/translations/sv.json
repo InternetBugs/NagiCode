@@ -13451,5 +13451,18 @@
   "1ab119761e56e578": "Anger både ljust och mörkt utseende",
   "24acaf6376f08666": ["Temat ", ["theme"]],
   "fc81bc22e1922b68": ["Utseende ", ["mode"]],
-  "8d545d54c0a9e950": "Dölj kommandon, redigeringar och sökningar som agenter kör. Dölj lyckade behåller misslyckanden. Zen visar bara slutliga svar. Godkännanden, frågor och fel visas alltid."
+  "8d545d54c0a9e950": "Dölj kommandon, redigeringar och sökningar som agenter kör. Dölj lyckade behåller misslyckanden. Zen visar bara slutliga svar. Godkännanden, frågor och fel visas alltid.",
+  "484b4a0ab87beae6": "Minnen och dagbok",
+  "e337050f764eaf8a": "Minnen",
+  "60a64e547b4c74bf": "Kunde inte läsa in eller spara minnen. Uppdatera och försök igen.",
+  "c84ff8fee28fe032": "Automatiskt minne",
+  "c534a4b1ef84847d": "Dagbok",
+  "e9b96d15b3da69e9": "Inga inlägg än",
+  "fa1d41f297a1c07f": "Inga minnen än",
+  "fc6c5967cd1d396e": "Dagboksutkast",
+  "ea49315a6c681cb1": "Redigera minne",
+  "8a1f9bbe21d7c3c8": "Föregående",
+  "5eb8c8980296dbfb": "Nästa",
+  "9119efe941b9fc8c": "Låst",
+  "50003f8e86ff11a6": "Kunde inte läsa in eller spara minnen. Uppdatera och försök igen."
 }

@@ -157,6 +157,21 @@ export const CompanionJournalStatus = Schema.Struct({
   historyPending: Schema.Int,
   paused: Schema.Boolean,
   retrying: Schema.Boolean,
+  diaryProgress: Schema.optionalKey(
+    Schema.Struct({
+      id: ShortId,
+      startedAt: Schema.Number,
+      phase: Schema.Literals([
+        "preparing",
+        "writing",
+        "saving",
+        "dailyCalls",
+        "dailyTokens",
+        "timeout",
+        "retrying",
+      ]),
+    }),
+  ),
   revision: Schema.Int,
 });
 export type CompanionJournalStatus = typeof CompanionJournalStatus.Type;
@@ -167,6 +182,7 @@ export class CompanionJournalStreamError extends Schema.TaggedError<CompanionJou
 export const CompanionJournal = Schema.Struct({
   ...CompanionJournalStatus.fields,
   ...CompanionArchive.fields,
+  queuedDiaryIds: Schema.optionalKey(Schema.Array(ShortId)),
   estimate: Schema.optionalKey(Schema.Int),
 });
 export type CompanionJournal = typeof CompanionJournal.Type;

@@ -26,6 +26,7 @@ import {
   type OrchestrationV2ConversationMessage,
 } from "@t3tools/contracts";
 import { estimateTextTokens } from "@t3tools/provider-core/server/handoffBudget";
+import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -82,6 +83,7 @@ const Store = Schema.Struct({
   writeNow: Schema.Array(Schema.String),
 });
 type Store = typeof Store.Type;
+type DiaryProgress = NonNullable<CompanionJournalStatus["diaryProgress"]>;
 const initial: Store = {
   version: 2,
   notes: [],
@@ -101,7 +103,11 @@ const codec = Schema.fromJsonString(Store);
 const decode = Schema.decodeUnknownEffect(codec);
 const encode = Schema.encodeEffect(codec);
 const encodeJson = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown));
-function journalStatus(state: Store, now: number): CompanionJournalStatus {
+function journalStatus(
+  state: Store,
+  now: number,
+  progress?: DiaryProgress,
+): CompanionJournalStatus {
   const { revision, preferences, historyTotal, paused, usage } = state;
   const day = localTime(now, preferences).day;
   const week = usage.filter((item) => Date.parse(day) - Date.parse(item.day) < 7 * 86400000);
@@ -118,6 +124,7 @@ function journalStatus(state: Store, now: number): CompanionJournalStatus {
     historyPending: state.queue.filter((item) => item.history).length,
     paused,
     retrying: state.retryAt > now,
+    ...(progress && { diaryProgress: progress }),
   };
 }
 function character(settings: ServerSettingsData, id: string) {
@@ -128,6 +135,10 @@ function character(settings: ServerSettingsData, id: string) {
 }
 function dailyId(author: CompanionAuthor, day: string) {
   return author.id + "/" + day;
+}
+// Favoriting an entry keeps its sources. Replacing it through sync, import or a new batch does not.
+function currentDraft(state: Store, entry: CompanionDiary) {
+  return state.diaries.find((d) => d.id === entry.id && d.sources === entry.sources && d.draft);
 }
 function removePrivate(state: Store, preferences: CompanionPreferences) {
   const blocked = state.queue.filter((item) => !allowed(preferences, item.source));
@@ -202,6 +213,8 @@ const make = Effect.gen(function* () {
   const updates = yield* PubSub.sliding<CompanionJournalStatus>(1);
   const localChanges = yield* PubSub.sliding<void>(1);
   let current = initial;
+  let progress: DiaryProgress | undefined;
+  let blockedDay: string | undefined;
   let loaded = false;
   const load = Effect.gen(function* () {
     if (loaded) return;
@@ -216,7 +229,8 @@ const make = Effect.gen(function* () {
   }).pipe(Effect.mapError(failure));
   const ensureLoaded = Effect.suspend(() => (loaded ? Effect.void : writing.withPermits(1)(load)));
   const snapshot = (now: number): CompanionJournal => ({
-    ...journalStatus(current, now),
+    ...journalStatus(current, now, progress),
+    queuedDiaryIds: current.writeNow,
     version: 2,
     notes: current.notes,
     diaries: current.diaries,
@@ -225,7 +239,7 @@ const make = Effect.gen(function* () {
     Effect.gen(function* () {
       yield* load;
       const subscription = yield* PubSub.subscribe(updates);
-      const status = journalStatus(current, yield* Clock.currentTimeMillis);
+      const status = journalStatus(current, yield* Clock.currentTimeMillis, progress);
       return Stream.concat(Stream.make(status), Stream.fromSubscription(subscription));
     }).pipe(writing.withPermits(1)),
   );
@@ -241,9 +255,18 @@ const make = Effect.gen(function* () {
       const saved = { ...next, revision: current.revision + Number(changed) };
       const data = yield* encode(saved);
       const now = yield* Clock.currentTimeMillis;
-      const status = yield* Effect.try({ try: () => journalStatus(saved, now), catch: failure });
+      const active = progress && current.diaries.find((d) => d.id === progress?.id);
+      const nextProgress =
+        active && saved.preferences === current.preferences && currentDraft(saved, active)
+          ? progress
+          : undefined;
+      const status = yield* Effect.try({
+        try: () => journalStatus(saved, now, nextProgress),
+        catch: failure,
+      });
       yield* secrets.set(key, new TextEncoder().encode(data));
       current = saved;
+      progress = nextProgress;
       yield* PubSub.publish(updates, status);
       if (changed && !sync) yield* PubSub.publish(localChanges, undefined);
       return saved;
@@ -252,6 +275,18 @@ const make = Effect.gen(function* () {
     Effect.uninterruptible,
     writing.withPermits(1),
   );
+  const reportDiary = Effect.fn("CompanionMemory.reportDiary")(function* (
+    entry: CompanionDiary,
+    prefs: CompanionPreferences,
+    phase: DiaryProgress["phase"],
+  ) {
+    if (prefs !== current.preferences || !currentDraft(current, entry)) return;
+    const now = yield* Clock.currentTimeMillis;
+    progress = { id: entry.id, phase, startedAt: now };
+    const status = journalStatus(current, now, progress);
+    blockedDay = phase === "dailyCalls" || phase === "dailyTokens" ? status.day : undefined;
+    yield* PubSub.publish(updates, status);
+  }, writing.withPermits(1));
   const readSyncSnapshot = Effect.fn("CompanionMemory.readSyncSnapshot")(() =>
     ensureLoaded.pipe(
       Effect.map(() => ({
@@ -282,16 +317,18 @@ const make = Effect.gen(function* () {
   const reserve = Effect.fn("CompanionMemory.reserve")(function* (prompt: string, output: number) {
     const now = yield* Clock.currentTimeMillis;
     const tokens = estimateTextTokens(prompt) + output;
-    let reserved = false;
+    let result: "reserved" | "dailyCalls" | "dailyTokens" = "reserved";
     yield* update((state) => {
       const today = journalStatus(state, now);
       const { dailyCalls, dailyTokens } = state.preferences;
-      if (
-        (dailyCalls > 0 && today.calls >= dailyCalls) ||
-        (dailyTokens > 0 && today.tokens + tokens > dailyTokens)
-      )
+      if (dailyCalls > 0 && today.calls >= dailyCalls) {
+        result = "dailyCalls";
         return state;
-      reserved = true;
+      }
+      if (dailyTokens > 0 && today.tokens + tokens > dailyTokens) {
+        result = "dailyTokens";
+        return state;
+      }
       const previous = state.usage.filter(
         (item) =>
           item.day !== today.day && Date.parse(today.day) - Date.parse(item.day) < 7 * 86400000,
@@ -304,16 +341,15 @@ const make = Effect.gen(function* () {
         ],
       };
     });
-    return reserved;
+    return result;
   });
   const generate = Effect.fn("CompanionMemory.generate")(
-    function* (prompt: string, modelSelection: ModelSelection, output: number) {
-      if (!(yield* reserve(prompt, output))) return null;
+    function* (prompt: string, modelSelection: ModelSelection) {
       const cwd = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-companion-" });
       return yield* generation.generateCompanionMemory({ cwd, modelSelection, prompt });
     },
     Effect.scoped,
-    Effect.timeout("90 seconds"),
+    Effect.timeout("3 minutes"),
   );
   const scope = yield* Effect.scope;
   const context = Effect.fn("CompanionMemory.context")(function* (
@@ -527,10 +563,10 @@ const make = Effect.gen(function* () {
       (first.history && current.paused)
     )
       return;
+    if (turns.length && (yield* reserve(prompt, 1000)) !== "reserved") return;
     const generated = turns.length
-      ? yield* generate(prompt, settings.textGenerationModelSelection, 1000)
+      ? yield* generate(prompt, settings.textGenerationModelSelection)
       : { notes: [] };
-    if (!generated) return;
     const incoming: CompanionNote[] = generated.notes.flatMap((fact) => {
       const turn = turns[fact.turn];
       if (!turn || (!author && fact.kind === "impression")) return [];
@@ -618,11 +654,11 @@ const make = Effect.gen(function* () {
   const writeDiary = Effect.fn("CompanionMemory.writeDiary")(function* (
     entry: CompanionDiary,
     settings: ServerSettingsData,
-    now: number,
   ) {
     const profile = character(settings, entry.author.id);
     if (!profile) return;
     const prefs = current.preferences;
+    yield* reportDiary(entry, prefs, "preparing");
     const processed = new Set(current.processed);
     const sources = entry.sources
       .filter(
@@ -643,36 +679,42 @@ const make = Effect.gen(function* () {
           !d.sources.some((s) => !allowed(prefs, s)),
       )
       .toSorted((a, b) => b.day.localeCompare(a.day))[0];
-    if (prefs !== current.preferences || !current.diaries.includes(entry)) return;
-    const prompt = diaryPrompt(profile, entry.day, turns, entry, earlier);
+    if (prefs !== current.preferences || !currentDraft(current, entry)) return;
     if (!turns.length && !entry.body) {
       yield* update((state) =>
-        state.diaries.includes(entry)
+        currentDraft(state, entry)
           ? {
               ...state,
-              diaries: state.diaries.filter((d) => d !== entry),
+              diaries: state.diaries.filter((d) => d.id !== entry.id),
               writeNow: state.writeNow.filter((id) => id !== entry.id),
             }
           : state,
       );
       return;
     }
-    const result = yield* generate(prompt, settings.textGenerationModelSelection, 1800);
-    if (!result) return;
+    const prompt = diaryPrompt(profile, entry.day, turns, entry, earlier);
+    const reservation = yield* reserve(prompt, 1800);
+    if (reservation !== "reserved") return yield* reportDiary(entry, prefs, reservation);
+    yield* reportDiary(entry, prefs, "writing");
+    if (prefs !== current.preferences || !currentDraft(current, entry)) return;
+    const result = yield* generate(prompt, settings.textGenerationModelSelection);
     const diary = result.diary;
     if (!diary?.body.trim() || privateText(diary.title + diary.mood + diary.body))
       return yield* failure("invalid diary");
+    yield* reportDiary(entry, prefs, "saving");
+    const completedAt = yield* Clock.currentTimeMillis;
     yield* update((state) => {
-      if (!state.diaries.includes(entry) || state.preferences !== prefs) return state;
+      const draft = currentDraft(state, entry);
+      if (!draft || state.preferences !== prefs) return state;
       const written = {
-        ...entry,
+        ...draft,
         ...diary,
         draft: false,
-        date: DateTime.formatIso(DateTime.makeUnsafe(now)),
+        date: DateTime.formatIso(DateTime.makeUnsafe(completedAt)),
       };
       return {
         ...state,
-        diaries: state.diaries.map((d) => (d === entry ? written : d)),
+        diaries: state.diaries.map((d) => (d === draft ? written : d)),
         writeNow: state.writeNow.filter((id) => id !== entry.id),
         retryAt: 0,
       };
@@ -712,8 +754,7 @@ const make = Effect.gen(function* () {
       else if (group.length < limit) group.push(item);
     }
     const clock = localTime(now, prefs);
-    const target = current.diaries.find((d) => {
-      const requested = current.writeNow.includes(d.id);
+    const eligible = (d: CompanionDiary, requested: boolean) => {
       if (!requested && (!automatic || !d.draft || pendingDays.has(d.id))) return false;
       const local = d.sources.some(
         (source) => source.environmentId === environmentId && source.author?.id === d.author.id,
@@ -722,8 +763,18 @@ const make = Effect.gen(function* () {
       if (!character(settings, d.author.id) || d.sources.some((s) => !allowed(prefs, s)))
         return false;
       return requested || d.day < clock.diaryDay || (d.day === clock.diaryDay && clock.final);
-    });
-    if (target) return yield* writeDiary(target, settings, now);
+    };
+    const target =
+      current.diaries.find((d) => current.writeNow.includes(d.id) && eligible(d, true)) ??
+      current.diaries.find((d) => eligible(d, false));
+    if (target) {
+      if (progress?.id === target.id && blockedDay === clock.day) return;
+      return yield* writeDiary(target, settings).pipe(
+        Effect.tapError((cause) =>
+          reportDiary(target, prefs, Cause.isTimeoutError(cause) ? "timeout" : "retrying"),
+        ),
+      );
+    }
     for (const group of batches.values()) {
       const first = group[0]!;
       const last = group.at(-1)!;
@@ -749,7 +800,7 @@ const make = Effect.gen(function* () {
       }
       return yield* processBatch(group, settings, now);
     }
-  }, processing.withPermits(1));
+  });
   const process = Effect.fn("CompanionMemory.process")(function* () {
     yield* tick().pipe(
       Effect.catch(() =>
@@ -759,7 +810,7 @@ const make = Effect.gen(function* () {
       ),
       Effect.ignore,
     );
-  });
+  }, processing.withPermits(1));
   yield* Effect.forkScoped(
     Effect.forever(process().pipe(Effect.andThen(Effect.sleep("10 seconds")))),
   );
@@ -810,7 +861,9 @@ const make = Effect.gen(function* () {
             if (entry.sources.some((s) => !allowed(state.preferences, s))) return state;
             return accept({
               retryAt: 0,
-              diaries: state.diaries.map((d) => (d === entry ? { ...d, draft: true } : d)),
+              diaries: state.diaries.map((d) =>
+                d === entry && !d.draft ? { ...d, draft: true } : d,
+              ),
               writeNow: [...new Set([...state.writeNow, entry.id])],
             });
           }
@@ -877,7 +930,10 @@ const make = Effect.gen(function* () {
       }
     });
     if (!accepted) return null;
-    if (command.type === "diary" && command.action === "generate")
+    if (
+      (command.type === "diary" && command.action === "generate") ||
+      (command.type === "settings" && current.writeNow.length > 0)
+    )
       yield* process().pipe(Effect.forkIn(scope));
     if (command.type === "forget" || command.type === "delete") index.clear();
     return snapshot(now);
@@ -1103,9 +1159,9 @@ const make = Effect.gen(function* () {
       ].join("\n");
       if (
         current.preferences !== state.preferences ||
-        !(yield* reserve(prompt, 160).pipe(
+        (yield* reserve(prompt, 160).pipe(
           Effect.mapError((cause) => new ReactionGenerationError({ cause })),
-        ))
+        )) !== "reserved"
       )
         return yield* new ReactionEmptyError();
       if (state.preferences.reactionContext && now - lastRecall > 30 * 60000) lastRecall = now;

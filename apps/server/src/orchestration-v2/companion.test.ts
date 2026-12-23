@@ -1,3 +1,5 @@
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
+import * as NodeServices from "@effect/platform-node/NodeServices";
 import {
   DEFAULT_COMPANION_PREFERENCES,
   companionForgetImpact,
@@ -11,6 +13,17 @@ import {
   type OrchestrationV2AppThread,
 } from "@t3tools/contracts";
 import { assert, it } from "@effect/vitest";
+import * as TextGenerationOperations from "@t3tools/provider-core/server/textGenerationOperations";
+import * as Deferred from "effect/Deferred";
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
+import * as Stream from "effect/Stream";
+import * as TestClock from "effect/testing/TestClock";
+import * as Memory from "../companion/Memory.ts";
+import * as ServerConfig from "../config.ts";
+import * as Sqlite from "../persistence/Sqlite.ts";
+import * as ServerSettings from "../serverSettings.ts";
+import * as TextGeneration from "../textGeneration/TextGeneration.ts";
 import { companionPrompt } from "./companion.ts";
 import { localTime, mergeNotes, recall } from "../companion/recall.ts";
 
@@ -119,6 +132,109 @@ it("keeps a late-night exchange on the same diary day until the local cutoff", (
   assert.isTrue(clock.final);
   assert.equal(localTime(Date.parse("2026-12-23T19:00Z"), prefs).diaryDay, "2026-12-24");
 });
+
+it.effect(
+  "resumes a queued diary after restart and saves a slow response despite repeat clicks",
+  () =>
+    Effect.gen(function* () {
+      const finish = yield* Deferred.make<void>();
+      const model = Layer.succeed(
+        TextGeneration.TextGeneration,
+        TextGenerationOperations.fromRunner("DiaryTest", (request) =>
+          Deferred.await(finish).pipe(
+            Effect.andThen(
+              TextGenerationOperations.decodeJsonReply(
+                request,
+                "DiaryTest",
+                '{"notes":[],"diary":{"title":"Today","mood":"Calm","body":"Finished."}}',
+              ),
+            ),
+          ),
+        ),
+      );
+      const layer = Memory.layer.pipe(Layer.provide(model));
+      const id = "iroha/2026-12-23";
+      const generate = { type: "diary", action: "generate", id } as const;
+      yield* Effect.gen(function* () {
+        const memory = yield* Memory.Memory;
+        const imported = yield* memory.journal({
+          type: "import",
+          version: 2,
+          notes: [],
+          diaries: [
+            {
+              id,
+              author: { id: "iroha", name: "Iroha" },
+              day: "2026-12-23",
+              date: "2026-12-23T12:00:00Z",
+              title: "",
+              mood: "",
+              body: "Original.",
+              draft: false,
+              favorite: false,
+              sources: [],
+              memoryIds: [],
+            },
+          ],
+        });
+        const limited = yield* memory.journal({
+          type: "settings",
+          revision: imported!.revision,
+          preferences: { ...imported!.preferences, dailyTokens: 1 },
+        });
+        yield* memory.journal({ ...generate, revision: limited!.revision });
+        yield* Stream.runHead(
+          memory.journalChanges.pipe(
+            Stream.filter((s) => s.diaryProgress?.phase === "dailyTokens"),
+          ),
+        );
+        const blocked = yield* memory.journal({ type: "read" });
+        assert.equal(blocked!.calls, 0);
+        assert.deepEqual(blocked!.queuedDiaryIds, [id]);
+      }).pipe(Effect.provide(layer));
+
+      yield* Effect.gen(function* () {
+        const memory = yield* Memory.Memory;
+        const restored = yield* memory.journal({ type: "read" });
+        assert.deepEqual(restored!.queuedDiaryIds, [id]);
+        yield* memory.journal({
+          type: "settings",
+          revision: restored!.revision,
+          preferences: { ...restored!.preferences, dailyCalls: 0, dailyTokens: 0 },
+        });
+        yield* TestClock.adjust("10 seconds");
+        yield* Stream.runHead(
+          memory.journalChanges.pipe(Stream.filter((s) => s.diaryProgress?.phase === "writing")),
+        );
+        yield* TestClock.adjust("100 seconds");
+        const writing = yield* memory.journal({ type: "read" });
+        assert.equal(writing!.diaryProgress?.phase, "writing");
+        const repeated = yield* memory.journal({ ...generate, revision: writing!.revision });
+        const favorite = yield* memory.journal({
+          ...generate,
+          action: "favorite",
+          revision: repeated!.revision,
+        });
+        yield* Deferred.succeed(finish, undefined);
+        yield* Stream.runHead(
+          memory.journalChanges.pipe(Stream.filter((s) => s.revision > favorite!.revision)),
+        );
+        const result = yield* memory.journal({ type: "read" });
+        assert.equal(result!.calls, 1);
+        assert.isUndefined(result!.diaryProgress);
+        assert.isEmpty(result!.queuedDiaryIds);
+        assert.include(result!.diaries[0]!, { body: "Finished.", favorite: true, draft: false });
+      }).pipe(Effect.provide(layer));
+    }).pipe(
+      Effect.provide(
+        Layer.mergeAll(
+          Sqlite.layerMemory,
+          ServerSettings.layerTest(),
+          ServerConfig.layerTest(process.cwd(), { prefix: "t3-diary-" }),
+        ).pipe(Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
+      ),
+    ),
+);
 
 it("forgets the selected fact without deleting separate facts, locked notes or another host's diary", () => {
   const author = { id: "a", name: "Ana" };

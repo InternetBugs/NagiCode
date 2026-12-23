@@ -15,7 +15,7 @@ import {
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import { AsyncResult } from "effect/reactivity";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { T, useGT } from "gt-react-native";
 import { View, ScrollView, Pressable } from "react-native";
 import { connectionAtomRuntime } from "../../connection/runtime";
@@ -44,6 +44,8 @@ function TeamPanel({ environmentId, threadId }: TeamProps) {
   const [error, setError] = useState(false);
   const [target, setTarget] = useState<string>();
   const [expanded, setExpanded] = useState(false);
+  const dialogue = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const followDialogue = useRef(true);
   const gt = useGT();
   const [question, setQuestion] = useState("");
   if (!team || !settings?.companion?.enabled || Option.isNone(prepared)) return null;
@@ -170,6 +172,7 @@ function TeamPanel({ environmentId, threadId }: TeamProps) {
               accessibilityRole="button"
               className="mr-3 flex-row items-center gap-1"
               onPress={() => {
+                followDialogue.current = true;
                 setExpanded(target !== author.id || !expanded);
                 setTarget(author.id);
               }}
@@ -197,7 +200,19 @@ function TeamPanel({ environmentId, threadId }: TeamProps) {
       </ScrollView>
       {expanded ? (
         <>
-          <ScrollView style={{ maxHeight: 145 }} nestedScrollEnabled>
+          <ScrollView
+            ref={dialogue}
+            style={{ maxHeight: 145 }}
+            nestedScrollEnabled
+            scrollEventThrottle={100}
+            onScroll={({ nativeEvent: { contentSize, contentOffset, layoutMeasurement } }) => {
+              followDialogue.current =
+                contentSize.height - contentOffset.y - layoutMeasurement.height < 24;
+            }}
+            onContentSizeChange={() => {
+              if (followDialogue.current) dialogue.current?.scrollToEnd({ animated: false });
+            }}
+          >
             {lines.map((line) => (
               <AppText key={line.kind + line.at + line.author?.id}>
                 {line.author?.name} {line.text}

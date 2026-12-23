@@ -176,6 +176,17 @@ function CompanionQuickCard({ onClose }: { onClose: () => void }) {
 
   const openSettings = (tab: CompanionSettingsTab) => {
     onClose();
+    if (tab === "journal") {
+      void navigate({
+        to: "/journal",
+        search: {
+          machine: context.environmentId,
+          projectId: conversation.projectId,
+          ...(conversation.threadId ? { threadId: conversation.threadId } : {}),
+        },
+      });
+      return;
+    }
     void navigate({
       to: "/settings/companion",
       search: {

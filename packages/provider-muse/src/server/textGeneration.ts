@@ -25,7 +25,7 @@ import { isMuseUsageLimitFailure } from "./usageLimits.ts";
 import {
   CompanionGreetingsOutput,
   CompanionMemoryOutput,
-  CompanionReactionOutput,
+  companionReactionSchema,
   type ProviderTextGeneration,
 } from "@t3tools/provider-core/server/textGeneration";
 import {
@@ -413,7 +413,7 @@ export const makeMuseTextGeneration = Effect.fn("makeMuseTextGeneration")(functi
       runMuseJson({
         operation: "generateCompanionReaction",
         ...input,
-        outputSchema: CompanionReactionOutput,
+        outputSchema: companionReactionSchema(input.withImpression),
       }),
     generateCompanionGreetings: (input) =>
       runMuseJson({

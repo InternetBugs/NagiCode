@@ -122,7 +122,7 @@ it("keeps a fixed pair's private impressions and scores intact in both direction
     settled: true,
     lines: [{ author: null, text: "secret", at: 1, kind: "private" }],
   };
-  assert.strictEqual(evolveRelationship(state, task, 2), state);
+  assert.strictEqual(evolveRelationship(state, task, 2, "new view", "another view"), state);
   assert.equal(companionRelationship(state, "hare", "iroha").second.impression, "private view");
   assert.notInclude(JSON.stringify(teamPerspective(state, "hare", "iroha")), "private view");
   assert.deepEqual(
@@ -378,6 +378,14 @@ it.effect(
       yield* memory.context(message, projectId, runId, lead);
       yield* memory.observeTask({ ...task, runId: null });
       assert.isEmpty((yield* memory.team({ type: "read", threadId }))!.assignments);
+      yield* memory.team({
+        type: "save",
+        revision: 0,
+        relationship: {
+          ...companionRelationship(DEFAULT_COMPANION_TEAM, "hare", "iroha"),
+          natural: true,
+        },
+      });
       const other = {
         ...task,
         id: NodeId.make("node:other"),
@@ -390,6 +398,16 @@ it.effect(
       yield* TestClock.adjust("2 seconds");
       yield* Stream.runHead(memory.journalChanges.pipe(Stream.filter((s) => s.revision >= 1)));
       const team = yield* memory.team({ type: "read", threadId });
+      const ownerView = yield* memory.team({ type: "read" });
+      const pair = companionRelationship(ownerView!, "iroha", "hare");
+      assert.equal(pair.first.impression, "Careful reviewer");
+      assert.equal(pair.second.impression, "Supportive teammate");
+      assert.isEmpty(team!.relationships);
+      assert.isEmpty(team!.history);
+      assert.deepEqual(
+        team!.assignments[1]!.lines.slice(-2).map((line) => line.text),
+        ["Thanks", "Glad to help"],
+      );
       assert.lengthOf(team!.assignments, 2);
       assert.isTrue(team!.assignments.every((a) => a.settled));
       const item = team!.assignments[1]!;
@@ -448,7 +466,9 @@ it.effect(
                   TextGenerationOperations.decodeJsonReply(
                     request,
                     "TeamTest",
-                    '{"text":"Thanks"}',
+                    request.prompt.includes("Thank your helper directly")
+                      ? '{"text":"Thanks","impression":"Careful reviewer"}'
+                      : '{"text":"Glad to help","impression":"Supportive teammate"}',
                   ),
                 ),
               ),

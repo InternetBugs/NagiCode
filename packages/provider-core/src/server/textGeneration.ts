@@ -155,6 +155,14 @@ export const CompanionGreetingsOutput = Schema.Struct({
 export const CompanionReactionOutput = Schema.Struct({
   text: Schema.String.check(Schema.isMaxLength(160)),
 });
+const CompanionTeamReactionOutput = Schema.Struct({
+  ...CompanionReactionOutput.fields,
+  impression: Schema.String.check(Schema.isMaxLength(160)),
+});
+
+export function companionReactionSchema(withImpression?: boolean) {
+  return withImpression ? CompanionTeamReactionOutput : CompanionReactionOutput;
+}
 
 export interface ProviderTextGeneration {
   readonly generateCompanionMemory: (input: {
@@ -167,7 +175,11 @@ export interface ProviderTextGeneration {
     cwd: string;
     prompt: string;
     modelSelection: ModelSelection;
-  }) => Effect.Effect<typeof CompanionReactionOutput.Type, TextGenerationError>;
+    withImpression?: boolean;
+  }) => Effect.Effect<
+    typeof CompanionReactionOutput.Type & { readonly impression?: string },
+    TextGenerationError
+  >;
 
   readonly generateCompanionGreetings: (input: {
     cwd: string;

@@ -9,7 +9,7 @@ import { extractJsonObject } from "@t3tools/shared/schemaJson";
 import {
   CompanionGreetingsOutput,
   CompanionMemoryOutput,
-  CompanionReactionOutput,
+  companionReactionSchema,
   type ProviderTextGeneration,
 } from "./textGeneration.ts";
 import {
@@ -161,7 +161,7 @@ export function fromRunner(
     return yield* run({
       operation: "generateCompanionReaction",
       ...input,
-      outputSchema: CompanionReactionOutput,
+      outputSchema: companionReactionSchema(input.withImpression),
     });
   });
 

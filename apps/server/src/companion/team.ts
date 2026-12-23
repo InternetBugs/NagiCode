@@ -89,7 +89,13 @@ export function changeTeam(
   }
 }
 
-export function evolveRelationship(team: CompanionTeam, task: CompanionAssignment, at: number) {
+export function evolveRelationship(
+  team: CompanionTeam,
+  task: CompanionAssignment,
+  at: number,
+  leadImpression?: string,
+  helperImpression?: string,
+) {
   const relationship = companionRelationship(team, task.lead.id, task.helper.id);
   if (!relationship.natural || (task.status !== "completed" && task.status !== "failed"))
     return team;
@@ -101,14 +107,14 @@ export function evolveRelationship(team: CompanionTeam, task: CompanionAssignmen
     trust: score(relationship.first.trust + (success ? 3 : -2)),
     affection: score(relationship.first.affection + (success ? 2 : -1)),
     intimacy: score(relationship.first.intimacy + (success ? 1 : -1)),
-    impression: task.progress || relationship.first.impression,
+    impression: leadImpression ?? relationship.first.impression,
   };
   const second = {
     ...relationship.second,
     trust: score(relationship.second.trust + (response ? 2 : 0)),
     affection: score(relationship.second.affection + (response ? 2 : 0)),
     intimacy: score(relationship.second.intimacy + (response ? 2 : 0)),
-    impression: response?.text ?? relationship.second.impression,
+    impression: helperImpression ?? relationship.second.impression,
   };
   const mutual = Math.min(
     first.affection,

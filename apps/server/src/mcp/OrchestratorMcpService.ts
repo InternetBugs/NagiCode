@@ -131,6 +131,7 @@ import * as ProviderInstanceRegistry from "../provider/ProviderInstanceRegistry.
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as ScheduledTaskService from "../scheduledTasks/ScheduledTaskService.ts";
 import * as ServerSettings from "../serverSettings.ts";
+import * as CompanionMemory from "../companion/Memory.ts";
 import {
   clientModeCeiling,
   type McpInvocationScope,
@@ -1530,6 +1531,7 @@ const make = Effect.gen(function* () {
   const threadLaunch = yield* ThreadLaunchService.ThreadLaunchService;
   const gitDriver = yield* GitVcsDriver.GitVcsDriver;
   const serverSettings = yield* ServerSettings.ServerSettingsService;
+  const companionMemory = Option.getOrNull(yield* Effect.serviceOption(CompanionMemory.Memory));
   const remoteDelegation = yield* RemoteDelegation.RemoteDelegation;
 
   const requireProject = (projectId: ProjectId) =>
@@ -3298,9 +3300,17 @@ const make = Effect.gen(function* () {
         operation: "delegate-task",
       });
       const isRetryOfAcceptedDelegation = yield* threadManagement.hasReceipt(commandId);
+      const preference =
+        companionMemory && !input.target && !isRetryOfAcceptedDelegation
+          ? yield* companionMemory
+              .preferredModel(parent.thread.id, parentRun.id, input.task)
+              .pipe(Effect.orElseSucceed(() => undefined))
+          : undefined;
       const target = yield* resolveTargetRechecking({
         parent,
-        target: input.target,
+        target: preference
+          ? { providerInstanceId: preference.instanceId, model: preference.model }
+          : input.target,
         providers,
         cwd: yield* parentWorkspaceCwd(parent),
         skipProjectEnablementFilter: isRetryOfAcceptedDelegation,

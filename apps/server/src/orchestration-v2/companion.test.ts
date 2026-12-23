@@ -2,6 +2,10 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import {
   DEFAULT_COMPANION_PREFERENCES,
+  DEFAULT_COMPANION_TEAM,
+  DEFAULT_SERVER_SETTINGS,
+  companionRelationship,
+  type CompanionAssignment,
   companionForgetImpact,
   EnvironmentId,
   ProjectId,
@@ -25,6 +29,13 @@ import * as Sqlite from "../persistence/Sqlite.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as TextGeneration from "../textGeneration/TextGeneration.ts";
 import { companionPrompt } from "./companion.ts";
+import {
+  changeTeam,
+  chooseHelper,
+  evolveRelationship,
+  teamPerspective,
+  threadTeam,
+} from "../companion/team.ts";
 import { localTime, mergeNotes, recall } from "../companion/recall.ts";
 
 it("keeps persona details out of delegated, automatic and command input", () => {
@@ -74,6 +85,49 @@ it("keeps persona details out of delegated, automatic and command input", () => 
       text,
     ),
     text,
+  );
+});
+
+it("keeps a fixed pair's private impressions and scores intact in both directions", () => {
+  const team = DEFAULT_COMPANION_TEAM;
+  const pair = companionRelationship(team, "iroha", "hare");
+  const fixed = { ...pair, first: { ...pair.first, impression: "private view" } };
+  const state = changeTeam(
+    team,
+    { type: "save", relationship: fixed, revision: 0 },
+    DEFAULT_SERVER_SETTINGS,
+    1,
+  )!;
+  const task: CompanionAssignment = {
+    threadId: ThreadId.make("one"),
+    projectId: ProjectId.make("work"),
+    id: "task",
+    runId: null,
+    childThreadId: null,
+    lead: { id: "iroha", name: "A" },
+    helper: { id: "hare", name: "B" },
+    title: "Review",
+    status: "completed",
+    at: 2,
+    progress: "Found an issue",
+    settled: true,
+    lines: [{ author: null, text: "secret", at: 1, kind: "private" }],
+  };
+  assert.strictEqual(evolveRelationship(state, task, 2), state);
+  assert.equal(companionRelationship(state, "hare", "iroha").second.impression, "private view");
+  assert.notInclude(JSON.stringify(teamPerspective(state, "hare", "iroha")), "private view");
+  assert.deepEqual(
+    threadTeam({ ...state, assignments: [task] }, task.threadId).assignments[0]?.lines,
+    [],
+  );
+  assert.equal(
+    chooseHelper(DEFAULT_SERVER_SETTINGS, state, "iroha", "[companion:iroha] review"),
+    "hare",
+  );
+  const natural = { ...state, relationships: [{ ...fixed, natural: true }] };
+  assert.isAbove(
+    evolveRelationship(natural, task, 2).relationships[0]!.first.trust,
+    fixed.first.trust,
   );
 });
 

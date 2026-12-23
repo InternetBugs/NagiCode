@@ -921,6 +921,19 @@ const layerMakeRoutes = Layer.mergeAll(
   Layer.effectDiscard(
     ThreadHandoff.ThreadHandoff.pipe(Effect.flatMap((handoff) => handoff.start_())),
   ),
+  Layer.effectDiscard(
+    Effect.gen(function* () {
+      const engine = yield* OrchestratorV2.OrchestratorV2;
+      const memory = yield* CompanionMemory.Memory;
+      yield* ServerActivation.forkParked(
+        Stream.runForEach(engine.streamDomainEvents, (event) =>
+          event.type === "subagent.updated"
+            ? memory.observeTask(event.payload).pipe(Effect.ignore)
+            : Effect.void,
+        ),
+      );
+    }),
+  ).pipe(Layer.provide(CompanionMemory.layer)),
   // Mirrors thread status to open external browser tab groups without scanning idle threads.
   Layer.effectDiscard(
     Effect.gen(function* () {

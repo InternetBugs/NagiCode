@@ -46,6 +46,18 @@ export const layer = HttpApiBuilder.group(
     const portraits = yield* Portraits.Portraits;
     return handlers
       .handle(
+        "team",
+        Effect.fn("environment.companion.team")(function* ({ endpoint, payload }) {
+          yield* guard(endpoint.identifier);
+          yield* requireEnvironmentScope(AuthOrchestrationReadScope);
+          const result = yield* memory
+            .team(payload)
+            .pipe(Effect.catch((cause) => failEnvironmentInternal("internal_error", cause)));
+          if (!result) return yield* failEnvironmentInvalidRequest("invalid_command");
+          return result;
+        }),
+      )
+      .handle(
         "preferences",
         Effect.fn("environment.companion.preferences")(function* ({ endpoint }) {
           yield* guard(endpoint.identifier);

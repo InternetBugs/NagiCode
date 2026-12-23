@@ -1797,6 +1797,21 @@ export const layer: Layer.Layer<
               history?.sharedDays,
             );
           }
+          if (
+            memory &&
+            settings?.companion?.enabled &&
+            !providerMessage.context?.guest &&
+            (directInput || projection.thread.lineage.relationshipToParent === "subagent")
+          ) {
+            const instructions = yield* memory
+              .delegation(settings, projection.thread)
+              .pipe(Effect.orElseSucceed(() => ""));
+            if (
+              instructions &&
+              instructions.length + userText.length + 2 <= PROVIDER_SEND_TURN_MAX_INPUT_CHARS
+            )
+              userText = [instructions, userText].join("\n\n");
+          }
         }
       }
       // The provider turn marks cancellation work delivered; restart continuations use their own text or resume natively.

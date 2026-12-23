@@ -51,11 +51,11 @@ const PREVIEW_ASSETS = {
 } as const;
 
 const RELEASE_ASSETS = {
-  appIcon: fromRepoRoot(BRAND_ASSET_PATHS.productionIosIconPng),
-  iosIcon: fromRepoRoot(BRAND_ASSET_PATHS.productionIconComposerProject),
+  appIcon: "./assets/nagicode.png",
+  iosIcon: "./assets/nagicode.png",
   androidAdaptiveForeground,
-  androidAdaptiveBackgroundColor: "#000000",
-  androidAdaptiveBackgroundImage: undefined,
+  androidAdaptiveBackgroundColor: "#005EF4",
+  androidAdaptiveBackgroundImage: "./assets/android-icon-background.png",
   androidMonochromeIcon: "./assets/android-icon-mark.png",
 } as const;
 

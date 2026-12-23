@@ -72,17 +72,32 @@ const readLayerSource = Effect.fn("androidIcons.readLayerSource")(function* (
   );
 });
 
-const renderForeground = Effect.fn("androidIcons.renderForeground")(function* (
-  repositoryRoot: string,
-  size: number,
-) {
-  const text = yield* readLayerSource(repositoryRoot, "prod", "text.svg");
-  const paths = text.match(/<path[^>]*\/>/g) ?? [];
-  return yield* rasterize(
+const renderNagiCode = Effect.fn("androidIcons.renderNagiCode")(function* (repositoryRoot: string) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const artwork = yield* fs.readFileString(path.join(repositoryRoot, "assets/prod/nagicode.svg"));
+  const mark = artwork.match(/<g id="nagicode-mark">[\s\S]*?<\/g>/)?.[0];
+  if (!mark) {
+    return yield* new AndroidIconRenderError({ layer: "nagicode-mark", cause: "Missing mark" });
+  }
+  // Android shows the middle 72dp of a 108dp layer. Extend the sky behind the mask.
+  const visible = (ADAPTIVE_CANVAS * 2) / 3;
+  const inset = (ADAPTIVE_CANVAS - visible) / 2;
+  const sky = yield* rasterize("sky", artwork.replace(mark, ""), visible);
+  const background = yield* Effect.tryPromise({
+    try: () =>
+      sharp(sky)
+        .extend({ top: inset, bottom: inset, left: inset, right: inset, extendWith: "copy" })
+        .png()
+        .toBuffer(),
+    catch: (cause) => new AndroidIconRenderError({ layer: "background", cause }),
+  });
+  const foreground = yield* rasterize(
     "foreground",
-    canvasSvg(size, `<g transform="${wordmarkTransform(size)}">${paths.join("")}</g>`),
-    size,
+    canvasSvg(192, '<g transform="translate(32 32)">' + mark + "</g>"),
+    ADAPTIVE_CANVAS,
   );
+  return { foreground, background, icon: yield* rasterize("icon", artwork, 1024) };
 });
 
 const renderDevelopmentBackground = Effect.fn("androidIcons.renderDevelopmentBackground")(
@@ -152,10 +167,12 @@ const exportAndroidIcons = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const repositoryRoot = path.resolve(import.meta.dirname, "..");
-  const wordmark = yield* renderForeground(repositoryRoot, ADAPTIVE_CANVAS);
+  const { foreground, background, icon } = yield* renderNagiCode(repositoryRoot);
   const outputs = [
-    ["android-icon-foreground.png", wordmark],
-    ["android-icon-mark.png", wordmark],
+    ["nagicode.png", icon],
+    ["android-icon-foreground.png", foreground],
+    ["android-icon-mark.png", foreground],
+    ["android-icon-background.png", background],
     [
       "android-icon-background-dev.png",
       yield* renderDevelopmentBackground(repositoryRoot, ADAPTIVE_CANVAS),

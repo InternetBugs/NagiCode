@@ -148,6 +148,7 @@
       "types": "./src/semver.ts",
       "import": "./src/semver.ts"
     },
+    "./LoopbackOwner": "./src/LoopbackOwner.ts",
     "./Net": {
       "types": "./src/Net.ts",
       "import": "./src/Net.ts"

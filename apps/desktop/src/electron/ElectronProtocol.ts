@@ -133,6 +133,28 @@ const registerDesktopSchemePrivileges = Effect.sync(registerDesktopSchemePrivile
 
 export const layerSchemePrivileges = Layer.effectDiscard(registerDesktopSchemePrivileges);
 
+function parseByteRange(
+  header: string,
+  size: number,
+): { readonly start: number; readonly end: number } | "unsatisfiable" | null {
+  const match = /^bytes=(\d*)-(\d*)$/u.exec(header.trim());
+  if (!match) return null;
+  const [, startText, endText] = match;
+  if (!startText && !endText) return null;
+  if (size <= 0) return "unsatisfiable";
+  if (!startText) {
+    const suffix = Number(endText);
+    if (!Number.isInteger(suffix) || suffix <= 0) return "unsatisfiable";
+    return { start: Math.max(0, size - suffix), end: size - 1 };
+  }
+  const start = Number(startText);
+  if (!Number.isInteger(start) || start < 0 || start >= size) return "unsatisfiable";
+  if (!endText) return { start, end: size - 1 };
+  const end = Math.min(Number(endText), size - 1);
+  if (!Number.isInteger(end) || end < start) return "unsatisfiable";
+  return { start, end };
+}
+
 const serveDesktopAsset = Effect.fn("desktop.protocol.serveAsset")(function* (
   request: Request,
   assetDirectory: string,
@@ -174,9 +196,37 @@ const serveDesktopAsset = Effect.fn("desktop.protocol.serveAsset")(function* (
     contents.buffer instanceof ArrayBuffer
       ? new Uint8Array(contents.buffer, contents.byteOffset, contents.byteLength)
       : new Uint8Array(contents);
+  const contentType = Option.getOrElse(Mime.getType(filePath), () => "application/octet-stream");
+  const rangeHeader = request.headers.get("range");
+  if (rangeHeader !== null) {
+    const range = parseByteRange(rangeHeader, body.byteLength);
+    if (range === "unsatisfiable") {
+      return new Response(null, {
+        status: 416,
+        headers: {
+          "accept-ranges": "bytes",
+          "content-range": `bytes */${body.byteLength}`,
+        },
+      });
+    }
+    if (range !== null) {
+      const slice = body.subarray(range.start, range.end + 1);
+      return new Response(request.method === "HEAD" ? null : slice, {
+        status: 206,
+        headers: {
+          "content-type": contentType,
+          "accept-ranges": "bytes",
+          "content-range": `bytes ${range.start}-${range.end}/${body.byteLength}`,
+          "content-length": String(slice.byteLength),
+        },
+      });
+    }
+  }
   return new Response(request.method === "HEAD" ? null : body, {
     headers: {
-      "content-type": Option.getOrElse(Mime.getType(filePath), () => "application/octet-stream"),
+      "content-type": contentType,
+      "accept-ranges": "bytes",
+      "content-length": String(body.byteLength),
     },
   });
 });

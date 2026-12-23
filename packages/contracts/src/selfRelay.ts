@@ -62,3 +62,8 @@ export const SelfRelayGenerateSyncKeyResult = Schema.Struct({
   status: SelfRelayStatus,
 });
 export type SelfRelayGenerateSyncKeyResult = typeof SelfRelayGenerateSyncKeyResult.Type;
+
+export const SelfRelaySyncKeyResult = Schema.Struct({
+  syncKey: Schema.String,
+});
+export type SelfRelaySyncKeyResult = typeof SelfRelaySyncKeyResult.Type;

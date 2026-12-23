@@ -73,6 +73,13 @@ export const layer = HttpApiBuilder.group(
         }),
       )
       .handle(
+        "getSyncKey",
+        Effect.fn("environment.selfRelay.getSyncKey")(function* ({ endpoint }) {
+          yield* guardWrite(endpoint.identifier);
+          return yield* relay.getSyncKey;
+        }),
+      )
+      .handle(
         "rotateRoute",
         Effect.fn("environment.selfRelay.rotateRoute")(function* ({ endpoint }) {
           yield* guardWrite(endpoint.identifier);

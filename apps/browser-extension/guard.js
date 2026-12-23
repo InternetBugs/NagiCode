@@ -17,23 +17,25 @@ export function installGuard(copy, portrait, initialAccent) {
       display: block !important; z-index: 2147483647 !important; pointer-events: none !important; }
     * { box-sizing: border-box; font: 13px/1.4 system-ui, sans-serif; }
     .frame, button { --glow: AccentColor; }
-    .frame { position: absolute; inset: 0; border: 5px solid #0c0c0e; border-radius: 17px;
-      box-shadow: inset 0 0 25px color-mix(in srgb, var(--glow) 33%, transparent), inset 0 0 2px var(--glow); }
+    .frame { position: absolute; inset: 0; border: 2px solid color-mix(in srgb, var(--glow) 32%, #e1e3e8);
+      border-radius: 18px; box-shadow: inset 0 0 25px color-mix(in srgb, var(--glow) 12%, transparent); }
     button { position: absolute; top: 0; left: 50%; transform: translateX(-50%); display: flex;
-      align-items: center; gap: 9px; max-width: calc(100% - 28px); width: 292px; height: 40px;
-      background: #0c0c0e; color: white; border: 0; padding: 3px 14px 5px 9px; border-radius: 0 0 19px 19px;
-      box-shadow: 0 4px 14px color-mix(in srgb, var(--glow) 38%, transparent); white-space: nowrap; }
-    button:before, button:after { content: ''; position: absolute; top: 5px; width: 15px; height: 15px; }
-    button:before { right: 100%; border-top-right-radius: 100%; box-shadow: 5px -5px #0c0c0e; }
-    button:after { left: 100%; border-top-left-radius: 100%; box-shadow: -5px -5px #0c0c0e; }
-    img { width: 26px; height: 26px; border-radius: 50%; background: white; object-fit: cover; object-position: 50% 10%; }
-    span { overflow: hidden; text-overflow: ellipsis; }
-    span:last-child { margin-left: auto; color: color-mix(in srgb, var(--glow) 45%, white); font-size: 12px; }
+      flex-direction: column; align-items: center; max-width: calc(100% - 28px); width: 148px;
+      min-height: 190px; background: #fbfbfc; color: #20232d; border: 1px solid #e0e2e6;
+      padding: 8px 10px 11px; border-radius: 76px 76px 22px 22px;
+      box-shadow: 0 8px 22px #0002, 0 0 0 4px #fff8; white-space: nowrap; }
+    img { width: 116px; height: 116px; border: 1px solid #e2e2e5; border-radius: 50%;
+      background: white; object-fit: cover; object-position: 50% 10%; box-shadow: 0 1px 4px #0001; }
+    span { max-width: 100%; overflow: hidden; text-align: center; text-overflow: ellipsis; }
+    span:first-of-type { margin-top: 6px; font-size: 16px; font-weight: 600; line-height: 1.25; }
+    span:last-child { margin-top: 5px; color: #5a6f88; font-size: 13px; line-height: 1.3; }
+    button:focus-visible { outline: 2px solid color-mix(in srgb, var(--glow) 60%, #3476db); outline-offset: 4px; }
     .hint { position: fixed; padding: 5px 11px; border-radius: 22px; background: #161618ee;
       color: white; box-shadow: 0 3px 14px #0003; white-space: nowrap; }
-    .manual { top: 10px; border-radius: 22px; width: max-content; pointer-events: auto;
-      cursor: pointer; padding-block: 5px; box-shadow: 0 4px 15px #0003; }
-    .manual:before, .manual:after, [hidden] { display: none; }
+    .manual { top: 10px; pointer-events: auto; cursor: pointer;
+      border-color: color-mix(in srgb, var(--glow) 42%, #e0e2e6); }
+    .manual:hover { filter: brightness(0.98); }
+    [hidden] { display: none; }
   `);
   root.adoptedStyleSheets = [sheet];
   photo.src = portrait;
@@ -72,9 +74,10 @@ export function installGuard(copy, portrait, initialAccent) {
     const manual = owner === "browser";
     bar.classList.toggle("manual", manual);
     bar.tabIndex = manual ? 0 : -1;
+    bar.setAttribute("aria-label", manual ? copy.release : copy.name);
     frame.hidden = manual;
-    label.textContent = manual ? copy.mine : owner === "viewer" ? copy.viewer : copy.working;
-    action.textContent = manual ? copy.release : owner === "viewer" ? "" : copy.take;
+    label.textContent = copy.name;
+    action.textContent = manual ? copy.mine : owner === "viewer" ? copy.viewer : copy.workingStatus;
     mount();
   };
   bar.addEventListener("click", (event) => {

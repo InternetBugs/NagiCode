@@ -19,7 +19,7 @@ export function selfRelayApi(prepared: PreparedConnection) {
     run: (client: Client, headers: Headers) => Effect.Effect<A, E>,
     url: (urls: Urls) => string,
   ) {
-    const method = name === "status" ? "GET" : "POST";
+    const method = name === "status" || name === "getSyncKey" ? "GET" : "POST";
     return yield* executeAuthenticatedEnvironmentHttpRequest({
       group: "selfRelay",
       prepared,
@@ -59,6 +59,12 @@ export function selfRelayApi(prepared: PreparedConnection) {
         "generateSyncKey",
         (client, headers) => client.generateSyncKey({ headers }),
         (urls) => urls.generateSyncKey(),
+      ),
+    getSyncKey: () =>
+      request(
+        "getSyncKey",
+        (client, headers) => client.getSyncKey({ headers }),
+        (urls) => urls.getSyncKey(),
       ),
     rotateRoute: () =>
       request(

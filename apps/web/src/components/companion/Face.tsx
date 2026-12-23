@@ -77,6 +77,11 @@ type FaceProps = {
   frameless?: boolean;
 };
 
+const PLAYBACK_WATCHDOG_MS = 1_500;
+const FALLBACK_FRAME_MS = 42;
+const PAUSE_RETRY_MS = 150;
+const MAX_MEDIA_RELOADS = 3;
+
 function PackedAlphaPortraitVideo({
   source,
   poster,
@@ -91,6 +96,7 @@ function PackedAlphaPortraitVideo({
   const videoRef = useRef<HTMLVideoElement>(null);
   const rendererRef = useRef<PackedAlphaRenderer | null>(null);
   const loadedSourceRef = useRef<string | null>(null);
+  const recoverPlaybackRef = useRef<(() => void) | null>(null);
   const [readySource, setReadySource] = useState<string | null>(null);
   const ready = readySource === source;
 
@@ -99,12 +105,20 @@ function PackedAlphaPortraitVideo({
     const canvas = canvasRef.current;
     const video = videoRef.current;
     const renderer = canvas
-      ? createPackedAlphaRenderer(canvas, () => {
-          if (video) renderer?.draw(video);
+      ? createPackedAlphaRenderer(canvas, {
+          onLost: () => setReadySource(null),
+          onRestored: () => {
+            const loaded = loadedSourceRef.current;
+            if (video && loaded !== null && rendererRef.current?.draw(video)) {
+              setReadySource(loaded);
+            }
+            recoverPlaybackRef.current?.();
+          },
         })
       : null;
     rendererRef.current = renderer;
     return () => {
+      recoverPlaybackRef.current = null;
       rendererRef.current = null;
       renderer?.dispose();
       loadedSourceRef.current = null;
@@ -116,60 +130,209 @@ function PackedAlphaPortraitVideo({
     };
   }, []);
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Drives hardware-decoded playback and per-video-frame WebGL draws without tearing down the decoder on pause.
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Drives hardware-decoded playback, WebGL draws, and stall recovery without tearing down the decoder on pause.
   useEffect(() => {
     const video = videoRef.current;
     if (!video || !rendererRef.current) return;
     if (!playing) {
+      recoverPlaybackRef.current = null;
       video.pause();
       return;
     }
+
+    let active = true;
+    let rvfcHandle = 0;
+    let fallbackTimer = 0;
+    let pauseRetryTimer = 0;
+    let lastFrameAt = performance.now();
+    let lastPaintedTime = -1;
+    let lastObservedTime = video.currentTime;
+    let frozenTicks = 0;
+    let reloadAttempts = 0;
+
+    const stopFallback = () => {
+      if (fallbackTimer !== 0) {
+        view.clearInterval(fallbackTimer);
+        fallbackTimer = 0;
+      }
+    };
+
+    const cancelRvfc = () => {
+      if (rvfcHandle !== 0 && typeof video.cancelVideoFrameCallback === "function") {
+        video.cancelVideoFrameCallback(rvfcHandle);
+        rvfcHandle = 0;
+      }
+    };
+
+    const paintFrame = () => {
+      if (!active) return false;
+      if (loadedSourceRef.current === source && rendererRef.current?.draw(video)) {
+        lastFrameAt = performance.now();
+        lastPaintedTime = video.currentTime;
+        setReadySource(source);
+        return true;
+      }
+      return false;
+    };
+
+    const startFallback = () => {
+      if (!active || fallbackTimer !== 0) return;
+      fallbackTimer = view.setInterval(() => {
+        if (!active) return;
+        if (video.currentTime !== lastPaintedTime) paintFrame();
+      }, FALLBACK_FRAME_MS);
+    };
+
+    const armRvfc = () => {
+      if (!active) return;
+      if (typeof video.requestVideoFrameCallback !== "function") {
+        startFallback();
+        return;
+      }
+      cancelRvfc();
+      const onVideoFrame = () => {
+        rvfcHandle = 0;
+        if (!active) return;
+        stopFallback();
+        frozenTicks = 0;
+        reloadAttempts = 0;
+        paintFrame();
+        if (active) rvfcHandle = video.requestVideoFrameCallback(onVideoFrame);
+      };
+      rvfcHandle = video.requestVideoFrameCallback(onVideoFrame);
+    };
+
+    const reloadSource = () => {
+      if (!active || reloadAttempts >= MAX_MEDIA_RELOADS) return;
+      reloadAttempts += 1;
+      frozenTicks = 0;
+      loadedSourceRef.current = source;
+      video.muted = true;
+      video.src = source;
+      video.load();
+      void video.play().catch(() => undefined);
+      armRvfc();
+    };
+
+    const ensurePlaying = () => {
+      if (!active) return;
+      if (video.error) {
+        reloadSource();
+        return;
+      }
+      if (video.ended) video.currentTime = 0;
+      if (video.paused) void video.play().catch(() => undefined);
+    };
+
+    recoverPlaybackRef.current = () => {
+      ensurePlaying();
+      armRvfc();
+    };
 
     if (loadedSourceRef.current !== source) {
       loadedSourceRef.current = source;
       video.muted = true;
       video.src = source;
+      // Reset synchronously before play()/rVFC so an async load does not abort play().
+      video.load();
     } else {
-      rendererRef.current.draw(video);
+      paintFrame();
     }
 
-    void video.play().catch(() => undefined);
+    ensurePlaying();
+    armRvfc();
 
-    let active = true;
-    const paintFrame = () => {
+    const onReady = () => {
       if (!active) return;
-      if (loadedSourceRef.current === source && rendererRef.current?.draw(video)) {
-        setReadySource(source);
-      }
+      paintFrame();
+      ensurePlaying();
+      if (rvfcHandle === 0) armRvfc();
+    };
+    const onPlaying = () => {
+      if (!active) return;
+      frozenTicks = 0;
+      reloadAttempts = 0;
+      if (rvfcHandle === 0) armRvfc();
+    };
+    const onUnexpectedPause = () => {
+      if (!active) return;
+      view.clearTimeout(pauseRetryTimer);
+      pauseRetryTimer = view.setTimeout(() => {
+        if (!active) return;
+        ensurePlaying();
+        if (rvfcHandle === 0) armRvfc();
+      }, PAUSE_RETRY_MS);
+    };
+    const onError = () => {
+      if (!active) return;
+      reloadSource();
     };
 
-    if (typeof video.requestVideoFrameCallback === "function") {
-      let handle = 0;
-      const onVideoFrame = () => {
-        paintFrame();
-        if (active) handle = video.requestVideoFrameCallback(onVideoFrame);
-      };
-      handle = video.requestVideoFrameCallback(onVideoFrame);
-      return () => {
-        active = false;
-        video.cancelVideoFrameCallback(handle);
-      };
-    }
+    video.addEventListener("loadeddata", onReady);
+    video.addEventListener("canplay", onReady);
+    video.addEventListener("playing", onPlaying);
+    video.addEventListener("pause", onUnexpectedPause);
+    video.addEventListener("ended", onUnexpectedPause);
+    video.addEventListener("stalled", onUnexpectedPause);
+    video.addEventListener("error", onError);
 
-    let raf = 0;
-    let lastTime = -1;
-    const tick = () => {
-      if (!active) return;
-      if (video.currentTime !== lastTime) {
-        lastTime = video.currentTime;
-        paintFrame();
+    const watchdog = view.setInterval(() => {
+      if (!active || rendererRef.current?.isContextLost()) return;
+      if (video.error) {
+        reloadSource();
+        return;
       }
-      raf = view.requestAnimationFrame(tick);
-    };
-    raf = view.requestAnimationFrame(tick);
+      if (video.paused || video.ended) {
+        ensurePlaying();
+        armRvfc();
+        return;
+      }
+      if (video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) return;
+
+      const now = performance.now();
+      const currentTime = video.currentTime;
+      const timeAdvanced = currentTime !== lastObservedTime;
+      lastObservedTime = currentTime;
+
+      if (now - lastFrameAt < PLAYBACK_WATCHDOG_MS - 100) {
+        frozenTicks = 0;
+        return;
+      }
+
+      if (timeAdvanced || currentTime !== lastPaintedTime) {
+        frozenTicks = 0;
+        paintFrame();
+        armRvfc();
+        startFallback();
+        return;
+      }
+
+      if (video.readyState < HTMLMediaElement.HAVE_FUTURE_DATA) return;
+
+      frozenTicks += 1;
+      if (frozenTicks === 1) {
+        video.currentTime = currentTime;
+        void video.play().catch(() => undefined);
+        armRvfc();
+      } else {
+        reloadSource();
+      }
+    }, PLAYBACK_WATCHDOG_MS);
+
     return () => {
       active = false;
-      view.cancelAnimationFrame(raf);
+      recoverPlaybackRef.current = null;
+      view.clearInterval(watchdog);
+      view.clearTimeout(pauseRetryTimer);
+      stopFallback();
+      cancelRvfc();
+      video.removeEventListener("loadeddata", onReady);
+      video.removeEventListener("canplay", onReady);
+      video.removeEventListener("playing", onPlaying);
+      video.removeEventListener("pause", onUnexpectedPause);
+      video.removeEventListener("ended", onUnexpectedPause);
+      video.removeEventListener("stalled", onUnexpectedPause);
+      video.removeEventListener("error", onError);
     };
   }, [source, playing, view]);
 
@@ -197,12 +360,6 @@ function PackedAlphaPortraitVideo({
         tabIndex={-1}
         aria-hidden="true"
         onLoadStart={() => setReadySource(null)}
-        onLoadedData={() => {
-          const video = videoRef.current;
-          if (video && loadedSourceRef.current === source && rendererRef.current?.draw(video)) {
-            setReadySource(source);
-          }
-        }}
       />
     </>
   );
@@ -217,12 +374,15 @@ function PortraitVideo({
   poster: string;
   playing: boolean;
 }) {
+  const view = useOwnerWindow();
   const videoRef = useRef<HTMLVideoElement>(null);
-  const loadedRef = useRef<{ source: Blob | string; objectUrl: string | null } | null>(null);
+  const loadedRef = useRef<{ source: Blob | string; url: string; objectUrl: string | null } | null>(
+    null,
+  );
   const [readySource, setReadySource] = useState<Blob | string | null>(null);
   const ready = readySource === source;
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Synchronizes the reused video element's source and playback state without tearing down the decoder on pause.
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Synchronizes the reused video element's source and recovers from stalls without tearing down the decoder on pause.
   useEffect(() => {
     const video = videoRef.current;
     if (!video) return;
@@ -230,10 +390,17 @@ function PortraitVideo({
       video.pause();
       return;
     }
+
+    let active = true;
+    let pauseRetryTimer = 0;
+    let lastObservedTime = video.currentTime;
+    let frozenTicks = 0;
+    let reloadAttempts = 0;
+
     const current = loadedRef.current;
+    let url = current?.url ?? "";
     if (current?.source !== source) {
       if (current?.objectUrl) URL.revokeObjectURL(current.objectUrl);
-      let url: string;
       let objectUrl: string | null = null;
       if (typeof source === "string") {
         url = source;
@@ -241,12 +408,104 @@ function PortraitVideo({
         objectUrl = URL.createObjectURL(source);
         url = objectUrl;
       }
-      loadedRef.current = { source, objectUrl };
+      loadedRef.current = { source, url, objectUrl };
       video.muted = true;
       video.src = url;
+      video.load();
+    } else if (video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
+      setReadySource(source);
     }
-    void video.play().catch(() => undefined);
-  }, [source, playing]);
+
+    const reloadSource = () => {
+      if (!active || reloadAttempts >= MAX_MEDIA_RELOADS || !url) return;
+      reloadAttempts += 1;
+      frozenTicks = 0;
+      video.muted = true;
+      video.src = url;
+      video.load();
+      void video.play().catch(() => undefined);
+    };
+
+    const ensurePlaying = () => {
+      if (!active) return;
+      if (video.error) {
+        reloadSource();
+        return;
+      }
+      if (video.ended) video.currentTime = 0;
+      if (video.paused) void video.play().catch(() => undefined);
+    };
+
+    ensurePlaying();
+
+    const onReady = () => {
+      if (!active) return;
+      if (loadedRef.current?.source === source) setReadySource(source);
+      ensurePlaying();
+    };
+    const onPlaying = () => {
+      if (!active) return;
+      frozenTicks = 0;
+      reloadAttempts = 0;
+    };
+    const onUnexpectedPause = () => {
+      if (!active) return;
+      view.clearTimeout(pauseRetryTimer);
+      pauseRetryTimer = view.setTimeout(() => {
+        if (active) ensurePlaying();
+      }, PAUSE_RETRY_MS);
+    };
+    const onError = () => {
+      if (active) reloadSource();
+    };
+
+    video.addEventListener("loadeddata", onReady);
+    video.addEventListener("canplay", onReady);
+    video.addEventListener("playing", onPlaying);
+    video.addEventListener("pause", onUnexpectedPause);
+    video.addEventListener("ended", onUnexpectedPause);
+    video.addEventListener("stalled", onUnexpectedPause);
+    video.addEventListener("error", onError);
+
+    const watchdog = view.setInterval(() => {
+      if (!active) return;
+      if (video.error) {
+        reloadSource();
+        return;
+      }
+      if (video.paused || video.ended) {
+        ensurePlaying();
+        return;
+      }
+      if (video.readyState < HTMLMediaElement.HAVE_FUTURE_DATA) return;
+      const currentTime = video.currentTime;
+      if (currentTime !== lastObservedTime) {
+        lastObservedTime = currentTime;
+        frozenTicks = 0;
+        return;
+      }
+      frozenTicks += 1;
+      if (frozenTicks === 1) {
+        video.currentTime = currentTime;
+        void video.play().catch(() => undefined);
+      } else {
+        reloadSource();
+      }
+    }, PLAYBACK_WATCHDOG_MS);
+
+    return () => {
+      active = false;
+      view.clearInterval(watchdog);
+      view.clearTimeout(pauseRetryTimer);
+      video.removeEventListener("loadeddata", onReady);
+      video.removeEventListener("canplay", onReady);
+      video.removeEventListener("playing", onPlaying);
+      video.removeEventListener("pause", onUnexpectedPause);
+      video.removeEventListener("ended", onUnexpectedPause);
+      video.removeEventListener("stalled", onUnexpectedPause);
+      video.removeEventListener("error", onError);
+    };
+  }, [source, playing, view]);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Releases the media decoder and any blob URL when the portrait unmounts.
   useEffect(() => {
@@ -279,9 +538,6 @@ function PortraitVideo({
         disablePictureInPicture
         aria-hidden="true"
         onLoadStart={() => setReadySource(null)}
-        onLoadedData={() => {
-          if (loadedRef.current?.source === source) setReadySource(source);
-        }}
       />
     </>
   );
@@ -335,8 +591,9 @@ function AnimatedPortrait({
   useEffect(() => {
     const node = target.current;
     if (desktop || !node?.ownerDocument.defaultView) return;
-    const observer = new node.ownerDocument.defaultView.IntersectionObserver(([entry]) => {
-      setInView(!!entry?.isIntersecting);
+    const observer = new node.ownerDocument.defaultView.IntersectionObserver((entries) => {
+      const entry = entries.at(-1);
+      if (entry) setInView(entry.isIntersecting);
     });
     observer.observe(node);
     return () => observer.disconnect();

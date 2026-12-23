@@ -29,6 +29,7 @@ import {
 import {
   SelfRelayConfigureRequest,
   SelfRelayGenerateSyncKeyResult,
+  SelfRelaySyncKeyResult,
   SelfRelayStatus,
 } from "./selfRelay.ts";
 import type * as DateTime from "effect/DateTime";
@@ -1146,6 +1147,13 @@ class EnvironmentSelfRelayHttpApi extends HttpApiGroup.make("selfRelay")
     HttpApiEndpoint.post("generateSyncKey", "/api/self-relay/generate-sync-key", {
       headers: OptionalBearerHeaders,
       success: SelfRelayGenerateSyncKeyResult,
+      error: EnvironmentScopedOperationErrors,
+    }).middleware(EnvironmentAuthenticatedAuth),
+  )
+  .add(
+    HttpApiEndpoint.get("getSyncKey", "/api/self-relay/sync-key", {
+      headers: OptionalBearerHeaders,
+      success: SelfRelaySyncKeyResult,
       error: EnvironmentScopedOperationErrors,
     }).middleware(EnvironmentAuthenticatedAuth),
   )

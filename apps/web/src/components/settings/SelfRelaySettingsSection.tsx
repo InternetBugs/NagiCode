@@ -82,6 +82,7 @@ export function SelfRelaySettingsSection({
 
   const { copyToClipboard: copyPublicUrl, isCopied: copiedPublicUrl } = useCopyToClipboard();
   const { copyToClipboard: copySyncKey, isCopied: copiedSyncKey } = useCopyToClipboard();
+  const { copyToClipboard: copySavedSyncKey, isCopied: copiedSavedSyncKey } = useCopyToClipboard();
   const { copyToClipboard: copyPairingLink, isCopied: copiedPairingLink } = useCopyToClipboard();
 
   const applyStatus = (next: SelfRelayStatus, resetDrafts: boolean) => {
@@ -248,6 +249,21 @@ export function SelfRelaySettingsSection({
       () => {
         setBusy(false);
         toastManager.add({ type: "error", title: gt`Could not generate sync key` });
+      },
+    );
+  };
+
+  const handleCopySavedSyncKey = () => {
+    if (!prepared || !canWrite || busy || !status?.companionSync.hasSyncKey) return;
+    setBusy(true);
+    void runEnvironmentRequest(selfRelayApi(prepared).getSyncKey()).then(
+      ({ syncKey }) => {
+        setBusy(false);
+        if (syncKey) copySavedSyncKey(syncKey);
+      },
+      () => {
+        setBusy(false);
+        toastManager.add({ type: "error", title: gt`Could not read saved sync key` });
       },
     );
   };
@@ -579,6 +595,18 @@ export function SelfRelaySettingsSection({
                   }}
                 />
               </div>
+              {status?.companionSync.hasSyncKey && !clearSyncKey ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={!canWrite || busy || !prepared}
+                  onClick={handleCopySavedSyncKey}
+                >
+                  {copiedSavedSyncKey ? <CheckIcon /> : <CopyIcon />}
+                  {copiedSavedSyncKey ? <T>Copied</T> : <T>Copy saved key</T>}
+                </Button>
+              ) : null}
               <Button
                 type="button"
                 size="sm"

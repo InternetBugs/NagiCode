@@ -86,6 +86,22 @@ describe("ElectronProtocol", () => {
       const script = yield* request("/app.js?v=1");
       assert.equal(yield* Effect.promise(() => script.text()), "export default 1;");
       assert.include(script.headers.get("content-type") ?? "", "javascript");
+      assert.equal(script.headers.get("accept-ranges"), "bytes");
+
+      const partial = yield* request("/app.js", { headers: { range: "bytes=0-5" } });
+      assert.equal(partial.status, 206);
+      assert.equal(partial.headers.get("content-range"), "bytes 0-5/17");
+      assert.equal(partial.headers.get("content-length"), "6");
+      assert.equal(yield* Effect.promise(() => partial.text()), "export");
+
+      const suffix = yield* request("/app.js", { headers: { range: "bytes=-2" } });
+      assert.equal(suffix.status, 206);
+      assert.equal(suffix.headers.get("content-range"), "bytes 15-16/17");
+      assert.equal(yield* Effect.promise(() => suffix.text()), "1;");
+
+      const outOfRange = yield* request("/app.js", { headers: { range: "bytes=99-120" } });
+      assert.equal(outOfRange.status, 416);
+      assert.equal(outOfRange.headers.get("content-range"), "bytes */17");
 
       assert.equal((yield* request("/missing.js")).status, 404);
       assert.equal((yield* request("/%2e%2e%2fsecret.txt")).status, 404);

@@ -93,7 +93,8 @@ html:has(> [data-desktop-companion]) {
   top: 0;
   width: 1px;
   height: 1px;
-  opacity: 0;
+  /* Non-zero opacity keeps Chromium from culling the video layer and stalling rVFC. */
+  opacity: 0.001;
   pointer-events: none;
 }
 [data-companion-portrait="avatar"][data-pose="wide"]

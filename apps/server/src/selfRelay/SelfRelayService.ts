@@ -982,6 +982,9 @@ const make = Effect.gen(function* () {
   return {
     start,
     getStatus: computeStatus,
+    getSyncKey: Ref.get(configRef).pipe(
+      Effect.map(({ companionSyncKey }) => ({ syncKey: companionSyncKey })),
+    ),
     streamRouteChanges: Stream.fromPubSub(routeChangesPubSub),
     awaitConnected,
     configure,

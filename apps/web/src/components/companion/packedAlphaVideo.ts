@@ -125,12 +125,18 @@ function initResources(canvas: HTMLCanvasElement): GlResources | null {
 
 export interface PackedAlphaRenderer {
   draw: (video: HTMLVideoElement) => boolean;
+  isContextLost: () => boolean;
   dispose: () => void;
+}
+
+export interface PackedAlphaRendererCallbacks {
+  readonly onLost?: () => void;
+  readonly onRestored?: () => void;
 }
 
 export function createPackedAlphaRenderer(
   canvas: HTMLCanvasElement,
-  onRestored?: () => void,
+  callbacks?: PackedAlphaRendererCallbacks,
 ): PackedAlphaRenderer | null {
   let resources = initResources(canvas);
   if (!resources) return null;
@@ -138,15 +144,19 @@ export function createPackedAlphaRenderer(
   const onContextLost = (event: Event) => {
     event.preventDefault();
     resources = null;
+    callbacks?.onLost?.();
   };
   const onContextRestored = () => {
     resources = initResources(canvas);
-    if (resources) onRestored?.();
+    if (resources) callbacks?.onRestored?.();
   };
   canvas.addEventListener("webglcontextlost", onContextLost);
   canvas.addEventListener("webglcontextrestored", onContextRestored);
 
   return {
+    isContextLost() {
+      return !resources || resources.gl.isContextLost();
+    },
     draw(video) {
       if (!resources || video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) return false;
       const sourceWidth = video.videoWidth;

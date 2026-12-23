@@ -47,7 +47,9 @@ export const T3_CODE_BROWSER_TOOL_INSTRUCTIONS = `
 
 ## T3 Code browser
 
-When browser work was asked, start with \`preview_status\`. Choose the browser yourself unless the user specifies one. Use \`preview_open\` with \`browser:"built-in"\` for dev servers and isolated checks, or \`browser:"external"\` for the user's signed-in browser when \`externalBrowserConnected\`. Reuse a suitable tab. Prefer snapshot locators over coordinates. Pause if the user takes control until they release it. If the requested browser is unavailable, explain how to connect it. If preview tools are absent or two calls fail on one step, quote the error and use another suitable browser.
+When browser work was asked, start with \`preview_status\`. Choose the browser yourself unless the user specifies one. Use \`browser:"built-in"\` for dev servers and isolated checks, or \`browser:"external"\` for the user's signed-in browser when \`externalBrowserConnected\`.
+Check \`tabs\` for the URL, even after an error. If your page is open, pass its \`tabId\` directly to \`preview_snapshot\` or the next action. Recheck progress in that tab. Use \`preview_navigate\` on it for a reload. If a tab disappears, check the other known tab IDs before opening another. Only use \`preview_open\` when needed. Never set \`reuseExistingTab:false\` to retry or refresh.
+Prefer snapshot locators over coordinates. Pause if the user takes control until they release it. If the requested browser is unavailable, explain how to connect it. If preview tools are absent or two calls fail on one step, quote the error and use another suitable browser.
 `;
 
 const T3_CODE_DEVICE_TOOLS = ["device_list", "device_open", "device_screenshot", "device_close"];

@@ -6,6 +6,7 @@ import {
   type CompanionNote,
   type CompanionProfile,
   type EnvironmentId,
+  type OrchestrationV2RunStatus,
 } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
 import * as Option from "effect/Option";
@@ -48,6 +49,7 @@ import { toastManager } from "../ui/toast";
 import "./companion.css";
 import { CompanionPicker } from "./CompanionPicker";
 import { CompanionSpeech } from "./CompanionSpeech";
+import { DesktopCompanion } from "./DesktopCompanion";
 import { Face } from "./Face";
 import { useReminder, type Conversation } from "./Journal";
 import {
@@ -403,6 +405,8 @@ function CompanionPopoverTrigger({
 }
 
 export function CompanionScope({
+  desktop,
+  runStatus,
   environmentId,
   profile,
   action: activity,
@@ -411,6 +415,8 @@ export function CompanionScope({
   conversation,
   children,
 }: {
+  desktop: boolean;
+  runStatus: OrchestrationV2RunStatus | undefined;
   environmentId: EnvironmentId;
   profile: CompanionProfile | null;
   action: Action;
@@ -428,6 +434,15 @@ export function CompanionScope({
   return (
     <CompanionContext value={visible ? { environmentId, profile, conversation } : null}>
       <PortraitContext value={portraits}>
+        {desktop && visible && (
+          <DesktopCompanion
+            name={profile.name}
+            action={resolveDisplayedAction(action, !!reminder).action}
+            activity={activity}
+            runStatus={runStatus}
+            environmentId={environmentId}
+          />
+        )}
         <ReminderContext value={!!reminder}>
           <ActionContext value={action}>{children}</ActionContext>
         </ReminderContext>

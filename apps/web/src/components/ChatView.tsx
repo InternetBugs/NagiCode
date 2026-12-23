@@ -4831,6 +4831,8 @@ export default function ChatView(props: ChatViewProps) {
       checkpointScopes={serverProjection?.checkpointScopes}
     >
       <CompanionScope
+        desktop={isElectron && !embedded && !poppedOut}
+        runStatus={isWorking ? activeActivityRun?.status : activeLatestRun?.status}
         environmentId={activeThread.environmentId}
         profile={companionProfile}
         threadId={activeThread.id}

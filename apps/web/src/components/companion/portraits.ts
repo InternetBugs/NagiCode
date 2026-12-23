@@ -1,5 +1,6 @@
 import {
   activeCompanionId,
+  DESKTOP_COMPANION_HEIGHT,
   IROHA_COMPANION_ID,
   type CompanionPortraitContentType,
   type CompanionPortraitMetadata,
@@ -81,6 +82,8 @@ export const portraitSizes = [280, 380, 480] as const;
 const defaultDisplay = {
   avatar: true,
   floating: true,
+  desktop: true,
+  desktopHeight: Number(DESKTOP_COMPANION_HEIGHT.default),
   size: 380,
 };
 
@@ -96,11 +99,13 @@ export type Portrait =
 type Images = Partial<Record<Action, Portrait>>;
 type Library = {
   display: Display;
+  desktopOpen: boolean;
   images: Record<string, Images>;
 };
 
 export const usePortraits = create<Library>(() => ({
   display: defaultDisplay,
+  desktopOpen: false,
   images: {},
 }));
 
@@ -265,6 +270,14 @@ async function loadPortraits(key: string, originalKey: string) {
       nextDisplay = {
         avatar: saved?.avatar ?? defaultDisplay.avatar,
         floating: saved?.floating ?? saved?.composer ?? defaultDisplay.floating,
+        desktop: saved?.desktop ?? defaultDisplay.desktop,
+        desktopHeight:
+          saved?.desktopHeight !== undefined &&
+          Number.isInteger(saved.desktopHeight) &&
+          saved.desktopHeight >= DESKTOP_COMPANION_HEIGHT.min &&
+          saved.desktopHeight <= DESKTOP_COMPANION_HEIGHT.max
+            ? saved.desktopHeight
+            : defaultDisplay.desktopHeight,
         size:
           saved?.size === 280 || saved?.size === 380 || saved?.size === 480
             ? saved.size

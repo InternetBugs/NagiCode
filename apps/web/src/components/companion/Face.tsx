@@ -72,7 +72,7 @@ type FaceProps = {
   name: string;
   action: Action;
   size?: number;
-  animate?: boolean;
+  animate?: boolean | "desktop";
   full?: boolean;
   frameless?: boolean;
 };
@@ -295,12 +295,15 @@ function animationSource(portrait: Portrait | BuiltInPortrait) {
 function AnimatedPortrait({
   portrait,
   wide,
+  desktop,
 }: {
   portrait: Portrait | BuiltInPortrait;
   wide: boolean;
+  desktop: boolean;
 }) {
   const view = useOwnerWindow();
   const hiddenThread = use(HiddenThreadContext);
+  const mainWindowHidden = usePortraits((state) => state.desktopOpen && view === window);
   const reduced = useMediaQuery("(prefers-reduced-motion: reduce)");
   const visible = useSyncExternalStore(
     (notify) => subscribeDocumentActivity(notify, view),
@@ -314,7 +317,9 @@ function AnimatedPortrait({
   const [shown, setShown] = useState({ source, preview: portrait.preview, wide });
   const [leaving, setLeaving] = useState<typeof shown | null>(null);
   const [version, setVersion] = useState(0);
-  const playing = inView && visible && !reduced && !hiddenThread;
+  // The desktop portrait fills its own window. The opener's viewport can be entirely hidden.
+  const playing =
+    visible && !reduced && (desktop || (inView && !hiddenThread && !mainWindowHidden));
   if (playing && !activated) setActivated(true);
   if (reduced && activated) setActivated(false);
   if (shown.source !== source) {
@@ -329,13 +334,13 @@ function AnimatedPortrait({
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Tracks whether the portrait is inside the viewport so off-screen animations pause.
   useEffect(() => {
     const node = target.current;
-    if (!node) return;
-    const observer = new IntersectionObserver(([entry]) => {
+    if (desktop || !node?.ownerDocument.defaultView) return;
+    const observer = new node.ownerDocument.defaultView.IntersectionObserver(([entry]) => {
       setInView(!!entry?.isIntersecting);
     });
     observer.observe(node);
     return () => observer.disconnect();
-  }, []);
+  }, [desktop]);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Older imports store a four-frame sequence instead of a video.
   useEffect(() => {
@@ -431,7 +436,7 @@ export function Face({ action, name, size, full, frameless, animate }: FaceProps
           </span>
         </span>
       ) : animate ? (
-        <AnimatedPortrait portrait={portrait} wide={wide} />
+        <AnimatedPortrait portrait={portrait} wide={wide} desktop={animate === "desktop"} />
       ) : (
         <img src={portrait.preview} alt={name} />
       )}

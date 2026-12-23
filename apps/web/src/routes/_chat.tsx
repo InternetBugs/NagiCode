@@ -1,6 +1,8 @@
 import { Outlet, createFileRoute, redirect } from "@tanstack/react-router";
 
 import { ThreadRouteView } from "../components/ThreadRouteView";
+import { IdleDesktopCompanion } from "../components/companion/DesktopCompanion";
+import { isElectron } from "../env";
 import { GlobalVoiceInputIndicator } from "../components/chat/GlobalVoiceInputIndicator";
 import { isAppModalPage } from "../components/sidebar/mainAppLocation";
 import { SidebarInset } from "../components/ui/sidebar";
@@ -25,6 +27,7 @@ function ChatRouteLayout() {
         <Outlet />
       )}
       {modalOpen ? <Outlet /> : null}
+      {isElectron && !shownTarget ? <IdleDesktopCompanion /> : null}
       <GlobalVoiceInputIndicator hidden={modalOpen} />
     </>
   );

@@ -1,9 +1,18 @@
+import { DESKTOP_COMPANION_HEIGHT } from "@t3tools/contracts";
 import { T, useGT, useMessages } from "gt-react";
 import { FilmIcon, Trash2Icon, UploadIcon } from "lucide-react";
 import { use, useRef, useState } from "react";
 
+import { commitNumberFieldOnEnter } from "../settings/commitNumberFieldOnEnter";
 import { SettingsRow, SettingsSection } from "../settings/settingsLayout";
 import { Button } from "../ui/button";
+import {
+  NumberField,
+  NumberFieldDecrement,
+  NumberFieldGroup,
+  NumberFieldIncrement,
+  NumberFieldInput,
+} from "../ui/number-field";
 import { Switch } from "../ui/switch";
 import { toastManager } from "../ui/toast";
 import { Toggle, ToggleGroup } from "../ui/toggle-group";
@@ -31,6 +40,7 @@ export function AppearanceEditor({ name }: { name: string }) {
   const actionRef = useRef<Action>("idle");
   const gt = useGT();
   const m = useMessages();
+  const heightLabel = gt`Desktop window height (px)`;
 
   const defaultSaveError = gt`Could not save portrait settings`;
   const update = (task: Promise<void>, error?: string) => {
@@ -96,6 +106,51 @@ export function AppearanceEditor({ name }: { name: string }) {
             </ToggleGroup>
           }
         />
+        {window.desktopBridge?.onCompanionWindowChange && (
+          <>
+            <SettingsRow
+              title={gt`Desktop companion`}
+              description={gt`Show a draggable portrait when you minimize the main window.`}
+              control={
+                <Switch
+                  disabled={!ready || busy}
+                  checked={display.desktop}
+                  onCheckedChange={(desktop) => change({ desktop })}
+                />
+              }
+            />
+            {display.desktop && (
+              <SettingsRow
+                title={heightLabel}
+                control={
+                  <NumberField
+                    className="w-32"
+                    size="sm"
+                    disabled={!ready || busy}
+                    min={DESKTOP_COMPANION_HEIGHT.min}
+                    max={DESKTOP_COMPANION_HEIGHT.max}
+                    step={10}
+                    value={display.desktopHeight}
+                    onValueCommitted={(height) => {
+                      if (height !== null && height !== display.desktopHeight) {
+                        change({ desktopHeight: Math.round(height) });
+                      }
+                    }}
+                  >
+                    <NumberFieldGroup>
+                      <NumberFieldDecrement aria-label={gt`Decrease`} />
+                      <NumberFieldInput
+                        aria-label={heightLabel}
+                        onKeyDown={commitNumberFieldOnEnter}
+                      />
+                      <NumberFieldIncrement aria-label={gt`Increase`} />
+                    </NumberFieldGroup>
+                  </NumberField>
+                }
+              />
+            )}
+          </>
+        )}
       </SettingsSection>
 
       <SettingsSection

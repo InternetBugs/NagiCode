@@ -38,6 +38,7 @@ import * as ServerSettings from "../serverSettings.ts";
 import * as TextGeneration from "../textGeneration/TextGeneration.ts";
 import { companionPrompt } from "./companion.ts";
 import {
+  assignTask,
   changeTeam,
   chooseHelper,
   evolveRelationship,
@@ -298,101 +299,164 @@ it.effect(
     ),
 );
 
-it.effect("delivers one praise and reply when the same completion arrives twice", () =>
-  Effect.gen(function* () {
-    const store = yield* ProjectionStore.ProjectionStoreV2;
-    const memory = yield* Memory.Memory;
-    const threadId = ThreadId.make("thread:companions");
-    const providerInstanceId = ProviderInstanceId.make("codex");
-    const now = yield* DateTime.now;
-    yield* store.apply({
-      id: EventId.make("event:companions"),
-      type: "thread.created",
-      threadId,
-      occurredAt: now,
-      payload: {
-        id: threadId,
+it.effect(
+  "groups simultaneous results once, keeps both diary sources and scopes public replies",
+  () =>
+    Effect.gen(function* () {
+      const store = yield* ProjectionStore.ProjectionStoreV2;
+      const memory = yield* Memory.Memory;
+      const threadId = ThreadId.make("thread:companions");
+      const providerInstanceId = ProviderInstanceId.make("codex");
+      const projectId = ProjectId.make("project:team");
+      const runId = RunId.make("run:team");
+      const now = yield* DateTime.now;
+      yield* store.apply({
+        id: EventId.make("event:companions"),
+        type: "thread.created",
+        threadId,
+        occurredAt: now,
+        payload: {
+          id: threadId,
+          createdBy: "user",
+          creationSource: "web",
+          projectId,
+          title: "Team",
+          providerInstanceId,
+          modelSelection: { instanceId: providerInstanceId, model: "test" },
+          runtimeMode: "full-access",
+          interactionMode: "default",
+          branch: null,
+          worktreePath: null,
+          activeProviderThreadId: null,
+          lineage: { parentThreadId: null, relationshipToParent: null, rootThreadId: threadId },
+          forkedFrom: null,
+          createdAt: now,
+          updatedAt: now,
+          archivedAt: null,
+          settledOverride: null,
+          settledAt: null,
+          lastVisitedAt: null,
+          deletedAt: null,
+        },
+      });
+      const task: OrchestrationV2Subagent = {
+        id: NodeId.make("node:helper"),
+        threadId,
+        runId,
+        parentNodeId: NodeId.make("node:main"),
+        origin: "app_owned",
+        createdBy: "agent",
+        driver: ProviderDriverKind.make("codex"),
+        providerInstanceId,
+        providerThreadId: null,
+        childThreadId: ThreadId.make("child"),
+        nativeTaskRef: null,
+        prompt: "[companion:hare] Review",
+        title: "Review",
+        model: null,
+        status: "completed",
+        result: "Found a regression",
+        startedAt: now,
+        completedAt: now,
+        updatedAt: now,
+      };
+      const message = {
+        id: MessageId.make("message:team"),
+        threadId,
+        runId,
+        nodeId: task.parentNodeId,
+        role: "user",
         createdBy: "user",
         creationSource: "web",
-        projectId: ProjectId.make("project:team"),
-        title: "Team",
-        providerInstanceId,
-        modelSelection: { instanceId: providerInstanceId, model: "test" },
-        runtimeMode: "full-access",
-        interactionMode: "default",
-        branch: null,
-        worktreePath: null,
-        activeProviderThreadId: null,
-        lineage: { parentThreadId: null, relationshipToParent: null, rootThreadId: threadId },
-        forkedFrom: null,
+        text: "Review both components",
+        attachments: [],
+        streaming: false,
         createdAt: now,
         updatedAt: now,
-        archivedAt: null,
-        settledOverride: null,
-        settledAt: null,
-        lastVisitedAt: null,
-        deletedAt: null,
-      },
-    });
-    const task: OrchestrationV2Subagent = {
-      id: NodeId.make("node:helper"),
-      threadId,
-      runId: RunId.make("run:team"),
-      parentNodeId: NodeId.make("node:main"),
-      origin: "app_owned",
-      createdBy: "agent",
-      driver: ProviderDriverKind.make("codex"),
-      providerInstanceId,
-      providerThreadId: null,
-      childThreadId: ThreadId.make("child"),
-      nativeTaskRef: null,
-      prompt: "[companion:hare] Review",
-      title: "Review",
-      model: null,
-      status: "completed",
-      result: "Found a regression",
-      startedAt: now,
-      completedAt: now,
-      updatedAt: now,
-    };
-    yield* memory.observeTask(task);
-    yield* memory.observeTask(task);
-    yield* TestClock.adjust("2 seconds");
-    yield* Stream.runHead(memory.journalChanges.pipe(Stream.filter((s) => s.revision >= 1)));
-    const team = yield* memory.team({ type: "read", threadId });
-    const item = team!.assignments[0]!;
-    assert.equal(item.helper.id, "hare");
-    assert.deepEqual(
-      item.lines.map((line) => line.kind),
-      ["report", "praise", "reply"],
-    );
-    assert.equal((yield* memory.journal({ type: "read" }))!.diaries.length, 2);
-    const after = yield* memory.team({
-      type: "mention",
-      threadId,
-      helperId: "hare",
-      text: "What happened?",
-    });
-    assert.equal(after?.assignments[0]?.lines.at(-1)?.kind, "answer");
-  }).pipe(
-    Effect.provide(
-      Layer.mergeAll(Memory.layer, ProjectionStore.layer).pipe(
-        Layer.provide(
-          Layer.mergeAll(
-            Sqlite.layerMemory,
-            ServerSettings.layerTest(),
-            ServerConfig.layerTest(process.cwd(), { prefix: "team-test-" }),
-            Layer.succeed(
-              TextGeneration.TextGeneration,
-              TextGenerationOperations.fromRunner("TeamTest", (request) =>
-                TextGenerationOperations.decodeJsonReply(request, "TeamTest", '{"text":"Thanks"}'),
+      } as const;
+      const lead = { id: "iroha", name: "Iroha" };
+      yield* memory.context(message, projectId, runId, lead);
+      yield* memory.observeTask({ ...task, runId: null });
+      assert.isEmpty((yield* memory.team({ type: "read", threadId }))!.assignments);
+      const other = {
+        ...task,
+        id: NodeId.make("node:other"),
+        childThreadId: ThreadId.make("other"),
+        result: "Verified the fix",
+      };
+      yield* memory.observeTask(other);
+      yield* memory.observeTask(task);
+      yield* memory.observeTask(task);
+      yield* TestClock.adjust("2 seconds");
+      yield* Stream.runHead(memory.journalChanges.pipe(Stream.filter((s) => s.revision >= 1)));
+      const team = yield* memory.team({ type: "read", threadId });
+      assert.lengthOf(team!.assignments, 2);
+      assert.isTrue(team!.assignments.every((a) => a.settled));
+      const item = team!.assignments[1]!;
+      assert.deepEqual(item.lead, lead);
+      const resumed = assignTask(
+        team!,
+        DEFAULT_SERVER_SETTINGS,
+        { ...task, status: "running", result: null },
+        projectId,
+        item.helper,
+        item.at + 1,
+      )!;
+      assert.deepEqual(resumed.lead, lead);
+      assert.deepEqual(resumed.helper, item.helper);
+      assert.equal(resumed.status, "working");
+      assert.isEmpty(resumed.progress);
+      assert.equal(item.helper.id, "hare");
+      assert.deepEqual(
+        team!.assignments.flatMap((a) => a.lines.map((line) => line.kind)),
+        ["report", "report", "praise", "reply"],
+      );
+      const journal = yield* memory.journal({ type: "read" });
+      assert.lengthOf(journal!.diaries, 2);
+      for (const diary of journal!.diaries) assert.lengthOf(diary.sources, 2);
+      const after = yield* memory.team({
+        type: "mention",
+        threadId,
+        helperId: "hare",
+        text: "What happened?",
+      });
+      assert.equal(after?.assignments[1]?.lines.at(-1)?.kind, "answer");
+      const parent = {
+        id: threadId,
+        projectId,
+        lineage: { rootThreadId: threadId, parentThreadId: null, relationshipToParent: null },
+      };
+      assert.include(yield* memory.delegation(DEFAULT_SERVER_SETTINGS, parent), "What happened?");
+      assert.notInclude(
+        yield* memory.delegation(DEFAULT_SERVER_SETTINGS, {
+          ...parent,
+          id: ThreadId.make("elsewhere"),
+        }),
+        "What happened?",
+      );
+    }).pipe(
+      Effect.provide(
+        Layer.mergeAll(Memory.layer, ProjectionStore.layer).pipe(
+          Layer.provide(
+            Layer.mergeAll(
+              Sqlite.layerMemory,
+              ServerSettings.layerTest(),
+              ServerConfig.layerTest(process.cwd(), { prefix: "team-test-" }),
+              Layer.succeed(
+                TextGeneration.TextGeneration,
+                TextGenerationOperations.fromRunner("TeamTest", (request) =>
+                  TextGenerationOperations.decodeJsonReply(
+                    request,
+                    "TeamTest",
+                    '{"text":"Thanks"}',
+                  ),
+                ),
               ),
-            ),
-          ).pipe(Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
+            ).pipe(Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
+          ),
         ),
       ),
     ),
-  ),
 );
 
 it("forgets the selected fact without deleting separate facts, locked notes or another host's diary", () => {

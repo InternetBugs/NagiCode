@@ -1,4 +1,5 @@
 import * as Equal from "effect/Equal";
+import { AsyncResult } from "effect/reactivity";
 import { msg } from "gt-react";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { m } from "~/i18n/messages";
@@ -539,6 +540,7 @@ export function useComposerSend(input: ComposerSendInput) {
     }
     if (
       teamAccess &&
+      !sendInFlightRef.current &&
       promptAtSend.startsWith("@") &&
       !directAnnotation &&
       !detachedOverride &&
@@ -546,7 +548,8 @@ export function useComposerSend(input: ComposerSendInput) {
       !draftHasNonPromptContent(composerDraftTarget)
     ) {
       const threadId = activeThread.id;
-      const team = await sendTeamCommand(environmentId, { type: "read", threadId }).catch(
+      const team = AsyncResult.getOrElse(
+        appAtomRegistry.get(serverEnvironment.companionTeam(environmentId)(threadId)),
         () => null,
       );
       const task = team?.assignments.findLast(
@@ -555,6 +558,7 @@ export function useComposerSend(input: ComposerSendInput) {
       if (task) {
         const text = promptAtSend.slice(task.helper.name.length + 2).trim();
         if (!text) return;
+        sendInFlightRef.current = true;
         try {
           await sendTeamCommand(environmentId, {
             type: "mention",
@@ -572,6 +576,8 @@ export function useComposerSend(input: ComposerSendInput) {
             threadId,
             m(msg("Could not reach this companion. Check the connection and daily budget.")),
           );
+        } finally {
+          sendInFlightRef.current = false;
         }
         return;
       }

@@ -2444,6 +2444,18 @@
   "a68b246164e32833": "Nombre, p. ej., Trabajo",
   "4453bd64f3953ed4": ["Carpeta de configuración, p. ej., ", ["path"]],
   "200b118f02777c45": "Añadir",
+  "484b4a0ab87beae6": "Recuerdos y diario",
+  "91d4bb5c268624f3": "Actualizar",
+  "e337050f764eaf8a": "Recuerdos",
+  "60a64e547b4c74bf": "No se pudieron cargar o guardar los recuerdos. Actualiza y vuelve a intentarlo.",
+  "c84ff8fee28fe032": "Memoria automática",
+  "c534a4b1ef84847d": "Diario",
+  "e9b96d15b3da69e9": "Aún no hay entradas",
+  "fa1d41f297a1c07f": "Aún no hay recuerdos",
+  "fc6c5967cd1d396e": "Borrador del diario",
+  "ea49315a6c681cb1": "Editar recuerdo",
+  "8a1f9bbe21d7c3c8": "Anterior",
+  "5eb8c8980296dbfb": "Siguiente",
   "5b811fe10c8da6b8": "Aún no disponible",
   "819a868b666b7c22": "¿Quitar de este dispositivo?",
   "27e712cc626ee211": [
@@ -3680,7 +3692,6 @@
   "bd07c6957afd1119": "No se pudo cargar el trabajo del subagente.",
   "8deda35b623b297e": "Solo lectura. Estos subagentes no pueden recibir mensajes.",
   "660d4592c4e9501d": "El proveedor no tiene registro de qué subagentes inició esta llamada.",
-  "91d4bb5c268624f3": "Actualizar",
   "c2c58c0234355f79": "Subagente",
   "19706e06b349f9c3": "No se muestran los pasos anteriores.",
   "31534e5a9b2104e4": "Aún no hay transcripción.",
@@ -10292,7 +10303,7 @@
   "359a378d204fef31": "Dev",
   "5d4dcc8a1fbee6bf": "Vista previa",
   "72204cfcf2944f48": "Superficie de control móvil para tus entornos de código en vivo",
-  "4dff75c6cde64b6e": "T3 Code, Hilos",
+  "ed052a9db03205a9": [["appName"], ", Hilos"],
   "fef8fba3d31d6e90": ["Reintentar la subida de ", ["name"]],
   "c487d01b5d9e8bf4": ["Subiendo ", ["name"], ", ", ["percent"], "%"],
   "b7fc3c8b11777d62": ["Abrir ", ["name"]],
@@ -10973,6 +10984,13 @@
   "f85063dff043ecce": ["Dirección ", ["url"], ". Mostrar los controles del navegador"],
   "c2e9b932ea44799a": "Salir de imagen en imagen",
   "ae2afe28c1d8d481": "Imagen en imagen",
+  "4830e0cd5dfe357f": ["Actualiza ", ["product"], " en ", ["environment"]],
+  "67f0681ff250acf0": [
+    ["environment"],
+    " ejecuta una versión de ",
+    ["product"],
+    " que no puede abrir sus páginas de localhost en este dispositivo. Actualízala allí y vuelve a intentarlo."
+  ],
   "ca6caf15eddf0fb3": "Se rechazó la subida.",
   "1e1462aa94650d01": "No se pudo guardar la descarga",
   "e0dba26c06830eb7": "Elegir archivos",
@@ -11202,6 +11220,13 @@
     }
   ],
   "da26d922c7e1895b": ["Forzar detención de ", ["name"]],
+  "b0a1ef91c126140a": [
+    "Quedan ",
+    ["free"],
+    " donde ",
+    ["product"],
+    " guarda sus datos y worktrees. Los agentes fallan cuando se llena. Elimina los worktrees que ya no necesites."
+  ],
   "c4664e872a13bbbb": "Filtrar hilos por entorno",
   "52df2c66071357de": "Filtrar hilos por proyecto",
   "e0b74d6b4e32d3af": "Restablecer filtros de hilos",
@@ -11258,6 +11283,11 @@
   "6fe4f3dc8564a2e4": "Cargando más issues",
   "916ef61df1b2381a": "Reintentar cargar más issues",
   "ceb3277ddbff1866": "Cargar más issues",
+  "0cc22d676fa1fdc9": [
+    "Actualiza el servidor de ",
+    ["product"],
+    " del entorno para explorar issues."
+  ],
   "f101ed3586e8039c": "Cerrar paleta de comandos",
   "fc080539514cc277": "Buscar comandos, proyectos e hilos",
   "dbc0288da29ce1d4": "Buscando mensajes…",
@@ -11803,6 +11833,8 @@
   "b42f1e77c4462130": "Todos los que la usen para el dictado perderán el acceso.",
   "ecfde332cd778baf": "Quitar clave",
   "a2f4d7c36423bbe5": "Ningún modelo de transcripción coincide.",
+  "9119efe941b9fc8c": "Bloqueado",
+  "50003f8e86ff11a6": "No se pudieron cargar o guardar los recuerdos. Actualiza y vuelve a intentarlo.",
   "ac6e291d0364e865": [
     "No se pudieron comprobar las versiones (",
     ["status"],
@@ -11887,7 +11919,11 @@
   "06159fe223ae0433": "Omitir bloques de código",
   "95be9183d2878d55": "Detener la vista previa",
   "92d17671e6a4dff8": "Reproducir vista previa",
-  "184c28e16922152d": "Esto es T3 Code. La respuesta de tu agente está lista para leerse en voz alta.",
+  "9c399b96aecb4e80": [
+    "Esto es ",
+    ["product"],
+    ". La respuesta de tu agente está lista para leerse en voz alta."
+  ],
   "8ed56457c94b3078": "Se ejecuta en el entorno seleccionado, así que las respuestas se leen sin salir de él.",
   "635dac88b4f0e978": ["Cancelar la descarga de ", ["name"]],
   "f3df412f1662e110": [["percent"], "% descargado"],
@@ -12518,7 +12554,7 @@
     }
   ],
   "22061afc7cad5f74": "Dirección de la página que abrió tu navegador",
-  "6a8ce5846e51d3bd": ["Desactivar ", ["server"], " para los agentes en T3 Code"],
+  "11050ed33fde7474": ["Desactivar ", ["server"], " para los agentes en ", ["product"]],
   "8aecbd38f1facf71": "Aprueba el acceso en tu navegador. Después abrirá una página que puede no cargar: copia la dirección de esa página y pégala aquí.",
   "4740c38b2edd194d": "Solo lectura. Estos subagentes no pueden recibir mensajes.",
   "5a0125dd9241cdec": "Cargando…",
@@ -12855,6 +12891,7 @@
   "fb9c21fffbf9a7a4": ["Abrir agentes, ", ["agents"]],
   "da53e8b2e6b0f117": "Abre los subagentes de este turno",
   "c2cd1abeed1da46d": "Compactación del contexto",
+  "8ff6250841f54d79": ["Enviado por ", ["product"]],
   "c37f986818531665": "Editar mensaje pendiente",
   "de5331276861cb54": "Copiar mensaje",
   "afe99176d9110617": "Bifurcar desde esta respuesta",
@@ -12935,7 +12972,6 @@
   "c222cb94d9e147e5": "regenerando título",
   "b3aaece85b792759": "Imagen de Markdown",
   "280c97ea2a4db41e": "Cargando la imagen…",
-  "ed052a9db03205a9": [["appName"], ", Hilos"],
   "5576fbfe6ee82d77": "Cargando hilos…",
   "234faf7d865dd9e7": "No se pudo buscar en los mensajes de los hilos",
   "de4527462589ccca": ["No hay hilos en ", ["project"]],
@@ -13107,7 +13143,10 @@
   ],
   "1f8486f9b5a75976": "No se pudo guardar el acceso al uso",
   "411d9136c9e0dae3": "¿Mostrar el uso de los agentes?",
-  "b8621dc367f22530": "T3 Code lee esto de cada agente en todo el sistema. Elige qué agentes permitir.",
+  "5c5532392eb94bb3": [
+    ["product"],
+    " lee esto de cada agente en todo el sistema. Elige qué agentes permitir."
+  ],
   "16d1331d666983ae": "Puedes cambiarlo para cada agente en Configuración → Proveedores en la web o el escritorio.",
   "20b2af0ee024aed5": [["environment"], " · ", ["detail"]],
   "a4620bf76d66be52": "Permitir",
@@ -13342,7 +13381,7 @@
   "7b24d6356be51736": "Iniciar dictado",
   "6cd19936ba9f9f89": "Reintentar dictado",
   "136e886dfbe5951a": "La grabadora de voz no está lista. Inténtalo de nuevo.",
-  "8aa3e3ac3bbc5255": "Actualiza T3 Code para transcribir en un entorno.",
+  "825afae6179e8e0f": ["Actualiza ", ["product"], " para transcribir en un entorno."],
   "60fbd9ca94b40a70": ["Motivo de ", ["title"]],
   "5609160185fd6322": [
     "preguntó",
@@ -13575,18 +13614,5 @@
   "1ab119761e56e578": "Define las apariencias clara y oscura",
   "24acaf6376f08666": ["Tema ", ["theme"]],
   "fc81bc22e1922b68": ["Apariencia ", ["mode"]],
-  "8d545d54c0a9e950": "Oculta los comandos, ediciones y búsquedas que ejecutan los agentes. Ocultar las correctas mantiene los fallos. Zen solo muestra las respuestas finales. Las aprobaciones, preguntas y errores siempre se muestran.",
-  "484b4a0ab87beae6": "Recuerdos y diario",
-  "e337050f764eaf8a": "Recuerdos",
-  "60a64e547b4c74bf": "No se pudieron cargar o guardar los recuerdos. Actualiza y vuelve a intentarlo.",
-  "c84ff8fee28fe032": "Memoria automática",
-  "c534a4b1ef84847d": "Diario",
-  "e9b96d15b3da69e9": "Aún no hay entradas",
-  "fa1d41f297a1c07f": "Aún no hay recuerdos",
-  "fc6c5967cd1d396e": "Borrador del diario",
-  "ea49315a6c681cb1": "Editar recuerdo",
-  "8a1f9bbe21d7c3c8": "Anterior",
-  "5eb8c8980296dbfb": "Siguiente",
-  "9119efe941b9fc8c": "Bloqueado",
-  "50003f8e86ff11a6": "No se pudieron cargar o guardar los recuerdos. Actualiza y vuelve a intentarlo."
+  "8d545d54c0a9e950": "Oculta los comandos, ediciones y búsquedas que ejecutan los agentes. Ocultar las correctas mantiene los fallos. Zen solo muestra las respuestas finales. Las aprobaciones, preguntas y errores siempre se muestran."
 }

@@ -2835,7 +2835,10 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
       winConfig.azureSignOptions = yield* AzureTrustedSigningOptionsConfig;
     } else if (signed) {
       const path = yield* Path.Path;
-      const { publisherName } = yield* AzureTrustedSigningOptionsConfig;
+      const desktopSignPfxPath = yield* Config.String("DESKTOP_SIGN_PFX_PATH").pipe(Config.option);
+      const publisherName = Option.isSome(desktopSignPfxPath)
+        ? yield* Config.String("DESKTOP_SIGN_PUBLISHER").pipe(Config.withDefault("NagiCode"))
+        : (yield* AzureTrustedSigningOptionsConfig).publisherName;
       winConfig.signtoolOptions = {
         sign: yield* path.fromFileUrl(new URL("./lib/windows-jsign.ts", import.meta.url)),
         signingHashAlgorithms: ["sha256"],

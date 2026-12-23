@@ -516,6 +516,8 @@ const WindowsSigningConfig = Config.all({
   certificateProfileName: Config.String("AZURE_TRUSTED_SIGNING_CERTIFICATE_PROFILE_NAME").pipe(
     Config.option,
   ),
+  pfxPath: Config.String("DESKTOP_SIGN_PFX_PATH").pipe(Config.option),
+  pfxPassword: Config.Redacted("DESKTOP_SIGN_PFX_PASSWORD").pipe(Config.option),
 });
 
 /** Node's Windows --build-sea leaves a stale Authenticode offset pointing into rebuilt resources instead of certificates. */
@@ -558,14 +560,28 @@ const signWindowsExecutable = Effect.fn("signWindowsExecutable")(function* (
   const endpoint = Option.getOrUndefined(signing.endpoint);
   const accountName = Option.getOrUndefined(signing.accountName);
   const profile = Option.getOrUndefined(signing.certificateProfileName);
-  if (!endpoint || !accountName || !profile) {
-    yield* Effect.log("[cli-archive] Windows signing disabled (missing Azure Trusted Signing).");
+  const hasAzure = Boolean(endpoint && accountName && profile);
+  const hasPfx = Option.isSome(signing.pfxPath) && Option.isSome(signing.pfxPassword);
+  if (!hasAzure && !hasPfx) {
+    yield* Effect.log(
+      "[cli-archive] Windows signing disabled (no signing credentials configured).",
+    );
     return;
   }
   yield* stripStaleAuthenticodeEntry(executablePath);
   if ((yield* HostProcess.Platform) !== "win32") {
     yield* signWithJsign(executablePath);
-    yield* Effect.log("[cli-archive] Signed t3.exe (Azure Trusted Signing via jsign).");
+    yield* Effect.log(
+      hasAzure
+        ? "[cli-archive] Signed t3.exe (Azure Trusted Signing via jsign)."
+        : "[cli-archive] Signed t3.exe (PKCS#12 via jsign).",
+    );
+    return;
+  }
+  if (!endpoint || !accountName || !profile) {
+    yield* Effect.logWarning(
+      "[cli-archive] PKCS#12 Windows signing is only wired via jsign on non-Windows hosts.",
+    );
     return;
   }
   const quote = (value: string) => `'${value.replaceAll("'", "''")}'`;

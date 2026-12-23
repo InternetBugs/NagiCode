@@ -60,22 +60,28 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
 
-      - name: Verify Android production signing secrets
+      - name: Verify signing secrets
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          DESKTOP_SIGN_P12_BASE64: ${{ secrets.DESKTOP_SIGN_P12_BASE64 }}
+          DESKTOP_SIGN_P12_PASSWORD: ${{ secrets.DESKTOP_SIGN_P12_PASSWORD }}
+          DESKTOP_SIGN_ALIAS: ${{ secrets.DESKTOP_SIGN_ALIAS }}
+          DESKTOP_SIGN_PUBLISHER: ${{ secrets.DESKTOP_SIGN_PUBLISHER }}
         run: |
           set -euo pipefail
           missing=()
-          for name in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+          for name in \
+            ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD \
+            DESKTOP_SIGN_P12_BASE64 DESKTOP_SIGN_P12_PASSWORD DESKTOP_SIGN_ALIAS DESKTOP_SIGN_PUBLISHER; do
             if [[ -z "${!name}" ]]; then
               missing+=("$name")
             fi
           done
           if (( ${#missing[@]} > 0 )); then
-            echo "::error::Missing required Android release signing secret(s): ${missing[*]}"
+            echo "::error::Missing required release signing secret(s): ${missing[*]}"
             exit 1
           fi
 
@@ -508,6 +514,29 @@ jobs:
           (cd "$dir" && grep " $name.zip\$" SHASUMS256.txt | sha256sum -c -)
           unzip -p "$dir/$name.zip" "$name/node.exe" > "$dest/node.exe"
 
+      - name: Setup Java 17 (for jsign)
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Install jsign & stage Windows signing certificate
+        env:
+          DESKTOP_SIGN_P12_BASE64: ${{ secrets.DESKTOP_SIGN_P12_BASE64 }}
+        run: |
+          set -euo pipefail
+          dir="$RUNNER_TEMP/jsign"
+          mkdir -p "$dir"
+          curl -fsSL --retry 3 --retry-all-errors -o "$dir/jsign.jar" https://github.com/ebourg/jsign/releases/download/7.6/jsign-7.6.jar
+          echo "6cf58aa080e7ff82656f320cff8d4a3bff30408df8766806dcba3740dd839fa5  $dir/jsign.jar" | sha256sum -c -
+          printf '#!/bin/sh\nexec java -jar "%s" "$@"\n' "$dir/jsign.jar" > "$dir/jsign"
+          chmod +x "$dir/jsign"
+          echo "T3CODE_JSIGN=$dir/jsign" >> "$GITHUB_ENV"
+
+          pfx_path="$RUNNER_TEMP/nagicode-desktop.p12"
+          (umask 077 && printf '%s' "$DESKTOP_SIGN_P12_BASE64" | tr -d '[:space:]' | base64 --decode > "$pfx_path")
+          echo "DESKTOP_SIGN_PFX_PATH=$pfx_path" >> "$GITHUB_ENV"
+
       - name: Apply web client branding
         run: node scripts/apply-web-brand-assets.ts production apps/server/dist/client
 
@@ -517,6 +546,9 @@ jobs:
         run: node apps/server/scripts/cli.ts build-exe --verbose --target "win-${{ matrix.arch }}"
 
       - name: Build Windows CLI archive
+        env:
+          DESKTOP_SIGN_PFX_PASSWORD: ${{ secrets.DESKTOP_SIGN_P12_PASSWORD }}
+          DESKTOP_SIGN_PFX_ALIAS: ${{ secrets.DESKTOP_SIGN_ALIAS }}
         run: |
           node scripts/build-cli-archive.ts \
             --platform win \
@@ -536,6 +568,9 @@ jobs:
       - name: Build Windows desktop installer
         env:
           T3CODE_DESKTOP_REUSE_RESOURCE_MONITOR: "true"
+          DESKTOP_SIGN_PFX_PASSWORD: ${{ secrets.DESKTOP_SIGN_P12_PASSWORD }}
+          DESKTOP_SIGN_PFX_ALIAS: ${{ secrets.DESKTOP_SIGN_ALIAS }}
+          DESKTOP_SIGN_PUBLISHER: ${{ secrets.DESKTOP_SIGN_PUBLISHER }}
         run: |
           node scripts/build-desktop-artifact.ts \
             --platform win \
@@ -543,8 +578,13 @@ jobs:
             --arch "${{ matrix.arch }}" \
             --build-version "${{ needs.prepare.outputs.version }}" \
             --skip-build \
+            --signed \
             --wsl-runtime "$GITHUB_WORKSPACE"/wsl-runtime/t3-*-linux-${{ matrix.arch }}.tar.gz \
             --verbose
+
+      - name: Clean up Windows signing certificate
+        if: always()
+        run: rm -f "$RUNNER_TEMP/nagicode-desktop.p12"
 
       - name: Collect release assets
         run: |
@@ -756,7 +796,7 @@ jobs:
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           set -euo pipefail
-          keystore_path="$RUNNER_TEMP/nagicode-release.jks"
+          keystore_path="$RUNNER_TEMP/nagicode-release.p12"
           (umask 077 && printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 --decode > "$keystore_path")
           echo "ANDROID_KEYSTORE_PATH=$keystore_path" >> "$GITHUB_ENV"
 
@@ -775,6 +815,7 @@ jobs:
           const signingBlock = `    signingConfigs {
                   release {
                       storeFile file(System.getenv("ANDROID_KEYSTORE_PATH"))
+                      storeType "PKCS12"
                       storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
                       keyAlias System.getenv("ANDROID_KEY_ALIAS")
                       keyPassword System.getenv("ANDROID_KEY_PASSWORD")
@@ -824,7 +865,7 @@ jobs:
 
       - name: Clean up keystore
         if: always()
-        run: rm -f "$RUNNER_TEMP/nagicode-release.jks"
+        run: rm -f "$RUNNER_TEMP/nagicode-release.p12"
 
       - name: Upload Android APK
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

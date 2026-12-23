@@ -350,7 +350,7 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
         {
           provider: "github",
           owner: "InternetBugs",
-          repo: "t3code",
+          repo: "NagiCode",
           releaseType: "release",
         },
       ]);

@@ -1,12 +1,13 @@
-// Azure Trusted Signing from a non-Windows host, for electron-builder's
-// `win.signtoolOptions.sign` hook and the CLI archive. jsign reads AZURE_TENANT_ID,
-// AZURE_CLIENT_ID and AZURE_CLIENT_SECRET itself when no --storepass is given.
+// Signs Windows binaries from a non-Windows host via jsign, supporting either
+// Azure Trusted Signing or a PKCS#12 (.p12/.pfx) code-signing keystore.
 
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Config from "effect/Config";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
+import * as Option from "effect/Option";
 import * as Path from "effect/Path";
+import * as Redacted from "effect/Redacted";
 import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
@@ -54,30 +55,56 @@ const runJsign = Effect.fn("runJsign")(function* (jsign: string, args: ReadonlyA
 });
 
 export const signWithJsign = Effect.fn("signWithJsign")(function* (file: string) {
-  const { jsign, endpoint, account, profile } = yield* Config.all({
-    jsign: Config.String("T3CODE_JSIGN").pipe(Config.withDefault("jsign")),
-    endpoint: Config.String("AZURE_TRUSTED_SIGNING_ENDPOINT"),
-    account: Config.String("AZURE_TRUSTED_SIGNING_ACCOUNT_NAME"),
-    profile: Config.String("AZURE_TRUSTED_SIGNING_CERTIFICATE_PROFILE_NAME"),
-  });
+  const jsign = yield* Config.String("T3CODE_JSIGN").pipe(Config.withDefault("jsign"));
+  const azureEndpoint = yield* Config.String("AZURE_TRUSTED_SIGNING_ENDPOINT").pipe(Config.option);
+  let args: ReadonlyArray<string>;
+  if (Option.isSome(azureEndpoint)) {
+    const { account, profile } = yield* Config.all({
+      account: Config.String("AZURE_TRUSTED_SIGNING_ACCOUNT_NAME"),
+      profile: Config.String("AZURE_TRUSTED_SIGNING_CERTIFICATE_PROFILE_NAME"),
+    });
+    args = [
+      "--storetype",
+      "TRUSTEDSIGNING",
+      "--keystore",
+      new URL(azureEndpoint.value).host,
+      "--alias",
+      `${account}/${profile}`,
+      "--alg",
+      "SHA-256",
+      "--tsaurl",
+      "http://timestamp.acs.microsoft.com",
+      "--tsmode",
+      "RFC3161",
+      // jsign appends a nested signature by default; signtool replaces.
+      "--replace",
+    ];
+  } else {
+    const { pfxPath, pfxPassword, pfxAlias } = yield* Config.all({
+      pfxPath: Config.String("DESKTOP_SIGN_PFX_PATH"),
+      pfxPassword: Config.Redacted("DESKTOP_SIGN_PFX_PASSWORD"),
+      pfxAlias: Config.String("DESKTOP_SIGN_PFX_ALIAS").pipe(Config.option),
+    });
+    args = [
+      "--storetype",
+      "PKCS12",
+      "--keystore",
+      pfxPath,
+      "--storepass",
+      Redacted.value(pfxPassword),
+      ...(Option.isSome(pfxAlias) && pfxAlias.value.length > 0 ? ["--alias", pfxAlias.value] : []),
+      "--alg",
+      "SHA-256",
+      "--tsaurl",
+      "http://timestamp.digicert.com",
+      "--tsmode",
+      "RFC3161",
+      // jsign appends a nested signature by default; signtool replaces.
+      "--replace",
+    ];
+  }
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
-  const args = [
-    "--storetype",
-    "TRUSTEDSIGNING",
-    "--keystore",
-    new URL(endpoint).host,
-    "--alias",
-    `${account}/${profile}`,
-    "--alg",
-    "SHA-256",
-    "--tsaurl",
-    "http://timestamp.acs.microsoft.com",
-    "--tsmode",
-    "RFC3161",
-    // jsign appends a nested signature by default; signtool replaces.
-    "--replace",
-  ];
 
   let attempt = 0;
   // jsign rewrites its input in place, so each attempt signs a fresh copy and

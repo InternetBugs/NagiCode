@@ -7,6 +7,8 @@ const showTabs = get("#show-tabs");
 const tabList = get("#tabs");
 let currentTabs = [];
 let chatTimeout;
+let chatUrl;
+let chatToken;
 document.documentElement.lang = chrome.i18n.getUILanguage();
 get("#disconnect").textContent = copy.disconnect;
 get("#retry").textContent = copy.retry;
@@ -16,8 +18,11 @@ get("#disconnect").onclick = () => {
   port.postMessage({ type: "disconnect" });
 };
 get("#retry").onclick = () => {
-  if (chat.hasAttribute("src")) openChat(chat.src);
-  else port.postMessage({ type: "connect" });
+  if (chatToken) openChat();
+  else if (chatUrl) {
+    showLoading();
+    port.postMessage({ type: "retry-chat" });
+  } else port.postMessage({ type: "connect" });
 };
 showTabs.textContent = copy.tabs;
 showTabs.onclick = () => {
@@ -25,23 +30,37 @@ showTabs.onclick = () => {
   renderTabs();
 };
 
-function openChat(url) {
+function showLoading() {
   clearTimeout(chatTimeout);
   chat.hidden = true;
   get("#empty").hidden = false;
   get("#heading").textContent = copy.loadingChat;
   get("#help").textContent = "";
   get("#retry").hidden = true;
-  chat.src = url;
-  chatTimeout = setTimeout(() => {
-    get("#heading").textContent = copy.chatFailed;
-    get("#retry").hidden = false;
-  }, 30000);
+  chatTimeout = setTimeout(showFailure, 30000);
+}
+
+function showFailure() {
+  clearTimeout(chatTimeout);
+  chat.hidden = true;
+  chat.removeAttribute("src");
+  get("#empty").hidden = false;
+  get("#heading").textContent = copy.chatFailed;
+  get("#retry").hidden = false;
+}
+
+function openChat() {
+  showLoading();
+  chat.src = chatUrl;
 }
 
 window.addEventListener("message", (event) => {
-  if (event.source !== chat.contentWindow || event.data !== "nagi-chat-ready") return;
-  if (!chat.hasAttribute("src") || !/^http:\/\/127[.]0[.]0[.]1:\d+$/.test(event.origin)) return;
+  if (!chatToken || event.source !== chat.contentWindow || event.origin !== chatUrl) return;
+  if (event.data === "nagi-chat-auth") {
+    event.ports[0]?.postMessage(chatToken);
+    return;
+  }
+  if (event.data !== "nagi-chat-ready") return;
   clearTimeout(chatTimeout);
   get("#empty").hidden = true;
   chat.hidden = false;
@@ -89,7 +108,14 @@ function card({ tabId, title, url, owner, revision }) {
   return item;
 }
 
-port.onMessage.addListener(({ status, tabs, image, tabId, chatPort }) => {
+port.onMessage.addListener(({ type, token, status, tabs, image, tabId, chatPort }) => {
+  if (type === "panel-session") {
+    if (!chatUrl) return;
+    chatToken = token;
+    if (chatToken) openChat();
+    else showFailure();
+    return;
+  }
   if (image) {
     const preview = cards.get(tabId)?.querySelector(".preview");
     if (preview?.dataset.revision) {
@@ -115,10 +141,12 @@ port.onMessage.addListener(({ status, tabs, image, tabId, chatPort }) => {
   if (showTabs.hidden) showTabs.setAttribute("aria-expanded", "false");
   renderTabs();
   if (chatPort) {
-    const url = "http://127.0.0.1:" + chatPort + "/";
-    if (chat.src !== url) openChat(url);
+    if (!chatUrl) showLoading();
+    chatUrl = "http://127.0.0.1:" + chatPort;
     return;
   }
+  chatUrl = undefined;
+  chatToken = undefined;
   clearTimeout(chatTimeout);
   chat.hidden = true;
   chat.removeAttribute("src");

@@ -2,6 +2,7 @@ import { PRIMARY_LOCAL_ENVIRONMENT_ID, type DesktopEnvironmentBootstrap } from "
 import * as Schema from "effect/Schema";
 
 import { isLocalEnvironmentDisabled } from "../../localEnvironment";
+import { isBrowserExtensionPanel } from "../../hostedPairing";
 import { msg } from "gt-react";
 import { m } from "../../i18n/messages";
 
@@ -296,6 +297,7 @@ export function resolvePrimaryEnvironmentHttpUrl(
 export function readPrimaryEnvironmentTarget(
   desktopBootstrap?: DesktopEnvironmentBootstrap | null,
 ): PrimaryEnvironmentTarget | null {
+  if (isBrowserExtensionPanel()) return resolveWindowOriginPrimaryTarget();
   if (isLocalEnvironmentDisabled()) {
     return null;
   }

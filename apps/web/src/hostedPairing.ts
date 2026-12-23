@@ -41,19 +41,17 @@ function isSelfHostedRelayDocument(): boolean {
   );
 }
 
-// Third-party frames cannot rely on the primary client's SameSite cookie.
-// Pair the panel as a regular hosted client with its own revocable session.
 export function isBrowserExtensionPanel(): boolean {
   return (
     typeof window !== "undefined" &&
-    window.location.hostname === "127.0.0.1" &&
+    window.location?.hostname === "127.0.0.1" &&
     window.location.ancestorOrigins?.length === 1 &&
     window.location.ancestorOrigins[0] === BROWSER_EXTENSION_ORIGIN
   );
 }
 
 export function isHostedStaticApp(url?: URL): boolean {
-  if (isBrowserExtensionPanel()) return true;
+  if (isBrowserExtensionPanel()) return false;
 
   if (configuredBackendUrl()) {
     return false;

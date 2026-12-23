@@ -4,12 +4,14 @@ import * as Layer from "effect/Layer";
 import { FetchHttpClient, HttpClient, HttpClientError, HttpClientRequest } from "effect/http";
 
 import { readDesktopPrimaryBearerToken } from "./desktopAuth";
+import { isBrowserExtensionPanel } from "../../hostedPairing";
 import { resolvePrimaryEnvironmentHttpUrl } from "./target";
 
 function isSameOriginBrowserPrimary(): boolean {
   if (
     typeof window === "undefined" ||
     window.desktopBridge !== undefined ||
+    isBrowserExtensionPanel() ||
     !window.location.origin.startsWith("http")
   ) {
     return false;

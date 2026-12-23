@@ -9,15 +9,26 @@ let connection;
 let discovering = false;
 let status = "starting";
 let chatPort;
+let panelSession;
 let retryTimer;
 let retryDelay = 1000;
 
 function publish(next = status) {
   status = next;
-  if (status !== "ready") chatPort = undefined;
+  if (status !== "ready") {
+    chatPort = undefined;
+    panelSession = undefined;
+  }
   const tabs = tabList();
   for (const port of panels) port.postMessage({ status, tabs, chatPort });
   void chrome.action.setBadgeText({ text: tabs.length ? String(tabs.length) : "" });
+}
+
+function setPanelOpen(open) {
+  if (!open) panelSession = undefined;
+  if (chatPort && connection?.readyState === WebSocket.OPEN) {
+    connection.send(JSON.stringify({ type: "panel", open }));
+  }
 }
 
 function retry(reason) {
@@ -81,8 +92,14 @@ function openSocket(path) {
         return socket.close();
       clearTimeout(timeout);
       ready = true;
-      if (Number.isInteger(message.chatPort) && message.chatPort > 0 && message.chatPort <= 65535) {
+      if (
+        message.panelAuth &&
+        Number.isInteger(message.chatPort) &&
+        message.chatPort > 0 &&
+        message.chatPort <= 65535
+      ) {
         chatPort = message.chatPort;
+        if (panels.size) setPanelOpen(true);
       }
       retryDelay = 1000;
       heartbeat = setInterval(() => {
@@ -94,6 +111,12 @@ function openSocket(path) {
       return publish("ready");
     }
     alive = true;
+    if (message.type === "panel-session") {
+      if (!panels.size || !chatPort) return;
+      panelSession = message;
+      for (const port of panels) port.postMessage(panelSession);
+      return;
+    }
     if (message.type !== "pong") void command(message, socket, publish);
   };
   socket.onclose = ({ code }) => {
@@ -122,10 +145,19 @@ function setPaused(paused) {
 }
 
 chrome.runtime.onConnect.addListener((port) => {
-  if (port.name !== "side-panel") return;
+  if (port.name !== "side-panel" || port.sender?.url !== chrome.runtime.getURL("panel.html"))
+    return;
   panels.add(port);
-  port.onDisconnect.addListener(() => panels.delete(port));
+  port.onDisconnect.addListener(() => {
+    panels.delete(port);
+    if (!panels.size) setPanelOpen(false);
+  });
   port.onMessage.addListener((message) => {
+    if (message.type === "retry-chat") {
+      setPanelOpen(false);
+      setPanelOpen(true);
+      return;
+    }
     if (message.type === "preview") {
       void thumbnail(message.tabId)
         .then((image) => {
@@ -139,6 +171,8 @@ chrome.runtime.onConnect.addListener((port) => {
     void panelAction(message);
   });
   publish();
+  if (panels.size === 1) setPanelOpen(true);
+  else if (panelSession) port.postMessage(panelSession);
   connect();
 });
 // Alarms resume discovery after Chromium suspends an idle service worker.

@@ -1,5 +1,7 @@
 import {
   activeCompanionId,
+  AuthProvidersManageScope,
+  AuthSettingsWriteScope,
   DESKTOP_COMPANION_HEIGHT,
   IROHA_COMPANION_ID,
   type CompanionPortraitContentType,
@@ -14,7 +16,7 @@ import { createContext, useEffect } from "react";
 import { create } from "zustand";
 import { runEnvironmentRequest } from "~/connection/runEnvironmentRequest";
 import { useEnvironmentSettings } from "~/hooks/useSettings";
-import { readPreparedConnection } from "~/state/session";
+import { readEnvironmentScope, readPreparedConnection } from "~/state/session";
 import { toastManager } from "../ui/toast";
 
 export const actions = {
@@ -166,6 +168,11 @@ function parseKey(key: string): { environmentId: EnvironmentId; companionId: str
 function connectionFor(key: string) {
   const parsed = parseKey(key);
   if (!parsed) return null;
+  if (
+    !readEnvironmentScope(parsed.environmentId, AuthSettingsWriteScope) ||
+    !readEnvironmentScope(parsed.environmentId, AuthProvidersManageScope)
+  )
+    return null;
   const prepared = readPreparedConnection(parsed.environmentId);
   if (!prepared) return null;
   return { ...parsed, api: companionApi(prepared) };

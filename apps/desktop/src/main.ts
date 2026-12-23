@@ -43,6 +43,7 @@ import * as DesktopCustomFrontend from "./app/DesktopCustomFrontend.ts";
 import * as DesktopCliCommand from "./app/DesktopCliCommand.ts";
 import * as DesktopApplicationMenu from "./window/DesktopApplicationMenu.ts";
 import * as DesktopAssets from "./app/DesktopAssets.ts";
+import * as DesktopBrowserExtension from "./app/DesktopBrowserExtension.ts";
 import * as DesktopClockFormat from "./app/DesktopClockFormat.ts";
 import * as DesktopPrimaryPaste from "./app/DesktopPrimaryPaste.ts";
 import * as DesktopBackendConfiguration from "./backend/DesktopBackendConfiguration.ts";
@@ -156,6 +157,7 @@ const layerDesktopFoundation = Layer.mergeAll(
   DesktopClientSettings.layer,
   DesktopConnectionCatalogStore.layer.pipe(Layer.provideMerge(DesktopSavedEnvironments.layer)),
   DesktopAssets.layer,
+  DesktopBrowserExtension.layer,
   DesktopPrimaryPaste.layer,
   DesktopClockFormat.layer,
   DesktopObservability.layer,

@@ -52,6 +52,7 @@ export class DesktopEnvironment extends Context.Service<
     readonly serverSettingsPath: string;
     readonly logDir: string;
     readonly browserArtifactsDir: string;
+    readonly browserExtensionDir: string;
     readonly rootDir: string;
     readonly appRoot: string;
     readonly serverRoot: string;
@@ -179,10 +180,17 @@ const make = Effect.fn("desktop.environment.make")(function* (
     joinPath: path.join,
     t3Home: config.t3Home,
   });
-  const linuxApplicationsDir = path.join(
-    Option.getOrElse(config.xdgDataHome, () => path.join(homeDirectory, ".local", "share")),
-    "applications",
+  const linuxDataHome = Option.getOrElse(config.xdgDataHome, () =>
+    path.join(homeDirectory, ".local", "share"),
   );
+  const localDataDirectory =
+    input.platform === "win32"
+      ? Option.getOrElse(config.localAppDataDirectory, () =>
+          path.join(homeDirectory, "AppData", "Local"),
+        )
+      : input.platform === "darwin"
+        ? appDataDirectory
+        : linuxDataHome;
   const resourcesPath = input.resourcesPath;
 
   return DesktopEnvironment.of({
@@ -205,6 +213,9 @@ const make = Effect.fn("desktop.environment.make")(function* (
     serverSettingsPath: path.join(stateDir, "settings.json"),
     logDir: path.join(stateDir, "logs"),
     browserArtifactsDir: path.join(stateDir, "browser-artifacts"),
+    browserExtensionDir: isDevelopment
+      ? path.join(stateDir, "BrowserExtension")
+      : path.join(localDataDirectory, APP_BASE_NAME, "BrowserExtension"),
     rootDir,
     appRoot,
     serverRoot,
@@ -233,7 +244,7 @@ const make = Effect.fn("desktop.environment.make")(function* (
       isDevelopment ? "com.t3tools.t3code.dev" : "com.t3tools.t3code",
     ),
     linuxDesktopEntryName: resolveLinuxDesktopEntryName(isDevelopment),
-    linuxApplicationsDir,
+    linuxApplicationsDir: path.join(linuxDataHome, "applications"),
     desktopLauncherPath: config.desktopLauncherPath,
     appImagePath: config.appImagePath,
     defaultDesktopSettings: DesktopAppSettings.resolveDefaultDesktopSettings(input.appVersion),

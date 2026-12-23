@@ -29,6 +29,7 @@ vi.mock("./DesktopStartupRecovery.ts", () => ({ listen: Effect.void }));
 import * as DesktopApp from "./DesktopApp.ts";
 import * as DesktopAppActivation from "./DesktopAppActivation.ts";
 import * as DesktopAppIdentity from "./DesktopAppIdentity.ts";
+import * as DesktopBrowserExtension from "./DesktopBrowserExtension.ts";
 import * as DesktopLaunch from "./DesktopLaunch.ts";
 import * as DesktopCustomFrontend from "./DesktopCustomFrontend.ts";
 import * as DesktopEnvironment from "./DesktopEnvironment.ts";
@@ -211,6 +212,9 @@ const runStubbedDesktop = (stub: StubbedDesktop) =>
             start: Effect.void,
           }),
           Layer.mock(BrowserImport.BrowserImport, {}),
+          Layer.succeed(DesktopBrowserExtension.DesktopBrowserExtension, {
+            ensure: Effect.succeed("/isolated/BrowserExtension"),
+          }),
           Layer.mock(ChildProcessSpawner.ChildProcessSpawner, {}),
           Layer.mock(DesktopBackendConfiguration.DesktopBackendConfiguration, {}),
           Layer.mock(DesktopCliCommand.DesktopCliCommand, {}),

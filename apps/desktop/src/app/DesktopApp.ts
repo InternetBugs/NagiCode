@@ -17,6 +17,7 @@ import * as ElectronSafeStorage from "../electron/ElectronSafeStorage.ts";
 import { installDesktopIpcHandlers } from "../ipc/DesktopIpcHandlers.ts";
 import * as DesktopAppActivation from "./DesktopAppActivation.ts";
 import * as DesktopAppIdentity from "./DesktopAppIdentity.ts";
+import * as DesktopBrowserExtension from "./DesktopBrowserExtension.ts";
 import * as DesktopLaunch from "./DesktopLaunch.ts";
 import * as DesktopCustomFrontend from "./DesktopCustomFrontend.ts";
 import * as DesktopCliShim from "./DesktopCliShim.ts";
@@ -320,6 +321,12 @@ const bootstrap = Effect.fn("desktop.bootstrap")(function* (backendStarted: bool
   if (settings.localEnvironmentEnabled && (!backendStarted || (yield* Ref.get(state.quitting)))) {
     return;
   }
+
+  yield* Effect.forkScoped(
+    (yield* DesktopBrowserExtension.DesktopBrowserExtension).ensure.pipe(
+      Effect.catch((error) => logBootstrapWarning("could not prepare Nagi Browser", { error })),
+    ),
+  );
 
   // Register capture shortcuts concurrently so window creation does not wait on OS shortcut APIs.
   const snapShotInitFiber = yield* Effect.forkScoped(snapShot.initialize, {

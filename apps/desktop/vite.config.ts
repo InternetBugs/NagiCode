@@ -5,6 +5,7 @@ import { defaultInclude, defineConfig } from "vite-plus";
 import { Rolldown } from "vite-plus/pack";
 
 import { isDesktopRuntimeExternalDependency } from "../../scripts/lib/desktop-external-packages.ts";
+import { browserExtensionFiles } from "../browser-extension/files.ts";
 
 const domTests = ["src/preview/PickPreload.test.ts"];
 
@@ -96,6 +97,10 @@ export default defineConfig({
       },
       outputOptions: { codeSplitting: false },
       entry: ["src/main.ts"],
+      copy: {
+        from: browserExtensionFiles.map((name) => `../browser-extension/${name}`),
+        to: "dist-electron/browser-extension",
+      },
       clean: true,
       deps: {
         alwaysBundle: (id) => !id.startsWith("node:") && !isMainProcessExternal(id),

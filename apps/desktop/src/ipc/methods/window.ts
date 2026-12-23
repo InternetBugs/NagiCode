@@ -32,6 +32,7 @@ import * as DesktopBackendManager from "../../backend/DesktopBackendManager.ts";
 import * as DesktopBackendPool from "../../backend/DesktopBackendPool.ts";
 import * as DesktopLocalEnvironmentAuth from "../../backend/DesktopLocalEnvironmentAuth.ts";
 import * as DesktopClockFormat from "../../app/DesktopClockFormat.ts";
+import * as DesktopBrowserExtension from "../../app/DesktopBrowserExtension.ts";
 import * as DesktopCustomFrontend from "../../app/DesktopCustomFrontend.ts";
 import * as DesktopEnvironment from "../../app/DesktopEnvironment.ts";
 import * as DesktopPrimaryPaste from "../../app/DesktopPrimaryPaste.ts";
@@ -415,6 +416,19 @@ export const openExternal = DesktopIpc.makeIpcMethod({
   handler: Effect.fn("desktop.ipc.window.openExternal")(function* (url) {
     const shell = yield* ElectronShell.ElectronShell;
     return yield* shell.openExternal(url);
+  }),
+});
+
+export const openBrowserExtensionFolder = DesktopIpc.makeIpcMethod({
+  channel: IpcChannels.OPEN_BROWSER_EXTENSION_FOLDER_CHANNEL,
+  payload: Schema.Void,
+  result: Schema.String,
+  handler: Effect.fn("desktop.ipc.window.openBrowserExtensionFolder")(function* () {
+    const folder = yield* (yield* DesktopBrowserExtension.DesktopBrowserExtension).ensure;
+    const path = yield* Path.Path;
+    const shell = yield* ElectronShell.ElectronShell;
+    yield* shell.showItemInFolder(path.join(folder, "manifest.json"));
+    return folder;
   }),
 });
 

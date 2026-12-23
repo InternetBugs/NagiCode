@@ -2,27 +2,14 @@
 import * as NodeFSP from "node:fs/promises";
 import JSZip from "jszip";
 import type { Plugin } from "vite-plus";
-import manifest from "../../browser-extension/manifest.json" with { type: "json" };
+import { browserExtensionFiles } from "../../browser-extension/files.ts";
 
 const fileName = "Nagi-Browser.zip";
 const extensionDir = new URL("../../browser-extension/", import.meta.url);
-const files = [
-  "manifest.json",
-  "background.js",
-  "copy.js",
-  "guard.js",
-  "tabs.js",
-  "panel.html",
-  "panel.css",
-  "panel.js",
-  ...Object.values(manifest.icons),
-  "idle.webp",
-  "NOTICE.md",
-];
 
 async function bundleExtension() {
   const archive = new JSZip();
-  for (const name of files) {
+  for (const name of browserExtensionFiles) {
     archive.file(name, await NodeFSP.readFile(new URL(name, extensionDir)), {
       date: new Date(Date.UTC(1980, 0, 1)),
     });

@@ -6,6 +6,7 @@ import {
   HARE_COMPANION_ID,
   IROHA_COMPANION_ID,
   type CompanionPortraitAction,
+  type CompanionAuthor,
   type EnvironmentId,
 } from "@t3tools/contracts";
 import { Effect, Option } from "effect";
@@ -97,9 +98,7 @@ const previews = Atom.family((environmentId: EnvironmentId) =>
       if (!prepared) return Effect.never;
       return companionApi(prepared)
         .portraits()
-        .pipe(
-          Effect.map((library) => library.portraits.filter((item) => item.companionId === owner)),
-        );
+        .pipe(Effect.map((library) => library.portraits));
     })
     .pipe(Atom.setIdleTTL(60_000)),
 );
@@ -119,8 +118,11 @@ export function MobileCompanion(props: {
   readonly environmentId: EnvironmentId | null;
   readonly height: number;
   readonly action: keyof typeof loops;
+  readonly author?: CompanionAuthor;
 }) {
-  const { profile, id } = useCompanion(props.environmentId);
+  const active = useCompanion(props.environmentId);
+  const profile = props.author ? { ...active.profile, name: props.author.name } : active.profile;
+  const id = props.author?.id ?? active.id;
   const query = useEnvironmentQuery(
     profile.enabled && props.environmentId ? previews(props.environmentId) : null,
   );

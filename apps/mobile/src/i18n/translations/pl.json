@@ -14697,5 +14697,16 @@
   "1ab119761e56e578": "Ustawia zarówno jasny, jak i ciemny wygląd",
   "24acaf6376f08666": ["Motyw ", ["theme"]],
   "fc81bc22e1922b68": ["Wygląd ", ["mode"]],
-  "8d545d54c0a9e950": "Ukrywa polecenia, edycje i wyszukiwania uruchamiane przez agentów. Ukryj udane zachowuje niepowodzenia. Zen pokazuje tylko końcowe odpowiedzi. Zatwierdzenia, pytania i błędy są zawsze widoczne."
+  "8d545d54c0a9e950": "Ukrywa polecenia, edycje i wyszukiwania uruchamiane przez agentów. Ukryj udane zachowuje niepowodzenia. Zen pokazuje tylko końcowe odpowiedzi. Zatwierdzenia, pytania i błędy są zawsze widoczne.",
+  "94d8bea7a63ef1db": "Relacje",
+  "2b5621b0fb38ddc4": "Zezwalaj na prywatne rozmowy",
+  "62af1225a96e9dad": "Przyjaciele",
+  "7dacc9ce76ae14e9": "Więcej niż przyjaciele",
+  "51f1d4c6d1a6d03c": "Para",
+  "d732f435646f46c2": "Naturalny rozwój",
+  "3774d2962277b948": "Prywatne rozmowy tej pary",
+  "2adf6304a43462ec": "Nie udało się wczytać lub zapisać zmian. Spróbuj ponownie.",
+  "e03481e963724d3e": "Zapytaj o zadanie",
+  "3c1b66a2c683daa3": "Wyślij",
+  "878f0f9cf4c5cd74": "Nie udało się wczytać lub zapisać zmian. Spróbuj ponownie."
 }

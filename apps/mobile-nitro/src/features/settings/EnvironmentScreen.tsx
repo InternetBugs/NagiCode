@@ -1,4 +1,5 @@
 import { CompanionJournalSection } from "./CompanionJournalSection.tsx";
+import { CompanionTeamPanel } from "../thread/CompanionTeamPanel.tsx";
 import { useAtomValue } from "@effect/atom-react";
 import { AuthEnvironmentMaintainScope, sessionGrantsScope } from "@t3tools/contracts";
 import { sessionPermissionsUnavailableMessage } from "@t3tools/shared/authScopeOptions";
@@ -82,7 +83,14 @@ export function EnvironmentScreen() {
         />
       </GroupedSection>
       {connected && !outdated && (
-        <CompanionJournalSection key={environmentId} environmentId={environmentId} />
+        <>
+          <CompanionTeamPanel
+            key={"team" + environmentId}
+            environmentId={environmentId}
+            threadId={null}
+          />
+          <CompanionJournalSection key={environmentId} environmentId={environmentId} />
+        </>
       )}
       <RoutesSection environmentId={environmentId} />
       {outdated ? (

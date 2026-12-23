@@ -13605,5 +13605,16 @@
   "1ab119761e56e578": "Define las apariencias clara y oscura",
   "24acaf6376f08666": ["Tema ", ["theme"]],
   "fc81bc22e1922b68": ["Apariencia ", ["mode"]],
-  "8d545d54c0a9e950": "Oculta los comandos, ediciones y búsquedas que ejecutan los agentes. Ocultar las correctas mantiene los fallos. Zen solo muestra las respuestas finales. Las aprobaciones, preguntas y errores siempre se muestran."
+  "8d545d54c0a9e950": "Oculta los comandos, ediciones y búsquedas que ejecutan los agentes. Ocultar las correctas mantiene los fallos. Zen solo muestra las respuestas finales. Las aprobaciones, preguntas y errores siempre se muestran.",
+  "94d8bea7a63ef1db": "Relaciones",
+  "2b5621b0fb38ddc4": "Permitir conversaciones privadas",
+  "62af1225a96e9dad": "Amigos",
+  "7dacc9ce76ae14e9": "Más que amigos",
+  "51f1d4c6d1a6d03c": "Pareja",
+  "d732f435646f46c2": "Evolución natural",
+  "3774d2962277b948": "Conversaciones privadas para esta pareja",
+  "2adf6304a43462ec": "No se pudieron cargar o guardar los cambios. Inténtalo de nuevo.",
+  "e03481e963724d3e": "Preguntar por la tarea",
+  "3c1b66a2c683daa3": "Enviar",
+  "878f0f9cf4c5cd74": "No se pudieron cargar o guardar los cambios. Inténtalo de nuevo."
 }

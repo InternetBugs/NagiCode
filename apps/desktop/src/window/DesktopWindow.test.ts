@@ -286,6 +286,14 @@ function layerTest(input: {
         }
         return { settings: desktopSettings, changed };
       }),
+    setCompanionWindowPosition: (position) =>
+      Effect.sync(() => {
+        const changed =
+          desktopSettings.companionWindowPosition?.x !== position.x ||
+          desktopSettings.companionWindowPosition?.y !== position.y;
+        if (changed) desktopSettings = { ...desktopSettings, companionWindowPosition: position };
+        return { settings: desktopSettings, changed };
+      }),
     setServerExposureMode: () => Effect.die("unexpected server exposure update"),
     setTailscaleServe: () => Effect.die("unexpected Tailscale Serve update"),
     setUpdateChannel: () => Effect.die("unexpected update channel change"),

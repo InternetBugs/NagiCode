@@ -4,17 +4,20 @@ import { DESKTOP_COMPANION_HEIGHT } from "@t3tools/contracts";
 import * as Electron from "electron";
 
 import { COMPANION_WINDOW_CHANNEL } from "../ipc/channels.ts";
+import type { DesktopCompanionPosition } from "../settings/DesktopAppSettings.ts";
 import { holdBackgroundThrottlingOff } from "./backgroundThrottling.ts";
 
 const INSET = 24;
 
 function bounds(
   main: Electron.BrowserWindow,
-  previous: Electron.Rectangle | undefined,
+  previous: DesktopCompanionPosition | null,
   features: string,
 ) {
   // A minimized window on Windows reports a position of -32000, -32000.
-  const { workArea } = Electron.screen.getDisplayMatching(previous ?? main.getNormalBounds());
+  const { workArea } = previous
+    ? Electron.screen.getDisplayNearestPoint(previous)
+    : Electron.screen.getDisplayMatching(main.getNormalBounds());
   const limits = DESKTOP_COMPANION_HEIGHT;
   const requested = Number(/(?:^|,)height=(\d+)(?:,|$)/u.exec(features)?.[1] ?? limits.default);
   const height = Math.min(workArea.height, limits.max, Math.max(limits.min, requested));
@@ -30,8 +33,12 @@ function bounds(
   };
 }
 
-export function installCompanionWindow(main: Electron.BrowserWindow) {
-  let previous: Electron.Rectangle | undefined;
+export function installCompanionWindow(
+  main: Electron.BrowserWindow,
+  initialPosition: DesktopCompanionPosition | null,
+  onPositionChange: (position: DesktopCompanionPosition) => void,
+) {
+  let previous = initialPosition;
   let current: Electron.BrowserWindow | undefined;
   let requested: string | null = null;
 
@@ -86,7 +93,9 @@ export function installCompanionWindow(main: Electron.BrowserWindow) {
     child.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
     child.webContents.on("will-navigate", (event) => event.preventDefault());
     child.on("move", () => {
-      previous = child.getBounds();
+      const { x, y } = child.getBounds();
+      previous = { x, y };
+      onPositionChange(previous);
     });
     child.once("closed", () => {
       current = undefined;

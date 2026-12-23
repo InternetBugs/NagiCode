@@ -98,7 +98,7 @@ function syncMacosWindowButtons(window: Electron.BrowserWindow): void {
 const TITLEBAR_COLOR = "#01000000"; // #00000000 does not work correctly on Linux
 const TITLEBAR_LIGHT_SYMBOL_COLOR = "#1f2937";
 const TITLEBAR_DARK_SYMBOL_COLOR = "#f8fafc";
-const MAIN_WINDOW_BOUNDS_PERSIST_DEBOUNCE_MS = 500;
+const WINDOW_BOUNDS_PERSIST_DEBOUNCE_MS = 500;
 // Wide enough for the right panel to sit beside the chat instead of opening as a sheet.
 const THREAD_POPOUT_SIZE = { width: 1080, height: 800 } as const;
 const DEVELOPMENT_LOAD_RETRY_DELAYS_MS = [100, 250, 500, 1_000, 2_000] as const;
@@ -544,8 +544,36 @@ export const make = Effect.gen(function* () {
     if (environment.platform === "darwin") {
       window.setAutoHideCursor(false);
     }
-    let boundsPersistFiber: Fiber.Fiber<void, never> | undefined;
-    let pendingBoundsPersistFiber: Fiber.Fiber<void, never> | undefined;
+    const deferredBoundsSave = (save: () => Effect.Effect<void> | undefined) => {
+      let timer: Fiber.Fiber<void> | undefined;
+      let pending: Fiber.Fiber<void> | undefined;
+      const clear = () => {
+        if (timer) runFork(Fiber.interrupt(timer));
+        timer = undefined;
+      };
+      const persist = () => {
+        timer = undefined;
+        const write = save();
+        if (write) pending = runFork(write);
+        return pending;
+      };
+      const schedule = () => {
+        clear();
+        timer = runFork(
+          Effect.sleep(WINDOW_BOUNDS_PERSIST_DEBOUNCE_MS).pipe(
+            Effect.map(() => {
+              persist();
+            }),
+          ),
+        );
+      };
+      const flush = Effect.suspend(() => {
+        clear();
+        const write = persist();
+        return write ? Fiber.join(write) : Effect.void;
+      });
+      return { schedule, clear, flush };
+    };
     let boundsPersistenceEnabled = persistedBounds === null || restoredPersistedBounds;
     let lastPersistableState: {
       readonly bounds: DesktopAppSettings.DesktopWindowBounds;
@@ -583,26 +611,30 @@ export const make = Effect.gen(function* () {
       ? null
       : (readPersistableState()?.bounds ?? null);
     const fallbackWindowMaximized = persistedSettings.mainWindowMaximized;
-    const persistCurrentBounds = (): Fiber.Fiber<void, never> | undefined => {
-      if (!boundsPersistenceEnabled) {
-        return pendingBoundsPersistFiber;
-      }
-      const state = readPersistableState();
-      if (state === null) {
-        return pendingBoundsPersistFiber;
-      }
-      pendingBoundsPersistFiber = runFork(
-        desktopSettings.setMainWindowBounds(state.bounds, state.isMaximized).pipe(
-          Effect.asVoid,
-          Effect.catch((error) =>
-            logWindowWarning("failed to persist main window bounds", {
-              message: error.message,
-            }),
-          ),
+    const mainBounds = deferredBoundsSave(() => {
+      const state = boundsPersistenceEnabled ? readPersistableState() : null;
+      if (!state) return;
+      return desktopSettings.setMainWindowBounds(state.bounds, state.isMaximized).pipe(
+        Effect.asVoid,
+        Effect.catch((error) =>
+          logWindowWarning("failed to persist main window bounds", { message: error.message }),
         ),
       );
-      return pendingBoundsPersistFiber;
-    };
+    });
+    let movedPosition: DesktopAppSettings.DesktopCompanionPosition | undefined;
+    const companionPosition = deferredBoundsSave(() => {
+      if (!movedPosition) return;
+      const position = movedPosition;
+      movedPosition = undefined;
+      return desktopSettings.setCompanionWindowPosition(position).pipe(
+        Effect.asVoid,
+        Effect.catch((error) =>
+          logWindowWarning("failed to persist companion window position", {
+            message: error.message,
+          }),
+        ),
+      );
+    });
     const scheduleBoundsPersist = () => {
       const state = readPersistableState();
       if (
@@ -615,38 +647,11 @@ export const make = Effect.gen(function* () {
         return;
       }
       boundsPersistenceEnabled = true;
-      if (boundsPersistFiber !== undefined) {
-        const fiber = boundsPersistFiber;
-        boundsPersistFiber = undefined;
-        runFork(Fiber.interrupt(fiber));
-      }
-      boundsPersistFiber = runFork(
-        Effect.sleep(MAIN_WINDOW_BOUNDS_PERSIST_DEBOUNCE_MS).pipe(
-          Effect.andThen(
-            Effect.sync(() => {
-              boundsPersistFiber = undefined;
-              void persistCurrentBounds();
-            }),
-          ),
-        ),
-      );
+      mainBounds.schedule();
     };
-    const clearBoundsPersist = () => {
-      if (boundsPersistFiber === undefined) {
-        return;
-      }
-      const fiber = boundsPersistFiber;
-      boundsPersistFiber = undefined;
-      runFork(Fiber.interrupt(fiber));
-    };
-    const flushBoundsPersist = Effect.sync(() => {
-      clearBoundsPersist();
-      return persistCurrentBounds();
-    }).pipe(
-      Effect.flatMap((fiber) =>
-        fiber === undefined ? Effect.void : Fiber.join(fiber).pipe(Effect.asVoid),
-      ),
-    );
+    const flushBoundsPersist = Effect.all([mainBounds.flush, companionPosition.flush], {
+      discard: true,
+    });
     flushMainWindowBounds = flushBoundsPersist;
 
     yield* previewManager.setMainWindow(window);
@@ -819,7 +824,14 @@ export const make = Effect.gen(function* () {
       }
       return { action: "deny" } as const;
     };
-    const companion = installCompanionWindow(window);
+    const companion = installCompanionWindow(
+      window,
+      persistedSettings.companionWindowPosition,
+      (position) => {
+        movedPosition = position;
+        companionPosition.schedule();
+      },
+    );
     companionWindow = companion;
     window.webContents.setWindowOpenHandler((details) => {
       if (details.url !== "about:blank") return openWebLink(details);
@@ -1226,7 +1238,8 @@ export const make = Effect.gen(function* () {
       if (companionWindow === companion) companionWindow = undefined;
       if (!backendHasStarted) mainClosedDuringStartup = true;
       clearDevelopmentLoadRetry();
-      clearBoundsPersist();
+      mainBounds.clear();
+      companionPosition.clear();
       if (remoteRequestHeaderOwner === window) {
         remoteRequestHeaderOwner = null;
         detachRemoteRequestHeaders();

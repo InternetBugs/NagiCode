@@ -77,6 +77,7 @@ const DebuggerCommand = {
 };
 export const BrowserExtensionEvent = Schema.Union([
   Schema.Struct({ type: Schema.Literal("ping") }),
+  Schema.Struct({ type: Schema.Literal("panel"), open: Schema.Boolean }),
   Schema.Struct({ type: Schema.Literal("closed"), ...ExtensionTab }),
   Schema.Struct({ type: Schema.Literal("control"), ...ExtensionTab, take: Schema.Boolean }),
   Schema.Struct({ type: Schema.Literal("event"), ...DebuggerCommand }),
@@ -89,7 +90,8 @@ export const BrowserExtensionEvent = Schema.Union([
   }),
 ]);
 export type BrowserExtensionCommand =
-  | { type: "ready"; protocol: string; chatPort?: number | undefined }
+  | { type: "ready"; protocol: string; chatPort?: number | undefined; panelAuth: true }
+  | { type: "panel-session"; token: string | null }
   | { type: "pong" }
   | { type: "theme"; accent: string }
   | { type: "open"; tabId: string; id: number; active: boolean }

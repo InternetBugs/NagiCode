@@ -2,13 +2,18 @@
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- NodeHttpServer binds the dedicated loopback listener.
 import * as NodeHttp from "node:http";
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
+import * as NodeHttpServerRequest from "@effect/platform-node/NodeHttpServerRequest";
 import {
+  AuthOrchestrationOperateScope,
+  AuthOrchestrationReadScope,
   BROWSER_EXTENSION_ORIGIN,
   BrowserExtensionEvent,
   type BrowserExtensionCommand,
 } from "@t3tools/contracts";
+import * as LoopbackOwner from "@t3tools/shared/LoopbackOwner";
 import { createCdpRelayConnection } from "@t3tools/shared/previewCdpRelay";
 import * as Context from "effect/Context";
+import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
@@ -21,6 +26,9 @@ import * as NetAddress from "effect/net/NetAddress";
 import * as Socket from "effect/socket/Socket";
 import type { ConnectOverCDPTransport } from "playwright-core";
 
+import * as EnvironmentAuth from "../auth/EnvironmentAuth.ts";
+import * as SessionStore from "../auth/SessionStore.ts";
+import * as ServerConfig from "../config.ts";
 import { ServerSettingsService } from "../serverSettings.ts";
 
 const decode = Schema.decodeUnknownOption(Schema.fromJsonString(BrowserExtensionEvent));
@@ -126,7 +134,7 @@ function createTab(tabId: string, send: Send, remove: () => void) {
       owner = next;
       send({ type: "control", tabId, owner });
     },
-    receive(event: Exclude<typeof BrowserExtensionEvent.Type, { type: "ping" }>) {
+    receive(event: Exclude<typeof BrowserExtensionEvent.Type, { type: "ping" | "panel" }>) {
       switch (event.type) {
         case "closed":
           return close(false);
@@ -145,6 +153,32 @@ function createTab(tabId: string, send: Send, remove: () => void) {
 }
 export type ExtensionTab = ReturnType<typeof createTab>;
 
+// A loopback Origin header alone cannot identify the OS account opening the socket.
+const servePanel = Effect.fn("BrowserExtension.servePanel")(
+  function* (ownsConnection: Effect.Effect<boolean>, send: Send) {
+    if (!(yield* ownsConnection)) return send({ type: "panel-session", token: null });
+    const auth = yield* EnvironmentAuth.EnvironmentAuth;
+    const sessions = yield* SessionStore.SessionStore;
+    const session = yield* Effect.acquireRelease(
+      auth.issueSession({
+        subject: "browser-extension",
+        label: "Nagi Browser",
+        scopes: [AuthOrchestrationReadScope, AuthOrchestrationOperateScope],
+        ttl: Duration.hours(12),
+      }),
+      ({ sessionId }) => auth.revokeSession(sessionId).pipe(Effect.ignore({ log: true })),
+    );
+    send({ type: "panel-session", token: session.token });
+    yield* sessions.awaitInvalidation(session.sessionId);
+    send({ type: "panel-session", token: null });
+  },
+  Effect.scoped,
+  (effect, _ownsConnection, send) =>
+    effect.pipe(
+      Effect.catch(() => Effect.sync(() => send({ type: "panel-session", token: null }))),
+    ),
+);
+
 export class BrowserExtension extends Context.Service<
   BrowserExtension,
   {
@@ -154,10 +188,14 @@ export class BrowserExtension extends Context.Service<
     readonly connect: (
       socket: Socket.Socket,
       chatPort: number | undefined,
+      ownsConnection: Effect.Effect<boolean>,
     ) => Effect.Effect<
       void,
       Socket.SocketError,
-      import("effect/Scope").Scope | ServerSettingsService
+      | import("effect/Scope").Scope
+      | ServerSettingsService
+      | EnvironmentAuth.EnvironmentAuth
+      | SessionStore.SessionStore
     >;
   }
 >()("t3/preview/BrowserExtension") {}
@@ -185,7 +223,7 @@ export const layer = Layer.sync(BrowserExtension, () => {
         throw cause;
       }
     },
-    connect: Effect.fn("BrowserExtension.connect")(function* (socket, chatPort) {
+    connect: Effect.fn("BrowserExtension.connect")(function* (socket, chatPort, ownsConnection) {
       const reader = yield* socket.reader;
       const writer = yield* socket.writer;
       const settings = yield* ServerSettingsService;
@@ -206,9 +244,10 @@ export const layer = Layer.sync(BrowserExtension, () => {
       const output = yield* Queue.dropping<BrowserExtensionCommand>(512);
       if (send)
         return yield* writer.write(new Socket.CloseEvent(4409, "Another browser is connected"));
-      send = (message) => {
+      const publish: Send = (message) => {
         if (!Queue.offerUnsafe(output, message)) Queue.shutdownUnsafe(output);
       };
+      send = publish;
       if (themeAccent) send({ type: "theme", accent: themeAccent });
       yield* Effect.addFinalizer(() =>
         Effect.sync(() => {
@@ -217,7 +256,20 @@ export const layer = Layer.sync(BrowserExtension, () => {
         }),
       );
       yield* writer.write(
-        encode({ type: "ready", protocol, chatPort } satisfies BrowserExtensionCommand),
+        encode({
+          type: "ready",
+          protocol,
+          chatPort,
+          panelAuth: true,
+        } satisfies BrowserExtensionCommand),
+      );
+      const panels = yield* Queue.dropping<boolean>(8);
+      const panel = Stream.fromQueue(panels).pipe(
+        Stream.changes,
+        Stream.switchMap((open) =>
+          open ? Stream.fromEffect(servePanel(ownsConnection, publish)) : Stream.empty,
+        ),
+        Stream.runDrain,
       );
       const incoming = reader.pull.pipe(
         Effect.map((chunks) => {
@@ -226,7 +278,9 @@ export const layer = Layer.sync(BrowserExtension, () => {
             if (Option.isNone(message)) continue;
             const event = message.value;
             if (event.type === "ping") send?.({ type: "pong" });
-            else tabs.get(event.tabId)?.receive(event);
+            else if (event.type === "panel") {
+              if (!Queue.offerUnsafe(panels, event.open)) Queue.shutdownUnsafe(output);
+            } else tabs.get(event.tabId)?.receive(event);
           }
         }),
       );
@@ -234,6 +288,7 @@ export const layer = Layer.sync(BrowserExtension, () => {
         Effect.flatMap((message) => writer.write(encode(message))),
       );
       yield* Effect.raceFirst(Effect.forever(incoming), Effect.forever(outgoing)).pipe(
+        Effect.raceFirst(panel),
         Effect.raceFirst(revoked),
         Effect.ignoreCause,
       );
@@ -275,8 +330,20 @@ export const localRoutes = (chatPort: number | undefined) =>
         return HttpServerResponse.empty({ status: 403 });
       }
       const extension = yield* BrowserExtension;
+      const peer = NodeHttpServerRequest.toIncomingMessage(request).socket;
+      const ownsSocket = yield* LoopbackOwner.make;
+      let verified = false;
+      const ownsConnection = Effect.gen(function* () {
+        if (verified) return true;
+        if (!peer.remotePort || !peer.localPort) return false;
+        verified = yield* ownsSocket(
+          { address: "127.0.0.1", port: peer.remotePort },
+          { address: "127.0.0.1", port: peer.localPort },
+        );
+        return verified;
+      });
       yield* request.upgrade.pipe(
-        Effect.flatMap((socket) => extension.connect(socket, chatPort)),
+        Effect.flatMap((socket) => extension.connect(socket, chatPort, ownsConnection)),
         Effect.scoped,
         Effect.ignore,
       );
@@ -300,7 +367,13 @@ const listen = (port: number, chatPort: number | undefined) =>
 export const routeLayer = Layer.effectDiscard(
   Effect.gen(function* () {
     const { address } = yield* HttpServer.HttpServer;
-    const chatPort = NetAddress.isInetAddress(address) ? address.port : undefined;
+    const { devUrl } = yield* ServerConfig.ServerConfig;
+    const chatPort =
+      devUrl?.hostname === "127.0.0.1"
+        ? Number(devUrl.port)
+        : NetAddress.isInetAddress(address)
+          ? address.port
+          : undefined;
     const settings = yield* ServerSettingsService;
     const changes = yield* settings.subscribeChanges;
     const initial = yield* settings.getSettings.pipe(

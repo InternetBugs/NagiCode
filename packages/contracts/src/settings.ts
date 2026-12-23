@@ -3,6 +3,7 @@ import { ReadAloudPreference } from "./readAloud.ts";
 import { EasDeviceHostConfigs, SimlockDeviceHostConfigs, SshDeviceHostConfigs } from "./device.ts";
 import {
   AuthOrchestrationOperateScope,
+  AuthOrchestrationReadScope,
   AuthAccessWriteScope,
   AuthSettingsWriteScope,
   AuthProvidersManageScope,
@@ -2500,7 +2501,7 @@ export function requiredScopesForServerSettingsPatch(
   let changesAccess = false;
   for (const [key, value] of Object.entries(patch)) {
     if (value === undefined) continue;
-    if (key === "enablePreviewTunnel") {
+    if (key === "enablePreviewTunnel" || key === "enableExternalBrowserAccess") {
       changesAccess = true;
     } else if (
       key === "providers" ||
@@ -2534,8 +2535,11 @@ export function requiredScopesForServerSettingsPatch(
     ...(changesSettings || (!changesProviders && !changesAccess) ? [AuthSettingsWriteScope] : []),
     ...(changesProviders ? [AuthProvidersManageScope] : []),
     ...(changesAccess ? [AuthAccessWriteScope] : []),
+    ...(patch.enableExternalBrowserAccess ? [AuthOrchestrationReadScope] : []),
     // Saving a script is choosing a command for the host to run, wherever the patch carries it.
-    ...(carriesProjectScripts(patch) ? [AuthOrchestrationOperateScope] : []),
+    ...(patch.enableExternalBrowserAccess || carriesProjectScripts(patch)
+      ? [AuthOrchestrationOperateScope]
+      : []),
   ];
 }
 

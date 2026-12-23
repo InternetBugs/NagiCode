@@ -42,10 +42,13 @@ to a separate trust boundary. A relay token is never an environment login. See
 
 ## Non-standard principals
 
-- **Browser side panel.** The extension's loopback socket reports the local web port. The panel
-  pairs through the hosted client flow because Chromium can withhold SameSite cookies in an
-  extension frame. Keep chat credentials and thread traffic inside the web client. The fixed
-  extension origin identifies the allowed frame ancestor, while the paired session authorizes RPCs.
+- **Browser side panel.** Enabling external browser access delegates `orchestration:read` and
+  `orchestration:operate` to the local OS user. The fixed extension origin restricts browser
+  callers, but a native client can supply its own Origin header. Check the client end of the
+  loopback socket against the server's UID or Windows SID before issuing a session. Chromium
+  can withhold SameSite cookies in extension frames, so the panel passes the bearer token to
+  its loopback frame over a private message port. Closing the last panel or disconnecting the
+  extension revokes the session.
 - **Guest links are not sessions.** [GuestShareService](../../apps/server/src/guest/GuestShareService.ts)
   issues HMAC tokens bound to one share in the thread projection—never `SessionStore` rows—so no
   RPC, WebSocket, or MCP route can accept one. Closing, replacing, or archiving the share revokes

@@ -517,6 +517,11 @@ describe("settings mutation authorization", () => {
           patch: { enablePreviewTunnel: true },
         }).pipe(Effect.flip),
       ).toMatchObject({ requiredPermission: AuthAccessWriteScope });
+      expect(
+        yield* client[WS_METHODS.serverUpdateSettings]({
+          patch: { enableExternalBrowserAccess: true },
+        }).pipe(Effect.flip),
+      ).toMatchObject({ requiredPermission: AuthAccessWriteScope });
       // A reference names any secret the store holds, and the host entry names where it goes.
       expect(
         yield* client[WS_METHODS.serverUpdateSettings]({

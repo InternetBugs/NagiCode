@@ -13,7 +13,9 @@ import {
   PreviewStreamHostSetup,
   type AuthEnvironmentScope,
 } from "@t3tools/contracts";
+import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Context from "effect/Context";
+import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -23,6 +25,7 @@ import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import { HttpClient, HttpRouter, HttpServer } from "effect/http";
+import { ChildProcessSpawner } from "effect/process";
 
 import * as EnvironmentAuth from "../auth/EnvironmentAuth.ts";
 import * as SessionStore from "../auth/SessionStore.ts";
@@ -68,11 +71,34 @@ const makeAuth = (
 
 const extensionOrigin = "chrome-extension://pndmbfckaibcckfekhmlfbjblahokoom";
 
-it.effect.each([false, true])(
-  "rejects external browsers by default and disconnects on revocation (initial access: %s)",
-  (enabled) =>
+it.effect.each([
+  { enabled: false, owned: true },
+  { enabled: true, owned: false },
+  { enabled: true, owned: true },
+])(
+  "external browsers require opt-in and a same-user socket for panel sessions (%o)",
+  ({ enabled, owned }) =>
     Effect.gen(function* () {
       const revoked = yield* Deferred.make<void>();
+      const released = yield* Queue.unbounded<AuthSessionId>();
+      const grants: Array<ReadonlyArray<AuthEnvironmentScope>> = [];
+      const sessionId = AuthSessionId.make("panel");
+      const auth = Layer.mock(EnvironmentAuth.EnvironmentAuth, {
+        issueSession: (input) => {
+          const scopes = input?.scopes ?? [];
+          grants.push(scopes);
+          return Effect.succeed({
+            sessionId,
+            subject: input?.subject ?? "",
+            method: "bearer-access-token",
+            client: { deviceType: "bot" },
+            token: "panel-test",
+            scopes,
+            expiresAt: DateTime.makeUnsafe(0),
+          });
+        },
+        revokeSession: (id) => Queue.offer(released, id),
+      });
       const settings = Layer.mock(ServerSettingsService, {
         getSettings: Effect.succeed({
           ...DEFAULT_SERVER_SETTINGS,
@@ -84,9 +110,17 @@ it.effect.each([false, true])(
       });
       const services = yield* Layer.build(
         HttpRouter.serve(BrowserExtension.localRoutes(3773), { disableListenLog: true }).pipe(
-          Layer.provideMerge(NodeHttpServer.layerTest),
           Layer.provide(BrowserExtension.layer),
+          Layer.provide(auth),
+          Layer.provide(makeAuth([]).layer),
+          Layer.provide(Layer.succeed(HostProcess.Platform, "win32")),
+          Layer.provide(
+            Layer.mock(ChildProcessSpawner.ChildProcessSpawner, {
+              string: () => Effect.succeed(owned ? "owned" : ""),
+            }),
+          ),
           Layer.provide(settings),
+          Layer.provideMerge(NodeHttpServer.layerTest),
         ),
       );
       const server = Context.get(services, HttpServer.HttpServer);
@@ -107,22 +141,41 @@ it.effect.each([false, true])(
         ),
         (socket) => Effect.sync(() => socket.close()),
       );
-      const ready = Promise.withResolvers<string>();
       const closed = Promise.withResolvers<number>();
-      const messages: string[] = [];
+      const messages = yield* Queue.unbounded<string>();
       socket.onmessage = (event) => {
-        messages.push(String(event.data));
-        ready.resolve(String(event.data));
+        Queue.offerUnsafe(messages, String(event.data));
       };
       socket.onclose = (event) => closed.resolve(event.code);
       if (enabled) {
-        expect(yield* Effect.promise(() => ready.promise)).toBe(
-          JSON.stringify({ type: "ready", protocol: "nagi-browser-v1", chatPort: 3773 }),
+        expect(yield* Queue.take(messages)).toBe(
+          JSON.stringify({
+            type: "ready",
+            protocol: "nagi-browser-v1",
+            chatPort: 3773,
+            panelAuth: true,
+          }),
         );
+        expect(grants).toEqual([]);
+        socket.send(JSON.stringify({ type: "panel", open: true }));
+        expect(yield* Queue.take(messages)).toBe(
+          JSON.stringify({ type: "panel-session", token: owned ? "panel-test" : null }),
+        );
+        if (owned) {
+          socket.send(JSON.stringify({ type: "panel", open: false }));
+          expect(yield* Queue.take(released)).toBe(sessionId);
+          socket.send(JSON.stringify({ type: "panel", open: true }));
+          expect(yield* Queue.take(messages)).toBe(
+            JSON.stringify({ type: "panel-session", token: "panel-test" }),
+          );
+        }
         yield* Deferred.succeed(revoked, undefined);
       }
       expect(yield* Effect.promise(() => closed.promise)).toBe(4403);
-      expect(messages).toHaveLength(enabled ? 1 : 0);
+      if (enabled && owned) expect(yield* Queue.take(released)).toBe(sessionId);
+      const scopes = [AuthOrchestrationReadScope, AuthOrchestrationOperateScope];
+      expect(grants).toEqual(enabled && owned ? [scopes, scopes] : []);
+      expect(yield* Queue.size(messages)).toBe(0);
     }),
 );
 

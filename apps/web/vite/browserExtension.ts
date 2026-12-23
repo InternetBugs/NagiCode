@@ -2,6 +2,7 @@
 import * as NodeFSP from "node:fs/promises";
 import JSZip from "jszip";
 import type { Plugin } from "vite-plus";
+import manifest from "../../browser-extension/manifest.json" with { type: "json" };
 
 const fileName = "Nagi-Browser.zip";
 const extensionDir = new URL("../../browser-extension/", import.meta.url);
@@ -14,7 +15,7 @@ const files = [
   "panel.html",
   "panel.css",
   "panel.js",
-  "icon.png",
+  ...Object.values(manifest.icons),
   "idle.webp",
   "NOTICE.md",
 ];

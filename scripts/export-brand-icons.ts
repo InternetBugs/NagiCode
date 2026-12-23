@@ -14,6 +14,7 @@ import sharp from "sharp";
 import { Command, Flag } from "effect/cli";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
+import browserExtensionManifest from "../apps/browser-extension/manifest.json" with { type: "json" };
 import { BRAND_ASSET_PATHS, DEVELOPMENT_PUBLIC_ICON_OVERRIDES } from "./lib/brand-assets.ts";
 import { encodePngIco, readPngDimensions, WINDOWS_ICON_SIZES } from "./lib/icon-export.ts";
 
@@ -639,6 +640,9 @@ ${square}
   }
   if (variant.label === "production") {
     outputs.set("assets/prod/logo.svg", Buffer.from(tile));
+    for (const [size, fileName] of Object.entries(browserExtensionManifest.icons)) {
+      outputs.set(`apps/browser-extension/${fileName}`, yield* render(Number(size)));
+    }
   }
   return outputs;
 });

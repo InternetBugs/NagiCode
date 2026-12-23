@@ -235,6 +235,19 @@ it.live("checks token-endpoint DPoP proofs without writing replay state", () =>
           expect(accepted.status).toBe(200);
           expect(await accepted.json()).toMatchObject({ token_type: "DPoP" });
 
+          const prefix = "/r/rt-abcdefghijklmnop";
+          for (const host of ["relay.example.com", "relay.example.com:8443"]) {
+            const publicUrl = `https://${host}${prefix}/oauth/token`;
+            const proof = key.sign({ method: "POST", url: publicUrl, token: "", iat });
+            const tunneled = tokenRequest(DEV_TOKEN, proof);
+            tunneled.headers.set("host", "127.0.0.1:3773");
+            tunneled.headers.set("x-forwarded-proto", "https");
+            tunneled.headers.set("x-forwarded-host", host);
+            tunneled.headers.set("x-forwarded-prefix", prefix);
+            const response = await environment.handler(tunneled, requestContext);
+            expect(response.status).toBe(200);
+          }
+
           const badProof = await environment.handler(
             tokenRequest(DEV_TOKEN, "not-a-proof"),
             requestContext,

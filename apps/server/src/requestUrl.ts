@@ -28,7 +28,9 @@ export const requestUrl = (request: HttpServerRequest.HttpServerRequest): Option
     if (forwardedHost && !/[\s/@\\]/.test(forwardedHost)) {
       try {
         const parsed = new URL(`${url.protocol}//${forwardedHost}`);
-        url.host = parsed.host;
+        // Setting host alone keeps the tunnel's local port when the public host omits it.
+        url.hostname = parsed.hostname;
+        url.port = parsed.port;
       } catch {
         // Ignore malformed forwarded host.
       }

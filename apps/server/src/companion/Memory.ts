@@ -129,10 +129,6 @@ function character(settings: ServerSettingsData, id: string) {
 function dailyId(author: CompanionAuthor, day: string) {
   return author.id + "/" + day;
 }
-function due(diary: CompanionDiary, now: number, prefs: CompanionPreferences) {
-  const clock = localTime(now, prefs);
-  return diary.day < clock.diaryDay || (diary.day === clock.diaryDay && clock.final);
-}
 function removePrivate(state: Store, preferences: CompanionPreferences) {
   const blocked = state.queue.filter((item) => !allowed(preferences, item.source));
   return {
@@ -178,7 +174,8 @@ export class ReactionEmptyError extends Schema.TaggedError<ReactionEmptyError>()
     return "No companion reaction was generated.";
   }
 }
-const failure = (cause: unknown) => new JournalError({ cause });
+const isJournalError = Schema.is(JournalError);
+const failure = (cause: unknown) => (isJournalError(cause) ? cause : new JournalError({ cause }));
 const sanitizeCompanionLine = (value: string): string | undefined => {
   const cleaned = value.replace(/\s+/g, " ").trim().slice(0, 160).trim();
   return cleaned.length > 0 ? cleaned : undefined;
@@ -204,10 +201,20 @@ const make = Effect.gen(function* () {
   const writing = yield* Semaphore.make(1);
   const updates = yield* PubSub.sliding<CompanionJournalStatus>(1);
   const localChanges = yield* PubSub.sliding<void>(1);
-  const bytes = yield* secrets.get(key).pipe(Effect.orDie);
-  let current = Option.isNone(bytes)
-    ? initial
-    : yield* decode(new TextDecoder().decode(bytes.value)).pipe(Effect.orDie);
+  let current = initial;
+  let loaded = false;
+  const load = Effect.gen(function* () {
+    if (loaded) return;
+    const bytes = yield* secrets.get(key);
+    const store = Option.isNone(bytes)
+      ? initial
+      : yield* decode(new TextDecoder().decode(bytes.value));
+    const now = yield* Clock.currentTimeMillis;
+    yield* Effect.try({ try: () => localTime(now, store.preferences), catch: failure });
+    current = store;
+    loaded = true;
+  }).pipe(Effect.mapError(failure));
+  const ensureLoaded = Effect.suspend(() => (loaded ? Effect.void : writing.withPermits(1)(load)));
   const snapshot = (now: number): CompanionJournal => ({
     ...journalStatus(current, now),
     version: 2,
@@ -216,6 +223,7 @@ const make = Effect.gen(function* () {
   });
   const journalChanges = Stream.unwrap(
     Effect.gen(function* () {
+      yield* load;
       const subscription = yield* PubSub.subscribe(updates);
       const status = journalStatus(current, yield* Clock.currentTimeMillis);
       return Stream.concat(Stream.make(status), Stream.fromSubscription(subscription));
@@ -223,6 +231,7 @@ const make = Effect.gen(function* () {
   );
   const update = Effect.fn("CompanionMemory.update")(
     function* (apply: (state: Store) => Store, sync = false) {
+      yield* load;
       const next = apply(current);
       if (next === current) return current;
       const changed =
@@ -231,9 +240,11 @@ const make = Effect.gen(function* () {
         next.preferences !== current.preferences;
       const saved = { ...next, revision: current.revision + Number(changed) };
       const data = yield* encode(saved);
+      const now = yield* Clock.currentTimeMillis;
+      const status = yield* Effect.try({ try: () => journalStatus(saved, now), catch: failure });
       yield* secrets.set(key, new TextEncoder().encode(data));
       current = saved;
-      yield* PubSub.publish(updates, journalStatus(saved, yield* Clock.currentTimeMillis));
+      yield* PubSub.publish(updates, status);
       if (changed && !sync) yield* PubSub.publish(localChanges, undefined);
       return saved;
     },
@@ -242,12 +253,14 @@ const make = Effect.gen(function* () {
     writing.withPermits(1),
   );
   const readSyncSnapshot = Effect.fn("CompanionMemory.readSyncSnapshot")(() =>
-    Effect.sync(() => ({
-      notes: current.notes,
-      diaries: current.diaries,
-      preferences: current.preferences,
-      revision: current.revision,
-    })),
+    ensureLoaded.pipe(
+      Effect.map(() => ({
+        notes: current.notes,
+        diaries: current.diaries,
+        preferences: current.preferences,
+        revision: current.revision,
+      })),
+    ),
   );
   const applySyncedJournal = Effect.fn("CompanionMemory.applySyncedJournal")(function* (
     input: Pick<CompanionJournal, "notes" | "diaries" | "preferences" | "revision">,
@@ -309,6 +322,7 @@ const make = Effect.gen(function* () {
     runId: RunId,
     author: CompanionAuthor,
   ) {
+    yield* ensureLoaded;
     const now = yield* Clock.currentTimeMillis;
     const source = {
       environmentId,
@@ -667,6 +681,7 @@ const make = Effect.gen(function* () {
   const processing = yield* Semaphore.make(1);
   const tick = Effect.fn("CompanionMemory.tick")(function* () {
     const now = yield* Clock.currentTimeMillis;
+    yield* ensureLoaded;
     if (current.retryAt > now) return;
     const prefs = current.preferences;
     const expired = (n: CompanionNote) =>
@@ -683,43 +698,34 @@ const make = Effect.gen(function* () {
       return;
     const settings = yield* serverSettings.getSettings;
     const automatic = prefs.automatic && settings.companion?.enabled;
-    const pending = current.queue.filter(
-      (item) => (item.history ? !current.paused : automatic) && allowed(prefs, item.source),
-    );
+    const limit = { economy: 10, balanced: 5, detailed: 2 }[prefs.mode];
+    const batches = new Map<string, Pending[]>();
+    const pendingDays = new Set<string>();
+    for (const item of current.queue) {
+      if ((item.history ? current.paused : !automatic) || !allowed(prefs, item.source)) continue;
+      const { author, date, threadId } = item.source;
+      const day = localTime(Date.parse(date), prefs).diaryDay;
+      if (item.diary && author) pendingDays.add(dailyId(author, day));
+      const key = [threadId, author?.id, day, item.history, item.diary].join("\0");
+      const group = batches.get(key);
+      if (!group) batches.set(key, [item]);
+      else if (group.length < limit) group.push(item);
+    }
+    const clock = localTime(now, prefs);
     const target = current.diaries.find((d) => {
-      if (
-        (!d.body && !d.sources.some((source) => source.environmentId === environmentId)) ||
-        !character(settings, d.author.id) ||
-        d.sources.some((s) => !allowed(prefs, s))
-      )
-        return false;
-      if (current.writeNow.includes(d.id)) return true;
-      return (
-        automatic &&
-        d.draft &&
-        due(d, now, prefs) &&
-        !pending.some(
-          (item) =>
-            item.source.author?.id === d.author.id &&
-            localTime(Date.parse(item.source.date), prefs).diaryDay === d.day,
-        )
+      const requested = current.writeNow.includes(d.id);
+      if (!requested && (!automatic || !d.draft || pendingDays.has(d.id))) return false;
+      const local = d.sources.some(
+        (source) => source.environmentId === environmentId && source.author?.id === d.author.id,
       );
+      if (!local && !(requested && d.body)) return false;
+      if (!character(settings, d.author.id) || d.sources.some((s) => !allowed(prefs, s)))
+        return false;
+      return requested || d.day < clock.diaryDay || (d.day === clock.diaryDay && clock.final);
     });
     if (target) return yield* writeDiary(target, settings, now);
-    const limit = { economy: 10, balanced: 5, detailed: 2 }[prefs.mode];
-    for (const first of pending) {
-      const day = localTime(Date.parse(first.source.date), prefs).diaryDay;
-      const group = pending
-        .filter(
-          (item) =>
-            item.source.threadId === first.source.threadId &&
-            item.source.author?.id === first.source.author?.id &&
-            item.history === first.history &&
-            item.diary === first.diary &&
-            localTime(Date.parse(item.source.date), prefs).diaryDay === day,
-        )
-        .slice(0, limit);
-      if (group[0] !== first) continue;
+    for (const group of batches.values()) {
+      const first = group[0]!;
       const last = group.at(-1)!;
       const idle = now - Date.parse(last.source.date) >= prefs.idleMinutes * 60000;
       if (!first.history && !idle && !group.some((item) => item.urgent)) {
@@ -761,13 +767,12 @@ const make = Effect.gen(function* () {
     command: CompanionJournalCommand,
   ) {
     const now = yield* Clock.currentTimeMillis;
+    yield* ensureLoaded;
     if (command.type === "read") return snapshot(now);
     if (command.type === "history") {
       const estimate = yield* history(command);
       return { ...snapshot(now), estimate };
     }
-    if (command.type === "settings")
-      yield* Effect.try({ try: () => localTime(now, command.preferences), catch: failure });
     let accepted = false;
     yield* update((state) => {
       if ("revision" in command && command.revision !== state.revision) return state;
@@ -992,6 +997,7 @@ const make = Effect.gen(function* () {
       );
       const profile = settings.companion;
       if (!profile?.enabled) return yield* new ReactionEmptyError();
+      yield* ensureLoaded.pipe(Effect.mapError((cause) => new ReactionGenerationError({ cause })));
       const state = current;
       const now = yield* Clock.currentTimeMillis;
       const thread = input.threadId
@@ -1149,7 +1155,7 @@ const make = Effect.gen(function* () {
     applySyncedJournal,
     generateGreetings,
     generateReaction,
-    preferences: Effect.sync(() => current.preferences),
+    preferences: ensureLoaded.pipe(Effect.map(() => current.preferences)),
   };
 });
 export class Memory extends Context.Service<Memory, Effect.Success<typeof make>>()(

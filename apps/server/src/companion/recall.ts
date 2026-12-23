@@ -145,15 +145,23 @@ export function mergeNotes(existing: readonly CompanionNote[], incoming: readonl
   return notes;
 }
 
+let calendar: { zone: string; formatter: Intl.DateTimeFormat } | undefined;
 export function localTime(now: number, preferences: CompanionPreferences) {
-  const parts = new Intl.DateTimeFormat("en-CA", {
-    timeZone: preferences.timeZone || undefined,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    hourCycle: "h23",
-  }).formatToParts(now);
+  const zone = preferences.timeZone;
+  if (calendar?.zone !== zone) {
+    calendar = {
+      zone,
+      formatter: new Intl.DateTimeFormat("en-CA", {
+        timeZone: zone || undefined,
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+        hour: "2-digit",
+        hourCycle: "h23",
+      }),
+    };
+  }
+  const parts = calendar.formatter.formatToParts(now);
   const field = (type: string) => parts.find((p) => p.type === type)!.value;
   const day = [field("year"), field("month"), field("day")].join("-");
   const hour = Number(field("hour"));

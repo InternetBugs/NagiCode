@@ -49,7 +49,9 @@ export const layer = HttpApiBuilder.group(
         "preferences",
         Effect.fn("environment.companion.preferences")(function* ({ endpoint }) {
           yield* guard(endpoint.identifier);
-          return yield* memory.preferences;
+          return yield* memory.preferences.pipe(
+            Effect.catch((cause) => failEnvironmentInternal("internal_error", cause)),
+          );
         }),
       )
       .handle(

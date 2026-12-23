@@ -11,6 +11,8 @@ import { useState } from "react";
 import { useEnvironmentSettings, useUpdateEnvironmentSettings } from "~/hooks/useSettings";
 import { useEnvironmentScope } from "~/state/session";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
+import { Face } from "./Face";
+import { PortraitContext } from "./portraits";
 
 export function CompanionPicker({
   environmentId,
@@ -55,17 +57,20 @@ export function CompanionPicker({
         }}
       >
         <SelectTrigger
-          size="sm"
+          size="default"
           variant="ghost"
-          className="min-w-0 max-w-full"
+          className="min-w-40 max-w-full"
           aria-label={gt`Switch companion`}
         >
           <SelectValue>{selected}</SelectValue>
         </SelectTrigger>
-        <SelectPopup alignItemWithTrigger={false} matchTriggerWidth={false}>
+        <SelectPopup alignItemWithTrigger={false} matchTriggerWidth={false} className="min-w-64">
           {options.map(({ id, profile }) => (
-            <SelectItem key={id} value={id} label={profile.name}>
-              <span className="flex max-w-60 items-center gap-2">
+            <SelectItem key={id} value={id} label={profile.name} className="min-h-11">
+              <span className="flex max-w-72 items-center gap-3">
+                <PortraitContext value={{ key: "", id }}>
+                  <Face name={profile.name} action="idle" size={40} />
+                </PortraitContext>
                 <span className="truncate">{profile.name}</span>
                 {isBuiltInCompanionId(id) && (
                   <span className="shrink-0 text-xs text-muted-foreground">{preset}</span>

@@ -43,11 +43,42 @@ import sleepyLargeVideo from "./iroha/large/sleepy.mp4";
 import sleepyLargePoster from "./iroha/large/sleepy.webp";
 import sleepingLargeVideo from "./iroha/large/sleeping.mp4";
 import sleepingLargePoster from "./iroha/large/sleeping.webp";
-import harePoster from "./hare/idle.png";
 import hareIdleVideo from "./hare/idle.mp4";
 import hareIdlePoster from "./hare/idle.webp";
 import hareLargeIdleVideo from "./hare/large/idle.mp4";
 import hareLargeIdlePoster from "./hare/large/idle.webp";
+import hareTabletVideo from "./hare/tablet.mp4";
+import hareTabletPoster from "./hare/tablet.webp";
+import hareLargeTabletVideo from "./hare/large/tablet.mp4";
+import hareLargeTabletPoster from "./hare/large/tablet.webp";
+import hareThinkingVideo from "./hare/thinking.mp4";
+import hareThinkingPoster from "./hare/thinking.webp";
+import hareLargeThinkingVideo from "./hare/large/thinking.mp4";
+import hareLargeThinkingPoster from "./hare/large/thinking.webp";
+import hareWaitingVideo from "./hare/waiting.mp4";
+import hareWaitingPoster from "./hare/waiting.webp";
+import hareLargeWaitingVideo from "./hare/large/waiting.mp4";
+import hareLargeWaitingPoster from "./hare/large/waiting.webp";
+import hareSuccessVideo from "./hare/success.mp4";
+import hareSuccessPoster from "./hare/success.webp";
+import hareLargeSuccessVideo from "./hare/large/success.mp4";
+import hareLargeSuccessPoster from "./hare/large/success.webp";
+import hareFailedVideo from "./hare/failed.mp4";
+import hareFailedPoster from "./hare/failed.webp";
+import hareLargeFailedVideo from "./hare/large/failed.mp4";
+import hareLargeFailedPoster from "./hare/large/failed.webp";
+import hareHappyVideo from "./hare/happy.mp4";
+import hareHappyPoster from "./hare/happy.webp";
+import hareLargeHappyVideo from "./hare/large/happy.mp4";
+import hareLargeHappyPoster from "./hare/large/happy.webp";
+import hareSleepyVideo from "./hare/sleepy.mp4";
+import hareSleepyPoster from "./hare/sleepy.webp";
+import hareLargeSleepyVideo from "./hare/large/sleepy.mp4";
+import hareLargeSleepyPoster from "./hare/large/sleepy.webp";
+import hareSleepingVideo from "./hare/sleeping.mp4";
+import hareSleepingPoster from "./hare/sleeping.webp";
+import hareLargeSleepingVideo from "./hare/large/sleeping.mp4";
+import hareLargeSleepingPoster from "./hare/large/sleeping.webp";
 
 type BuiltInPortrait = { video: string; preview: string; packedAlpha: true };
 
@@ -58,7 +89,47 @@ function builtIn(video: string, preview: string, largeVideo: string, largePrevie
   };
 }
 
-const hareIdle = builtIn(hareIdleVideo, hareIdlePoster, hareLargeIdleVideo, hareLargeIdlePoster);
+const tablet = builtIn(
+  hareTabletVideo,
+  hareTabletPoster,
+  hareLargeTabletVideo,
+  hareLargeTabletPoster,
+);
+const harePortraits = {
+  idle: builtIn(hareIdleVideo, hareIdlePoster, hareLargeIdleVideo, hareLargeIdlePoster),
+  thinking: builtIn(
+    hareThinkingVideo,
+    hareThinkingPoster,
+    hareLargeThinkingVideo,
+    hareLargeThinkingPoster,
+  ),
+  reading: tablet,
+  coding: tablet,
+  searching: tablet,
+  running: tablet,
+  waiting: builtIn(
+    hareWaitingVideo,
+    hareWaitingPoster,
+    hareLargeWaitingVideo,
+    hareLargeWaitingPoster,
+  ),
+  success: builtIn(
+    hareSuccessVideo,
+    hareSuccessPoster,
+    hareLargeSuccessVideo,
+    hareLargeSuccessPoster,
+  ),
+  failed: builtIn(hareFailedVideo, hareFailedPoster, hareLargeFailedVideo, hareLargeFailedPoster),
+  happy: builtIn(hareHappyVideo, hareHappyPoster, hareLargeHappyVideo, hareLargeHappyPoster),
+  sleepy: builtIn(hareSleepyVideo, hareSleepyPoster, hareLargeSleepyVideo, hareLargeSleepyPoster),
+  sleeping: builtIn(
+    hareSleepingVideo,
+    hareSleepingPoster,
+    hareLargeSleepingVideo,
+    hareLargeSleepingPoster,
+  ),
+} satisfies Record<Action, ReturnType<typeof builtIn>>;
+
 const laptop = builtIn(laptopVideo, laptopPoster, laptopLargeVideo, laptopLargePoster);
 const defaults = {
   idle: builtIn(idleVideo, idlePoster, idleLargeVideo, idleLargePoster),
@@ -668,7 +739,7 @@ export function Face({ action, name, size, full, frameless, animate }: FaceProps
   );
   const placeholder = !custom && !isBuiltInCompanionId(id) && id !== "legacy";
   const hare = id === HARE_COMPANION_ID;
-  const preset = hare ? hareIdle : defaults[action];
+  const preset = hare ? harePortraits[action] : defaults[action];
   const portrait = custom ?? (frameless ? preset.figure : preset.compact);
   const wide = preset === laptop || preset === defaults.waiting;
   const pose = custom ? "custom" : hare ? "hare" : wide ? "wide" : "standard";
@@ -696,8 +767,6 @@ export function Face({ action, name, size, full, frameless, animate }: FaceProps
             {Array.from(name)[0]}
           </span>
         </span>
-      ) : pose === "hare" && action !== "idle" ? (
-        <img src={harePoster} alt={name} />
       ) : animate ? (
         <AnimatedPortrait
           portrait={portrait}

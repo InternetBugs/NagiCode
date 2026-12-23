@@ -19,6 +19,7 @@ import { openSettings } from "../settings/settings-navigation";
 import { MobileCompanion, useCompanion } from "../threads/MobileCompanion";
 import { PhoneThreadHeader } from "../threads/PhoneThreadHeader";
 import { PhoneWorkspace, PhoneWorkspaceContext } from "../threads/PhoneWorkspace";
+import { consumeHomeAfterPairing, homeAfterPairingAtom } from "./home-after-pairing";
 import { deriveHomeEmptyState } from "./home-empty-state";
 import { useHomeRouteVisible } from "./home-route-visibility";
 
@@ -62,6 +63,7 @@ function PhoneHomeContent() {
     environments.find((env) => env.connectionState === "connected")?.environmentId ??
     null;
   const { profile } = useCompanion(environmentId);
+  const homeAfterPairing = useAtomValue(homeAfterPairingAtom);
   const initialHome = useRef(true);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- open the initial draft once the paired host publishes its projects, without trapping Back
   useEffect(() => {
@@ -75,12 +77,9 @@ function PhoneHomeContent() {
     )
       return;
     initialHome.current = false;
-    if (
-      saved.useLastProjectForNewThreads === false ||
-      phone.drawerVisible ||
-      navigation.getState()?.routes.length !== 1
-    )
-      return;
+    if (phone.drawerVisible || navigation.getState()?.routes.length !== 1) return;
+    if (!homeAfterPairing && saved.useLastProjectForNewThreads === false) return;
+    if (homeAfterPairing) consumeHomeAfterPairing();
     selectDetail({
       name: "Thread",
       params: {
@@ -89,6 +88,7 @@ function PhoneHomeContent() {
     });
   }, [
     navigation,
+    homeAfterPairing,
     phone.drawerVisible,
     project,
     saved,

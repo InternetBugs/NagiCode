@@ -33,6 +33,7 @@ import {
 import { linkedEnvironmentPrefillAtom } from "./linkedEnvironmentPrefill";
 import { leaveSettingsPage } from "../settings/settings-navigation";
 import { workspaceHasColumns } from "../layout/workspace/workspace-selection-store";
+import { requestHomeAfterPairing } from "../home/home-after-pairing";
 import { m } from "../../i18n/messages";
 
 type ConnectionsNewRouteParams = {
@@ -192,6 +193,7 @@ function PairingForm({ routePairingUrl, routeFor, linked }: PairingFormProps) {
     if (outcome.ok) {
       // Replacing with Home would nest it inside any sheet below; return to the opener.
       if (!navigation.canGoBack()) {
+        requestHomeAfterPairing();
         navigation.dispatch(StackActions.replace("Home"));
       } else {
         // Added from the Settings list, the new environment shows on Environments.

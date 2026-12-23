@@ -49,11 +49,32 @@ const largeIdle = {
   video: require("../../../../web/src/components/companion/iroha/large/idle.mp4"),
   poster: require("../../../../web/src/components/companion/iroha/large/idle.webp"),
 };
-const harePoster = require("../../../../web/src/components/companion/hare/idle.png");
-const hareIdle = {
-  video: require("../../../../web/src/components/companion/hare/idle.mp4"),
-  poster: require("../../../../web/src/components/companion/hare/idle.webp"),
-};
+const hareLoops = {
+  idle: {
+    video: require("../../../../web/src/components/companion/hare/idle.mp4"),
+    poster: require("../../../../web/src/components/companion/hare/idle.webp"),
+  },
+  thinking: {
+    video: require("../../../../web/src/components/companion/hare/thinking.mp4"),
+    poster: require("../../../../web/src/components/companion/hare/thinking.webp"),
+  },
+  coding: {
+    video: require("../../../../web/src/components/companion/hare/tablet.mp4"),
+    poster: require("../../../../web/src/components/companion/hare/tablet.webp"),
+  },
+  success: {
+    video: require("../../../../web/src/components/companion/hare/success.mp4"),
+    poster: require("../../../../web/src/components/companion/hare/success.webp"),
+  },
+  failed: {
+    video: require("../../../../web/src/components/companion/hare/failed.mp4"),
+    poster: require("../../../../web/src/components/companion/hare/failed.webp"),
+  },
+  waiting: {
+    video: require("../../../../web/src/components/companion/hare/waiting.mp4"),
+    poster: require("../../../../web/src/components/companion/hare/waiting.webp"),
+  },
+} satisfies typeof loops;
 const hareLargeIdle = {
   video: require("../../../../web/src/components/companion/hare/large/idle.mp4"),
   poster: require("../../../../web/src/components/companion/hare/large/idle.webp"),
@@ -111,15 +132,15 @@ export function MobileCompanion(props: {
     )?.preview;
   const uri = preview(props.action) ?? preview("idle");
   const large = props.action === "idle" && PixelRatio.getPixelSizeForLayoutSize(props.height) > 544;
-  if (!uri && id === HARE_COMPANION_ID && props.action === "idle") {
-    const loop = large ? hareLargeIdle : hareIdle;
+  if (!uri && id === HARE_COMPANION_ID) {
+    const loop = large ? hareLargeIdle : hareLoops[props.action];
     return <PackedPortrait {...loop} label={profile.name} height={props.height} />;
   }
   if (!uri && id === IROHA_COMPANION_ID) {
     const loop = large ? largeIdle : loops[props.action];
     return <PackedPortrait {...loop} label={profile.name} height={props.height} />;
   }
-  if (!uri && id !== HARE_COMPANION_ID) {
+  if (!uri) {
     return (
       <View style={{ height: Math.min(props.height, 72) }} className="items-center justify-center">
         <AppText className="font-t3-medium text-foreground">{profile.name}</AppText>
@@ -128,7 +149,7 @@ export function MobileCompanion(props: {
   }
   return (
     <Image
-      source={uri ? { uri } : harePoster}
+      source={{ uri }}
       contentFit="contain"
       accessibilityLabel={profile.name}
       cachePolicy="memory"

@@ -1,4 +1,5 @@
 import * as DateTime from "effect/DateTime";
+import { companionSourceKey } from "@t3tools/contracts";
 import type {
   CompanionAuthor,
   CompanionNote,
@@ -95,11 +96,7 @@ export function combineSources(
   a: readonly CompanionSource[] = [],
   b: readonly CompanionSource[] = [],
 ) {
-  return [
-    ...new Map(
-      [...a, ...b].map((source) => [source.environmentId + "/" + source.messageId, source]),
-    ).values(),
-  ];
+  return [...new Map([...a, ...b].map((source) => [companionSourceKey(source), source])).values()];
 }
 export function mergeNotes(existing: readonly CompanionNote[], incoming: readonly CompanionNote[]) {
   const notes = [...existing];

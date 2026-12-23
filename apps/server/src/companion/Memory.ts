@@ -11,6 +11,7 @@ import {
   IROHA_COMPANION_ID,
   activeCompanionId,
   companionForgetImpact,
+  companionSourceKey,
   type CompanionAuthor,
   type CompanionDiary,
   type ProjectId,
@@ -423,12 +424,15 @@ const make = Effect.gen(function* () {
   const exchanges = Effect.fn("CompanionMemory.exchanges")(function* (
     sources: readonly CompanionSource[],
   ) {
-    const result = new Map<MessageId, Exchange>();
+    const result = new Map<CompanionSource, Exchange>();
+    const privateMessages = new Set(current.privateMessages);
     for (const [threadId, items] of Object.entries(
       Object.groupBy(
         sources.filter(
           (source) =>
-            source.environmentId === environmentId && allowed(current.preferences, source),
+            source.environmentId === environmentId &&
+            !privateMessages.has(source.messageId) &&
+            allowed(current.preferences, source),
         ),
         (source) => source.threadId,
       ),
@@ -439,8 +443,14 @@ const make = Effect.gen(function* () {
         .getThreadRecords(thread, ["messages"], { messageIds: items.map((s) => s.messageId) })
         .pipe(Effect.orElseSucceed(() => null));
       if (!records) continue;
+      const byId = new Map(
+        items
+          .filter((source) => source.projectId === records.thread.projectId)
+          .map((source) => [source.messageId, source]),
+      );
       const users = records.messages.filter(
         (m) =>
+          byId.has(m.id) &&
           isCompanionInput(records.thread, m, m.text) &&
           !privateText(m.text) &&
           !reportsIncorrectMemory(m.text),
@@ -459,7 +469,7 @@ const make = Effect.gen(function* () {
         const reply = details?.messages.findLast((r) => r.runId === m.runId && !r.streaming);
         const assistant = reply && reactionExcerpt(reply.text);
         if (user && outcome !== "rolled_back" && outcome !== "cancelled")
-          result.set(m.id, {
+          result.set(byId.get(m.id)!, {
             user,
             ...(assistant ? { assistant } : {}),
             ...(outcome ? { outcome } : {}),
@@ -479,7 +489,7 @@ const make = Effect.gen(function* () {
     const prefs = current.preferences;
     const data = yield* exchanges(batch.map((p) => p.source));
     const turns = batch.flatMap((item) => {
-      const exchange = data.get(item.source.messageId);
+      const exchange = data.get(item.source);
       return exchange ? [{ ...item, exchange }] : [];
     });
     const known = current.notes
@@ -562,9 +572,9 @@ const make = Effect.gen(function* () {
           old?.sources,
           turns.map((turn) => turn.source),
         );
-        const messages = new Set(sources.map((s) => s.messageId));
+        const messages = new Set(sources.map(companionSourceKey));
         const memoryIds = notes
-          .filter((n) => n.sources?.some((s) => messages.has(s.messageId)))
+          .filter((n) => n.sources?.some((s) => messages.has(companionSourceKey(s))))
           .map((n) => n.id);
         const diary = {
           id,
@@ -599,8 +609,17 @@ const make = Effect.gen(function* () {
     const profile = character(settings, entry.author.id);
     if (!profile) return;
     const prefs = current.preferences;
-    const material = yield* exchanges(entry.sources.slice(-30));
-    const turns = entry.sources.flatMap((s) => material.get(s.messageId) ?? []);
+    const processed = new Set(current.processed);
+    const sources = entry.sources
+      .filter(
+        (s) =>
+          s.environmentId === environmentId &&
+          s.author?.id === entry.author.id &&
+          processed.has(s.messageId),
+      )
+      .slice(-30);
+    const material = yield* exchanges(sources);
+    const turns = sources.flatMap((source) => material.get(source) ?? []);
     const earlier = current.diaries
       .filter(
         (d) =>
@@ -841,7 +860,12 @@ const make = Effect.gen(function* () {
             diaries: state.diaries.filter((d) => !diaryIds.has(d.id)),
             writeNow: state.writeNow.filter((id) => !diaryIds.has(id)),
             processed: [
-              ...new Set([...state.processed, ...(old.sources ?? []).map((s) => s.messageId)]),
+              ...new Set([
+                ...state.processed,
+                ...(old.sources ?? [])
+                  .filter((source) => source.environmentId === environmentId)
+                  .map((s) => s.messageId),
+              ]),
             ],
           });
         }

@@ -65,15 +65,28 @@ export const CompanionArchive = Schema.Struct({
   diaries: Schema.Array(CompanionDiary),
 });
 export type CompanionArchive = typeof CompanionArchive.Type;
+export function companionSourceKey(source: CompanionSource) {
+  return JSON.stringify([source.environmentId, source.threadId, source.messageId]);
+}
+
 export function companionForgetImpact(
   archive: Pick<CompanionArchive, "notes" | "diaries">,
   target: CompanionNote,
 ) {
-  const sources = new Set(target.sources?.map((source) => source.messageId));
-  const related = (s: CompanionSource) => sources.has(s.messageId);
-  const noteIds = new Set(
-    archive.notes.filter((n) => n.id === target.id || n.sources?.some(related)).map((n) => n.id),
-  );
+  const sources = new Set(target.sources?.map(companionSourceKey));
+  const related = (source: CompanionSource) => sources.has(companionSourceKey(source));
+  const versions = new Set([target.text, ...(target.history ?? []).map((item) => item.text)]);
+  const noteIds = new Set<string>();
+  for (const note of archive.notes) {
+    if (note.locked) continue;
+    if (
+      note.id === target.id ||
+      (note.sources?.some(related) &&
+        (versions.has(note.text) || note.history?.some((item) => versions.has(item.text))))
+    ) {
+      noteIds.add(note.id);
+    }
+  }
   const diaryIds = new Set(
     archive.diaries
       .filter((d) => d.memoryIds.some((id) => noteIds.has(id)) || d.sources.some(related))

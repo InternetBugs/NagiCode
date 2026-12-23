@@ -58,6 +58,7 @@ export const layer = HttpApiBuilder.group(
           yield* guard(endpoint.identifier);
           if (
             payload.type === "history" ||
+            payload.type === "import" ||
             (payload.type === "diary" && payload.action === "generate")
           ) {
             yield* requireEnvironmentScope(AuthOrchestrationReadScope);

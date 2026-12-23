@@ -1,5 +1,9 @@
 import {
   DEFAULT_COMPANION_PREFERENCES,
+  companionForgetImpact,
+  EnvironmentId,
+  ProjectId,
+  MessageId,
   type CompanionProfile,
   type CompanionNote,
   ScheduledTaskId,
@@ -114,4 +118,55 @@ it("keeps a late-night exchange on the same diary day until the local cutoff", (
   assert.equal(clock.diaryDay, "2026-12-23");
   assert.isTrue(clock.final);
   assert.equal(localTime(Date.parse("2026-12-23T19:00Z"), prefs).diaryDay, "2026-12-24");
+});
+
+it("forgets the selected fact without deleting separate facts, locked notes or another host's diary", () => {
+  const author = { id: "a", name: "Ana" };
+  const source = {
+    environmentId: EnvironmentId.make("one"),
+    projectId: ProjectId.make("project"),
+    threadId: ThreadId.make("thread"),
+    messageId: MessageId.make("message"),
+    author,
+    date: "2026-12-01",
+  };
+  const target: CompanionNote = {
+    id: "language",
+    kind: "preference",
+    text: "User prefers TypeScript",
+    date: source.date,
+    sources: [source],
+    locked: false,
+    favorite: false,
+  };
+  const diary = {
+    id: "one",
+    day: source.date,
+    date: source.date,
+    sources: [source],
+    author,
+    title: "",
+    body: "",
+    mood: "",
+    draft: true,
+    favorite: false,
+    memoryIds: [],
+  };
+  const impact = companionForgetImpact(
+    {
+      notes: [
+        target,
+        { ...target, id: "another", text: "User prefers dark mode" },
+        { ...target, id: "locked", locked: true },
+        { ...target, id: "copy" },
+      ],
+      diaries: [
+        diary,
+        { ...diary, id: "two", sources: [{ ...source, environmentId: EnvironmentId.make("two") }] },
+      ],
+    },
+    target,
+  );
+  assert.sameMembers([...impact.noteIds], ["language", "copy"]);
+  assert.sameMembers([...impact.diaryIds], ["one"]);
 });

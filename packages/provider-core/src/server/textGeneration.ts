@@ -1,3 +1,4 @@
+import { CompanionMemoryKind } from "@t3tools/contracts";
 import type {
   BranchNamingOptions,
   ChatAttachment,
@@ -126,11 +127,22 @@ export const CompanionMemoryOutput = Schema.Struct({
   notes: Schema.Array(
     Schema.Struct({
       text: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(500)),
-      kind: Schema.Literals(["preference", "experience", "work"]),
+      kind: CompanionMemoryKind,
       topic: Schema.String.check(Schema.isMaxLength(50)),
-      diary: Schema.String.check(Schema.isMaxLength(500)),
+      importance: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 5 })),
+      turn: Schema.Int,
+      days: Schema.Int,
     }),
-  ).check(Schema.isMaxLength(3)),
+  ).check(Schema.isMaxLength(12)),
+  diary: Schema.optionalKey(
+    Schema.NullOr(
+      Schema.Struct({
+        title: Schema.String.check(Schema.isMaxLength(160)),
+        mood: Schema.String.check(Schema.isMaxLength(80)),
+        body: Schema.String.check(Schema.isMaxLength(8000)),
+      }),
+    ),
+  ),
 });
 
 export const CompanionGreetingsOutput = Schema.Struct({

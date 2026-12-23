@@ -1,17 +1,79 @@
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
-import { ProjectId, ThreadId } from "./baseSchemas.ts";
+import { EnvironmentId, MessageId, ProjectId, ThreadId } from "./baseSchemas.ts";
 
+const ShortId = Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(160));
+const Hour = Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 23 }));
+const LocalDay = Schema.String.check(Schema.isPattern(/^\d{4}-\d{2}-\d{2}$/));
+export const CompanionAuthor = Schema.Struct({
+  id: ShortId,
+  name: Schema.String.check(Schema.isMaxLength(60)),
+});
+export type CompanionAuthor = typeof CompanionAuthor.Type;
+export const CompanionSource = Schema.Struct({
+  environmentId: EnvironmentId,
+  projectId: ProjectId,
+  threadId: ThreadId,
+  messageId: MessageId,
+  author: Schema.NullOr(CompanionAuthor),
+  date: Schema.String,
+});
+export type CompanionSource = typeof CompanionSource.Type;
+export const CompanionMemoryKind = Schema.Literals([
+  "preference",
+  "experience",
+  "work",
+  "impression",
+  "temporary",
+]);
 export const CompanionNote = Schema.Struct({
-  id: Schema.String.check(Schema.isMaxLength(120)),
+  id: ShortId,
   text: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(500)),
-  diary: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(500))),
+  author: Schema.optionalKey(CompanionAuthor),
+  sources: Schema.optionalKey(Schema.Array(CompanionSource)),
+  history: Schema.optionalKey(
+    Schema.Array(
+      Schema.Struct({ text: Schema.String.check(Schema.isMaxLength(500)), date: Schema.String }),
+    ),
+  ),
+  importance: Schema.optionalKey(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 5 }))),
+  archived: Schema.optionalKey(Schema.Boolean),
+  expiresAt: Schema.optionalKey(Schema.String),
   date: Schema.String.check(Schema.isMaxLength(35)),
   locked: Schema.Boolean,
   favorite: Schema.Boolean,
-  kind: Schema.Literals(["preference", "experience", "work"]),
+  kind: CompanionMemoryKind,
 });
 export type CompanionNote = typeof CompanionNote.Type;
+export const CompanionDiary = Schema.Struct({
+  id: ShortId,
+  day: LocalDay,
+  date: Schema.String,
+  author: CompanionAuthor,
+  title: Schema.String.check(Schema.isMaxLength(160)),
+  mood: Schema.String.check(Schema.isMaxLength(80)),
+  body: Schema.String.check(Schema.isMaxLength(8000)),
+  favorite: Schema.Boolean,
+  draft: Schema.Boolean,
+  memoryIds: Schema.Array(ShortId),
+  sources: Schema.Array(CompanionSource),
+});
+export type CompanionDiary = typeof CompanionDiary.Type;
+export const CompanionArchive = Schema.Struct({
+  version: Schema.Literal(2),
+  notes: Schema.Array(CompanionNote),
+  diaries: Schema.Array(CompanionDiary),
+});
+export type CompanionArchive = typeof CompanionArchive.Type;
+export const COMPANION_OCCASIONS = [
+  "open",
+  "chat",
+  "break",
+  "success",
+  "anniversary",
+  "followUp",
+  "diary",
+] as const;
 export const DEFAULT_COMPANION_DAILY_CALLS = 20;
 export const DEFAULT_COMPANION_DAILY_TOKENS = 40_000;
 export const CompanionPreferences = Schema.Struct({
@@ -21,21 +83,51 @@ export const CompanionPreferences = Schema.Struct({
   quietStart: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 23 })),
   quietEnd: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 23 })),
   intervalMinutes: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 1440 })),
-  // Older hosts require these fields. A zero in either was an explicit local-only choice.
-  dailyCalls: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 500 })).pipe(
-    Schema.withDecodingDefault(Effect.succeed(DEFAULT_COMPANION_DAILY_CALLS)),
-  ),
-  dailyTokens: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 1_000_000 })).pipe(
-    Schema.withDecodingDefault(Effect.succeed(DEFAULT_COMPANION_DAILY_TOKENS)),
-  ),
+  mode: Schema.Literals(["economy", "balanced", "detailed"]),
+  dailyCalls: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 5000 })),
+  dailyTokens: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 10000000 })),
+  timeZone: Schema.String.check(Schema.isMaxLength(80)),
+  diaryHour: Hour,
+  dayStart: Hour,
+  idleMinutes: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 1440 })),
+  excludedProjects: Schema.Array(ProjectId),
+  privateThreads: Schema.Array(ThreadId),
+  muted: Schema.Array(Schema.Literals(COMPANION_OCCASIONS)),
 });
 export type CompanionPreferences = typeof CompanionPreferences.Type;
 
+export const DEFAULT_COMPANION_PREFERENCES: CompanionPreferences = {
+  automatic: true,
+  reactionContext: true,
+  reminders: false,
+  quietStart: 23,
+  quietEnd: 8,
+  intervalMinutes: 60,
+  mode: "balanced",
+  dailyCalls: DEFAULT_COMPANION_DAILY_CALLS,
+  dailyTokens: DEFAULT_COMPANION_DAILY_TOKENS,
+  timeZone: "",
+  diaryHour: 23,
+  dayStart: 4,
+  idleMinutes: 30,
+  excludedProjects: [],
+  privateThreads: [],
+  muted: [],
+};
+export const CompanionUsage = Schema.Struct({
+  day: Schema.String,
+  calls: Schema.Int,
+  tokens: Schema.Int,
+});
 export const CompanionJournalStatus = Schema.Struct({
   preferences: CompanionPreferences,
-  calls: Schema.Int,
-  tokens: Schema.Int.pipe(Schema.withDecodingDefault(Effect.succeed(0))),
-  day: Schema.String,
+  ...CompanionUsage.fields,
+  usage: Schema.Array(CompanionUsage),
+  pending: Schema.Int,
+  historyTotal: Schema.Int,
+  historyPending: Schema.Int,
+  paused: Schema.Boolean,
+  retrying: Schema.Boolean,
   revision: Schema.Int,
 });
 export type CompanionJournalStatus = typeof CompanionJournalStatus.Type;
@@ -45,7 +137,8 @@ export class CompanionJournalStreamError extends Schema.TaggedError<CompanionJou
 ) {}
 export const CompanionJournal = Schema.Struct({
   ...CompanionJournalStatus.fields,
-  notes: Schema.Array(CompanionNote),
+  ...CompanionArchive.fields,
+  estimate: Schema.optionalKey(Schema.Int),
 });
 export type CompanionJournal = typeof CompanionJournal.Type;
 export const CompanionGreetingLine = Schema.String.check(Schema.isMaxLength(160));
@@ -53,6 +146,8 @@ export const COMPANION_REACTION_KEYS = ["working", "success", "failed", "happy",
 export type CompanionReaction = (typeof COMPANION_REACTION_KEYS)[number];
 export const CompanionReactionRequest = Schema.Struct({
   mood: Schema.Literals(COMPANION_REACTION_KEYS),
+  projectId: Schema.optionalKey(ProjectId),
+  occasion: Schema.optionalKey(Schema.Literals(COMPANION_OCCASIONS)),
   threadId: Schema.optionalKey(ThreadId),
   activity: Schema.optionalKey(
     Schema.Literals(["thinking", "reading", "coding", "running", "searching"]),
@@ -91,6 +186,14 @@ export type CompanionGreetingsRequest = typeof CompanionGreetingsRequest.Type;
 
 export const CompanionJournalCommand = Schema.Union([
   Schema.Struct({ type: Schema.Literal("read") }),
+  Schema.Struct({ type: Schema.Literal("pause"), paused: Schema.Boolean }),
+  Schema.Struct({
+    type: Schema.Literal("diary"),
+    action: Schema.Literals(["favorite", "delete", "generate"]),
+    id: ShortId,
+    revision: Schema.Int,
+  }),
+  Schema.Struct({ type: Schema.Literal("forget"), id: ShortId, revision: Schema.Int }),
   Schema.Struct({ type: Schema.Literal("save"), note: CompanionNote, revision: Schema.Int }),
   Schema.Struct({
     type: Schema.Literal("delete"),
@@ -104,12 +207,15 @@ export const CompanionJournalCommand = Schema.Union([
   }),
   Schema.Struct({
     type: Schema.Literal("import"),
-    notes: Schema.Array(CompanionNote).check(Schema.isMaxLength(2000)),
+    ...CompanionArchive.fields,
   }),
   Schema.Struct({
     type: Schema.Literal("history"),
-    projectId: ProjectId,
+    projectId: Schema.NullOr(ProjectId),
     threadId: Schema.NullOr(ThreadId),
+    authorId: Schema.NullOr(ShortId),
+    includeDiary: Schema.Boolean,
+    preview: Schema.Boolean,
     from: Schema.Int,
     to: Schema.Int,
   }),

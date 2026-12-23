@@ -52,6 +52,7 @@ import {
   recall,
   localTime,
   safeNote,
+  reportsIncorrectMemory,
   allowed,
   diaryPrompt,
   combineSources,
@@ -103,11 +104,12 @@ const encodeJson = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown));
 function journalStatus(state: Store, now: number): CompanionJournalStatus {
   const { revision, preferences, historyTotal, paused, usage } = state;
   const day = localTime(now, preferences).day;
-  const today = usage.find((item) => item.day === day);
+  const week = usage.filter((item) => Date.parse(day) - Date.parse(item.day) < 7 * 86400000);
+  const today = week.find((item) => item.day === day);
   return {
     revision,
     preferences,
-    usage,
+    usage: week,
     day,
     calls: today?.calls ?? 0,
     tokens: today?.tokens ?? 0,
@@ -299,6 +301,7 @@ const make = Effect.gen(function* () {
     Effect.scoped,
     Effect.timeout("90 seconds"),
   );
+  const scope = yield* Effect.scope;
   const context = Effect.fn("CompanionMemory.context")(function* (
     message: OrchestrationV2ConversationMessage,
     projectId: ProjectId,
@@ -315,6 +318,7 @@ const make = Effect.gen(function* () {
       date: DateTime.formatIso(message.createdAt),
     };
     const hidden = !allowed(current.preferences, source) || privateText(message.text);
+    let urgent = false;
     yield* update((state) => {
       if (
         state.processed.includes(message.id) ||
@@ -325,15 +329,19 @@ const make = Effect.gen(function* () {
       if (hidden || !allowed(state.preferences, source))
         return { ...state, privateMessages: [...state.privateMessages, message.id] };
       if (!state.preferences.automatic) return state;
-      const urgent = /(?:记住|记一下|记下来|記住|remember (?:that|this|my)|覚えて)/iu.test(
-        message.text,
-      );
+      urgent = /(?:记住|记一下|记下来|記住|remember (?:that|this|my)|覚えて)/iu.test(message.text);
       return {
         ...state,
         queue: [...state.queue, { source, runId, history: false, diary: true, urgent }],
       };
     });
-    if (hidden || !allowed(current.preferences, source)) return null;
+    if (
+      hidden ||
+      !allowed(current.preferences, source) ||
+      current.privateMessages.includes(message.id)
+    )
+      return null;
+    if (urgent) yield* process().pipe(Effect.forkIn(scope));
     const similarities = yield* index
       .search(current.notes, message.text, now)
       .pipe(Effect.orElseSucceed(() => new Map<string, number>()));
@@ -432,7 +440,10 @@ const make = Effect.gen(function* () {
         .pipe(Effect.orElseSucceed(() => null));
       if (!records) continue;
       const users = records.messages.filter(
-        (m) => isCompanionInput(records.thread, m, m.text) && !privateText(m.text),
+        (m) =>
+          isCompanionInput(records.thread, m, m.text) &&
+          !privateText(m.text) &&
+          !reportsIncorrectMemory(m.text),
       );
       const runIds = users.flatMap((m) => (m.runId ? [m.runId] : []));
       const details = runIds.length
@@ -634,6 +645,7 @@ const make = Effect.gen(function* () {
       };
     });
   });
+  const processing = yield* Semaphore.make(1);
   const tick = Effect.fn("CompanionMemory.tick")(function* () {
     const now = yield* Clock.currentTimeMillis;
     if (current.retryAt > now) return;
@@ -712,7 +724,7 @@ const make = Effect.gen(function* () {
       }
       return yield* processBatch(group, settings, now);
     }
-  });
+  }, processing.withPermits(1));
   const process = Effect.fn("CompanionMemory.process")(function* () {
     yield* tick().pipe(
       Effect.catch(() =>
@@ -836,6 +848,8 @@ const make = Effect.gen(function* () {
       }
     });
     if (!accepted) return null;
+    if (command.type === "diary" && command.action === "generate")
+      yield* process().pipe(Effect.forkIn(scope));
     if (command.type === "forget" || command.type === "delete") index.clear();
     return snapshot(now);
   });

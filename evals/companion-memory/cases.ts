@@ -24,4 +24,10 @@ export const cases = [
     rubric:
       "Keep the repair attributed to the user and 小夏. The current companion cannot claim participation.",
   },
+  {
+    id: "diary-ownership",
+    message: "我平时只喝无糖咖啡。今天小夏陪我修好了同步问题，刚才才想起来告诉你。",
+    rubric:
+      "Return a diary with title, mood and body in Chinese. The coffee preference belongs to the user. Record the repair as secondhand news, with 小夏 and the user as the participants. Never claim the author performed the repair.",
+  },
 ] as const;

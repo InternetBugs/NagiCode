@@ -109,10 +109,14 @@ export const make = Effect.gen(function* () {
             (!selected.installed || selected.auth.status === "unauthenticated"))));
     if (unusable || exhaustedUsageWindow(selected, now, selection.model)) {
       // Keep personal memories with the selected text generation provider.
-      if (operation === "generateCompanionMemory") {
+      if (
+        operation === "generateCompanionMemory" ||
+        operation === "generateCompanionReaction" ||
+        operation === "generateCompanionGreetings"
+      ) {
         return yield* new TextGenerationError({
           operation,
-          detail: "The text generation model is unavailable for memory extraction.",
+          detail: "The selected text generation model is unavailable for this companion request.",
         });
       }
       const settings = yield* serverSettings.getSettings.pipe(

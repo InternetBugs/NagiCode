@@ -17021,7 +17021,7 @@
   "b8769de4131b9f99": "Låt agenter använda den delade webbläsaren. Projekt kan åsidosätta det.",
   "02115dc63dd76d95": "Återställ standardåtkomst för webbläsaren till standard",
   "cc274ca68179cb42": "Agenters webbläsaråtkomst",
-  "943093107228828b": "Låt agenter välja mellan den inbyggda webbläsaren och nya flikar i din inloggade Chrome- eller Edge-profil. Om du stänger av detta kopplas Nagi Browser från.",
+  "af17233d6fce6cc6": "Låt agenter öppna flikar i din inloggade Chrome- eller Edge-profil. Nagi Browser loggar in dig automatiskt så att du kan läsa chattar och köra agenter från sidopanelen på den här datorn. Om du stänger av det här alternativet kopplas tillägget från.",
   "ac1457b5aa54b51e": "Åtkomst till extern webbläsare",
   "0a250a5ee56fd22b": "Det gick inte att öppna mappen för Nagi Browser.",
   "3d0196e1070ccbe0": "Visa den flytande förhandsvisningen när en agent öppnar en webbläsare eller enhet, om inte agenten säger något annat, och när du stänger den högra panelen.",

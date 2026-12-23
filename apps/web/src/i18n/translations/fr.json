@@ -17158,7 +17158,7 @@
   "b8769de4131b9f99": "Autorise les agents à utiliser le navigateur partagé. Les projets peuvent remplacer ce paramètre.",
   "02115dc63dd76d95": "Réinitialiser l’accès par défaut au navigateur à la valeur par défaut",
   "cc274ca68179cb42": "Accès des agents au navigateur",
-  "943093107228828b": "Les agents peuvent utiliser le navigateur intégré ou ouvrir des onglets dans votre profil Chrome ou Edge connecté. Désactiver cette option déconnecte Nagi Browser.",
+  "af17233d6fce6cc6": "Autorisez les agents à ouvrir des onglets dans votre profil Chrome ou Edge connecté. Nagi Browser vous connecte automatiquement pour lire les conversations et lancer des agents depuis le panneau latéral de cet ordinateur. Désactiver cette option déconnecte l’extension.",
   "ac1457b5aa54b51e": "Accès au navigateur externe",
   "0a250a5ee56fd22b": "Impossible d’ouvrir le dossier de Nagi Browser.",
   "3d0196e1070ccbe0": "Affiche l’aperçu flottant quand un agent ouvre un navigateur ou un appareil, sauf si l’agent indique le contraire, et quand vous fermez le panneau de droite.",

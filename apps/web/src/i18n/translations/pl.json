@@ -18527,7 +18527,7 @@
   "b8769de4131b9f99": "Pozwól agentom korzystać z udostępnionej przeglądarki. Projekty mogą to nadpisać.",
   "02115dc63dd76d95": "Resetuj dostęp domyślnej przeglądarki do wartości domyślnej",
   "cc274ca68179cb42": "Dostęp agentów do przeglądarki",
-  "943093107228828b": "Pozwól agentom korzystać z wbudowanej przeglądarki lub nowych kart w zalogowanym profilu Chrome lub Edge. Wyłączenie tej opcji rozłącza Nagi Browser.",
+  "af17233d6fce6cc6": "Zezwól agentom na otwieranie kart w zalogowanym profilu Chrome lub Edge. Nagi Browser automatycznie Cię zaloguje, aby umożliwić czytanie rozmów i uruchamianie agentów w panelu bocznym na tym komputerze. Wyłączenie tej opcji rozłącza rozszerzenie.",
   "ac1457b5aa54b51e": "Dostęp do zewnętrznej przeglądarki",
   "0a250a5ee56fd22b": "Nie udało się otworzyć folderu Nagi Browser.",
   "3d0196e1070ccbe0": "Pokazuj pływający podgląd, gdy agent otwiera przeglądarkę lub urządzenie, chyba że agent wskaże inaczej, oraz gdy zamykasz prawy panel.",

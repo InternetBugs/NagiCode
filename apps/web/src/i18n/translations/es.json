@@ -17095,7 +17095,7 @@
   "b8769de4131b9f99": "Permite que los agentes usen el navegador compartido. Los proyectos pueden anularlo.",
   "02115dc63dd76d95": "Restablecer el acceso predeterminado al navegador al valor predeterminado",
   "cc274ca68179cb42": "Acceso de agentes al navegador",
-  "943093107228828b": "Permite que los agentes usen el navegador integrado o abran pestañas en tu perfil de Chrome o Edge con la sesión iniciada. Si desactivas esta opción, Nagi Browser se desconectará.",
+  "af17233d6fce6cc6": "Permite que los agentes abran pestañas en tu perfil de Chrome o Edge con la sesión iniciada. Nagi Browser inicia sesión automáticamente para que puedas leer chats y ejecutar agentes desde el panel lateral de este equipo. Si desactivas esta opción, se desconectará la extensión.",
   "ac1457b5aa54b51e": "Acceso al navegador externo",
   "0a250a5ee56fd22b": "No se pudo abrir la carpeta de Nagi Browser.",
   "3d0196e1070ccbe0": "Muestra la vista previa flotante cuando un agente abre un navegador o dispositivo, salvo que el agente indique lo contrario, y cuando cierras el panel derecho.",

@@ -17153,7 +17153,7 @@
   "b8769de4131b9f99": "Agenten den gemeinsamen Browser nutzen lassen. Projekte können das überschreiben.",
   "02115dc63dd76d95": "Standard-Browserzugriff auf Standard zurücksetzen",
   "cc274ca68179cb42": "Browserzugriff für Agenten",
-  "943093107228828b": "Agenten können den integrierten Browser oder neue Tabs in deinem angemeldeten Chrome- oder Edge-Profil verwenden. Beim Deaktivieren wird die Verbindung zu Nagi Browser getrennt.",
+  "af17233d6fce6cc6": "Erlaube Agenten, Tabs in deinem angemeldeten Chrome- oder Edge-Profil zu öffnen. Nagi Browser meldet dich in der Seitenleiste dieses Computers automatisch an, damit du Chats lesen und Agenten starten kannst. Beim Deaktivieren wird die Verbindung zur Erweiterung getrennt.",
   "ac1457b5aa54b51e": "Zugriff auf externe Browser",
   "0a250a5ee56fd22b": "Der Ordner von Nagi Browser konnte nicht geöffnet werden.",
   "3d0196e1070ccbe0": "Die schwebende Vorschau anzeigen, wenn ein Agent einen Browser oder ein Gerät öffnet, sofern der Agent nichts anderes angibt, und wenn du das rechte Panel schließt.",

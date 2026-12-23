@@ -38,10 +38,12 @@ import * as ServerSettings from "../serverSettings.ts";
 import * as TextGeneration from "../textGeneration/TextGeneration.ts";
 import { companionPrompt } from "./companion.ts";
 import {
+  addressTeammate,
   assignTask,
   changeTeam,
   chooseHelper,
   evolveRelationship,
+  taskExcerpt,
   teamPerspective,
   threadTeam,
 } from "../companion/team.ts";
@@ -94,6 +96,19 @@ it("keeps persona details out of delegated, automatic and command input", () => 
       text,
     ),
     text,
+  );
+});
+
+it("corrects a misdirected greeting while preserving references to the user", () => {
+  const profile = DEFAULT_SERVER_SETTINGS.companion!;
+  assert.equal(addressTeammate("老师，辛苦了！", profile, "晴"), "晴，辛苦了！");
+  assert.equal(addressTeammate("老师说的入口找到了。", profile, "晴"), "老师说的入口找到了。");
+});
+
+it("keeps the file label in a companion report without the absolute path", () => {
+  assert.equal(
+    taskExcerpt("See [File.ts:24](C:/work/project/File.ts:24) for **details**."),
+    "See File.ts:24 for details.",
   );
 });
 

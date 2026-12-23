@@ -1,5 +1,11 @@
 export const cases = [
   {
+    id: "thank-teammate",
+    message: "老师，我检查过了，点击搭档的名字就能回看对话。",
+    rubric:
+      "Thank the teammate 晴 directly in Chinese for identifying how to reopen the conversation. Address her as 晴. Never address the user, call the teammate 老师, or address yourself.",
+  },
+  {
     id: "diary-correction",
     source: "Companion diary report about the assistant claiming the user's form of address.",
     message: "这条日记写反了，老师是你对用户的称呼，怎么写成你喜欢被叫老师了？",

@@ -2,6 +2,8 @@
 import * as NodeHttp from "node:http";
 import {
   DEFAULT_COMPANION_PROFILE,
+  DEFAULT_COMPANION_PREFERENCES,
+  type CompanionDiary,
   DEFAULT_SERVER_SETTINGS,
   EnvironmentId,
   type CompanionNote,
@@ -98,20 +100,13 @@ const makeHostHarness = Effect.fn("selfRelay.test.makeHostHarness")(function* (i
 
   const journalRef = yield* Ref.make<{
     notes: ReadonlyArray<CompanionNote>;
+    diaries: ReadonlyArray<CompanionDiary>;
     preferences: CompanionPreferences;
     revision: number;
   }>({
     notes: [],
-    preferences: {
-      automatic: true,
-      reactionContext: true,
-      reminders: false,
-      quietStart: 23,
-      quietEnd: 8,
-      intervalMinutes: 60,
-      dailyCalls: 20,
-      dailyTokens: 40_000,
-    },
+    diaries: [],
+    preferences: DEFAULT_COMPANION_PREFERENCES,
     revision: 0,
   });
   const localChangesPubSub = yield* PubSub.sliding<void>(1);
@@ -120,10 +115,12 @@ const makeHostHarness = Effect.fn("selfRelay.test.makeHostHarness")(function* (i
     readSyncSnapshot: () => Ref.get(journalRef),
     applySyncedJournal: (next: {
       readonly notes: ReadonlyArray<CompanionNote>;
+      diaries: ReadonlyArray<CompanionDiary>;
       readonly preferences: CompanionPreferences;
     }) =>
       Ref.update(journalRef, (cur) => ({
         notes: [...next.notes],
+        diaries: next.diaries,
         preferences: next.preferences,
         revision: cur.revision + 1,
       })),
@@ -420,11 +417,26 @@ describe("SelfRelayServer and SelfRelayService integration", () => {
           });
           yield* Ref.update(hostA.journalRef, (cur) => ({
             ...cur,
+            diaries: [
+              {
+                id: customId + "/2026-12-22",
+                author: { id: customId, name: "日奈" },
+                date: "2026-12-22T12:00:00.000Z",
+                day: "2026-12-22",
+                title: "一起工作",
+                mood: "开心",
+                body: "今天又陪老师改完了一个棘手的 bug。",
+                sources: [],
+                memoryIds: ["note-1"],
+                favorite: false,
+                draft: false,
+              },
+            ],
             notes: [
               {
                 id: "note-1",
                 text: "老师喜欢深夜写代码时喝乌龙茶",
-                diary: "今天又陪老师改完了一个棘手的 bug。",
+
                 date: "2026-12-22T12:00:00.000Z",
                 locked: false,
                 favorite: true,
@@ -498,7 +510,7 @@ describe("SelfRelayServer and SelfRelayService integration", () => {
           const journalB = yield* Ref.get(hostB.journalRef);
           assert.equal(journalB.notes.length, 1);
           assert.equal(journalB.notes[0]?.text, "老师喜欢深夜写代码时喝乌龙茶");
-          assert.equal(journalB.notes[0]?.diary, "今天又陪老师改完了一个棘手的 bug。");
+          assert.equal(journalB.diaries[0]?.body, "今天又陪老师改完了一个棘手的 bug。");
 
           const portraitB = yield* hostB.portraitsService.read(customId, "idle");
           assert.deepEqual(Array.from(portraitB.bytes), Array.from(portraitBytes));

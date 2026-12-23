@@ -1,6 +1,7 @@
 import {
   activeCompanionId,
-  DEFAULT_COMPANION_DAILY_TOKENS,
+  DEFAULT_COMPANION_PREFERENCES,
+  type CompanionDiary,
   DEFAULT_COMPANION_PROFILE,
   IROHA_COMPANION_ID,
   type CompanionCharacter,
@@ -40,16 +41,7 @@ import * as ServerSettingsService from "../serverSettings.ts";
 
 const META_SECRET_KEY = "self-relay-companion-sync-meta";
 const BLOB_CHUNK_BYTES = 2 * 1024 * 1024;
-const DEFAULT_COMPANION_PREFERENCES: CompanionPreferences = {
-  automatic: true,
-  reactionContext: true,
-  reminders: false,
-  quietStart: 23,
-  quietEnd: 8,
-  intervalMinutes: 60,
-  dailyCalls: 20,
-  dailyTokens: DEFAULT_COMPANION_DAILY_TOKENS,
-};
+
 const UnknownJson = Schema.fromJsonString(Schema.Unknown);
 const decodeUnknownJson = Schema.decodeUnknownOption(UnknownJson);
 const encodeUnknownJson = Schema.encodeSync(UnknownJson);
@@ -76,11 +68,15 @@ interface SyncedProfilesPayload {
 }
 
 type SyncedNoteEntry =
-  | { readonly deleted: false; readonly note: CompanionNote; readonly updatedAt: number }
+  | {
+      readonly deleted: false;
+      readonly note: CompanionNote | CompanionDiary;
+      readonly updatedAt: number;
+    }
   | { readonly deleted: true; readonly deletedAt: number };
 
 interface SyncedJournalPayload {
-  readonly version: 1;
+  readonly version: 2;
   readonly preferences: CompanionPreferences;
   readonly preferencesUpdatedAt: number;
   readonly notes: Record<string, SyncedNoteEntry>;
@@ -283,19 +279,21 @@ function toSettingsCompanionPatch(merged: SyncedProfilesPayload): {
 function buildLocalJournalPayload(
   snapshot: {
     readonly notes: ReadonlyArray<CompanionNote>;
+    readonly diaries: ReadonlyArray<CompanionDiary>;
     readonly preferences: CompanionPreferences;
   },
   previous: SyncedJournalPayload | null,
   now: number,
 ): SyncedJournalPayload {
   const notes: Record<string, SyncedNoteEntry> = {};
-  for (const note of snapshot.notes) {
-    const prev = previous?.notes[note.id];
+  for (const note of [...snapshot.notes, ...snapshot.diaries]) {
+    const recordId = ("body" in note ? "diary:" : "memory:") + note.id;
+    const prev = previous?.notes[recordId];
     if (prev && !prev.deleted && sameValue(prev.note, note)) {
-      notes[note.id] = prev;
+      notes[recordId] = prev;
     } else {
       const updatedAt = prev ? Math.max(now, entryTimestamp(prev) + 1) : now;
-      notes[note.id] = { deleted: false, note, updatedAt };
+      notes[recordId] = { deleted: false, note, updatedAt };
     }
   }
   for (const [id, prev] of Object.entries(previous?.notes ?? {})) {
@@ -312,7 +310,7 @@ function buildLocalJournalPayload(
       ? 0
       : now;
   return {
-    version: 1,
+    version: 2,
     preferences: snapshot.preferences,
     preferencesUpdatedAt,
     notes,
@@ -323,7 +321,7 @@ function mergeJournal(
   local: SyncedJournalPayload,
   remote: SyncedJournalPayload | null,
 ): SyncedJournalPayload {
-  if (!remote) return local;
+  if (remote?.version !== 2) return local;
   const notes: Record<string, SyncedNoteEntry> = {};
   const ids = new Set([...Object.keys(local.notes), ...Object.keys(remote.notes)]);
   for (const id of ids) {
@@ -337,7 +335,7 @@ function mergeJournal(
   }
   const useRemotePrefs = remote.preferencesUpdatedAt > local.preferencesUpdatedAt;
   return {
-    version: 1,
+    version: 2,
     preferences: useRemotePrefs
       ? { ...DEFAULT_COMPANION_PREFERENCES, ...remote.preferences }
       : local.preferences,
@@ -777,7 +775,7 @@ export const reconcileCompanionVault = Effect.fn("selfRelay.reconcileCompanionVa
     );
   let mergedJournal: SyncedJournalPayload = buildLocalJournalPayload(
     initialSnapshot,
-    meta?.journal ?? null,
+    meta?.journal?.version === 2 ? meta.journal : null,
     now,
   );
   for (let attempt = 0; attempt < 2; attempt++) {
@@ -789,7 +787,11 @@ export const reconcileCompanionVault = Effect.fn("selfRelay.reconcileCompanionVa
             new CompanionVaultSyncError({ message: "Could not read local memories.", cause }),
         ),
       );
-    const localJournal = buildLocalJournalPayload(localSnapshot, meta?.journal ?? null, now);
+    const localJournal = buildLocalJournalPayload(
+      localSnapshot,
+      meta?.journal?.version === 2 ? meta.journal : null,
+      now,
+    );
     const remoteJournal = yield* decryptDocumentJson<SyncedJournalPayload>(
       encryptionKey,
       journalDoc,
@@ -797,19 +799,24 @@ export const reconcileCompanionVault = Effect.fn("selfRelay.reconcileCompanionVa
     );
     mergedJournal = mergeJournal(localJournal, remoteJournal);
 
-    const mergedNotes = Object.values(mergedJournal.notes)
+    const records = Object.values(mergedJournal.notes)
       .filter((entry): entry is Extract<SyncedNoteEntry, { deleted: false }> => !entry.deleted)
       .map((entry) => entry.note)
       .toSorted(
         (left, right) => left.date.localeCompare(right.date) || left.id.localeCompare(right.id),
       );
+    const mergedNotes = records.filter((entry) => "text" in entry);
+    const mergedDiaries = records.filter((entry) => "body" in entry);
     if (
       !sameValue(localSnapshot.notes, mergedNotes) ||
+      !sameValue(localSnapshot.diaries, mergedDiaries) ||
       !sameValue(localSnapshot.preferences, mergedJournal.preferences)
     ) {
       yield* memory
         .applySyncedJournal({
           notes: mergedNotes,
+          diaries: mergedDiaries,
+          revision: localSnapshot.revision,
           preferences: mergedJournal.preferences,
         })
         .pipe(
@@ -829,6 +836,10 @@ export const reconcileCompanionVault = Effect.fn("selfRelay.reconcileCompanionVa
         ciphertext: encrypted.ciphertext,
       });
       if (!putResult.ok) {
+        if (attempt === 1)
+          return yield* new CompanionVaultSyncError({
+            message: "Companion journal changed during sync.",
+          });
         journalDoc = putResult.current;
         continue;
       }

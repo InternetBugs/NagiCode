@@ -15,6 +15,8 @@ const isIosPersonalTeamBuild = repoEnv.T3CODE_IOS_PERSONAL_TEAM === "1";
 const runtimeVersionPolicy =
   process.env.MOBILE_VERSION_POLICY ??
   (APP_VARIANT === "development" ? "appVersion" : "fingerprint");
+const androidVersionCode = parsePositiveInteger(repoEnv.T3CODE_MOBILE_ANDROID_VERSION_CODE);
+const iosBuildNumber = repoEnv.T3CODE_MOBILE_IOS_BUILD_NUMBER?.trim() || undefined;
 
 const personalTeamBundleIdentifier = repoEnv.T3CODE_IOS_PERSONAL_TEAM_BUNDLE_ID?.trim();
 const IOS_BUNDLE_IDENTIFIER_PATTERN = /^[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+$/;
@@ -94,6 +96,15 @@ function resolveAppVariant(value: string | undefined): AppVariant {
     default:
       throw new Error("APP_VARIANT must be development, preview, or production.");
   }
+}
+
+function parsePositiveInteger(value: string | undefined): number | undefined {
+  if (!value) return undefined;
+  const trimmed = value.trim();
+  if (!/^[1-9][0-9]*$/.test(trimmed)) {
+    throw new Error(`Expected a positive integer; received '${value}'.`);
+  }
+  return Number.parseInt(trimmed, 10);
 }
 
 const variant = VARIANT_CONFIG[APP_VARIANT];
@@ -208,7 +219,7 @@ const config: ExpoConfig = {
   slug: "t3-code",
   platforms: ["ios", "android"],
   scheme: variant.scheme,
-  version: repoEnv.T3CODE_MOBILE_VERSION ?? "2.5.0",
+  version: repoEnv.T3CODE_MOBILE_VERSION ?? "2.5.1",
   runtimeVersion: {
     // Skip costly fingerprinting on dev launches; preview and production OTAs require matching native projects.
     policy: runtimeVersionPolicy,
@@ -225,6 +236,7 @@ const config: ExpoConfig = {
   ios: {
     icon: variant.assets.iosIcon,
     supportsTablet: true,
+    ...(iosBuildNumber ? { buildNumber: iosBuildNumber } : {}),
     requireFullScreen: process.env.T3_SHOWCASE_CAPTURE_BUILD === "1",
     bundleIdentifier: iosBundleIdentifier,
     // Personal Teams cannot sign App Groups or extensions.
@@ -267,6 +279,7 @@ const config: ExpoConfig = {
   android: {
     icon: variant.assets.appIcon,
     package: variant.androidPackage,
+    ...(androidVersionCode !== undefined ? { versionCode: androidVersionCode } : {}),
     adaptiveIcon: {
       backgroundColor: variant.assets.androidAdaptiveBackgroundColor,
       ...(variant.assets.androidAdaptiveBackgroundImage

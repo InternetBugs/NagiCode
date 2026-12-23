@@ -1,15 +1,23 @@
-# T3 Code docs
+**English** · [简体中文](./README.zh-CN.md) · [日本語](./README.ja.md)
 
-## Using T3 Code
+# NagiCode docs
 
-New to T3 Code? Start with the **[User Guide & Index](./user/README.md)** for how T3 Code works, prerequisites, expectations, and the complete directory of feature guides.
+NagiCode is an unofficial fork of [T3 Code](https://github.com/pingdotgg/t3code) focused on a customizable AI companion and a zero-account self-hosted relay.
+
+## Using NagiCode
+
+New to NagiCode? Start with the **[User Guide & Index](./user/README.md)** for how NagiCode works, prerequisites, expectations, and the full list of feature guides.
 
 ### Essentials
 
-- [Install T3 Code](./user/install.md) · [Welcome page](./user/welcome-page.md) · [FAQ](./user/faq.md)
+- [Install NagiCode](./user/install.md) · [Welcome page](./user/welcome-page.md) · [FAQ](./user/faq.md)
 - [Working with threads](./user/thread-sidebar.md) · [Messages and context](./user/composer.md) · [Permission modes](./user/permission-modes.md)
 - [Diffs and workspace files](./user/diffs.md) · [Source control](./user/source-control.md) · [Subagents and delegation](./user/subagents.md)
 - [Settings and project overrides](./user/project-settings.md) · [Project config (`t3.json`)](./user/t3-json.md) · [Multi-repo projects](./user/multi-repo-projects.md)
+
+### Companion
+
+- [Companion overview](../README.md#companion) · [`nagicode-persona` skill](../skills/nagicode-persona/SKILL.md) · [Built-in Iroha artwork notice](../apps/web/src/components/companion/iroha/NOTICE.md)
 
 ### Workspace tools & automation
 
@@ -20,10 +28,11 @@ New to T3 Code? Start with the **[User Guide & Index](./user/README.md)** for ho
 
 ### Remote, security & operations
 
-- [Remote access](./user/remote-access.md) · [Mobile notifications](./user/mobile-notifications.md) · [Guest links](./user/guest-links.md)
+- [Remote access](./user/remote-access.md) · [Self-hosted relay](./operations/self-hosted-relay.md) · [Cloudflare Workers relay](../deploy/relay-worker/README.md)
+- [Mobile notifications](./user/mobile-notifications.md) · [Guest links](./user/guest-links.md)
 - [Outside agents (MCP)](./user/outside-agents.md) · [Secrets](./user/secrets.md) ([1Password service account](./user/secrets-1password-service-account.md) · [1Password Connect](./user/secrets-1password-connect.md))
-- [Background service](./user/background-service.md) · [Updating T3 Code](./user/updating.md) · [Usage and limits](./user/usage.md) · [Maintenance & diagnostics](./user/diagnostics.md)
-- [CLI reference (`t3`)](./user/cli.md) · [Product usage data](./user/telemetry.md) · [Managed policy](./user/managed-policy.md) · [Triage an issue](./user/triage.md) · [V1 migration](./user/thread-migration.md) · [Portable handoffs](./user/portable-handoffs.md) · [Question attachments](./user/question-attachments.md) · [Open source licenses](./user/open-source-licenses.md)
+- [Background service](./user/background-service.md) · [Updating](./user/updating.md) · [Usage and limits](./user/usage.md) · [Maintenance & diagnostics](./user/diagnostics.md)
+- [CLI reference (`nagic`)](./user/cli.md) · [Local diagnostics](./user/telemetry.md) · [Managed policy](./user/managed-policy.md) · [Triage an issue](./user/triage.md) · [V1 migration](./user/thread-migration.md) · [Portable handoffs](./user/portable-handoffs.md) · [Question attachments](./user/question-attachments.md) · [Open source licenses](./user/open-source-licenses.md)
 
 ### Providers
 
@@ -31,15 +40,12 @@ New to T3 Code? Start with the **[User Guide & Index](./user/README.md)** for ho
 
 ---
 
-## Working on T3 Code
+## Working on NagiCode
 
 Start with the [development runbook](./operations/00_development.md),
 [contribution policy](../CONTRIBUTING.md), and [trademark policy](../TRADEMARK.md).
 
-Internal docs preserve architectural decisions, trust boundaries, conventions, and cross-cutting
-traps that the source alone does not explain. Most code changes do not need an internal
-documentation update. Follow the [documentation rules](../AGENTS.md#documentation) before adding
-anything.
+Internal docs preserve architectural decisions, trust boundaries, conventions, and cross-cutting traps that the source alone does not explain. Follow the [documentation rules](../AGENTS.md#documentation) before adding anything.
 
 ### Internals (in reading order)
 
@@ -67,3 +73,4 @@ anything.
 - [01 · Dev container](./operations/01_devcontainer.md)
 - [03 · Release](./operations/03_release.md)
 - [04 · Observability](./operations/04_observability.md)
+- [Self-hosted relay & companion sync](./operations/self-hosted-relay.md)

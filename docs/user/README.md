@@ -1,41 +1,40 @@
----
-# Publishes this page at t3.codes/docs.
-slug: index
----
+**English** · [简体中文](./README.zh-CN.md) · [日本語](./README.ja.md)
 
-# T3 Code User Guide
+# NagiCode User Guide
 
-Welcome to T3 Code. This guide explains how T3 Code works, what you need before starting, what to expect, and where to find documentation for every feature.
+Welcome to NagiCode—an unofficial fork of [T3 Code](https://github.com/pingdotgg/t3code) focused on a customizable AI companion and a zero-account self-hosted relay. This guide explains how NagiCode works, what you need before starting, and where to find documentation for every feature.
 
-## How T3 Code works
+## How NagiCode works
 
-T3 Code is an open-source control plane for coding agents. It gives the coding agents already installed on your computer (or server) one fast, unified interface across **desktop**, **web** (`app.t3.codes` or local), and **mobile** (iOS and Android).
+NagiCode is an open-source control plane for coding agents. It gives the coding agents already installed on your computer (or server) one fast, unified interface across **desktop**, **web** (local or served through your self-hosted relay), and **mobile** (iOS and Android, built from source).
 
-![Desktop, web, and phone clients connect to the T3 Code server on your host, which drives the coding agents installed there; agents talk directly to your provider](./images/how-it-works.svg)
+![Desktop, web, and phone clients connect to the server on your host, which drives the coding agents installed there; agents talk directly to your provider](./images/how-it-works.svg)
 
 ### Core concepts
 
-- **Host (Environment) vs. Clients**: A T3 Code **server** runs on the machine that holds your code and provider CLIs (your laptop, desktop, workstation, or VPS). Your desktop app, browser, and phone are **clients** connected to one or more environments.
-- **T3 Code is not a harness on its own**: It drives the agent harnesses you already have—Claude Code, Codex, Grok Build, Google Antigravity, OpenCode, Kiro, Pi, Muse Code, fx, or any [ACP](./providers-acp.md) agent. You can switch providers or models mid-thread and even let one agent delegate tasks to another.
+- **Host (Environment) vs. Clients**: A NagiCode **server** runs on the machine that holds your code and provider CLIs (your laptop, desktop, workstation, or VPS). Your desktop app, browser, and phone are **clients** connected to one or more environments.
+- **Not a harness on its own**: NagiCode drives the agent harnesses you already have—Claude Code, Codex, Grok Build, Google Antigravity, OpenCode, Kiro, Pi, Muse Code, fx, the Oh My Pi ACP preset, or any [ACP](./providers-acp.md) agent. Switch providers or models mid-thread and delegate tasks across agents.
+- **Companion**: A customizable character (default preset: Iroha) reacts live to conversation states, keeps memories and diary entries using your active chat model, accepts custom portraits or `2×2` sprite sheets, and syncs across hosts end-to-end encrypted. See [Companion](../../README.md#companion).
 - **Projects**: A project points to a folder on an environment (a single Git repo, a [multi-repo folder](./multi-repo-projects.md), or a plain folder). You can also start scratch threads [without a project](./thread-sidebar.md#start-without-a-project).
-- **Threads & Worktrees**: Each task gets its own **thread**. Run a thread in the project's main checkout, or choose **New worktree** to give it an isolated Git branch and working directory so multiple agents can work in parallel without stepping on each other.
+- **Threads & Worktrees**: Each task gets its own **thread**. Run it in the project's main checkout, or choose **New worktree** for an isolated Git branch and working directory so multiple agents can work in parallel.
 - **Permission modes**: Control per thread whether an agent asks before acting (**Supervised**), auto-approves file edits (**Auto-accept edits**), uses provider auto-review (**Auto**), or runs without prompts (**Full access**).
 
 ## Prerequisites and expectations
 
-- **Bring your own subscription or API keys**: T3 Code does not resell tokens. You need at least **one installed, authenticated provider** on the host machine before starting a thread (Codex via ChatGPT and Google Antigravity can install and sign in directly from T3 Code).
-- **Code stays on your machine**: Your code and prompts go directly from your host machine to your chosen provider—never through T3 Code servers.
-- **Your host must stay awake**: Your phone and `app.t3.codes` are remote controls. If the host machine sleeps or shuts down, agents pause until it wakes. Use the [background service](./background-service.md) for always-on hosts.
-- **Git is optional but unlocks the best features**: Branching, isolated worktrees, turn diffs, and one-click PRs require a Git repository (and a signed-in host CLI or token for PRs/issues).
-- **No local-model focus**: T3 Code is designed for frontier coding agents (though OpenAI-compatible local endpoints like Ollama can be used for lightweight [text generation](./text-generation.md) like thread titles).
-- **Device vs. server settings**: Appearance, keybinding preferences, and saved PR views live per device; provider configs, thread rules, worktree cleanup, and scheduled tasks live on each server environment (with per-project overrides).
+- **Bring your own subscription or API keys**: NagiCode does not resell tokens. You need at least **one installed, authenticated provider** on the host machine before starting a thread.
+- **Code stays on your machine**: Your code and prompts go directly from your host machine to your chosen provider. This fork removes hosted T3 Connect accounts and built-in product analytics.
+- **Your host must stay awake**: Phones and remote browsers are remote controls. If the host sleeps or shuts down, agents pause until it wakes. Use the [background service](./background-service.md) for always-on hosts.
+- **Git unlocks the full workflow**: Branching, isolated worktrees, turn diffs, and pull requests require a Git repository (and a signed-in host CLI or token for PRs/issues).
+- **No local-model focus**: NagiCode targets frontier coding agents (though OpenAI-compatible local endpoints such as Ollama can be used for lightweight [text generation](./text-generation.md) like thread titles).
+- **Device vs. server settings**: Appearance, keybindings, and saved PR views live per device; provider configs, companion profiles/memories, thread rules, worktree cleanup, and scheduled tasks live on each server environment.
 
 ## Quickstart
 
-1. **Install T3 Code** on the machine where your agents will run ([Install T3 Code](./install.md)).
+1. **Build and run NagiCode** on the machine where your agents live ([Install NagiCode](./install.md)).
 2. **Set up at least one agent** via the [Welcome page](./welcome-page.md) or **Settings → Providers** (for example, `claude auth login` or `codex login`).
-3. **Open or clone a project** and start a thread ([Working with threads](./thread-sidebar.md)).
-4. **Optional — connect your phone or another computer**: Run `t3 up` on the host or enable **T3 Connect** in **Settings → Sharing & access** ([Remote access](./remote-access.md)).
+3. **Customize your companion** in **Settings → Companion**, or ask an agent to run the [`nagicode-persona`](../../skills/nagicode-persona/SKILL.md) skill.
+4. **Open a project and start a thread** ([Working with threads](./thread-sidebar.md)).
+5. **Optional — connect another device**: Pair over LAN/Tailscale or configure your own [self-hosted relay](./remote-access.md).
 
 ---
 
@@ -43,10 +42,10 @@ T3 Code is an open-source control plane for coding agents. It gives the coding a
 
 ### Getting started
 
-- [Install T3 Code](./install.md) — Desktop app, `t3` CLI, mobile app, WSL, and provider setup.
+- [Install NagiCode](./install.md) — Source build, local desktop packaging, `nagic` CLI, and provider setup.
 - [Welcome page](./welcome-page.md) — First-run setup and importing existing Claude, Codex, and Pi sessions.
-- [FAQ](./faq.md) — Common questions on pricing, subscriptions, privacy, limits, and troubleshooting.
-- [Threads from older T3 Code versions](./thread-migration.md) — V1 → V2 database migration and recovery backups.
+- [FAQ](./faq.md) — Common questions on NagiCode, Companion, privacy, self-hosted relay, and troubleshooting.
+- [Threads from older versions](./thread-migration.md) — V1 → V2 database migration and recovery backups.
 
 ### Everyday workflow
 
@@ -56,7 +55,7 @@ T3 Code is an open-source control plane for coding agents. It gives the coding a
 - [Diffs and workspace files](./diffs.md) — Turn diffs, branch comparisons, commits view, file editor, and inline review comments.
 - [Source control](./source-control.md) — GitHub, GitLab, Forgejo/Gitea, Bitbucket, Azure DevOps, GitCafe, Cursor Origin, Linear and Jira issues, PR review guides, stacks, and PR watching.
 - [Activity log](./activity-log.md) — Inspecting tool calls, hiding work logs / Zen mode, and screen reader announcements.
-- [Subagents and delegation](./subagents.md) — Parallel T3-delegated and provider-native subagents.
+- [Subagents and delegation](./subagents.md) — Parallel delegated and provider-native subagents.
 - [Context in portable handoffs](./portable-handoffs.md) — How conversation context transfers across provider switches and forks.
 - [Files in question answers](./question-attachments.md) — Attaching files and images when answering agent questions.
 - [Terminal](./terminal.md) — Integrated host terminals, scrollback limits, custom shells, and fish config.
@@ -65,7 +64,7 @@ T3 Code is an open-source control plane for coding agents. It gives the coding a
 
 - [Built-in browser](./browser.md) — Preview tabs, profiles, viewports, element picker, annotations, recordings, and agent browser access.
 - [Import browser sessions](./browser-import.md) — Copying cookies from Chrome, Safari, Firefox, Zen, or Helium into the desktop preview browser.
-- [Use T3 Code as your default browser](./default-browser.md) — Opening links and HTML files in T3 Code on macOS.
+- [Use as default browser](./default-browser.md) — Opening links and HTML files on macOS.
 - [Devices](./devices.md) — Live iOS Simulators, Android Emulators, physical Android devices, SSH device hosts, and Simlock pools.
 - [Visual replies and MCP apps](./html-renders.md) — Inline HTML charts/diagrams/mockups and interactive MCP Apps.
 - [SnapShots](./snap-shot.md) — Desktop window capture with accessibility text attached to drafts.
@@ -96,26 +95,27 @@ T3 Code is an open-source control plane for coding agents. It gives the coding a
 - [Pi](./providers-pi.md) — Pi setup, extensions, thinking/speed tiers, and folder trust.
 - [Muse Code](./providers-muse.md) — Muse CLI, `META_API_KEY`, and limitations.
 - [fx](./providers-fx.md) — fx backends, effort, skills, and permissions.
-- [ACP providers](./providers-acp.md) — ACP Registry agents and local ACP commands.
+- [ACP providers](./providers-acp.md) — ACP Registry agents, local ACP commands, and Oh My Pi.
 
 ### Remote, mobile & integrations
 
-- [Remote access](./remote-access.md) — T3 Connect, LAN/Tailscale pairing, desktop SSH, multi-route failover, load balancing, and linked environments.
+- [Remote access](./remote-access.md) — Self-hosted relay, LAN/Tailscale pairing, desktop SSH, multi-route failover, load balancing, and linked environments.
+- [Self-hosted relay operations](../operations/self-hosted-relay.md) — Cloudflare Workers, GHCR Docker, single-file `nagic-relay.mjs`, CDN notes, and E2EE companion sync.
 - [Mobile notifications](./mobile-notifications.md) — Push alerts, iOS Live Activities/widgets, and Android Live Updates.
 - [Guest links](./guest-links.md) — Sharing a live thread with a teammate in their browser (no account needed).
-- [Outside agents](./outside-agents.md) — Connecting Claude Code, Codex, ChatGPT, or bots to T3 Code over MCP, plus `t3 thread` host scripting.
+- [Outside agents](./outside-agents.md) — Connecting Claude Code, Codex, ChatGPT, or bots over MCP, plus `nagic thread` host scripting.
 - [Secrets](./secrets.md) — 1Password CLI references and private in-thread agent secret cards.
 - [1Password service account](./secrets-1password-service-account.md) — Headless 1Password setup with a service account token.
 - [1Password Connect](./secrets-1password-connect.md) — Headless 1Password setup with a Connect server.
 
 ### Operations, monitoring & admin
 
-- [Running T3 Code in the background](./background-service.md) — Background user service, `service.env`, Linux OOM protection, and `t3 doctor`.
-- [Updating T3 Code](./updating.md) — Updating desktop, servers, providers, Stable/Nightly tracks, and restart continuation.
+- [Background service](./background-service.md) — Background user service, `service.env`, Linux OOM protection, and `nagic doctor`.
+- [Updating](./updating.md) — Updating desktop, servers, providers, and restart continuation.
 - [Usage and limits](./usage.md) — Token/cost tracking, custom model pricing, pooled subscription quotas, CLIProxyAPI hubs, and HTTP quota sources.
-- [Maintenance, power, and diagnostics](./diagnostics.md) — Background activity profiles, keep awake, Diagnostics UI, and `t3 trace`.
-- [CLI reference (`t3`)](./cli.md) — Complete overview of `t3` subcommands.
-- [Local diagnostics](./telemetry.md) covers startup crashes, previously saved feedback and OTLP export.
-- [Triage an issue](./triage.md) — Letting an agent investigate a T3 Code bug and draft an issue.
-- [Managed policy](./managed-policy.md) — Machine-wide enterprise configuration via JSON, macOS profiles, and Windows GPO/registry.
+- [Maintenance, power, and diagnostics](./diagnostics.md) — Background activity profiles, keep awake, Diagnostics UI, and `nagic trace`.
+- [CLI reference (`nagic`)](./cli.md) — Overview of `nagic` subcommands.
+- [Local diagnostics](./telemetry.md) — Startup crashes, previously saved feedback, and OTLP export.
+- [Triage an issue](./triage.md) — Letting an agent investigate a bug and draft an issue.
+- [Managed policy](./managed-policy.md) — Machine-wide policy configuration via JSON, macOS profiles, and Windows GPO/registry.
 - [Open source licenses](./open-source-licenses.md) — Viewing third-party license notices in the app.

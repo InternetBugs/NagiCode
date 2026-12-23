@@ -13,6 +13,7 @@ import {
   ProviderInstanceId,
   ThreadId,
   type PreviewAutomationLoadError,
+  type PreviewAutomationOpenInput,
   type PreviewAutomationResizeResult,
   type PreviewAutomationSnapshot,
   type PreviewAutomationStatus,
@@ -650,6 +651,51 @@ beforeEach(() => {
   desktopViewerSizes.length = 0;
   desktopConnections.length = 0;
 });
+
+it.effect("preview_open coalesces same-page requests without reloading or crossing owners", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const { broker, browser } = yield* ready;
+      const url = "http://localhost:5173/jobs?build=42#log";
+      const open = (input: PreviewAutomationOpenInput = {}, caller = scope) =>
+        broker.invoke<PreviewAutomationStatus>({
+          scope: caller,
+          operation: "open",
+          input: { url, open: false, reuseExistingTab: false, ...input },
+        });
+      const [first, concurrent] = yield* Effect.all(
+        [open(), open({ url: "localhost:5173/jobs?build=42#log" })],
+        { concurrency: "unbounded" },
+      );
+      expect(concurrent.tabId).toBe(first.tabId);
+      const other = yield* open({ url: "http://localhost:5173/jobs?build=43#log" });
+      expect(other.tabId).not.toBe(first.tabId);
+      const devServer = yield* open({
+        url: "http://localhost:5173/",
+        target: { kind: "environment-port", port: 5173, path: "jobs?build=42#log" },
+      });
+      expect(devServer.tabId).toBe(first.tabId);
+      expect((yield* open({ reuseExistingTab: true })).tabId).toBe(first.tabId);
+      expect((yield* open({ profileId: "incognito" })).tabId).not.toBe(first.tabId);
+      expect((yield* open({}, asSession("agent-b"))).tabId).not.toBe(first.tabId);
+      expect((yield* open()).tabId).toBe(first.tabId);
+      const viewer = yield* browser.attachViewer(viewerInput(first.tabId!, true));
+      yield* viewer.input({ type: "takeControl" });
+      expect(yield* open().pipe(Effect.flip)).toMatchObject({ reason: "humanControl" });
+      yield* viewer.input({ type: "releaseControl" });
+      expect((yield* open()).tabId).toBe(first.tabId);
+      expect(contexts).toHaveLength(5);
+      expect(contexts[1]!.page.goto).toHaveBeenCalledTimes(1);
+      yield* Effect.promise(() => contexts[1]!.page.close());
+      const status = yield* broker.invoke<PreviewAutomationStatus>({
+        scope,
+        operation: "status",
+        input: {},
+      });
+      expect(status.tabs?.map((tab) => tab.tabId)).toContain(other.tabId);
+    }),
+  ).pipe(Effect.provide(layer)),
+);
 
 it.effect("preview_open reports its navigation timeout instead of the request budget", () =>
   Effect.scoped(

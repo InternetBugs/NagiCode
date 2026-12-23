@@ -150,7 +150,7 @@ const NOT_VISIBLE_REASON =
   "No client has this tab on screen: the user is not looking at this thread, or its browser panel shows something else. The tab stays in this thread's browser panel. If the user should see it, tell them to open it there; opening it again will not show it.";
 
 const DESKTOP_MISSED_WARNING =
-  "The desktop app did not take this tab, usually because no T3 Code window is open. It runs in T3's separate headless browser, which does not share the desktop app's sign-ins or cookies, and some sites refuse to sign in there. If the page needs the user's accounts, ask them to open the T3 Code window, then open the page again in a new tab (reuseExistingTab false).";
+  "The desktop app did not take this tab, usually because no T3 Code window is open. It runs in T3's separate headless browser, which does not share the desktop app's sign-ins or cookies, and some sites refuse to sign in there. If the page needs the user's accounts, ask them to open the T3 Code window, then open a blank built-in tab (reuseExistingTab false) and use preview_navigate with its tabId.";
 
 const sleepUntil = (deadline: number) =>
   new Promise<void>((resolve) => setTimeout(resolve, Math.max(0, deadline - Date.now())));
@@ -774,6 +774,26 @@ const make = Effect.gen(function* () {
   const launchersDir = NodePath.join(config.stateDir, "server-browser", "launchers");
 
   const tabs = new Map<string, ServerTab>();
+  // Two opens can arrive before either page has committed its URL. Only queue that URL for this agent.
+  const openingPages = new Map<string, Promise<void>>();
+  const reservePage = async (
+    agentSessionId: string,
+    url: string,
+    external: boolean,
+    profileId?: string,
+  ) => {
+    const key = JSON.stringify([agentSessionId, url, external, profileId]);
+    const prior = openingPages.get(key);
+    const current = Promise.withResolvers<void>();
+    openingPages.set(key, current.promise);
+    await prior;
+    return {
+      [Symbol.dispose]() {
+        if (openingPages.get(key) === current.promise) openingPages.delete(key);
+        current.resolve();
+      },
+    };
+  };
   const pendingTabs = new Map<
     string,
     { readonly agentId: string | null; promise?: Promise<ServerTab> }
@@ -2542,13 +2562,15 @@ const make = Effect.gen(function* () {
     };
   };
 
-  const resolveNavigationUrl = (input: PreviewAutomationNavigateInput) => {
-    if (input.url !== undefined) return normalizePreviewUrl(input.url);
-    const target = input.target!;
-    if (target.kind === "url") return normalizePreviewUrl(target.url);
-
-    const path = target.path ?? "";
-    return `${target.protocol ?? "http"}://localhost:${target.port}${path.startsWith("/") || path === "" ? path : `/${path}`}`;
+  const resolveNavigationUrl = ({ target, url }: PreviewAutomationNavigateInput) => {
+    // Models may supply both fields on open. The port target identifies this environment's server.
+    if (target?.kind === "environment-port") {
+      const path = target.path ?? "";
+      return normalizePreviewUrl(
+        `${target.protocol ?? "http"}://localhost:${target.port}${path.startsWith("/") ? path : `/${path}`}`,
+      );
+    }
+    return normalizePreviewUrl(target?.url ?? url!);
   };
 
   /** A pending dialog also leaves the probe unanswered, but its script is waiting, not stuck. */
@@ -3001,34 +3023,26 @@ const make = Effect.gen(function* () {
   ): Promise<unknown> => {
     const input = request.input;
     switch (request.operation) {
-      case "status":
-        return statusWithTitle(
+      case "status": {
+        const selected =
           request.tabId === undefined
-            ? latestThreadTab(request.threadId, request.agentSessionId)
-            : tabs.get(tabKey(request.threadId, request.tabId)),
-          request.agentSessionId,
-        );
+            ? undefined
+            : tabs.get(tabKey(request.threadId, request.tabId));
+        const tab =
+          selected ??
+          (request.tabIdExplicit
+            ? undefined
+            : latestThreadTab(request.threadId, request.agentSessionId));
+        return statusWithTitle(tab, request.agentSessionId);
+      }
       case "open": {
         if (!request.agentSessionId)
           throw new BrowserControlInterrupted({
             message: "The agent session is missing. Reconnect the provider.",
           });
         const open = input as PreviewAutomationOpenInput;
-        const url = open.url === undefined ? undefined : normalizePreviewUrl(open.url);
+        const url = open.target || open.url !== undefined ? resolveNavigationUrl(open) : undefined;
         const reuse = open.reuseExistingTab ?? true;
-        if (
-          reuse &&
-          !request.tabIdExplicit &&
-          [...tabs.values()].filter(
-            (tab) =>
-              tab.threadId === request.threadId && tab.control.agentId === request.agentSessionId,
-          ).length > 1
-        )
-          throw new BrowserControlInterrupted({
-            message: "Multiple tabs are open. Pass tabId or reuseExistingTab=false.",
-            reason: "tabRequired",
-          });
-
         const found =
           reuse && request.tabId !== undefined
             ? await runPromise(
@@ -3062,15 +3076,47 @@ const make = Effect.gen(function* () {
         if (browser === "external" && !extension.connected()) {
           throw new BrowserControlInterrupted({ reason: "extensionOffline" });
         }
-        const existing =
+        const current =
           matches &&
           found &&
           (request.tabIdExplicit || found.control.agentId === request.agentSessionId)
             ? found
             : undefined;
-        const navigationTimeout = Math.min(request.timeoutMs, NAVIGATION_TIMEOUT_MS);
+        const external = browser === "external" || Boolean(current?.external);
         const profileId =
-          existing || browser === "external" ? undefined : resolveOpenProfile(open.profileId);
+          external || request.tabIdExplicit
+            ? undefined
+            : current && open.profileId === undefined
+              ? current.profileId
+              : resolveOpenProfile(open.profileId);
+        using _reservation =
+          url && !request.tabIdExplicit
+            ? await reservePage(request.agentSessionId, url, external, profileId)
+            : undefined;
+        const owned = [...tabs.values()].filter(
+          (tab) =>
+            tab.threadId === request.threadId && tab.control.agentId === request.agentSessionId,
+        );
+        const samePage =
+          !request.tabIdExplicit && url
+            ? owned.find(
+                (tab) =>
+                  Boolean(tab.external) === external &&
+                  tab.profileId === profileId &&
+                  !tab.closing &&
+                  tab.page.url() === url &&
+                  !loadErrorOf(tab),
+              )
+            : undefined;
+        if (reuse && !request.tabIdExplicit && !samePage && owned.length > 1)
+          throw new BrowserControlInterrupted({
+            message: "Multiple tabs are open. Pass a tabId from preview_status.",
+            reason: "tabRequired",
+          });
+        const existing =
+          samePage ??
+          (request.tabIdExplicit || current?.profileId === profileId ? current : undefined);
+        const navigationTimeout = Math.min(request.timeoutMs, NAVIGATION_TIMEOUT_MS);
         if (!existing) closeIdleAgentTabs();
         const tab =
           existing ??
@@ -3081,8 +3127,8 @@ const make = Effect.gen(function* () {
                 ...(url ? { url } : {}),
                 ...(profileId === undefined ? {} : { profileId }),
                 runtime: "server",
-                external: browser === "external",
-                reveal: browser === "external" && (open.open ?? open.show ?? true),
+                external,
+                reveal: external && (open.open ?? open.show ?? true),
                 automationOwner: request.agentSessionId,
               },
               { reclaimIdleSlot: true },
@@ -3094,7 +3140,7 @@ const make = Effect.gen(function* () {
               "A browser dialog is pending. Read preview_status and use preview_dialog first.",
             reason: "dialogPending",
           });
-        return tab.control.agent(
+        return await tab.control.agent(
           request.agentSessionId,
           async () => {
             // A new tab's first page may already be asking for sign-in; report it.
@@ -3105,7 +3151,8 @@ const make = Effect.gen(function* () {
                 reason: "dialogPending",
               });
             if (existing) {
-              if (url) await navigate(tab, url, "load", navigationTimeout);
+              if (url && !samePage && (tab.page.url() !== url || loadErrorOf(tab)))
+                await navigate(tab, url, "load", navigationTimeout);
             } else {
               // A failed open returns no tabId; a leftover hidden tab would block later reuse.
               await Promise.resolve(tab.initialNavigation)

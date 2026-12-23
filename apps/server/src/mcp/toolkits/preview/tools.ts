@@ -1,5 +1,4 @@
 import {
-  BrowserNavigationTarget,
   OrchestratorMcpFailure,
   ToolActivityIcon,
   PreviewAutomationActInput,
@@ -59,7 +58,7 @@ const readonlyBrowserTool = <T extends Tool.Any>(tool: T): T =>
 
 const PreviewStatusTool = Tool.make("preview_status", {
   description:
-    "Report tab state: owner, dialog, URL, title, loading and viewport. No tab (`tabId:null`): try `preview_open`. `tabs`: thread tabs; `profiles`: logins. Read any tab; act on yours or unclaimed tabs without human control.",
+    "Report tab state, thread tabs and login profiles. Check `tabs` for your URL and use the matching `tabId` directly. Read any tab. Act on yours or unclaimed tabs without human control.",
   parameters: PreviewAutomationTabTargetInput,
   success: PreviewAutomationStatus,
   failure: PreviewToolFailure,
@@ -71,17 +70,11 @@ const PreviewStatusTool = Tool.make("preview_status", {
   .annotate(Tool.Idempotent, true)
   .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
 
-// `url` already covers websites, so open only adds the dev-server target.
-const EnvironmentPortTarget = BrowserNavigationTarget.members[1];
-
 const PreviewOpenTool = browserTool(
   Tool.make("preview_open", {
     description:
-      "Open a preview tab in this thread and show it. For a dev server, pass `target` instead of `url`. `open=false` keeps it in the background. Reuses your current tab unless `tabId` or `reuseExistingTab=false` says otherwise. Parallel subagents in one session must each use `reuseExistingTab=false`, then their own returned `tabId`.",
-    parameters: PreviewAutomationOpenInput.mapFields(
-      (fields) => ({ ...fields, target: Schema.optional(EnvironmentPortTarget) }),
-      { unsafePreserveChecks: true },
-    ),
+      "Open a website (`url`) or dev server (`target`). For a page already open, use its `tabId` directly with preview_snapshot or preview_navigate. Same-URL opens reuse your tab even with `reuseExistingTab=false`. `open=false` keeps it in the background. Parallel agents sharing a session need separate blank tabs (`reuseExistingTab=false`, omit url and target), then preview_navigate with their own tabId.",
+    parameters: PreviewAutomationOpenInput,
     success: PreviewAutomationStatus,
     failure: PreviewToolFailure,
     dependencies,

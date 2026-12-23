@@ -718,7 +718,7 @@ it.effect("forgets a current tab that closed elsewhere instead of naming it", ()
       yield* broker.invoke({ scope, operation: "snapshot", input: {} }).pipe(Effect.ignore);
 
       expect(error.message).toBe(
-        "No active preview tab was found for snapshot. Call preview_open first.",
+        "No active preview tab was found for snapshot. Check preview_status before opening a tab.",
       );
       expect(routed.at(-1)?.tabId).toBeUndefined();
     }),

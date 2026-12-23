@@ -48,7 +48,7 @@ const withPreviewScope = flow(
   ),
 );
 
-it.effect("preview_open navigates the opened tab to a dev server in one tool call", () =>
+it.effect("preview_open sends the dev server target before the host chooses a tab", () =>
   Effect.gen(function* () {
     const scope = yield* McpInvocationContext.McpInvocationContext;
     const broker = yield* PreviewAutomationBroker.PreviewAutomationBroker;
@@ -80,7 +80,7 @@ it.effect("preview_open navigates the opened tab to a dev server in one tool cal
         connectionId: event.connectionId,
         requestId: event.request.requestId,
         ok: true,
-        result: event.request.operation === "open" ? { ...status, url: "about:blank" } : status,
+        result: status,
       });
     }).pipe(Effect.forkScoped);
     yield* Deferred.await(connected);
@@ -96,12 +96,9 @@ it.effect("preview_open navigates the opened tab to a dev server in one tool cal
       })
       .pipe(Stream.unwrap, Stream.runCollect);
     expect(results.at(-1)?.result).toEqual(status);
-    expect(requests.map(({ operation, input }) => ({ operation, input }))).toEqual([
-      { operation: "open", input: { open: false, show: false, reuseExistingTab: false } },
-      { operation: "navigate", input: { target } },
+    expect(requests).toMatchObject([
+      { operation: "open", input: { target, open: false, show: false, reuseExistingTab: false } },
     ]);
-    expect(requests[1]?.tabId).toBe(tabId);
-    expect(requests[1]?.tabIdExplicit).toBe(true);
   }).pipe(withPreviewScope),
 );
 

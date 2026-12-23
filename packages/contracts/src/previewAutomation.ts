@@ -199,8 +199,24 @@ export const PreviewAutomationDialogInput = Schema.Struct({
 });
 export type PreviewAutomationDialogInput = typeof PreviewAutomationDialogInput.Type;
 
+const EnvironmentPortTarget = Schema.Struct({
+  kind: Schema.Literal("environment-port"),
+  port: Schema.Int.check(Schema.isGreaterThan(0))
+    .check(Schema.isLessThan(65_536))
+    .annotate({ description: "Dev-server port here." }),
+  protocol: Schema.optional(
+    Schema.Literals(["http", "https"]).annotate({ description: "Default http." }),
+  ),
+  path: Schema.optional(
+    Schema.String.annotate({
+      description: "Path, query, and fragment, such as /settings?tab=account.",
+    }),
+  ),
+});
+
 export const PreviewAutomationOpenInput = Schema.Struct({
   ...PreviewAutomationTabTargetFields,
+  target: Schema.optional(EnvironmentPortTarget),
   browser: Schema.optional(PreviewBrowserKind).annotate({
     description:
       "Choose built-in for isolated work or external for a tab in the user's connected local browser with its logins. Omit to keep your current browser (new tabs default to built-in).",
@@ -220,7 +236,8 @@ export const PreviewAutomationOpenInput = Schema.Struct({
   ),
   reuseExistingTab: Schema.optional(
     Schema.Boolean.annotate({
-      description: "Reuse `tabId`, or your current tab. Default true. False makes a new tab.",
+      description:
+        "Default true. False leaves your current page open for a different destination. Matching URLs still reuse your tab.",
     }),
   ),
   profileId: Schema.optional(TrimmedNonEmptyString.check(Schema.isMaxLength(64))).annotate({
@@ -248,22 +265,7 @@ export const BrowserNavigationTarget = Schema.Union([
       description: `Website URL. ${URL_GUIDANCE}`,
     }),
   }),
-  Schema.Struct({
-    kind: Schema.Literal("environment-port"),
-    port: Schema.Int.check(Schema.isGreaterThan(0))
-      .check(Schema.isLessThan(65_536))
-      .annotate({ description: "Dev-server port here." }),
-    protocol: Schema.optional(
-      Schema.Literals(["http", "https"]).annotate({
-        description: "Default http.",
-      }),
-    ),
-    path: Schema.optional(
-      Schema.String.annotate({
-        description: "Path, query, and fragment, such as /settings?tab=account.",
-      }),
-    ),
-  }),
+  EnvironmentPortTarget,
 ]);
 export type BrowserNavigationTarget = typeof BrowserNavigationTarget.Type;
 
@@ -832,8 +834,8 @@ export class PreviewAutomationTabNotFoundError extends Schema.TaggedError<Previe
 ) {
   override get message(): string {
     return this.tabId
-      ? `Preview tab ${this.tabId} was not found for ${this.operation}. Omit tabId to use the current tab, or call preview_open.`
-      : `No active preview tab was found for ${this.operation}. Call preview_open first.`;
+      ? `Preview tab ${this.tabId} was not found for ${this.operation}. Check preview_status for another matching tabId.`
+      : `No active preview tab was found for ${this.operation}. Check preview_status before opening a tab.`;
   }
 }
 

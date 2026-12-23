@@ -2,6 +2,7 @@ import { companionApi } from "@t3tools/client-runtime/companion";
 import {
   activeCompanionId,
   AuthProvidersManageScope,
+  AuthOrchestrationReadScope,
   AuthSettingsWriteScope,
   DEFAULT_COMPANION_PROFILE,
   isBuiltInCompanionId,
@@ -39,6 +40,7 @@ import { Textarea } from "../ui/textarea";
 import { toastManager } from "../ui/toast";
 import { Toggle, ToggleGroup } from "../ui/toggle-group";
 import { AppearanceEditor } from "./AppearanceEditor";
+import { Relationships } from "./Relationships";
 import type { CompanionSettingsTab } from "./Companion";
 import { CompanionPicker } from "./CompanionPicker";
 import { Face } from "./Face";
@@ -326,7 +328,12 @@ function CompanionEditor({
   const preset = isBuiltInCompanionId(id);
   const busy = pending || generationStartedAt !== null;
   const canViewJournal = canWrite && manage;
-  const activeTab: CompanionSettingsTab = tab === "journal" && !canViewJournal ? "profile" : tab;
+  const read = useEnvironmentScope(environmentId, AuthOrchestrationReadScope);
+  const canViewTeam = canViewJournal && read;
+  const activeTab: CompanionSettingsTab =
+    (tab === "journal" && !canViewJournal) || (tab === "relationships" && !canViewTeam)
+      ? "profile"
+      : tab;
 
   if (activeTab === "journal")
     return (
@@ -503,7 +510,12 @@ function CompanionEditor({
             value={[activeTab]}
             onValueChange={(next) => {
               const selected = next[0];
-              if (selected === "profile" || selected === "appearance" || selected === "journal") {
+              if (
+                selected === "profile" ||
+                selected === "appearance" ||
+                selected === "journal" ||
+                selected === "relationships"
+              ) {
                 onTabChange(selected);
               }
             }}
@@ -516,6 +528,11 @@ function CompanionEditor({
               <ImagesIcon className="size-3.5" />
               <T>Portraits and layout</T>
             </Toggle>
+            {canViewTeam && (
+              <Toggle value="relationships" disabled={creating}>
+                <T>Relationships</T>
+              </Toggle>
+            )}
             {canViewJournal && (
               <Toggle value="journal" disabled={creating}>
                 <BookHeartIcon className="size-3.5" />
@@ -525,7 +542,9 @@ function CompanionEditor({
           </ToggleGroup>
         </div>
 
-        {activeTab === "profile" ? (
+        {activeTab === "relationships" ? (
+          <Relationships key={environmentId} environmentId={environmentId} />
+        ) : activeTab === "profile" ? (
           <form
             onSubmit={(event) => {
               event.preventDefault();

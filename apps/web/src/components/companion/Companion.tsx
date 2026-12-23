@@ -61,7 +61,7 @@ import {
   type Action,
 } from "./portraits";
 
-export type CompanionSettingsTab = "profile" | "appearance" | "journal";
+export type CompanionSettingsTab = "profile" | "appearance" | "journal" | "relationships";
 
 const CompanionContext = createContext<{
   environmentId: EnvironmentId;

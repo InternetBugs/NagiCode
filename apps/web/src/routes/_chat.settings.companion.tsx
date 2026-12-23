@@ -13,7 +13,12 @@ const decodeProjectId = Schema.decodeUnknownOption(ProjectId);
 const decodeThreadId = Schema.decodeUnknownOption(ThreadId);
 
 function parseCompanionTab(value: unknown): CompanionSettingsTab | undefined {
-  return value === "profile" || value === "appearance" || value === "journal" ? value : undefined;
+  return value === "profile" ||
+    value === "appearance" ||
+    value === "journal" ||
+    value === "relationships"
+    ? value
+    : undefined;
 }
 
 function tabFromHash(hash: string): CompanionSettingsTab | undefined {
@@ -26,6 +31,7 @@ function tabFromHash(hash: string): CompanionSettingsTab | undefined {
   )
     return "journal";
   if (id === "companion-profile") return "profile";
+  if (id === "companion-relationships") return "relationships";
   return undefined;
 }
 

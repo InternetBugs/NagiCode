@@ -134,7 +134,7 @@
   "e5d6452f7cc33d19": "Save image",
   "206e7ded56e57bd0": "Saved to Photos",
   "5d9ec13a4496fad2": "Could not save image",
-  "3b4425712658dc07": "Allow T3 Code to add photos in Settings.",
+  "89218fdcd80db9f1": ["Allow ", ["product"], " to add photos in Settings."],
   "2d73953823ca7484": [["position"], " of ", ["total"]],
   "222febaf80bd2401": "Out of date",
   "8f29268b15b0a3c9": "Failed",
@@ -272,12 +272,14 @@
   "82bcca755b3375da": "The preview tunnel is off there, so its local servers only open in the streamed browser.",
   "02149a5e94cf92b9": "This device can't open localhost pages",
   "01e9eeba94f16e47": [["reason"], " You can still use the streamed browser for this tab."],
-  "dfeb121b3d5b58c6": ["Update T3 Code on ", ["environment"]],
+  "4830e0cd5dfe357f": ["Update ", ["product"], " on ", ["environment"]],
   "75468727bc97f171": ["Not connected to ", ["environment"]],
   "ef0966762e0bc8a2": ["Can't reach ", ["host"]],
-  "af5b12bdf2165f3d": [
+  "67f0681ff250acf0": [
     ["environment"],
-    " runs a version of T3 Code that can't open its localhost pages on this device. Update it there, then try again."
+    " runs a version of ",
+    ["product"],
+    " that can't open its localhost pages on this device. Update it there, then try again."
   ],
   "e0024a2eaf9b5531": [
     "Pages on ",
@@ -580,9 +582,11 @@
   "20de429f218cecde": [["name"], " is overloaded"],
   "cc68f10e6c5a1150": "Agents keep waiting while the system frees up memory, so they may stop responding. Stopping the largest agent helps the rest.",
   "86bfd4007360f1b2": "Agents fail once the disk is full. Remove worktrees you no longer need.",
-  "54088d2b7b56b87b": [
+  "b0a1ef91c126140a": [
     ["free"],
-    " left where T3 Code keeps its data and worktrees. Agents fail once it is full. Remove worktrees you no longer need."
+    " left where ",
+    ["product"],
+    " keeps its data and worktrees. Agents fail once it is full. Remove worktrees you no longer need."
   ],
   "79c1175191d93fb9": "Work waits for a free CPU most of the time, so agents and builds run slowly.",
   "a6932d527b6e3772": "Work waits on disk reads and writes most of the time, so agents run slowly.",
@@ -1017,7 +1021,7 @@
   "06f372b474ad4cc7": "Environment offline",
   "d499607681259951": "Reconnect to load issues.",
   "9d4dd7d1d3c2c1bf": "Issues unavailable",
-  "129754340233135d": "Update the environment's T3 Code server to browse issues.",
+  "0cc22d676fa1fdc9": ["Update the environment's ", ["product"], " server to browse issues."],
   "a20baba0c6f9c47f": "Connect an environment",
   "6302509a41c43566": "Add an environment in Settings to browse its issues.",
   "ee07a37a7d4fa36f": "The next page failed.",
@@ -2510,7 +2514,7 @@
   "2f50aa20dc2b1bf0": "Thread groups",
   "af6b4f3907152a1f": "Keep a machine's related threads together in the thread list, with threads from other projects and machines. Its agents can read and change groups. Turn it on for each machine. Create and edit groups on web or desktop.",
   "eaa192350a5a77de": "Fast worktree checkout",
-  "852caba091be79ab": "On a Mac, clone new worktrees from a checkout cached in the T3 home folder instead of writing every file. Uses Git’s normal checkout when it can’t. Turning it off deletes the cache.",
+  "51787a5f22db7216": "On a Mac, clone new worktrees from a checkout cached in the NagiCode home folder instead of writing every file. Uses Git’s normal checkout when it can’t. Turning it off deletes the cache.",
   "bfe8496c33b2169d": "Background compaction",
   "e16a9dad2a2b646f": "Connect an environment to try its betas.",
   "eef2e73fa6620cea": "pinned by the markdown fork",
@@ -3657,7 +3661,7 @@
   "5ac735f4140f3a07": ["Could not send queued message. ", ["reason"]],
   "6d49600afc9dede2": "No messages waiting in this queue.",
   "7ac271fd763812bc": "Queued message",
-  "202218c66cf95127": "Sent by T3 Code",
+  "8ff6250841f54d79": ["Sent by ", ["product"]],
   "79dc8f0e03d92a29": "Editing",
   "a4a5a4c55a65e00d": ["Actions for queued message ", ["number"]],
   "30acc752519ca54c": "Send now",
@@ -4494,10 +4498,10 @@
   "ece7c59acc26a52f": "Resolving deltas",
   "72ff7998c0bc5796": "Checking out files",
   "f999afca00c8768e": "Stalled",
-  "1c0b60942485e277": [["organization"], " manages T3 Code updates."],
-  "3790963245580be2": [
+  "d11d3a679355d185": [["organization"], " manages NagiCode updates."],
+  "1e3c8a62ee1c1e7d": [
     ["organization"],
-    " manages T3 Code updates. Only stable releases can be installed."
+    " manages NagiCode updates. Only stable releases can be installed."
   ],
   "78f24f0bffc911e5": [["organization"], " limits threads to Supervised."],
   "3d01047596ba4f86": [["organization"], " limits threads to Auto-accept edits."],
@@ -4530,7 +4534,7 @@
   "173fdc5b4643db9d": "Not installed on this machine.",
   "844111bf06abda7b": "Needs Keychain access to read its cookies.",
   "5200d1e06ba2b6af": "No encryption key in your Keychain. Sign in to that browser once, then retry.",
-  "5ca851d41763ed6e": "Give T3 Code Full Disk Access in System Settings → Privacy & Security, then retry.",
+  "6d6be86c0e7cb411": "Give NagiCode Full Disk Access in System Settings → Privacy & Security, then retry.",
   "0014fd338f658c7e": "Quit the browser first so its cookie database can be read.",
   "a9c9b92f663fa340": "Importing from this browser isn't possible on this platform.",
   "d8429a8868b599d8": "The system keyring could not be accessed. Make sure your desktop keyring is running and unlocked, then retry.",
@@ -4738,8 +4742,8 @@
   "99cddd640ca89e9f": "Turn it on to link without a pairing code.",
   "36f90da0385c22bf": ["Connecting to ", ["target"], "…"],
   "9a0dec0467a9d35e": ["Could not connect to ", ["target"], "."],
-  "308d0f4d21435be5": [["target"], " is not online in T3 Code."],
-  "8b02d3cdb4d6ac64": "Start T3 Code there, then reconnect to link without a pairing code.",
+  "e90160ad91f0d356": [["target"], " is not online in NagiCode."],
+  "0ed5e654bec1a8bb": "Start NagiCode there, then reconnect to link without a pairing code.",
   "3286abe604774ebb": "Waiting for an answer in the original thread",
   "c2214771bde36125": "Linked a machine",
   "2cf067643b7be5e5": ["Linked ", ["target"]],
@@ -7123,24 +7127,24 @@
     ["host"],
     "."
   ],
-  "c74f5d4944999841": [
-    "This client requires a newer server. Update T3 Code on ",
+  "224ae2ce4a8009ef": [
+    "This client requires a newer server. Update NagiCode on ",
     ["host"],
     " to connect."
   ],
   "061db4286660c980": "This device is offline",
-  "48914c27b7c236c1": [["host"], " runs an older T3 Code"],
+  "120afd488315a5d6": [["host"], " runs an older NagiCode"],
   "1264a8595d7f54c0": "This device's clock is off",
   "4b3c32488aeb6888": ["This device's session on ", ["host"], " expired"],
   "4f999b756625e3c9": ["This device's access to ", ["host"], " was revoked"],
-  "2c0262f6931c8c4d": ["T3 Code on ", ["host"], " did not receive this device's sign-in"],
-  "133b5b6c6db541b9": ["T3 Code on ", ["host"], " rejected this device's sign-in proof"],
+  "82e71881d0c915d8": ["NagiCode on ", ["host"], " did not receive this device's sign-in"],
+  "140a326a4112a843": ["NagiCode on ", ["host"], " rejected this device's sign-in proof"],
   "0e7c41f9168ff3d4": "This device could not prepare the connection",
   "99764ff16fb386f2": ["This device does not have permission to access ", ["host"]],
-  "51ae508ed80acee6": ["T3 Code on ", ["host"], " did not accept this device"],
-  "0bdc021cb93821d7": ["T3 Code on ", ["host"], " did not answer"],
-  "b3fb340aca1c3cf1": "Connect this device to the internet. T3 Code reconnects on its own.",
-  "2cdb53a074eaf3e2": ["Update T3 Code on ", ["host"], "."],
+  "2b0498f371d362a3": ["NagiCode on ", ["host"], " did not accept this device"],
+  "2c29251da26b3446": ["NagiCode on ", ["host"], " did not answer"],
+  "61495284dbfd2c05": "Connect this device to the internet. NagiCode reconnects on its own.",
+  "02a7c91e40c42568": ["Update NagiCode on ", ["host"], "."],
   "1bac9f2b328d0f1a": [
     "Turn on automatic date and time on this device and on ",
     ["host"],
@@ -7172,7 +7176,7 @@
     ["host"],
     ", or pair this device again."
   ],
-  "66be29976146fa46": "Restart T3 Code on this device.",
+  "94d775ad709e59cb": "Restart NagiCode on this device.",
   "a06bdd94d9a766d7": [
     "If it keeps failing, remove ",
     ["host"],
@@ -7192,9 +7196,9 @@
     ["host"],
     "."
   ],
-  "af6e26f55b8534f4": ["Make sure T3 Code is running on ", ["host"], "."],
+  "ddb322c1cc2ee88d": ["Make sure NagiCode is running on ", ["host"], "."],
   "908211dc25baaa25": "Retry. If it keeps failing, copy the diagnostics.",
-  "77cf0dd437e97fc8": ["T3 Code on ", ["host"]],
+  "7131c78cf0c4ae5d": ["NagiCode on ", ["host"]],
   "19525502f7f9d83d": "Cause",
   "142615b813f083e3": "HTTP status",
   "5097e97ca9105f0b": "Attempts",
@@ -7206,8 +7210,8 @@
   "1a0b465bc6ae14a6": [["host"], " did not answer on any saved route."],
   "f5ab5f07f6647836": ["Connection profile ", ["connectionId"], " is unavailable."],
   "1b71a62f4551088c": ["Connection credential ", ["connectionId"], " is unavailable."],
-  "14c3786a3f156c23": [
-    "This address now runs a different T3 Code install (",
+  "45ce09d7f6dbba4f": [
+    "This address now runs a different NagiCode install (",
     ["actual"],
     ", not ",
     ["expected"],
@@ -7239,7 +7243,7 @@
     ],
     ")."
   ],
-  "c8b5aa11f271a13f": ["T3 Code on ", ["host"], " was too busy to answer."],
+  "9fd7e5cb2abcb1a4": ["NagiCode on ", ["host"], " was too busy to answer."],
   "8abbb805af80b2a5": "The pairing details are invalid.",
   "f0d1a3ad1f6a872f": [
     "That address reaches ",
@@ -7249,8 +7253,8 @@
   "9e0bfb0117e752dd": "The environment URL is invalid.",
   "78b74c9039fcde9a": "Only saved bearer environments can be edited.",
   "3aebd53b885b54da": "The saved bearer credential is unavailable.",
-  "b621c5f18bf15dbe": ["Update T3 Code on ", ["host"], " manually; it cannot update itself."],
-  "eb5348123c451d7e": [["host"], " did not come back on a compatible T3 Code version."],
+  "a415ee4483ba4c4a": ["Update NagiCode on ", ["host"], " manually; it cannot update itself."],
+  "a2e864729309b118": [["host"], " did not come back on a compatible NagiCode version."],
   "967e098b5f1cd486": "Available",
   "e5178e2feb17b236": "Connecting...",
   "ad23f0f364e5ddc1": ["Failed to connect. Reconnecting... Reason: ", ["error"]],
@@ -7635,14 +7639,14 @@
   "94e485621988ab44": ["Path: ", ["path"]],
   "ff56417bdb195448": ["Environment: ", ["environment"]],
   "d4c2ae84e841347e": ["This removes ", ["count"], " grouped project entries."],
-  "883dcb0264d65bf1": "Those threads and any archived threads are deleted from T3 Code. Provider sessions are kept.",
-  "f8991a490732b907": "Any archived threads are deleted from T3 Code. Provider sessions are kept.",
+  "eb53c4558a32c3e9": "Those threads and any archived threads are deleted from NagiCode. Provider sessions are kept.",
+  "263e191753ad00c4": "Any archived threads are deleted from NagiCode. Provider sessions are kept.",
   "bebcd316dae945d9": "This removes only the project entries, not the files on disk.",
   "35dbd4fa0d95b57e": "Other entries in this grouped project are unaffected.",
   "0e54bead1984a4c7": "This action cannot be undone.",
   "dfed99393c514126": "This environment session has expired. Refresh the page or pair this device again.",
   "e86e515f1ecc08b7": "This environment session was revoked. Pair this device again to restore access.",
-  "fc2ffe5f298d89fa": "This environment session is no longer valid (invalid_credential). Refresh the page or quit and reopen T3 Code.",
+  "48d7ce5b84ce0bde": "This environment session is no longer valid (invalid_credential). Refresh the page or quit and reopen NagiCode.",
   "f35ed412353e4761": "The environment did not respond to the PR request.",
   "fbd8f6c6e68baa18": "The environment was removed.",
   "d08ccb18ce9f350f": "The environment HTTP connection is not ready.",
@@ -7874,7 +7878,7 @@
   "86fd5e56fce46f08": "Configured hook",
   "983f531acc51c3c2": "Why am I being asked this?",
   "2f74dfe54d8347e3": "Full access skips approvals, but an ask rule in the agent's own settings matches this action, so it still asks. Remove or narrow that rule to stop these prompts.",
-  "ec72bcb7a2beb08b": "Full access skips approvals, but the agent still stops for a few safety checks of its own that no setting can skip, such as a delete whose path it can't verify. T3 Code can't turn these off, so check the request and approve it if it's what you expect.",
+  "002db4a8633c5261": "Full access skips approvals, but the agent still stops for a few safety checks of its own that no setting can skip, such as a delete whose path it can't verify. NagiCode can't turn these off, so check the request and approve it if it's what you expect.",
   "45fefda8ed839d5d": "Could not synchronize the thread.",
   "da591440b6b0d949": "Could not load earlier activity.",
   "716d2957c562c136": "Work history changed. Retry loading it.",
@@ -9887,15 +9891,15 @@
   "b6696b946a92478c": [["name"], " (setup, on settle)"],
   "28876a1af0f91aaf": [["name"], " (setup)"],
   "88cabe9d3d76aa3c": [["name"], " (on settle)"],
-  "1d532ae8b2574e59": [
+  "15a7cc595bed9b33": [
     "This prompt is longer than ",
     ["maxLength"],
-    " characters, so T3 Code did not open it."
+    " characters, so NagiCode did not open it."
   ],
-  "6c259b0d84925fb1": "This prompt had only hidden characters, so it may be malicious. T3 Code did not open it.",
-  "5ce2e1997e265e92": "This link names a pull request T3 Code cannot read.",
+  "c2aa80279a759379": "This prompt had only hidden characters, so it may be malicious. NagiCode did not open it.",
+  "5a3d99d3b39e7b46": "This link names a pull request NagiCode cannot read.",
   "7e2a2a42f64ae9aa": "This link has no prompt.",
-  "a1c2c8fb58478ef7": "This link names a repository T3 Code cannot read.",
+  "4fbe30bc32dbbad1": "This link names a repository NagiCode cannot read.",
   "f6dd82054d2c8b75": [
     "After you stop, ",
     ["environment"],
@@ -10807,13 +10811,6 @@
   "f85063dff043ecce": ["Address ", ["url"], ". Show the browser controls"],
   "c2e9b932ea44799a": "Exit picture in picture",
   "ae2afe28c1d8d481": "Picture in picture",
-  "4830e0cd5dfe357f": ["Update ", ["product"], " on ", ["environment"]],
-  "67f0681ff250acf0": [
-    ["environment"],
-    " runs a version of ",
-    ["product"],
-    " that can't open its localhost pages on this device. Update it there, then try again."
-  ],
   "ca6caf15eddf0fb3": "The upload was refused.",
   "1e1462aa94650d01": "Could not save the download",
   "e0dba26c06830eb7": "Choose files",
@@ -11043,12 +11040,6 @@
     }
   ],
   "da26d922c7e1895b": ["Force stop ", ["name"]],
-  "b0a1ef91c126140a": [
-    ["free"],
-    " left where ",
-    ["product"],
-    " keeps its data and worktrees. Agents fail once it is full. Remove worktrees you no longer need."
-  ],
   "c4664e872a13bbbb": "Filter threads by environment",
   "52df2c66071357de": "Filter threads by project",
   "e0b74d6b4e32d3af": "Reset thread filters",
@@ -11109,7 +11100,6 @@
   "6fe4f3dc8564a2e4": "Loading more issues",
   "916ef61df1b2381a": "Retry loading more issues",
   "ceb3277ddbff1866": "Load more issues",
-  "0cc22d676fa1fdc9": ["Update the environment's ", ["product"], " server to browse issues."],
   "f101ed3586e8039c": "Close command palette",
   "fc080539514cc277": "Search commands, projects, and threads",
   "dbc0288da29ce1d4": "Searching messages…",
@@ -12702,7 +12692,6 @@
   "fb9c21fffbf9a7a4": ["Open agents, ", ["agents"]],
   "da53e8b2e6b0f117": "Opens this turn's subagents",
   "c2cd1abeed1da46d": "Context compaction",
-  "8ff6250841f54d79": ["Sent by ", ["product"]],
   "c37f986818531665": "Edit pending message",
   "de5331276861cb54": "Copy message",
   "afe99176d9110617": "Fork from this response",

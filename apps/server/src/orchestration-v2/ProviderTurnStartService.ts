@@ -1,7 +1,10 @@
-import { WORKSPACE_MISSING_ERROR_CODE, missingWorkspaceMessage } from "@t3tools/contracts";
+import {
+  activeCompanionId,
+  WORKSPACE_MISSING_ERROR_CODE,
+  missingWorkspaceMessage,
+} from "@t3tools/contracts";
 import { classifyCodexManagedError } from "../provider/CodexManagedErrors.ts";
 import { modelSelectionsEqual } from "@t3tools/shared/model";
-import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import { projectComposerContextForProvider } from "@t3tools/shared/composerContextReferences";
 import { expandAssistantCitationsForProvider } from "@t3tools/shared/assistantCitations";
 import {
@@ -1777,13 +1780,12 @@ export const layer: Layer.Layer<
             }
           } else if (directInput && settings?.companion?.enabled) {
             const profile = settings.companion;
-            const { textGenerationModelSelection } = resolveProjectSettings(
-              settings,
-              projection.thread.projectId,
-            ).settings;
             const history = memory
               ? yield* memory
-                  .context(providerMessage, profile, textGenerationModelSelection)
+                  .context(providerMessage, projection.thread.projectId, run.id, {
+                    id: activeCompanionId(settings),
+                    name: profile.name,
+                  })
                   .pipe(Effect.orElseSucceed(() => null))
               : null;
             userText = companionPrompt(

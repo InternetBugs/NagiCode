@@ -49,15 +49,19 @@ export const layer = HttpApiBuilder.group(
         "preferences",
         Effect.fn("environment.companion.preferences")(function* ({ endpoint }) {
           yield* guard(endpoint.identifier);
-          return yield* memory.preferences.pipe(
-            Effect.catch((cause) => failEnvironmentInternal("internal_error", cause)),
-          );
+          return yield* memory.preferences;
         }),
       )
       .handle(
         "journal",
         Effect.fn("environment.companion.journal")(function* ({ endpoint, payload }) {
           yield* guard(endpoint.identifier);
+          if (
+            payload.type === "history" ||
+            (payload.type === "diary" && payload.action === "generate")
+          ) {
+            yield* requireEnvironmentScope(AuthOrchestrationReadScope);
+          }
           const result = yield* memory
             .journal(payload)
             .pipe(Effect.catch((cause) => failEnvironmentInternal("internal_error", cause)));

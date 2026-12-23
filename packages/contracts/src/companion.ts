@@ -65,6 +65,22 @@ export const CompanionArchive = Schema.Struct({
   diaries: Schema.Array(CompanionDiary),
 });
 export type CompanionArchive = typeof CompanionArchive.Type;
+export function companionForgetImpact(
+  archive: Pick<CompanionArchive, "notes" | "diaries">,
+  target: CompanionNote,
+) {
+  const sources = new Set(target.sources?.map((source) => source.messageId));
+  const related = (s: CompanionSource) => sources.has(s.messageId);
+  const noteIds = new Set(
+    archive.notes.filter((n) => n.id === target.id || n.sources?.some(related)).map((n) => n.id),
+  );
+  const diaryIds = new Set(
+    archive.diaries
+      .filter((d) => d.memoryIds.some((id) => noteIds.has(id)) || d.sources.some(related))
+      .map((d) => d.id),
+  );
+  return { noteIds, diaryIds };
+}
 export const COMPANION_OCCASIONS = [
   "open",
   "chat",

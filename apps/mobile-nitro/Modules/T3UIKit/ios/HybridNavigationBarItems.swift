@@ -1042,13 +1042,13 @@ private final class BrandTitleView: UIView {
     mark.contentMode = .scaleAspectFit
     mark.translatesAutoresizingMaskIntoConstraints = false
     NSLayoutConstraint.activate([
-      mark.heightAnchor.constraint(equalToConstant: 15),
-      mark.widthAnchor.constraint(equalToConstant: 15 * 94.3941 / 56.96),
+      mark.heightAnchor.constraint(equalToConstant: 18),
+      mark.widthAnchor.constraint(equalToConstant: 18 * 112 / 96),
     ])
 
     let suffix = UILabel()
     suffix.attributedText = NSAttributedString(
-      string: "Code",
+      string: "NagiCode",
       attributes: [
         .font: UIFont.systemFont(ofSize: 21, weight: .medium),
         .foregroundColor: UIColor.secondaryLabel,

@@ -132,7 +132,7 @@ export function buildAgentActivityWidgetPayload(
     return {
       props: {
         text: agentActivityText(0, resolve),
-        title: "T3 Code",
+        title: "NagiCode",
         subtitle:
           source.kind === "loading"
             ? resolve(msg("Loading agents…"))

@@ -8,7 +8,7 @@ import {
 
 function makeAggregate(activities: AgentActivityProps["activities"]): AgentActivityProps {
   return {
-    title: "T3 Code",
+    title: "NagiCode",
     subtitle: "Agent activity",
     activeCount: activities.filter((r) => r.phase === "running" || r.phase === "starting").length,
     updatedAt: "2026-12-01T10:00:00.000Z",

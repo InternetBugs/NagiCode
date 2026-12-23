@@ -255,7 +255,9 @@ function issueListModel(input: {
               ? {
                   icon: "git.issue",
                   title: m(msg("Issues unavailable")),
-                  detail: m(msg("Update the environment's T3 Code server to browse issues.")),
+                  detail: m(
+                    msg`Update the environment's ${{ product: "NagiCode" }} server to browse issues.`,
+                  ),
                 }
               : {
                   icon: "git.issue",

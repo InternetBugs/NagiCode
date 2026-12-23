@@ -1,3 +1,13 @@
+[data-desktop-companion],
+html:has(> [data-desktop-companion]) {
+  background: transparent !important;
+  overflow: hidden;
+}
+[data-desktop-companion] [data-companion-portrait="figure"] {
+  height: 100%;
+  max-width: 100%;
+  pointer-events: none;
+}
 [data-companion-float] ~ * {
   --companion-headroom: calc(80px + 4rem);
 }

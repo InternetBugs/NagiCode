@@ -1,6 +1,6 @@
 # NagiCode relay for Cloudflare Workers
 
-[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/InternetBugs/t3code/tree/main/deploy/relay-worker)
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/InternetBugs/NagiCode/tree/main/deploy/relay-worker)
 
 The button creates a copy of this directory in your Git account. Cloudflare provisions the Worker and its two SQLite-backed Durable Object classes on the Workers Free or Paid plan.
 

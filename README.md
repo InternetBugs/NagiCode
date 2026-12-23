@@ -24,7 +24,7 @@ It works with Claude Code, Codex, OpenCode, Grok Build, Antigravity, Kiro, Pi, M
 
 ## Deploy a relay on Cloudflare Workers
 
-[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/InternetBugs/t3code/tree/main/deploy/relay-worker)
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/InternetBugs/NagiCode/tree/main/deploy/relay-worker)
 
 Set `NAGIC_RELAY_TOKEN` during setup. In **Settings → Sharing & access → Self-hosted relay**, enter the Worker URL and the same access token, then enable the tunnel and save. [Pair a device](./deploy/relay-worker/README.md)
 

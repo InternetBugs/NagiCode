@@ -4,7 +4,7 @@ NagiCode includes a zero-account self-hosted relay inspired by `paseo-relay`'s c
 
 ## Cloudflare Workers
 
-[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/InternetBugs/t3code/tree/main/deploy/relay-worker)
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/InternetBugs/NagiCode/tree/main/deploy/relay-worker)
 
 Choose a random `NAGIC_RELAY_TOKEN` in the deployment form. Cloudflare creates a Worker and two SQLite-backed Durable Object classes. Each computer gets a separate tunnel. Computers with the same sync key share an encrypted vault.
 

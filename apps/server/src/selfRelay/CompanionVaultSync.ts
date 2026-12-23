@@ -75,9 +75,17 @@ type SyncedNoteEntry =
     }
   | { readonly deleted: true; readonly deletedAt: number };
 
+function sharedPreferences({
+  excludedProjects: _projects,
+  privateThreads: _threads,
+  ...shared
+}: CompanionPreferences) {
+  return shared;
+}
+
 interface SyncedJournalPayload {
   readonly version: 2;
-  readonly preferences: CompanionPreferences;
+  readonly preferences: ReturnType<typeof sharedPreferences>;
   readonly preferencesUpdatedAt: number;
   readonly notes: Record<string, SyncedNoteEntry>;
 }
@@ -302,16 +310,17 @@ function buildLocalJournalPayload(
       ? prev
       : { deleted: true, deletedAt: Math.max(now, entryTimestamp(prev) + 1) };
   }
+  const preferences = sharedPreferences(snapshot.preferences);
   const preferencesUpdatedAt = previous
-    ? !sameValue(previous.preferences, snapshot.preferences)
+    ? !sameValue(previous.preferences, preferences)
       ? Math.max(now, previous.preferencesUpdatedAt + 1)
       : previous.preferencesUpdatedAt
-    : sameValue(snapshot.preferences, DEFAULT_COMPANION_PREFERENCES)
+    : sameValue(preferences, sharedPreferences(DEFAULT_COMPANION_PREFERENCES))
       ? 0
       : now;
   return {
     version: 2,
-    preferences: snapshot.preferences,
+    preferences,
     preferencesUpdatedAt,
     notes,
   };
@@ -337,7 +346,7 @@ function mergeJournal(
   return {
     version: 2,
     preferences: useRemotePrefs
-      ? { ...DEFAULT_COMPANION_PREFERENCES, ...remote.preferences }
+      ? sharedPreferences({ ...DEFAULT_COMPANION_PREFERENCES, ...remote.preferences })
       : local.preferences,
     preferencesUpdatedAt: useRemotePrefs ? remote.preferencesUpdatedAt : local.preferencesUpdatedAt,
     notes,
@@ -807,17 +816,22 @@ export const reconcileCompanionVault = Effect.fn("selfRelay.reconcileCompanionVa
       );
     const mergedNotes = records.filter((entry) => "text" in entry);
     const mergedDiaries = records.filter((entry) => "body" in entry);
+    const preferences = {
+      ...mergedJournal.preferences,
+      privateThreads: localSnapshot.preferences.privateThreads,
+      excludedProjects: localSnapshot.preferences.excludedProjects,
+    };
     if (
       !sameValue(localSnapshot.notes, mergedNotes) ||
       !sameValue(localSnapshot.diaries, mergedDiaries) ||
-      !sameValue(localSnapshot.preferences, mergedJournal.preferences)
+      !sameValue(localSnapshot.preferences, preferences)
     ) {
       yield* memory
         .applySyncedJournal({
           notes: mergedNotes,
           diaries: mergedDiaries,
           revision: localSnapshot.revision,
-          preferences: mergedJournal.preferences,
+          preferences,
         })
         .pipe(
           Effect.mapError(

@@ -6,6 +6,8 @@ import {
   type CompanionDiary,
   DEFAULT_SERVER_SETTINGS,
   EnvironmentId,
+  ProjectId,
+  ThreadId,
   type CompanionNote,
   type CompanionPortraitAction,
   type CompanionPreferences,
@@ -417,6 +419,11 @@ describe("SelfRelayServer and SelfRelayService integration", () => {
           });
           yield* Ref.update(hostA.journalRef, (cur) => ({
             ...cur,
+            preferences: {
+              ...cur.preferences,
+              privateThreads: [ThreadId.make("private-a")],
+              diaryHour: 18,
+            },
             diaries: [
               {
                 id: customId + "/2026-12-22",
@@ -495,6 +502,10 @@ describe("SelfRelayServer and SelfRelayService integration", () => {
           assert.notInclude(journalOnDisk, "乌龙茶");
 
           // Configure Host B with the same sync key -> pulls character, memory, and portrait!
+          yield* Ref.update(hostB.journalRef, (cur) => ({
+            ...cur,
+            preferences: { ...cur.preferences, excludedProjects: [ProjectId.make("excluded-b")] },
+          }));
           const statusB = yield* hostB.relayService.configure({
             enabled: false,
             relayUrl: relay.url,
@@ -508,6 +519,9 @@ describe("SelfRelayServer and SelfRelayService integration", () => {
           assert.equal(settingsB.companionLibrary?.activeId, customId);
 
           const journalB = yield* Ref.get(hostB.journalRef);
+          assert.equal(journalB.preferences.diaryHour, 18);
+          assert.deepEqual(journalB.preferences.privateThreads, []);
+          assert.deepEqual(journalB.preferences.excludedProjects, [ProjectId.make("excluded-b")]);
           assert.equal(journalB.notes.length, 1);
           assert.equal(journalB.notes[0]?.text, "老师喜欢深夜写代码时喝乌龙茶");
           assert.equal(journalB.diaries[0]?.body, "今天又陪老师改完了一个棘手的 bug。");
@@ -548,6 +562,8 @@ describe("SelfRelayServer and SelfRelayService integration", () => {
           assert.equal(statusA2.companionSync.phase, "synced");
 
           const journalA = yield* Ref.get(hostA.journalRef);
+          assert.deepEqual(journalA.preferences.privateThreads, [ThreadId.make("private-a")]);
+          assert.deepEqual(journalA.preferences.excludedProjects, []);
           assert.equal(journalA.notes.length, 2);
           assert.equal(journalA.notes[1]?.text, "Mac 上主要跑移动端的联调");
 

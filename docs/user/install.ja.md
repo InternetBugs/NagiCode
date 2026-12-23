@@ -9,7 +9,7 @@
 ## 前提条件
 
 - [Vite+](https://viteplus.dev/guide/)（`vp`）
-- Node.js `^22.16`、`^23.11`、または `>=24.10`
+- Vite+ が [package.json](../../package.json) で指定された Node.js を使用します。
 - スレッド開始前に、インストール・サインイン済みのコーディングエージェント（プロバイダー）を 1 つ以上用意
 
 先に NagiCode を起動してから、[ウェルカムページ](./welcome-page.md)や **Settings → Providers** でプロバイダーを設定することもできます。

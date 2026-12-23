@@ -9,7 +9,7 @@ NagiCode 目前通过源码构建和运行，本 Fork 暂未发布官方预编�
 ## 环境要求
 
 - [Vite+](https://viteplus.dev/guide/)（`vp`）
-- Node.js `^22.16`、`^23.11` 或 `>=24.10`
+- Vite+ 会使用 [package.json](../../package.json) 指定的 Node.js 版本。
 - 开始会话前，至少准备一个已安装并登录的编码 Agent（Provider）
 
 也可以先启动 NagiCode，再通过[欢迎页](./welcome-page.md)或 **Settings → Providers** 配置 Provider。

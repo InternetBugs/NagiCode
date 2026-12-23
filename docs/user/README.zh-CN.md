@@ -14,7 +14,7 @@ NagiCode 是面向编码 Agent 的开源控制界面。它把你电脑（或服�
 
 - **宿主（环境）与客户端**：NagiCode **服务端**运行在存放代码和 Agent CLI 的机器上（笔记本、台式机、工作站或 VPS）。桌面端、浏览器和手机都是连接到一个或多个环境的**客户端**。
 - **它本身不是 Agent Harness**：NagiCode 驱动你已安装的 Claude Code、Codex、Grok Build、Google Antigravity、OpenCode、Kiro、Pi、Muse Code、fx、Oh My Pi ACP 预设，以及任意 [ACP](./providers-acp.md) Agent。支持在同一会话中切换模型或委派任务给其他 Agent。
-- **Companion（陪伴角色）**：可定制角色（默认预设为伊吕波）会随会话状态实时反应，使用当前对话模型维护记忆与日记，支持自定义立绘和 `2×2` 精灵图，并可通过自托管 Relay 进行端到端加密的跨主机同步。详见 [Companion 功能总览](../../README.zh-CN.md#陪伴功能companion)。
+- **Companion（陪伴角色）**：可定制角色（伊吕波、小钩晴或自建角色）会随会话状态实时反应，使用配置的文本生成模型整理记忆和撰写日记，支持自定义立绘和 `2×2` 精灵图，并可通过自托管 Relay 进行端到端加密的跨主机同步。详见 [Companion 功能总览](../../README.zh-CN.md#陪伴功能companion)。
 - **项目（Project）**：指向环境上的某个目录（单 Git 仓库、[多仓库目录](./multi-repo-projects.md)或普通文件夹），也可以[不绑定项目直接开临时会话](./thread-sidebar.md#start-without-a-project)。
 - **会话与 Worktree**：每个任务对应一条**会话**。可直接在主工作目录执行，或选择 **New worktree** 创建隔离的 Git 分支与目录，方便多个 Agent 并行协作。
 - **权限模式**：可按会话控制 Agent 在操作前是否需要确认（**Supervised**、**Auto-accept edits**、**Auto**、**Full access**）。

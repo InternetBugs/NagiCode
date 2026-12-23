@@ -12,7 +12,7 @@ Supported agents include Claude Code, Codex, Grok Build, OpenCode, Google Antigr
 
 NagiCode is an unofficial fork of [T3 Code](https://github.com/pingdotgg/t3code) focused on:
 
-- **Customizable AI companion**: Built-in Iroha preset, 12 live animated states, personas, opening lines, in-chat reactions, model-backed memories and diary, custom portraits/`2×2` sprite sheets, and the `nagicode-persona` agent skill.
+- **AI companions** — Switch between Iroha, Hare, and your own characters. Customize greetings, reactions and portraits, keep memories and a diary, or create a character with the `nagicode-persona` skill.
 - **Zero-account self-hosted relay**: Reverse HTTP/WS tunneling and end-to-end encrypted companion sync via Cloudflare Workers, Docker (`nagic-relay`), single-file bundle, or `nagic relay`.
 - **No hosted accounts or telemetry**: Upstream T3 Connect sign-in and built-in product analytics have been retired.
 - **CLI name**: Uses `nagic` as the server CLI binary (while retaining `~/.t3/userdata`, `t3.json`, and `T3CODE_*` for compatibility).
@@ -44,7 +44,7 @@ Each action accepts PNG, JPEG, WebP, GIF, MP4, or WebM up to **16 MiB**, plus an
 
 ### Are companion memories private, and do they consume extra tokens?
 
-Memories and diary entries are stored on your host environment and extracted/recalled using **your active conversation model**—no separate API key or third-party vector service is used. Because profile details and memory extraction use your selected model, they count toward that model's normal usage. You can cap usage in **Settings → Companion → Memories and diary** with daily call and token limits (defaults: **20 calls / 40,000 tokens**; set either to `0` for local-only mode), turn off automatic capture, or configure quiet hours.
+Your host stores memories and diary entries. Automatic extraction and diary writing use the [text generation model](./text-generation.md) and count toward its usage. Under **Companion → Memories and diary → Settings**, the daily defaults are **20 requests and 40,000 tokens**. Setting a limit to `0` removes that limit. Turn off automatic capture to stop collecting new memories automatically.
 
 ### How does the cross-host companion sync key work?
 

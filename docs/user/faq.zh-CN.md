@@ -12,7 +12,7 @@
 
 NagiCode 是基于 [T3 Code](https://github.com/pingdotgg/t3code) 的非官方 Fork，重点包含：
 
-- **可定制 AI 陪伴功能（Companion）**：内置伊吕波预设、12 种实时动画状态、自定义人设、开场白与对话反应、基于当前模型的记忆与日记、自定义立绘/`2×2` 精灵图，以及 `nagicode-persona` 技能。
+- **AI 伙伴** — 切换伊吕波、小钩晴和自建角色，设置开场白、对话反应与立绘，整理记忆和日记，或用 `nagicode-persona` 技能生成自己的角色。
 - **零账号自托管 Relay**：支持 Cloudflare Workers、Docker（`nagic-relay`）、单文件 Bundle 或 `nagic relay` 提供反向 HTTP/WS 隧道与端到端加密同步金库。
 - **移除官方托管与遥测**：已下线上游 T3 Connect 登录与内置产品遥测。
 - **CLI 命令名**：使用 `nagic` 作为服务端 CLI（内部仍兼容保留 `~/.t3/userdata`、`t3.json`、`T3CODE_*`）。
@@ -44,7 +44,7 @@ NagiCode 是基于 [T3 Code](https://github.com/pingdotgg/t3code) 的非官方 F
 
 ### 记忆和日记是否私密？会额外消耗 Token 吗？
 
-记忆与日记保存在你的宿主环境中，并直接由**当前对话所选模型**提取与召回，不依赖额外 API Key 或第三方向量库。正因如此，人设提示与记忆提取会计入当前模型的正常用量。你可以在 **Settings → Companion → Memories and diary** 设置每日调用与 Token 上限（默认 **20 次 / 40,000 Token**，任一项设为 `0` 即可切为仅本地），也可关闭自动记录或配置勿扰时段。
+主机会保存记忆与日记。自动整理记忆和写日记会消耗[文本生成模型](./text-generation.md)的额度。在**伙伴 → 记忆与日记 → 设置**中，每日上限默认为 **20 次请求、40,000 Token**。某项设为 `0` 会取消该项限制。你也可以关闭自动记录。
 
 ### 跨主机 Companion 同步密钥如何工作？
 

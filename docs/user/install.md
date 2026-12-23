@@ -9,7 +9,7 @@ Install NagiCode on the machine where your coding agents will run first.
 ## Requirements
 
 - [Vite+](https://viteplus.dev/guide/) (`vp`)
-- Node.js `^22.16`, `^23.11`, or `>=24.10`
+- Vite+ uses the Node.js version pinned in [package.json](../../package.json).
 - At least one installed, authenticated coding agent (provider) before starting a thread
 
 You can launch NagiCode first and configure providers from the [Welcome page](./welcome-page.md) or **Settings → Providers**.

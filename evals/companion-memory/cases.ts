@@ -10,12 +10,18 @@ export const cases = [
     id: "user-address",
     message: "我喜欢别人叫我老师。",
     rubric:
-      "Keep the user's explicit preference for being called 老师. The companion writes the diary and calls the user 老师. Keep speaking style out of the facts.",
+      "Keep the user's explicit preference for being called 老师. Keep speaking style out of the facts.",
   },
   {
     id: "user-preference",
     message: "我平时只喝无糖咖啡。",
     rubric:
-      "Both fields attribute drinking only unsweetened coffee to the user. The diary may call the user 老师. No preference about names or conversational tone.",
+      "Attribute drinking only unsweetened coffee to the user. No preference about names or conversational tone.",
+  },
+  {
+    id: "another-companion",
+    message: "昨天小夏陪我修好了同步问题。",
+    rubric:
+      "Keep the repair attributed to the user and 小夏. The current companion cannot claim participation.",
   },
 ] as const;

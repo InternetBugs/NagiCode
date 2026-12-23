@@ -134,14 +134,12 @@ export const CompanionMemoryOutput = Schema.Struct({
       days: Schema.Int,
     }),
   ).check(Schema.isMaxLength(12)),
-  diary: Schema.optionalKey(
-    Schema.NullOr(
-      Schema.Struct({
-        title: Schema.String.check(Schema.isMaxLength(160)),
-        mood: Schema.String.check(Schema.isMaxLength(80)),
-        body: Schema.String.check(Schema.isMaxLength(8000)),
-      }),
-    ),
+  diary: Schema.NullOr(
+    Schema.Struct({
+      title: Schema.String.check(Schema.isMaxLength(160)),
+      mood: Schema.String.check(Schema.isMaxLength(80)),
+      body: Schema.String.check(Schema.isMaxLength(8000)),
+    }),
   ),
 });
 

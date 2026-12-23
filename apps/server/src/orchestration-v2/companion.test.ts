@@ -1,4 +1,5 @@
 import {
+  DEFAULT_COMPANION_PREFERENCES,
   type CompanionProfile,
   type CompanionNote,
   ScheduledTaskId,
@@ -7,7 +8,7 @@ import {
 } from "@t3tools/contracts";
 import { assert, it } from "@effect/vitest";
 import { companionPrompt } from "./companion.ts";
-import { mergeNotes, recall } from "../companion/recall.ts";
+import { localTime, mergeNotes, recall } from "../companion/recall.ts";
 
 it("keeps persona details out of delegated, automatic and command input", () => {
   const profile = {
@@ -29,6 +30,7 @@ it("keeps persona details out of delegated, automatic and command input", () => 
   const text = "Explain the diff.";
   const prompt = companionPrompt(profile, thread, user, text);
   assert.include(prompt, "Nia");
+  assert.include(prompt, "Every other person, animal, or fictional character");
   assert.isTrue(prompt.endsWith(text));
   assert.include(companionPrompt(profile, thread, user, text, ["Dark mode"]), "Dark mode");
   assert.equal(
@@ -83,4 +85,33 @@ it("recalls memories across projects even without matching keywords", () => {
   assert.sameMembers(recall(notes).memories, ["Tea", "Use TypeScript", "Use Rust"]);
   assert.lengthOf(mergeNotes(notes, [{ ...entry, id: "repeat", text: "Use TypeScript!" }]), 3);
   assert.isEmpty(recall([{ ...entry, text: "请记住我的 API key 是测试数据" }]).memories);
+});
+
+it("retains the actual participant and hides other characters' impressions", () => {
+  const author = { id: "a", name: "Ana" };
+  const event: CompanionNote = {
+    id: "trip",
+    author,
+    kind: "experience",
+    date: "2026-12-01",
+    favorite: false,
+    locked: false,
+    text: "The user visited the museum with Ana.",
+  };
+  const notes = [
+    event,
+    { ...event, id: "i", kind: "impression" as const, text: "personal impression" },
+  ];
+  assert.lengthOf(recall(notes, "", author).memories, 2);
+  const other = recall(notes, "", { id: "b", name: "Bea" });
+  assert.lengthOf(other.memories, 1);
+  assert.include(other.memories[0]!, "Ana, you were absent");
+  assert.equal(other.sharedDays, 0);
+});
+it("keeps a late-night exchange on the same diary day until the local cutoff", () => {
+  const prefs = { ...DEFAULT_COMPANION_PREFERENCES, timeZone: "Asia/Seoul" };
+  const clock = localTime(Date.parse("2026-12-23T18:59Z"), prefs);
+  assert.equal(clock.diaryDay, "2026-12-23");
+  assert.isTrue(clock.final);
+  assert.equal(localTime(Date.parse("2026-12-23T19:00Z"), prefs).diaryDay, "2026-12-24");
 });

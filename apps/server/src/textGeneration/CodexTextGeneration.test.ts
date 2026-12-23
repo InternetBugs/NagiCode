@@ -339,7 +339,7 @@ it.layer(layerCodexTextGenerationTest)("CodexTextGeneration", (it) => {
     () =>
       withFakeCodexEnv(
         {
-          output: JSON.stringify({ notes: [] }),
+          output: JSON.stringify({ notes: [], diary: null }),
           models: ["catalog-default"],
           requireArg: "--model custom/active",
           requireReasoningEffort: "xhigh",
@@ -677,7 +677,7 @@ it.effect.each(PREFLIGHT_PRIMARY_STATES)("text generation preflight: %s", (prima
           generateCompanionMemory: (input) =>
             Effect.sync(() => {
               calls.push(input.modelSelection);
-              return { notes: [] };
+              return { notes: [], diary: null };
             }),
           generateCompanionReaction: () => Effect.die("unused"),
           generateCompanionGreetings: () => Effect.die("unused"),

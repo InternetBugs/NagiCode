@@ -34,6 +34,7 @@ import { reuseProvidersIgnoringCheckedAt } from "./serverProviders.logic";
 
 export const serverEnvironment = createServerEnvironmentAtoms(connectionAtomRuntime, {
   initialConfigValueAtom: environmentSession.initialConfigValueAtom,
+  preparedConnectionValueAtom: environmentSession.preparedConnectionValueAtom,
   ...WEB_SERVER_CONFIG_SUBSCRIPTION_OPTIONS,
   omitRefreshedProviders: true,
 });

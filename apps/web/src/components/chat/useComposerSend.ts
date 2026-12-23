@@ -144,6 +144,7 @@ import {
 } from "./composerAttachmentFiles";
 import { useLinkedEnvironments } from "../../state/peerLinks";
 import { readEnvironmentScope, readPreparedConnection } from "../../state/session";
+import { sendTeamCommand, useTeamAccess } from "../companion/Team";
 import { ensureWorktreeLayoutApproved } from "../../worktreeLayoutApproval";
 import { useOrchestrationCommand } from "../../state/use-orchestration-command";
 import {
@@ -407,6 +408,7 @@ export function useComposerSend(input: ComposerSendInput) {
     linkCheckoutPullRequest,
   } = input;
   const linkedEnvironments = useLinkedEnvironments(environmentId);
+  const teamAccess = useTeamAccess(environmentId);
   const handleNewThread = useNewThreadHandler();
   const navigate = useNavigate();
   const clientSettingsHydrated = useClientSettingsHydrated();
@@ -534,6 +536,45 @@ export function useComposerSend(input: ComposerSendInput) {
     ) {
       notifyDirectAnnotationAttached();
       return;
+    }
+    if (
+      teamAccess &&
+      promptAtSend.startsWith("@") &&
+      !directAnnotation &&
+      !detachedOverride &&
+      !queuedRunEdit.isEditing &&
+      !draftHasNonPromptContent(composerDraftTarget)
+    ) {
+      const threadId = activeThread.id;
+      const team = await sendTeamCommand(environmentId, { type: "read", threadId }).catch(
+        () => null,
+      );
+      const task = team?.assignments.findLast(
+        (a) => a.status !== "cancelled" && promptAtSend.startsWith("@" + a.helper.name + " "),
+      );
+      if (task) {
+        const text = promptAtSend.slice(task.helper.name.length + 2).trim();
+        if (!text) return;
+        try {
+          await sendTeamCommand(environmentId, {
+            type: "mention",
+            threadId,
+            helperId: task.helper.id,
+            text,
+          });
+          if (isCurrentRouteThread() && promptRef.current === promptAtSend) {
+            setComposerDraftPrompt(composerDraftTarget, "");
+            promptRef.current = "";
+            composerRef.current?.resetCursorState();
+          }
+        } catch {
+          setThreadError(
+            threadId,
+            m(msg("Could not reach this companion. Check the connection and daily budget.")),
+          );
+        }
+        return;
+      }
     }
     if ((isSendBusy && !sendQueuesBehindSetup) || sendInFlightRef.current) {
       if (directAnnotation) {

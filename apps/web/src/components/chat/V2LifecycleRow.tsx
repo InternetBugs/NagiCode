@@ -74,6 +74,7 @@ import { ProviderInstanceIcon, providerTextColor } from "./ProviderInstanceIcon"
 import { cn } from "~/lib/utils";
 import { TimelineSystemDivider } from "./TimelineSystemDivider";
 import { subagentResumedSince } from "./V2LifecycleRow.logic";
+import { TeamHistory } from "../companion/Team";
 import { Button, InlineButton } from "../ui/button";
 import { T3Wordmark } from "../T3Wordmark";
 
@@ -194,22 +195,29 @@ export function V2LifecycleRow(props: {
   }
   if (item.type === "subagent") {
     return (
-      <SubagentTimelineLink
-        parentRef={scopeThreadRef(props.environmentId, item.threadId)}
-        subagentId={item.subagentId}
-        providerInstanceId={item.providerInstanceId}
-        origin={item.origin}
-        status={item.status}
-        driver={item.driver}
-        title={formatSubagentDisplayTitle(item.title ?? gt`Subagent`)}
-        result={item.result}
-        progress={item.progress}
-        startedAt={item.startedAt}
-        completedAt={item.completedAt}
-        threadId={item.childThreadId}
-        remote={item.remoteChild}
-        onOpenThread={props.onOpenThread}
-      />
+      <>
+        <SubagentTimelineLink
+          parentRef={scopeThreadRef(props.environmentId, item.threadId)}
+          subagentId={item.subagentId}
+          providerInstanceId={item.providerInstanceId}
+          origin={item.origin}
+          status={item.status}
+          driver={item.driver}
+          title={formatSubagentDisplayTitle(item.title ?? gt`Subagent`)}
+          result={item.result}
+          progress={item.progress}
+          startedAt={item.startedAt}
+          completedAt={item.completedAt}
+          threadId={item.childThreadId}
+          remote={item.remoteChild}
+          onOpenThread={props.onOpenThread}
+        />
+        <TeamHistory
+          environmentId={props.environmentId}
+          threadId={item.threadId}
+          taskId={item.subagentId}
+        />
+      </>
     );
   }
   return null;

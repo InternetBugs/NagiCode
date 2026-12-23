@@ -8,6 +8,8 @@ import {
 } from "../errors/translatable.ts";
 import {
   type DesktopUpdateChannel,
+  type ThreadId,
+  DEFAULT_COMPANION_TEAM,
   type EnvironmentId,
   type ProviderInstanceId,
   SERVER_SETTINGS_DEFAULTS_DIGEST,
@@ -43,6 +45,9 @@ import * as Duration from "effect/Duration";
 import * as Equal from "effect/Equal";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
+import type * as HttpClient from "effect/http/HttpClient";
+import type { PreparedConnection } from "../connection/model.ts";
+import { companionApi } from "../rpc/companion.ts";
 import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
 import * as Option from "effect/Option";
@@ -1277,10 +1282,16 @@ export async function writeAgentMcpServerOff<A>(
 
 export function createServerEnvironmentAtoms<R, E>(
   runtime: Atom.AtomRuntime<
-    EnvironmentRegistry.EnvironmentRegistry | Persistence.EnvironmentCacheStore | R,
+    | EnvironmentRegistry.EnvironmentRegistry
+    | Persistence.EnvironmentCacheStore
+    | HttpClient.HttpClient
+    | R,
     E
   >,
   options: {
+    readonly preparedConnectionValueAtom?: (
+      environmentId: EnvironmentId,
+    ) => Atom.Atom<Option.Option<PreparedConnection>>;
     readonly initialConfigValueAtom: (
       environmentId: EnvironmentId,
     ) => Atom.Atom<ServerConfig | null>;
@@ -1980,6 +1991,33 @@ export function createServerEnvironmentAtoms<R, E>(
     },
   });
 
+  const companionJournal = createEnvironmentRpcSubscriptionAtomFamily(runtime, {
+    label: "environment-data:companion:journal",
+    tag: WS_METHODS.subscribeCompanionJournal,
+    idleTtlMs: 0,
+  });
+  const companionTeam = Atom.family((environmentId: EnvironmentId) => {
+    const revision = Atom.map(
+      companionJournal({ environmentId, input: {} }),
+      (result) => AsyncResult.getOrElse(result, () => null)?.teamRevision,
+    );
+    return Atom.family((threadId: ThreadId | null) =>
+      runtime
+        .atom((get) => {
+          const session = options.preparedConnectionValueAtom?.(environmentId);
+          const prepared = session ? Option.getOrNull(get(session)) : null;
+          if (
+            !prepared ||
+            !get(settingsValueAtom(environmentId))?.companion?.enabled ||
+            get(revision) === undefined
+          )
+            return Effect.succeed(DEFAULT_COMPANION_TEAM);
+          if (threadId && get(revision) === 0) return Effect.succeed(DEFAULT_COMPANION_TEAM);
+          return companionApi(prepared).team({ type: "read", ...(threadId && { threadId }) });
+        })
+        .pipe(Atom.setIdleTTL(0)),
+    );
+  });
   return {
     configValueAtom,
     runStorageCleanup: createEnvironmentRpcCommand(runtime, {
@@ -1999,11 +2037,8 @@ export function createServerEnvironmentAtoms<R, E>(
       tag: WS_METHODS.serverReclaimDatabaseSpace,
       concurrency: { mode: "singleFlight", key: ({ environmentId }) => environmentId },
     }),
-    companionJournal: createEnvironmentRpcSubscriptionAtomFamily(runtime, {
-      label: "environment-data:companion:journal",
-      tag: WS_METHODS.subscribeCompanionJournal,
-      idleTtlMs: 0,
-    }),
+    companionJournal,
+    companionTeam,
     storageCleanupReport: createEnvironmentRpcSubscriptionAtomFamily(runtime, {
       label: "environment-data:server:storage-cleanup-report",
       tag: WS_METHODS.serverGetStorageCleanupReport,

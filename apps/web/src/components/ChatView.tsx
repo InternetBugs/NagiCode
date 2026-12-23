@@ -349,6 +349,7 @@ import {
 } from "../state/entities";
 import { useEnvironmentShellHasSnapshot } from "../state/shell";
 import { ChatComposer, type ChatComposerHandle } from "./chat/ChatComposer";
+import { TeamStage } from "./companion/Team";
 import {
   buildComposerPromptHistoryEntries,
   type ComposerPromptHistory,
@@ -4302,6 +4303,12 @@ export default function ChatView(props: ChatViewProps) {
                         : undefined
                     }
                   >
+                    {isServerThread && companionProfile?.enabled && (
+                      <TeamStage
+                        environmentId={activeThread.environmentId}
+                        threadId={activeThread.id}
+                      />
+                    )}
                     <ChildThreadApprovals threadRef={activeThreadRef} />
                     <div className="relative">
                       <ComposerSurface.Shell contextRow={showComposerContextStrip}>

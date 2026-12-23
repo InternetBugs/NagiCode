@@ -199,10 +199,14 @@ function enqueueSync(key: string, task: () => Promise<void>) {
   return next;
 }
 
-export function usePortraitLibrary(environmentId: EnvironmentId, enabled = true) {
+export function usePortraitLibrary(
+  environmentId: EnvironmentId,
+  enabled = true,
+  characterId?: string,
+) {
   const gt = useGT();
   const settings = useEnvironmentSettings(environmentId);
-  const id = activeCompanionId(settings);
+  const id = characterId ?? activeCompanionId(settings);
   const key = JSON.stringify([environmentId, id]);
   // A different device may already have selected a new character before this device upgrades.
   const hasLegacy =

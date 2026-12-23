@@ -328,6 +328,26 @@ function CompanionEditor({
   const canViewJournal = canWrite && manage;
   const activeTab: CompanionSettingsTab = tab === "journal" && !canViewJournal ? "profile" : tab;
 
+  if (activeTab === "journal")
+    return (
+      <PortraitContext value={portraits}>
+        <SettingsPageContainer width="readable" className="gap-4">
+          <div className="flex items-center justify-between gap-2">
+            <CompanionPicker environmentId={environmentId} disabled={busy} />
+            <Button size="sm" variant="ghost" onClick={() => onTabChange("profile")}>
+              <FingerprintIcon />
+              <T>Profile</T>
+            </Button>
+          </div>
+          <Journal
+            key={JSON.stringify([environmentId, conversation?.projectId, conversation?.threadId])}
+            environmentId={environmentId}
+            conversation={conversation}
+            projectLabel={projectLabel}
+          />
+        </SettingsPageContainer>
+      </PortraitContext>
+    );
   const save = (change: CompanionLibraryChange, onSaved?: () => void) => {
     if (!canWrite || busy) return;
     setPending(true);
@@ -535,15 +555,8 @@ function CompanionEditor({
               </div>
             </SettingsSection>
           </form>
-        ) : activeTab === "appearance" ? (
-          <AppearanceEditor name={profile.name} />
         ) : (
-          <Journal
-            key={JSON.stringify([environmentId, conversation?.projectId ?? null])}
-            environmentId={environmentId}
-            conversation={conversation}
-            projectLabel={projectLabel}
-          />
+          <AppearanceEditor name={profile.name} />
         )}
       </SettingsPageContainer>
     </PortraitContext>

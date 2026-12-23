@@ -6,6 +6,7 @@ import {
   type CompanionReaction,
   type EnvironmentId,
   type ThreadId,
+  type ProjectId,
 } from "@t3tools/contracts";
 import * as Option from "effect/Option";
 import { useLocale } from "gt-react";
@@ -44,11 +45,13 @@ function firstDelay(mood: CompanionReaction) {
 export function CompanionSpeech({
   environmentId,
   threadId,
+  projectId,
   action,
   position,
 }: {
   environmentId: EnvironmentId;
   threadId: ThreadId | null;
+  projectId: ProjectId;
   action: Action;
   position: "above" | "below" | "beside";
 }) {
@@ -97,6 +100,7 @@ export function CompanionSpeech({
       const activity = latestActivity();
       const request = companionApi(prepared).reaction({
         mood,
+        projectId,
         ...(threadId && canReadThread && { threadId }),
         language,
         ...(activity && { activity }),
@@ -122,7 +126,7 @@ export function CompanionSpeech({
       view.clearTimeout(timer);
       view.clearTimeout(dismiss);
     };
-  }, [mood, prepared, view, language, threadId, canReadThread]);
+  }, [mood, prepared, view, language, threadId, projectId, canReadThread]);
 
   if (!line) return null;
   return (

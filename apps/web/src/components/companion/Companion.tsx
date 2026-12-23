@@ -430,7 +430,12 @@ export function CompanionScope({
   const action = usePortraitAction(activity, completedAt, threadId, visible);
   const manage = useEnvironmentScope(environmentId, AuthProvidersManageScope);
   const write = useEnvironmentScope(environmentId, AuthSettingsWriteScope);
-  const reminder = useReminder(environmentId, threadId, visible && manage && write);
+  const reminder = useReminder(
+    environmentId,
+    threadId,
+    visible && manage && write,
+    conversation.projectId,
+  );
   return (
     <CompanionContext value={visible ? { environmentId, profile, conversation } : null}>
       <PortraitContext value={portraits}>
@@ -750,6 +755,7 @@ function CompanionPortraitSlot({
       key={JSON.stringify([portrait.key, context.conversation.threadId, profile])}
       environmentId={context.environmentId}
       threadId={context.conversation.threadId}
+      projectId={context.conversation.projectId}
       action={activity}
       position={kind === "narrow" ? "beside" : speechAbove ? "above" : "below"}
     />

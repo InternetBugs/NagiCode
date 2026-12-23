@@ -701,6 +701,8 @@ export function Journal({
                   entries={entries}
                   activeId={activeId}
                   journal={journal}
+                  progress={liveStatus.diaryProgress}
+                  openSettings={() => setView("settings")}
                   execute={execute}
                 />
               ) : (

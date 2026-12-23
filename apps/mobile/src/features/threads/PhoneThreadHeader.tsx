@@ -3,9 +3,10 @@ import { useGT } from "gt-react-native";
 import { useNavigation } from "@react-navigation/native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useKeyboardState } from "react-native-keyboard-controller";
-import { Animated, Image, Pressable, View } from "react-native";
+import { Animated, Pressable, View } from "react-native";
 import { useEffect, useState } from "react";
 import { NativeStackScreenOptions } from "../../native/StackHeader";
+import { CompactBrandTitle } from "../../components/CompactBrandTitle";
 import { AppText } from "../../components/ui/AppText";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { Menu } from "../../components/ui/Menu";
@@ -78,7 +79,7 @@ export function PhoneThreadHeader(props: {
   readonly title: string;
   readonly subtitle: string;
   readonly draft: boolean;
-  readonly environmentId: EnvironmentId;
+  readonly environmentId: EnvironmentId | null;
   readonly reading: boolean;
   readonly onOpenSidebar: () => void;
   readonly status: Status | undefined;
@@ -143,11 +144,7 @@ export function PhoneThreadHeader(props: {
       </Pressable>
       {props.draft ? (
         <View className="h-[48px] flex-row items-center gap-2">
-          <Image
-            source={require("../../../../../assets/prod/nagicode-web-apple-touch-180.png")}
-            style={{ height: 24, width: 24, borderRadius: 6 }}
-          />
-          <AppText className="font-t3-medium text-lg text-foreground">NagiCode</AppText>
+          <CompactBrandTitle accessibilityLabel="NagiCode" />
         </View>
       ) : (
         <Pressable
@@ -156,7 +153,7 @@ export function PhoneThreadHeader(props: {
           accessibilityLabel={props.title}
           onPress={() => Dialog.alert(props.title, props.subtitle)}
         >
-          {profile.enabled ? (
+          {profile.enabled && props.environmentId ? (
             <HeaderPortrait
               environmentId={props.environmentId}
               reading={props.reading}

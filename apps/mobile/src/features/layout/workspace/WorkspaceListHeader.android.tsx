@@ -70,7 +70,7 @@ export function WorkspaceListHeader(props: WorkspaceListHeaderProps) {
 
   return (
     <AppBar
-      title="T3 Code"
+      title="NagiCode"
       actions={
         props.onOpenSettings
           ? [{ icon: "gearshape", accessibilityLabel: gt`Settings`, onPress: props.onOpenSettings }]

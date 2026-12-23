@@ -85,12 +85,14 @@ export function useCompanion(environmentId: EnvironmentId | null) {
 }
 
 export function MobileCompanion(props: {
-  readonly environmentId: EnvironmentId;
+  readonly environmentId: EnvironmentId | null;
   readonly height: number;
   readonly action: keyof typeof loops;
 }) {
   const { profile, id } = useCompanion(props.environmentId);
-  const query = useEnvironmentQuery(profile.enabled ? previews(props.environmentId) : null);
+  const query = useEnvironmentQuery(
+    profile.enabled && props.environmentId ? previews(props.environmentId) : null,
+  );
   if (!profile.enabled) return null;
   const preview = (action: CompanionPortraitAction) =>
     query.data?.find(

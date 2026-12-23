@@ -2,9 +2,8 @@ import { useAtomValue } from "@effect/atom-react";
 import { uuidv4 } from "../../lib/uuid";
 import { NativePrimaryColumnContext } from "../../native/v5-workspace-context";
 import { useNavigation } from "@react-navigation/native";
-import { use, useEffect, useMemo, useRef, useState } from "react";
-import { AsyncResult } from "effect/reactivity";
-import { mobilePreferencesAtom } from "../../state/preferences";
+import { use, useMemo, useState } from "react";
+import { PhoneHome } from "./PhoneHome";
 import { Platform } from "react-native";
 import { useGT, useMessages } from "gt-react-native";
 
@@ -57,6 +56,11 @@ import { WorkspaceListHeader } from "../layout/workspace/WorkspaceListHeader";
 import { buildHomeListFilterMenuItems, homeListFilterEnvironments } from "./home-list-filter-menu";
 
 export function HomeRouteScreen() {
+  const { layout } = useAdaptiveWorkspaceLayout();
+  return layout.variant === "compact" ? <PhoneHome /> : <WorkspaceList />;
+}
+
+function WorkspaceList() {
   const gt = useGT();
   const m = useMessages();
   const nativePrimaryColumn = use(NativePrimaryColumnContext);
@@ -84,60 +88,6 @@ export function HomeRouteScreen() {
   );
   const { environments: workspaceEnvironments, state: catalogState } = useWorkspaceState();
   const navigation = useNavigation();
-  const preferences = useAtomValue(mobilePreferencesAtom);
-  const initialHome = useRef(true);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- resolve cold-start navigation once the paired host publishes its projects
-  useEffect(() => {
-    if (!initialHome.current) return;
-    if (
-      layout.variant !== "compact" ||
-      !navigation.isFocused() ||
-      !visible ||
-      searching ||
-      navigation.getState()?.routes.length !== 1
-    ) {
-      initialHome.current = false;
-      return;
-    }
-    if (!catalogState.hasReadyEnvironment || !AsyncResult.isSuccess(preferences)) return;
-    const saved = preferences.value;
-    if (saved.useLastProjectForNewThreads === false) {
-      initialHome.current = false;
-      return;
-    }
-    const available = projects.filter(
-      (project) =>
-        project.archivedAt === null &&
-        workspaceEnvironments.some(
-          (env) =>
-            env.environmentId === project.environmentId && env.connectionState === "connected",
-        ),
-    );
-    const project =
-      available.find(
-        (item) =>
-          item.environmentId === saved.lastThreadProject?.environmentId &&
-          item.id === saved.lastThreadProject.projectId,
-      ) ?? available[0];
-    if (!project) return;
-    initialHome.current = false;
-    selectDetail({
-      name: "Thread",
-      params: {
-        draft: { requestId: uuidv4(), environmentId: project.environmentId, projectId: project.id },
-      },
-    });
-  }, [
-    catalogState.hasReadyEnvironment,
-    layout.variant,
-    navigation,
-    preferences,
-    projects,
-    searching,
-    selectDetail,
-    visible,
-    workspaceEnvironments,
-  ]);
   const selectTab = useSelectWorkspaceTab();
   const workspace = useWorkspaceTabControls();
   const [selection, setSelection] = useState<ThreadSelectionState>(IDLE_THREAD_SELECTION);
@@ -258,11 +208,8 @@ export function HomeRouteScreen() {
   return (
     <>
       <WorkspaceListHeader
-        accessibilityLabel={gt`T3 Code, Threads`}
+        accessibilityLabel={gt`${{ appName: "NagiCode" }}, Threads`}
         onOpenEnvironments={() => openSettings(navigation, "SettingsEnvironments")}
-        onOpenSettings={
-          layout.variant === "compact" ? () => navigation.navigate("Settings") : undefined
-        }
         search={{
           value: searchQuery,
           onChangeText: setSearchQuery,

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import {
   createAdvertisedEndpoint,
+  extractRelayBasePath,
   isSelfRelayEndpointUrl,
   type CreateAdvertisedEndpointInput,
 } from "./advertisedEndpoint.ts";
@@ -39,5 +40,12 @@ describe("isSelfRelayEndpointUrl", () => {
     expect(isSelfRelayEndpointUrl("https://desk.tail1234.ts.net/")).toBe(false);
     expect(isSelfRelayEndpointUrl("https://desk.example.com/")).toBe(false);
     expect(isSelfRelayEndpointUrl("not a url")).toBe(false);
+  });
+
+  it("keeps legacy short self-relay route IDs in the endpoint path", () => {
+    const pathname = "/r/rt-tjmq/.well-known/t3/environment";
+
+    expect(extractRelayBasePath(pathname)).toBe("/r/rt-tjmq");
+    expect(isSelfRelayEndpointUrl(`https://relay.example.com${pathname}`)).toBe(true);
   });
 });

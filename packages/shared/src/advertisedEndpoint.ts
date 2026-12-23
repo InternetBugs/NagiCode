@@ -20,8 +20,9 @@ export interface CreateAdvertisedEndpointInput {
   readonly description?: string;
 }
 
-export const RELAY_ROUTE_ID_PATTERN = /^rt-[a-z2-7]{16,64}$/;
-const RELAY_BASE_PATH_PATTERN = /^(\/r\/rt-[a-z2-7]{16,64})(?:\/|$)/;
+// Keep accepting short IDs because older self-hosted relays issued them.
+export const RELAY_ROUTE_ID_PATTERN = /^rt-[a-z2-7]{4,64}$/;
+const RELAY_BASE_PATH_PATTERN = /^(\/r\/rt-[a-z2-7]{4,64})(?:\/|$)/;
 
 /** Preserves `/r/rt-...` path prefixes used by single-domain self-hosted relays. */
 export function extractRelayBasePath(pathname: string): string {

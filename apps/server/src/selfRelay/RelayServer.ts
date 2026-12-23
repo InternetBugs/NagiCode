@@ -222,7 +222,7 @@ function resolveTunnelRoute(
   readonly forwardedPath: string;
   readonly forwardedPrefix: string;
 } | null {
-  const pathMatch = /^\/r\/(rt-[a-z2-7]{16,64})(\/.*)?$/.exec(parsedUrl.pathname);
+  const pathMatch = /^\/r\/(rt-[a-z2-7]{4,64})(\/.*)?$/.exec(parsedUrl.pathname);
   if (pathMatch?.[1]) {
     const routeId = pathMatch[1];
     return {

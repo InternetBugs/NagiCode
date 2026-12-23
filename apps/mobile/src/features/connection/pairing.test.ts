@@ -62,6 +62,20 @@ describe("parsePairingUrl", () => {
     }
   });
 
+  it("preserves legacy short relay routes during manual pairing", () => {
+    const host = "https://relay.exloli.net/r/rt-tjmq";
+    const fields = parsePairingUrl(`${host}#token=pairing-token`);
+
+    expect(fields).toEqual({ host, code: "pairing-token" });
+    expect(
+      resolveRemotePairingTarget({ pairingUrl: buildPairingUrl(fields.host, fields.code) }),
+    ).toEqual({
+      credential: "pairing-token",
+      httpBaseUrl: `${host}/`,
+      wsBaseUrl: "wss://relay.exloli.net/r/rt-tjmq/",
+    });
+  });
+
   it("reads hosted pairing links into backend host fields", () => {
     expect(
       parsePairingUrl(

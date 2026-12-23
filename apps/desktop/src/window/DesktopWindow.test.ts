@@ -27,7 +27,10 @@ vi.mock("electron", async (importOriginal) => ({
         bounds: { x: 0, y: 0, width: 1920, height: 1080 },
       },
     ]),
-    getDisplayMatching: vi.fn(() => ({ workAreaSize: { width: 1024, height: 1040 } })),
+    getDisplayMatching: vi.fn(() => ({
+      workAreaSize: { width: 1024, height: 1040 },
+      workArea: { x: 0, y: 0, width: 1024, height: 1040 },
+    })),
   },
 }));
 
@@ -44,7 +47,7 @@ import * as ElectronMenu from "../electron/ElectronMenu.ts";
 import * as ElectronShell from "../electron/ElectronShell.ts";
 import * as ElectronTheme from "../electron/ElectronTheme.ts";
 import * as ElectronWindow from "../electron/ElectronWindow.ts";
-import { SNAP_SHOT_EVENT_CHANNEL } from "../ipc/channels.ts";
+import { COMPANION_WINDOW_CHANNEL, SNAP_SHOT_EVENT_CHANNEL } from "../ipc/channels.ts";
 import * as DesktopServerExposure from "../backend/DesktopServerExposure.ts";
 import * as DesktopWindow from "./DesktopWindow.ts";
 import {
@@ -841,7 +844,7 @@ describe("DesktopWindow", () => {
           assert.isTrue(webPreferences.contextIsolation);
           assert.equal(webPreferences.zoomMode, "isolated");
           assert.equal(
-            webPreferences.preload,
+            webPreferences.preload?.replaceAll("\\", "/"),
             "/repo/apps/desktop/dist-electron/preview-pick-preload.cjs",
           );
         }).pipe(Effect.provide(layer));
@@ -953,6 +956,22 @@ describe("DesktopWindow", () => {
           [1024, 800, "hiddenInset"],
         );
         assert.deepEqual(openHandler(popout), { action: "deny" });
+
+        // Frames cannot grant themselves an always-on-top window or reuse a stale request.
+        fakeWindow.windowListeners.get("minimize")?.();
+        const [channel, name] = fakeWindow.send.mock.lastCall ?? [];
+        assert.equal(channel, COMPANION_WINDOW_CHANNEL);
+        const companion = { ...popout, frameName: name, features: "popup,height=360" };
+        assert.deepEqual(openHandler({ ...companion, frameName: "t3-companion" }), {
+          action: "deny",
+        });
+        assert.deepEqual(openHandler({ ...companion, url: "about:srcdoc" }), { action: "deny" });
+        const floating = openHandler(companion);
+        assert.strictEqual(floating.action, "allow");
+        assert.isTrue(floating.overrideBrowserWindowOptions?.alwaysOnTop);
+        assert.equal(floating.overrideBrowserWindowOptions?.height, 360);
+        fakeWindow.windowListeners.get("restore")?.();
+        assert.deepEqual(openHandler(companion), { action: "deny" });
 
         const answerPermission = vi.mocked(
           fakeWindow.window.webContents.session.setPermissionRequestHandler,

@@ -103,6 +103,15 @@ function unwrapEnsureSshEnvironmentResult(result: unknown) {
 // Toggling this setting relaunches the app; cache per window to avoid repeated sync IPC.
 let cachedLocalEnvironmentEnabled: boolean | undefined;
 
+// The app can be minimized before the chat and its local portrait library finish loading.
+let companionWindowName: string | null = null;
+const companionListeners = new Set<(name: string | null) => void>();
+ipcRenderer.on(IpcChannels.COMPANION_WINDOW_CHANNEL, (_event, name: unknown) => {
+  if (name !== null && typeof name !== "string") return;
+  companionWindowName = name;
+  for (const listener of companionListeners) listener(name);
+});
+
 contextBridge.exposeInMainWorld("desktopBridge", {
   isCustomFrontend: () => ipcRenderer.sendSync(IpcChannels.IS_CUSTOM_FRONTEND_CHANNEL) === true,
   restoreBundledFrontend: () => ipcRenderer.invoke(IpcChannels.RESTORE_BUNDLED_FRONTEND_CHANNEL),
@@ -137,6 +146,13 @@ contextBridge.exposeInMainWorld("desktopBridge", {
     return () => ipcRenderer.removeListener(IpcChannels.TRACKPAD_SCROLL_END_CHANNEL, handler);
   },
   revealWindow: () => ipcRenderer.invoke(IpcChannels.REVEAL_WINDOW_CHANNEL),
+  onCompanionWindowChange: (listener) => {
+    companionListeners.add(listener);
+    if (companionWindowName !== null) listener(companionWindowName);
+    return () => {
+      companionListeners.delete(listener);
+    };
+  },
   allowThreadPopout: (name) => ipcRenderer.invoke(IpcChannels.ALLOW_THREAD_POPOUT_CHANNEL, name),
   revealThreadPopout: (name) => ipcRenderer.invoke(IpcChannels.REVEAL_THREAD_POPOUT_CHANNEL, name),
   getPrimaryPasteEnabled: () => primaryPasteEnabled,

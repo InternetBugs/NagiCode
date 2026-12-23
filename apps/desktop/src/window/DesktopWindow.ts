@@ -48,6 +48,7 @@ import * as ElectronApp from "../electron/ElectronApp.ts";
 import { m } from "../i18n/messages.ts";
 import * as DesktopRendererHistory from "../telemetry/DesktopRendererHistory.ts";
 import { makeAltMenuTap } from "./AltMenuTap.ts";
+import { installCompanionWindow } from "./CompanionWindow.ts";
 import { makeQuitShortcutHandler } from "./QuitHold.ts";
 import { copyContextMenuImage } from "./ContextMenuImage.ts";
 import { installMainWindowRemoteRequestHeaderPolicy } from "./RemoteRequestHeaders.ts";
@@ -435,6 +436,7 @@ export const make = Effect.gen(function* () {
   // process and state. One IPC call from the app's top frame buys one window with that name.
   const allowedThreadPopoutNames = new Set<string>();
   const threadPopouts = new Map<string, Electron.BrowserWindow>();
+  let companionWindow: ReturnType<typeof installCompanionWindow> | undefined;
   // The theme as of the last sync, for the title bar of a pop-out opened after it.
   let shouldUseDarkColors = false;
 
@@ -817,8 +819,13 @@ export const make = Effect.gen(function* () {
       }
       return { action: "deny" } as const;
     };
+    const companion = installCompanionWindow(window);
+    companionWindow = companion;
     window.webContents.setWindowOpenHandler((details) => {
-      if (details.url !== "about:blank" || !allowedThreadPopoutNames.delete(details.frameName)) {
+      if (details.url !== "about:blank") return openWebLink(details);
+      const options = companion.options(details);
+      if (options) return { action: "allow", overrideBrowserWindowOptions: options };
+      if (!allowedThreadPopoutNames.delete(details.frameName)) {
         return openWebLink(details);
       }
       const { workAreaSize } = Electron.screen.getDisplayMatching(window.getBounds());
@@ -892,6 +899,7 @@ export const make = Effect.gen(function* () {
       },
     });
     window.webContents.on("did-create-window", (popout, { frameName }) => {
+      if (companion.attach(popout, frameName)) return;
       threadPopouts.set(frameName, popout);
       // The app runs in this window's page. A covered or minimized page stops its frames,
       // timers and resize observers, which would freeze every pop-out it draws.
@@ -935,11 +943,12 @@ export const make = Effect.gen(function* () {
       });
     });
     // A pop-out is empty once the page that draws it reloads, crashes or closes.
-    const closeThreadPopouts = () => {
+    const closePopouts = () => {
+      companion.close();
       for (const popout of threadPopouts.values()) popout.destroy();
     };
     // A committed load replaces the page. A link that `will-navigate` cancels does not.
-    window.webContents.on("did-navigate", closeThreadPopouts);
+    window.webContents.on("did-navigate", closePopouts);
     const altMenuTap =
       environment.platform === "darwin"
         ? undefined
@@ -1089,6 +1098,7 @@ export const make = Effect.gen(function* () {
       }
       clearDevelopmentLoadRetry();
       developmentLoadRetryIndex = 0;
+      if (window.isMinimized()) companion.request();
       if (environment.platform === "darwin") syncMacosWindowButtons(window);
     });
     window.webContents.on(
@@ -1118,7 +1128,7 @@ export const make = Effect.gen(function* () {
       },
     );
     window.webContents.on("render-process-gone", (_event, details) => {
-      closeThreadPopouts();
+      closePopouts();
       const recoverable =
         details.reason === "crashed" ||
         details.reason === "oom" ||
@@ -1212,7 +1222,8 @@ export const make = Effect.gen(function* () {
     }
 
     window.on("closed", () => {
-      closeThreadPopouts();
+      closePopouts();
+      if (companionWindow === companion) companionWindow = undefined;
       if (!backendHasStarted) mainClosedDuringStartup = true;
       clearDevelopmentLoadRetry();
       clearBoundsPersist();
@@ -1455,7 +1466,14 @@ export const make = Effect.gen(function* () {
     syncAppearance: Effect.gen(function* () {
       shouldUseDarkColors = yield* electronTheme.shouldUseDarkColors;
       yield* electronWindow.syncAllAppearance((window, { titleBarOverlay }) =>
-        syncWindowAppearance(window, titleBarOverlay, shouldUseDarkColors, environment.platform),
+        companionWindow?.owns(window)
+          ? Effect.void
+          : syncWindowAppearance(
+              window,
+              titleBarOverlay,
+              shouldUseDarkColors,
+              environment.platform,
+            ),
       );
       // Chromium makes a pop-out's window, so ElectronWindow does not know it has an overlay.
       for (const popout of threadPopouts.values()) {

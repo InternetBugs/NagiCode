@@ -717,6 +717,7 @@ const make = Effect.gen(function* () {
       if (!allowed(state.preferences, { projectId, threadId: event.threadId })) return state;
       const task = assignTask(state.team, settings, event, projectId, lead, at);
       if (!task) return state;
+      if (!state.preferences.automatic) return state;
       const retained = state.team.assignments.filter(
         (a) => a.id !== task.id || a.threadId !== task.threadId,
       );

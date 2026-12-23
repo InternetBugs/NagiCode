@@ -4,93 +4,221 @@
 
 <h1 align="center">NagiCode</h1>
 
-<p align="center">基于 <a href="https://github.com/pingdotgg/t3code">T3 Code</a> 的非官方 Fork，聚焦可定制 AI 陪伴体验与零账号自托管 Relay。由社区独立维护，与 T3 Tools, Inc. 无关联。</p>
+<p align="center"><strong>让喜欢的角色，陪你一起写代码。</strong></p>
+
+<p align="center">NagiCode 是一款基于 <a href="https://github.com/pingdotgg/t3code">T3 Code</a> 打造的开源 AI 编程工作台。你可以定制二次元伙伴，一起积累记忆和日记，也可以在这里完成从多 Agent 协作到代码审查的日常开发。</p>
 
 <p align="center"><a href="./README.md">English</a> · <strong>简体中文</strong> · <a href="./README.ja.md">日本語</a></p>
 
-<p align="center"><a href="#安装">源码构建</a> · <a href="./docs/README.zh-CN.md">文档</a> · <a href="./docs/operations/self-hosted-relay.md">自托管 Relay</a></p>
+<p align="center">
+  <a href="./LICENSE"><img src="https://img.shields.io/badge/code-MIT-3182ce" alt="MIT" /></a>
+  <img src="https://img.shields.io/badge/desktop-macOS%20%C2%B7%20Windows%20%C2%B7%20Linux-3182ce" alt="macOS, Windows, Linux" />
+  <img src="https://img.shields.io/badge/clients-Web%20%C2%B7%20iOS%20%C2%B7%20Android-3182ce" alt="Web, iOS, Android" />
+</p>
+
+<p align="center"><a href="#quick-start">快速开始</a> · <a href="#create-a-character">生成自己的角色</a> · <a href="#relay">自托管 Relay</a> · <a href="./docs/README.zh-CN.md">完整文档</a></p>
 
 <p align="center">
   <img src="./assets/readme/chat-companion.png" width="960" alt="NagiCode 主对话界面与伊吕波陪伴立绘" />
 </p>
 
-NagiCode 直接驱动你本机已安装的编码 Agent，把它们放进同一个高速界面，并在工作台里放进一位会随对话状态互动的陪伴角色。在电脑前开启会话、看着角色实时做出反应，外出时再通过自建 Relay 用手机或浏览器继续接管。
+## 为什么选择 NagiCode？
 
-支持 Claude Code、Codex、OpenCode、Grok Build、Google Antigravity、Kiro、Pi、Muse Code、fx、内置的 Oh My Pi ACP 预设，以及任意 [ACP](./docs/user/providers-acp.md) Agent。
+测试跑到一半，你切到别的窗口查资料。桌面上的伙伴伸出手，提示 Agent 正在等你确认。点回工作台，在 Diff 里给要改的那一行加上评论，出门后再用手机看测试结果。代码和 Agent 都留在运行项目的电脑上。
 
-## 陪伴功能（Companion）
+你可以继续用已经登录的 Codex 或 Claude Code，选一位内置伙伴，也可以[在对话里生成自己的角色](#create-a-character)，从说话习惯到立绘都由你决定。
 
-NagiCode 不只用转圈和日志展示 Agent 状态，而是让可定制角色直接陪在你身边一起写代码。
+### 和 T3 Code 有什么不同？
 
-- **内置伊吕波预设与 12 种实时状态。** 默认角色会跟随会话状态切换 `idle`、`thinking`、`reading`、`coding`、`searching`、`running`、`waiting`、`success`、`failed`、`happy`、`sleepy`、`sleeping`。桌面端与 Web 端硬件解码 packed-alpha H.264 `.mp4` 循环动画，移动端使用原生播放器解码。
-- **自定义人设与口吻。** 在 **Settings → Companion** 中创建并切换多个角色。每人设包含 6 个文本字段（`name`、`address`、`personality`、`style`、`background`、`instructions`）、6 条开场白（`project`、`noProject`、`scratch`、`sleepy`、`sleeping`、`reminder`）以及 5 个可选对话反应槽位（`working`、`success`、`failed`、`happy`、`idle`），用于生成贴合人设的即时评语。
-- **基于当前模型的记忆与日记。** NagiCode 直接使用当前对话所选模型提取并召回记忆与日记，无需额外配置 API Key 或向量数据库。支持自动记录开关、勿扰时段、休息提醒、锁定/收藏条目，以及每日调用次数与 Token 上限（默认每日 20 次 / 40,000 Token，任一设为 `0` 即为仅本地）。
-- **让 Agent 帮你捏人画图。** 内置 [`nagicode-persona`](./skills/nagicode-persona/SKILL.md) 技能与 MCP 工具（`nagicode_persona_skill`、`nagicode_persona_create`、`nagicode_portrait_set`），可以在对话里直接让 Agent 设计人设，并生成、应用静态或动态立绘。
-- **自定义立绘上传。** 每个动作支持上传最高 16 MiB 的 PNG、JPEG、WebP、GIF、MP4 或 WebM，可搭配可选静态封面（PNG/JPEG/WebP，最高 1 MiB），也支持 `2×2` 精灵图动画。
-- **跨设备端到端加密同步。** 在多台主机之间同步角色资料、记忆、日记和自定义立绘。数据离开主机前使用 AES-256-GCM（由共享同步密钥经 HKDF-SHA256 派生）加密；超过 2 MiB 的立绘会自动分片上传以适配 CDN/WAF 请求体限制。
+NagiCode 是社区独立维护的非官方 Fork。下表对照的是 [2026 年 12 月 13 日分叉时的 T3 Code](https://github.com/pingdotgg/t3code/commit/96c6ba208955336e6b230b75474db45d8db8ac05)。
+
+| 功能       | 分叉时的 T3 Code                          | NagiCode                                             |
+| ---------- | ----------------------------------------- | ---------------------------------------------------- |
+| 开发工作流 | 多 Agent 并行、Worktree、终端、Diff 和 PR | 沿用整套工作流，伙伴也会显示任务状态                 |
+| 角色陪伴   | 工作台内查看 Agent 活动                   | 自定义角色、桌面悬浮伙伴、记忆和日记                 |
+| 浏览器     | 内置浏览器                                | 内置浏览器，以及 Chrome 和 Edge 的 Nagi Browser 侧栏 |
+| 远程访问   | 直连和托管的 T3 Connect                   | 直连和可选的自托管 Relay，支持加密同步伙伴数据       |
+| 产品分析   | 内置产品遥测                              | 保留本地诊断，移除内置产品遥测                       |
+
+<a name="陪伴功能companion"></a>
+
+## 🌸 认识你的伙伴
+
+点击聊天里的立绘，打开角色菜单就能切换伙伴。两位内置角色各有自己的说话方式和开场白。
+
+|                                                                                                                                               枣伊吕波 · Iroha                                                                                                                                                |                                                                                                                小钩晴 · Hare                                                                                                                |
+| :-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------: | :-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------: |
+|                                                                                                        <img src="./apps/web/src/components/companion/iroha/large/idle.webp" width="230" alt="Iroha" />                                                                                                        |                                                                        <img src="./apps/web/src/components/companion/hare/large/idle.webp" width="230" alt="Hare" />                                                                        |
+|                                                                                                                            喜欢读书和午睡。平时懒洋洋的，出了问题总能先说清重点。                                                                                                                             |                                                                                    喜欢研究新设备的工程师。说起技术很认真，偶尔会找不到自己的能量饮料。                                                                                     |
+|                                                                                                                                   「呼……公文就放那儿吧，老师……再五分钟……」                                                                                                                                    |                                                                                                 「老师，今天想给 Bookshelf 加点什么功能？」                                                                                                 |
+| <img src="./apps/web/src/components/companion/iroha/thinking.webp" width="28%" alt="Iroha · 思考" /> <img src="./apps/web/src/components/companion/iroha/happy.webp" width="28%" alt="Iroha · 开心" /> <img src="./apps/web/src/components/companion/iroha/sleeping.webp" width="28%" alt="Iroha · 睡着了" /> | <img src="./assets/readme/hare-thinking.webp" width="28%" alt="Hare · 思考" /> <img src="./assets/readme/hare-happy.webp" width="28%" alt="Hare · 开心" /> <img src="./assets/readme/hare-sleeping.webp" width="28%" alt="Hare · 睡着了" /> |
+
+上面是两位伙伴思考、开心和睡着时的模样。你可以为 12 种状态分别设置立绘。只准备一张待机图也能开始使用。
+
+<details>
+<summary>桌面悬浮伙伴和 12 种立绘状态</summary>
+
+在桌面端打开**设置 → 虚拟助手 → 立绘与布局 → 桌面看板娘**。最小化主窗口后，悬浮立绘和任务状态就会出现。可以拖动位置，也可以在设置里调整高度。
+
+<p align="center"><img src="./assets/readme/desktop-companion.png" width="180" alt="伊吕波在桌面上等待回复" /></p>
+
+`idle` · `thinking` · `reading` · `coding` · `searching` · `running` · `waiting` · `success` · `failed` · `happy` · `sleepy` · `sleeping`
+
+</details>
+
+<a name="create-a-character"></a>
+
+### 在对话里生成自己的角色
+
+选择能使用 NagiCode MCP 工具的 Agent，新建会话后可以直接发送这段话。
+
+> 请用 `nagicode-persona` 技能创建并启用一位叫「澪」的夜班图书管理员，称呼我为「馆长」。讲技术时先说结论，再举一个简短例子。为打开 Bookshelf 项目和测试通过各写一句台词。生成并应用一张透明背景的待机立绘，穿蓝色开衫，身边有一盏黄铜台灯和一本摊开的书。
+
+[角色创建技能](./skills/nagicode-persona/SKILL.md)会引导 Agent 设计和保存人设。生成立绘或动画需要相应的图像或视频工具。你也可以提供自己的图片，再让 Agent 单独补一张 `waiting` 状态的立绘。
+
+<details>
+<summary>手动编辑人设和上传立绘</summary>
+
+打开**设置 → 虚拟助手 → 新建角色**，填写名字、对你的称呼、性格、说话风格、背景和额外指令，设置开场白与对话反应，再去**立绘与布局**上传素材。
+
+每个动作支持 PNG、JPEG、WebP、GIF、MP4 或 WebM，单个文件上限 16 MiB。可以另配一张不超过 1 MiB 的 PNG、JPEG 或 WebP 封面，也可以导入 2×2 精灵图。
 
 <p align="center">
   <img src="./assets/readme/companion-settings.png" width="900" alt="NagiCode Companion 设置面板，展示人设、立绘与布局、记忆与日记及跨主机同步" />
 </p>
 
-内置的枣伊吕波立绘属于同人二创素材，详见[版权与声明](#许可商标与立绘声明)及 [NOTICE.md](./apps/web/src/components/companion/iroha/NOTICE.md)。
+</details>
 
-## 不只是陪伴
+## 📖 记忆与日记
 
-- **使用你自己的订阅。** NagiCode 不转售 Token，直接调用你电脑上已登录的 Agent CLI 与订阅。
-- **所有 Agent 汇总一处。** 可在同一会话中中途切换模型、接入 ACP Agent（含 Oh My Pi 预设），也可让一个 Agent 把任务委派给另一个 Agent。
-- **桌面、Web 与移动端统一。** 一台服务端同时驱动桌面端、本地/托管 Web 端及 React Native 移动端，会话与陪伴状态保持一致。
-- **内置 Git 工作流。** 每个会话可使用独立 Worktree，在工作台内直接审阅 Diff、提交、推送并创建 Pull Request。
-- **本地优先，零托管账号。** 本 Fork 已移除上游 T3 Connect 托管登录与内置产品遥测；可通过局域网/Tailscale 直连或自建 Relay 远程访问。
-- **11 种界面语言。** 已内置英文、简体中文、日语、韩语、德语、西班牙语、法语、波兰语、巴西葡萄牙语、俄语和瑞典语。
+「上周为什么要改书签的存储方式？」点击伙伴立绘，打开**记忆与日记**。在这个阅读器示例里，小钩晴记下了同名书要分别保存进度的规则。翻开伊吕波的日记，还能读到两本书一起跳到第 42 页的排查经过。
 
-## 自托管 Relay
+<p align="center"><img src="./assets/readme/diary.png" width="780" alt="书签故障的示例日记" /></p>
+
+- **让伙伴记住偏好。** 选择「记住」，写下「修 bug 前先写一个能复现问题的测试」。记忆支持按日期和分类查找，可以查看来源、纠正错误、归档和恢复。
+- **回顾某一天。** 用日历、作者或收藏筛选日记。在设置里指定写日记的时间，选择要从哪些历史对话中学习，以及伙伴什么时候可以主动开口。
+- **保留自己的私人空间。** 开启「私密对话」可以暂停当前会话的回忆、学习和日记记录，也可以排除整个项目。删除某条记忆时，还可以保留相关日记。
+
+自动整理记忆和写日记会消耗[文本生成模型](./docs/user/text-generation.md)的额度。默认每日上限为 **20 次请求、40,000 Token**。将某一项设为 `0` 会取消该项限制。要暂停自动记录，请在「记忆与日记 → 设置」里关闭「自动记忆」。
+
+<details>
+<summary>查看记忆编辑和来源管理界面</summary>
+
+![Bookshelf 示例中的个人偏好与工作记忆](./assets/readme/memories.png)
+
+</details>
+
+## 💻 日常开发工作台
+
+拿上面的书签问题举例。打开一个 Git 项目，给两个 Agent 分配不同的任务，然后在同一个工作台里审查结果。
+
+1. **复现问题。** 让 Codex 给两本同名书分别保存第 42 页和第 7 页，先写一个会失败的测试，再修复读取进度的逻辑。
+2. **并行开发。** 新建会话，选择 **New worktree**，让 Claude Code 同时检查页码越界的问题。两个 Agent 各自在独立的工作目录修改文件。[任务委派](./docs/user/subagents.md)
+3. **审查改动。** 打开 **Diff**，确认保存和恢复进度都改用了 `book.id`。在对应行留言询问旧书签怎么迁移，用内置终端运行测试，再用内置浏览器打开两本书验证。
+4. **提交 PR。** 检查暂存文件、提交并推送分支，连接代码托管平台后就能在工作台创建 PR。[源代码管理](./docs/user/source-control.md)
+
+![两个 Bookshelf 任务及从书名切换到图书 ID 的代码差异](./assets/readme/bookmark-diff.png)
+
+### Agent 与开发工具
+
+在主机上用自己的订阅或 API Key 登录，在 **Settings → Providers** 中添加多个账号。想换另一个 Provider 继续任务，可以[交接对话上下文](./docs/user/portable-handoffs.md)。
+
+[Claude Code](./docs/user/providers-claude.md) · [Codex](./docs/user/providers-codex.md) · [OpenCode](./docs/user/providers-opencode.md) · [Grok Build](./docs/user/providers-grok.md) · [Google Antigravity](./docs/user/providers-antigravity.md) · [Kiro](./docs/user/providers-kiro.md) · [Pi](./docs/user/providers-pi.md) · [Muse Code](./docs/user/providers-muse.md) · [fx](./docs/user/providers-fx.md) · [Oh My Pi / ACP](./docs/user/providers-acp.md)
+
+| 想做什么                        | 从这里开始                                                                                        |
+| ------------------------------- | ------------------------------------------------------------------------------------------------- |
+| 审查补丁，运行测试              | [Diff](./docs/user/diffs.md) · [终端](./docs/user/terminal.md) · [浏览器](./docs/user/browser.md) |
+| 为 Agent 添加工具和可复用的指令 | [MCP / Skills](./docs/user/tools.md) · [权限模式](./docs/user/permission-modes.md)                |
+| 定时检查项目，编排多步任务      | [项目设置](./docs/user/project-settings.md) · [Workflows (Labs)](./docs/user/workflows.md)        |
+| 查看 Token 消耗和订阅额度       | [用量统计](./docs/user/usage.md)                                                                  |
+
+## 🌐 Nagi Browser
+
+在 Chrome 或 Edge 打开要测试的页面，在侧栏和 Agent 对话。标签页组会显示伙伴名字和任务状态。需要亲自操作时，可以跳到对应标签页，手动接管，完成后再交还控制权。
+
+1. 在桌面端打开**设置 → 浏览器**，开启**外部浏览器访问**，点击**打开扩展目录**。
+2. 在 `chrome://extensions` 或 `edge://extensions` 开启开发者模式，选择「加载已解压的扩展程序」，选中包含 `manifest.json` 的文件夹。
+3. 点击扩展图标，侧栏会自动连接本机 NagiCode。一次可连接一个浏览器。关闭「外部浏览器访问」即可断开。
+
+|                                    Nagi Browser 侧栏                                     |                                  手机宽度下的 Web 客户端                                  |
+| :--------------------------------------------------------------------------------------: | :---------------------------------------------------------------------------------------: |
+| <img src="./assets/readme/browser-panel.png" width="246" alt="已连接的侧栏中的伊吕波" /> | <img src="./assets/readme/phone-web.png" width="294" alt="小钩晴在 Bookshelf 中问候你" /> |
+
+## 📱 随时随地继续工作
+
+让运行 Agent 的电脑保持唤醒。在桌面端打开**设置 → 共享与访问**，开启网络访问，重启后创建配对链接。在同一网络下的手机或另一台电脑上打开链接，即可继续原来的会话、处理审批和查看 Diff。项目只需在主机上克隆一次。
+
+- **出门后**，通过 Tailscale 或[自托管 Relay](#relay) 连接。直连可用时客户端会优先直连。
+- **多台主机**，可在 **Settings → Environments** 添加 SSH 主机，或互联多个环境，跨机器委派任务和迁移会话。[远程访问](./docs/user/remote-access.zh-CN.md)
+- **iOS 和 Android 原生客户端**，从源码构建移动应用后与主机配对。[移动端构建](./apps/mobile/README.md)
+
+<a name="relay"></a>
+<a name="自托管-relay"></a>
+
+## ☁️ 自托管 Relay
+
+想在外网继续工作，可以让电脑主动连接你部署的 Relay，手机通过中继和电脑配对。无需注册 NagiCode 账号，也无需在家里的路由器上做端口转发。
+
+```mermaid
+flowchart LR
+    client["手机或浏览器"] <-->|LAN / Tailscale| host["运行 Agent、存放代码的电脑"]
+    client <-->|HTTPS| relay["自托管 Relay"]
+    relay <-->|隧道| host
+    host <--> model["模型服务商"]
+```
+
+### Cloudflare Workers
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/InternetBugs/NagiCode/tree/main/deploy/relay-worker)
 
-部署零账号 Relay，用于反向穿透 HTTP/WebSocket 流量，并托管端到端加密的 Companion 同步金库：
+部署时把 `NAGIC_RELAY_TOKEN` 设为至少 32 个字符的随机密钥。部署后，在 **Settings → Sharing & access → Self-hosted relay** 填入 HTTPS 地址和同一密钥，启用隧道并保存，再为另一台设备创建配对链接。浏览器配对需要主机能提供已打包的 Web 客户端。[Workers 部署指南](./deploy/relay-worker/README.md)
 
-| 方式                   | 适用场景                   | 说明                                                                                                                                |
-| ---------------------- | -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| **Cloudflare Workers** | Serverless 一键部署        | 部署表单中设置 `NAGIC_RELAY_TOKEN`（32 位以上），自动创建两个 SQLite Durable Object 类。[部署指南](./deploy/relay-worker/README.md) |
-| **GHCR Docker 镜像**   | VPS / 家庭服务器（推荐）   | 多架构 `node:22-alpine` 镜像（`ghcr.io/internetbugs/nagic-relay:latest`，零 `node_modules`）。                                      |
-| **单文件 Bundle**      | 仅装有 Node 22+ 的轻量主机 | 运行 `vp run build:relay` 生成 `deploy/relay/dist/nagic-relay.mjs`。                                                                |
-| **`nagic relay` CLI**  | 已安装 `nagic` 的主机      | 内置子命令，支持 `--host`、`--port`、`--data-dir`、`--token`。                                                                      |
+<details>
+<summary>使用 Docker Compose、Node.js 单文件或 CLI 部署</summary>
 
-客户端优先走局域网直连，不可达时自动回退到自托管 Relay，回到同一网络后自动切回直连。路径路由（`/r/rt-<routeId>/`）可直接置于常规 HTTPS + WebSocket CDN 之后，无需泛域名 DNS。完整部署与 CDN 说明见[自托管 Relay 运维文档](./docs/operations/self-hosted-relay.md)。
+在装有 Docker Compose 的 VPS 上进入仓库根目录，设置 `NAGIC_RELAY_TOKEN` 后启动服务。
+
+```sh
+export NAGIC_RELAY_TOKEN="$(openssl rand -hex 32)"
+docker compose -f deploy/relay/docker-compose.yml up -d
+```
+
+保管好生成的密钥，主机配置时还会用到它。[Compose 文件](./deploy/relay/docker-compose.yml)将服务绑定到 `127.0.0.1:8787`，对外访问时配置支持 WebSocket 的 HTTPS 反向代理。也可以用 `vp run build:relay` 构建 `deploy/relay/dist/nagic-relay.mjs` 单文件，或在已安装 CLI 的机器上运行 `nagic relay`。[反向代理、路由和部署示例](./docs/operations/self-hosted-relay.md)
+
+</details>
+
+### 在多台电脑之间同步伙伴
+
+如果另一台电脑也独立运行 Agent，打开 **Sharing & access → Cross-host companion sync**，在第一台电脑生成同步密钥，再将它填入连接同一 Relay 的另一台电脑。角色资料、自定义立绘、记忆和日记会先在本机加密再上传。同步密钥和 Relay 访问令牌各自独立。
 
 <p align="center">
   <img src="./assets/readme/self-hosted-relay.png" width="900" alt="NagiCode Sharing and access 设置页，展示自托管 Relay 与跨主机 Companion 同步" />
 </p>
 
-## 安装
+<a name="quick-start"></a>
+<a name="安装"></a>
 
-NagiCode 目前以源码构建方式提供，暂未发布官方预编译安装包、npm 包或应用商店版本。
+## 🚀 快速开始
 
-### 环境要求
+NagiCode 目前从源码构建。在运行 Agent 的电脑上安装 Git 和 [Vite+](https://viteplus.dev/guide/)，Vite+ 会提供 [package.json](./package.json) 指定的 Node.js 版本。
 
-- [Vite+](https://viteplus.dev/guide/)（`vp`）
-- Node.js `^22.16`、`^23.11` 或 `>=24.10`
-- 至少一个已安装并登录的编码 Agent（例如 `claude auth login` 或 `codex login`）
+Windows 用户将下面第一行替换为 `git clone -c core.longpaths=true https://github.com/InternetBugs/NagiCode.git`，以启用长路径支持。
 
-### 从源码运行
-
-```bash
+```sh
 git clone https://github.com/InternetBugs/NagiCode.git
 cd NagiCode
 vp i
 vp run dev
 ```
 
-Windows 克隆时建议开启长路径支持：
+1. 打开终端打印的**完整配对链接**。想启动桌面端，把最后一条命令换成 `vp run dev:desktop`。
+2. 在欢迎页或 **Settings → Providers** 配置主机上的编码 Agent。已安装 CLI 时，可运行 `codex login` 或 `claude auth login` 登录。
+3. 打开项目，新建会话并选择模型。试着问「这个项目在哪里保存用户偏好？怎么测试？」点击立绘菜单就能[选择或创建伙伴](#陪伴功能companion)。
 
-```powershell
-git clone -c core.longpaths=true https://github.com/InternetBugs/NagiCode.git
-```
+界面支持简体中文、日语、英语等 11 种语言。[外观设置](./docs/user/appearance.md)
 
-在浏览器打开开发脚本打印的配对链接即可使用。更多启动参数、端口与 `vp run dev:desktop` 说明见[开发手册](./docs/operations/00_development.md)。
-
-### 本地打包桌面端
+<details>
+<summary>打包桌面端和使用 CLI</summary>
 
 未签名的本地桌面构建产物（`NagiCode (Beta)`）会输出到 `release/`：
 
@@ -106,7 +234,23 @@ git clone -c core.longpaths=true https://github.com/InternetBugs/NagiCode.git
 
 本 Fork 的服务端命令行工具为 **`nagic`**（例如 `nagic`、`nagic serve`、`nagic pair`、`nagic relay`）。为保持兼容，部分内部路径、配置文件和环境变量仍沿用上游命名（如 `~/.t3/userdata`、`t3.json`、`T3CODE_*`）。完整子命令见 [CLI 参考](./docs/user/cli.zh-CN.md)。
 
-## 文档
+</details>
+
+## ❓ 常见问题
+
+**需要再买一份订阅吗？**
+
+NagiCode 开源免费。模型用量由你使用的订阅或 API Key 结算。自建 Relay 可能产生服务器费用。
+
+**代码会发到哪里？**
+
+Agent 在主机上运行，按需将代码上下文发送给你选择的模型服务商。[本地诊断](./docs/user/telemetry.md)
+
+**为什么检测不到已安装的 Agent？**
+
+确认 CLI 已经在运行服务端的主机上登录。如果服务端的 `PATH` 找不到它，在对应 Provider 设置中填写 **Binary path**。 [更多问题](./docs/user/faq.zh-CN.md)
+
+## 📚 文档
 
 - [用户指南与索引](./docs/user/README.zh-CN.md)
 - [安装与首次运行](./docs/user/install.zh-CN.md)
@@ -117,7 +261,7 @@ git clone -c core.longpaths=true https://github.com/InternetBugs/NagiCode.git
 - [自托管 Relay 运维指南](./docs/operations/self-hosted-relay.md)
 - [全部文档](./docs/README.zh-CN.md)
 
-## 参与贡献
+## 🤝 参与贡献
 
 NagiCode 的 Issue 与 Pull Request 请提交至 [InternetBugs/NagiCode](https://github.com/InternetBugs/NagiCode)。
 
@@ -125,8 +269,12 @@ NagiCode 的 Issue 与 Pull Request 请提交至 [InternetBugs/NagiCode](https:/
 - 本地构建与验证流程见[开发手册](./docs/operations/00_development.md#first-checkout)。
 - 服务端、客户端与 Provider 的整体结构见[架构概览](./docs/internals/01_architecture.md)。
 
+## ❤️ 致谢
+
+感谢 [T3 Code](https://github.com/pingdotgg/t3code) 的维护者和贡献者开源了编程工作台、Agent 集成和远程连接能力，让 NagiCode 可以在此基础上继续开发。
+
 ## 许可、商标与立绘声明
 
 - **源代码许可：** 本仓库源代码基于 [MIT License](./LICENSE) 开源。
 - **商标与非官方 Fork 声明：** NagiCode 是基于 [T3 Code](https://github.com/pingdotgg/t3code) 源代码的非官方 Fork，与 T3 Tools, Inc. 无任何隶属、赞助或维护关系。MIT 许可仅适用于源代码，不授予 T3 Tools, Inc. 的商标、名称、徽标或品牌资产权利。详见 [TRADEMARK.md](./TRADEMARK.md)。
-- **内置陪伴立绘声明：** `apps/web/src/components/companion/iroha/` 中的枣伊吕波立绘角色源自《碧蓝档案》（_Blue Archive_，© NEXON Games Co., Ltd. 及相关权利方）。其中 packed-alpha MP4 动画与 WebP 静态图为 AI 生成同人素材，不受 MIT 许可覆盖。详见 [NOTICE.md](./apps/web/src/components/companion/iroha/NOTICE.md)。
+- **伙伴立绘** — 枣伊吕波和小钩晴出自《碧蓝档案》（_Blue Archive_，© NEXON Games Co., Ltd. 及相关权利方）。同人立绘和动画不在 MIT 许可范围内。 [Iroha](./apps/web/src/components/companion/iroha/NOTICE.md) · [Hare](./apps/web/src/components/companion/hare/NOTICE.md)

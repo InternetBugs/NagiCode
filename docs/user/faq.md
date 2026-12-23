@@ -44,7 +44,7 @@ Each action accepts PNG, JPEG, WebP, GIF, MP4, or WebM up to **16 MiB**, plus an
 
 ### Are companion memories private, and do they consume extra tokens?
 
-Your host stores memories and diary entries. Automatic extraction and diary writing use the [text generation model](./text-generation.md) and count toward its usage. Under **Companion → Memories and diary → Settings**, the daily defaults are **20 requests and 40,000 tokens**. Setting a limit to `0` removes that limit. Turn off automatic capture to stop collecting new memories automatically.
+Your host stores memories and diary entries. Automatic extraction and diary writing use the [text generation model](./text-generation.md) and count toward its usage. Under **Companion → Memories and diary → Settings**, the daily defaults are **20 requests and 40,000 tokens**. Setting a limit to `0` removes that limit. To stop automatic capture, turn off **Automatic memory**.
 
 ### How does the cross-host companion sync key work?
 

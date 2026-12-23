@@ -10,19 +10,21 @@
   <body>
     <header>
       <span id="dot"></span><span id="status" role="status"></span>
+      <button id="show-tabs" aria-controls="tabs" aria-expanded="false" hidden></button>
       <button id="more" popovertarget="options" hidden>•••</button>
       <div id="options" popover>
         <button id="disconnect"></button>
       </div>
     </header>
     <main>
+      <section id="tabs" hidden></section>
       <section id="empty">
         <img src="idle.webp" alt="" />
         <h1 id="heading"></h1>
         <p id="help"></p>
         <button id="retry" hidden></button>
       </section>
-      <section id="tabs" hidden></section>
+      <iframe id="chat" title="NagiCode" referrerpolicy="no-referrer" hidden></iframe>
     </main>
     <template id="card">
       <article>
@@ -33,8 +35,8 @@
             <p></p>
           </div>
         </div>
-        <img class="preview" alt="" hidden />
         <div class="actions"><button class="open"></button><button class="control"></button></div>
+        <img class="preview" alt="" hidden />
       </article>
     </template>
   </body>

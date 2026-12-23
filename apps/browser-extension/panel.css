@@ -17,6 +17,11 @@ p,
 h1 {
   margin: 0;
 }
+body {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+}
 header {
   display: flex;
   align-items: center;
@@ -27,6 +32,10 @@ header {
 #status {
   flex: 1;
   font-size: 13px;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 #dot {
   width: 8px;
@@ -39,6 +48,26 @@ header {
 }
 #dot.working {
   background: #108bff;
+}
+#show-tabs {
+  width: auto;
+  height: 28px;
+  padding: 0 10px;
+  font-size: 12px;
+  background: #fff;
+}
+#show-tabs::after {
+  content: "";
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  margin: 0 1px 3px 8px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+}
+#show-tabs[aria-expanded="true"]::after {
+  transform: translateY(3px) rotate(225deg);
 }
 #more {
   color: #66676c;
@@ -59,15 +88,35 @@ header {
   max-width: 92%;
 }
 main {
-  min-height: calc(100vh - 40px);
+  flex: 1;
+  min-height: 0;
   background: #fbfbfc;
   border-radius: 14px 14px 0 0;
-  padding: 16px;
-  display: grid;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+#chat {
+  border: 0;
+  width: 100%;
+  min-height: 0;
+  flex: 1;
+}
+#tabs {
+  padding: 12px 12px 0;
+  overflow-y: auto;
+}
+main:has(#chat:not([hidden])) #tabs {
+  max-height: 42%;
+}
+main:has(#chat:not([hidden])) .preview {
+  max-height: clamp(72px, 42dvh - 180px, 240px);
 }
 #empty {
   text-align: center;
   margin: auto;
+  overflow-y: auto;
+  padding: 16px;
   max-width: 285px;
   width: 100%;
 }

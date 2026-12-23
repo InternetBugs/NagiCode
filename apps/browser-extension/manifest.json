@@ -1,10 +1,13 @@
 {
   "manifest_version": 3,
   "name": "Nagi Browser",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAswpZ+2t8sprzSqqlGTkayyd2pQh0XS5YRIxjEsisgnlpy8t3lMyrnPEBAZOxCPwzuJMA5st+ruuskvEKWzuKUT4HwAmAMhP93Ux1DQoXkkKKWI69LC4F0OG3ooGds4QJIklq8A4lc8ZnMksbmqAs7c84KV6et69g8NNh3xCz7OhpdVJ1C8ujDkFDRTpP+Vw3yAbNQcpqQUOznbYJ87SPbMioIBUmClUpTSJarrzrTZputXAub641bwgBK0gsPnn24jfKDYRe89B4d+I2XH5sYB7JPPK76GdQ8CGEDrAislUHxwpwuHtr/64P+L9xB9nGRXPdDdWSmU7adW7IWlVIvQIDAQAB",
   "minimum_chrome_version": "125",
-  "description": "Connect your browser to NagiCode and take control of agent tabs from the side panel.",
+  "description": "Chat with NagiCode and take control of agent tabs from the side panel.",
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'self'; frame-src http://127.0.0.1:*"
+  },
   "icons": {
     "16": "icon-16.png",
     "24": "icon-24.png",

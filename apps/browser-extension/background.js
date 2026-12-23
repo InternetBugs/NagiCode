@@ -8,13 +8,15 @@ const protocol = "nagi-browser-v1";
 let connection;
 let discovering = false;
 let status = "starting";
+let chatPort;
 let retryTimer;
 let retryDelay = 1000;
 
 function publish(next = status) {
   status = next;
+  if (status !== "ready") chatPort = undefined;
   const tabs = tabList();
-  for (const port of panels) port.postMessage({ status, tabs });
+  for (const port of panels) port.postMessage({ status, tabs, chatPort });
   void chrome.action.setBadgeText({ text: tabs.length ? String(tabs.length) : "" });
 }
 
@@ -79,6 +81,9 @@ function openSocket(path) {
         return socket.close();
       clearTimeout(timeout);
       ready = true;
+      if (Number.isInteger(message.chatPort) && message.chatPort > 0 && message.chatPort <= 65535) {
+        chatPort = message.chatPort;
+      }
       retryDelay = 1000;
       heartbeat = setInterval(() => {
         if (!alive || socket.readyState !== WebSocket.OPEN) return socket.close();

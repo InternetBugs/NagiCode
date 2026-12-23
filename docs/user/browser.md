@@ -40,6 +40,8 @@ External browser access is off by default. Install **Nagi Browser** on the same 
 4. Choose **Load unpacked** and select the folder containing `manifest.json`. Chrome and Edge read the files there, so keep the folder in place.
 5. Click the Nagi Browser icon to open the side panel and check the connection.
 
-The panel lists the tabs the agent opens. Click a controlled page once or choose **Take control** in the panel to pause the agent on that tab. The first click only transfers control. Use **Return to Iroha** to let the agent resume.
+To chat in the side panel, create a pairing link in **Settings → Sharing & access → Authorized clients** on this computer. Choose **Copy code only** and paste the code into the panel. The browser remembers the pairing. You can start a thread or open the thread list to continue a conversation. Reopening the panel returns to your last available thread.
+
+When the agent opens a tab, choose **Tabs** above the chat to see it. Click a controlled page once or choose **Take control** in the panel to pause the agent on that tab. The first click only transfers control. Use **Return to Iroha** to let the agent resume.
 
 Turning off **External browser access** disconnects the extension. It reconnects automatically when you turn access back on. To pause automatic connections in one browser, choose **Disconnect** from the panel menu. Choose **Reconnect** to resume.

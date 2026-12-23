@@ -27,6 +27,8 @@ export const PhoneWorkspaceContext = createContext<{
   readonly setReading: (reading: boolean) => void;
 } | null>(null);
 
+const DRAWER_CONTENT_RADIUS = 24;
+
 function Drawer({
   width,
   close,
@@ -186,7 +188,8 @@ export function PhoneWorkspace({ children }: { readonly children: ReactNode }) {
           style={{
             flex: 1,
             transform: [{ translateX }],
-            borderRadius: visible ? 32 : 0,
+            borderTopLeftRadius: visible ? DRAWER_CONTENT_RADIUS : 0,
+            borderBottomLeftRadius: visible ? DRAWER_CONTENT_RADIUS : 0,
             overflow: "hidden",
           }}
         >

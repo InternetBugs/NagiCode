@@ -128,7 +128,7 @@ function WorkspaceRoot() {
             {layout.usesSplitView ? <View className="flex-1 bg-screen" /> : <WorkspaceNoTabs />}
           </SafeAreaInsetsContext>
         ) : (
-          <WorkspaceAppBarScope enabled={!layout.usesSplitView}>
+          <WorkspaceAppBarScope enabled={!hideTabs}>
             <SafeAreaInsetsContext value={paneInsets}>
               <WorkspaceTabPanes
                 tabs={TABS}

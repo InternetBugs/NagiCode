@@ -244,6 +244,8 @@ export const consecutiveSetbacks = (runs: ReadonlyArray<{ readonly status: strin
   }
   return count;
 };
+/** Invited companions answer every outcome and otherwise join one spontaneous remark in five, so they stay present without talking over the lead. */
+const invitedChimeEvery = 5;
 const make = Effect.gen(function* () {
   const secrets = yield* Secrets.ServerSecretStore;
   const projections = yield* ProjectionStore.ProjectionStoreV2;
@@ -1695,6 +1697,7 @@ const make = Effect.gen(function* () {
   });
   let lastRecall = 0;
   const lastRemark = new Map<ThreadId, number>();
+  const remarksSinceChime = new Map<ThreadId, number>();
   const welcomed = new Set<string>();
   const lastNotified = new Map<string, string>();
   const anniversaries = new Map<string, string>();
@@ -1869,30 +1872,52 @@ const make = Effect.gen(function* () {
       if (input.mood === "idle") welcomed.add(id);
       if (input.threadId) {
         lastRemark.set(input.threadId, now);
-        const helperId = selected?.invited.find((helper) => !selected.active.includes(helper));
-        if (
-          helperId &&
-          state.preferences.automatic &&
-          (input.mood === "success" || input.mood === "failed")
-        ) {
-          const threadId = input.threadId;
-          yield* conversation(threadId, helperId).pipe(
-            Effect.flatMap((task) =>
-              task?.settled
-                ? speak(
-                    task,
-                    task.helper,
-                    "reply",
-                    "React briefly to your teammate's remark about the " +
-                      input.mood +
-                      " outcome: " +
-                      text,
-                  )
-                : Effect.void,
-            ),
-            Effect.ignore,
-            Effect.forkIn(scope),
-          );
+        const idle = selected?.invited.filter((helper) => !selected.active.includes(helper)) ?? [];
+        if (idle.length && state.preferences.automatic) {
+          const outcome = input.mood === "success" || input.mood === "failed";
+          const remarks = (remarksSinceChime.get(input.threadId) ?? 0) + 1;
+          if (!outcome && remarks < invitedChimeEvery) {
+            remarksSinceChime.set(input.threadId, remarks);
+          } else {
+            remarksSinceChime.delete(input.threadId);
+            const spoken = new Map<string, number>();
+            for (const task of state.team.assignments) {
+              if (task.threadId !== input.threadId) continue;
+              for (const line of task.lines) {
+                if (line.author) {
+                  spoken.set(line.author.id, Math.max(spoken.get(line.author.id) ?? 0, line.at));
+                }
+              }
+            }
+            const helperId = idle
+              .toSorted((a, b) => (spoken.get(a) ?? 0) - (spoken.get(b) ?? 0))
+              .at(0);
+            const threadId = input.threadId;
+            if (helperId) {
+              yield* conversation(threadId, helperId).pipe(
+                Effect.flatMap((task) =>
+                  task?.settled
+                    ? speak(
+                        task,
+                        task.helper,
+                        "reply",
+                        (outcome
+                          ? "React briefly to your teammate's remark about the " +
+                            input.mood +
+                            " outcome: "
+                          : "Your teammate just said this to the user: ") +
+                          text +
+                          (outcome
+                            ? ""
+                            : ". Join in briefly only when it fits your personality and your relationship, otherwise answer with an empty text."),
+                      )
+                    : Effect.void,
+                ),
+                Effect.ignore,
+                Effect.forkIn(scope),
+              );
+            }
+          }
         }
       }
       return { text };

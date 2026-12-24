@@ -63,7 +63,14 @@ import { Textarea } from "../ui/textarea";
 import { toastManager } from "../ui/toast";
 import "./companion.css";
 import { ThreadCompanionMenu } from "./ThreadCompanionMenu";
-import { TeamFace, type ChatCompanions } from "./Team";
+import {
+  TeamFace,
+  TeamFloatHelpers,
+  teamGutters,
+  useTeamFigures,
+  type ChatCompanions,
+  type TeamFigure,
+} from "./Team";
 import { CompanionSpeech } from "./CompanionSpeech";
 import { DesktopCompanion } from "./DesktopCompanion";
 import { Face } from "./Face";
@@ -85,6 +92,7 @@ const CompanionContext = createContext<{
   canManage: boolean;
   profile: CompanionProfile | null;
   conversation: Conversation;
+  companions: ChatCompanions;
 } | null>(null);
 const ActionContext = createContext<Action>("idle");
 const ReminderContext = createContext(false);
@@ -477,7 +485,14 @@ export function CompanionScope({
     <CompanionContext
       value={
         companions
-          ? { environmentId, threadId, canManage: companions.canManage, profile, conversation }
+          ? {
+              environmentId,
+              threadId,
+              canManage: companions.canManage,
+              profile,
+              conversation,
+              companions,
+            }
           : null
       }
     >
@@ -807,6 +822,7 @@ function CompanionPortraitSlot({
   listRef,
   kind,
   medallionSize,
+  helpers,
   slotLeft,
   slotWidth,
   slotBottom,
@@ -816,6 +832,7 @@ function CompanionPortraitSlot({
   listRef: React.RefObject<LegendListRef | null>;
   kind: "narrow" | "gutter";
   medallionSize: 64 | 80 | 96;
+  helpers: readonly TeamFigure[];
   slotLeft: number;
   slotWidth: number;
   slotBottom: number;
@@ -840,6 +857,7 @@ function CompanionPortraitSlot({
     return () => node.removeEventListener("wheel", forward);
   };
 
+  const hasHelpers = kind === "narrow" && helpers.length > 0;
   const speech = !showReminder && (
     <CompanionSpeech
       key={JSON.stringify([portrait.key, context.conversation.threadId, profile])}
@@ -847,7 +865,9 @@ function CompanionPortraitSlot({
       threadId={context.conversation.threadId}
       projectId={context.conversation.projectId}
       action={activity}
-      position={kind === "narrow" ? "beside" : speechAbove ? "above" : "below"}
+      position={
+        kind === "narrow" ? (hasHelpers ? "under" : "beside") : speechAbove ? "above" : "below"
+      }
     />
   );
 
@@ -859,31 +879,45 @@ function CompanionPortraitSlot({
         className="@container/portrait pointer-events-none absolute start-(--chat-lane-inset-start) end-(--chat-lane-inset-end) top-2 z-10 flex justify-center"
       >
         {speech}
-        <CompanionPopoverTrigger
-          side="bottom"
-          align="center"
-          sideOffset={8}
-          trigger={
-            <button
-              ref={wheelTarget}
-              type="button"
-              className="pointer-events-auto flex max-w-[min(16rem,85%)] cursor-pointer flex-col items-center rounded-3xl text-foreground -outline-offset-2 focus-visible:outline-2 focus-visible:outline-ring [-webkit-app-region:no-drag]"
-            >
-              <span
-                data-companion-medallion=""
-                className="relative z-1 block rounded-full bg-background"
+        <div className={cn("flex max-w-full items-end justify-center", hasHelpers && "gap-1.5")}>
+          <CompanionPopoverTrigger
+            side="bottom"
+            align="center"
+            sideOffset={8}
+            trigger={
+              <button
+                ref={wheelTarget}
+                type="button"
+                data-companion-float-trigger=""
+                className={cn(
+                  "pointer-events-auto flex cursor-pointer flex-col items-center rounded-3xl text-foreground -outline-offset-2 focus-visible:outline-2 focus-visible:outline-ring [-webkit-app-region:no-drag]",
+                  hasHelpers ? "max-w-[min(10rem,45%)] shrink-0" : "max-w-[min(16rem,85%)]",
+                )}
               >
-                <Face name={profile.name} action={action} size={medallionSize} animate full />
-              </span>
-              <CompanionLabel
-                name={profile.name}
-                action={action}
-                showReminder={showReminder}
-                placement="narrow"
-              />
-            </button>
-          }
-        />
+                <span
+                  data-companion-medallion=""
+                  className="relative z-1 block rounded-full bg-background"
+                >
+                  <Face name={profile.name} action={action} size={medallionSize} animate full />
+                </span>
+                <CompanionLabel
+                  name={profile.name}
+                  action={action}
+                  showReminder={showReminder}
+                  placement="narrow"
+                />
+              </button>
+            }
+          />
+          {hasHelpers && (
+            <TeamFloatHelpers
+              environmentId={context.environmentId}
+              threadId={context.threadId}
+              figures={helpers}
+              medallionSize={Math.max(48, Math.round(medallionSize * 0.85))}
+            />
+          )}
+        </div>
       </div>
     );
   }
@@ -923,6 +957,54 @@ function CompanionPortraitSlot({
   );
 }
 
+function ActiveCompanionPortrait({
+  listRef,
+  rightPanelOpen,
+  context,
+  displaySize,
+}: {
+  listRef: React.RefObject<LegendListRef | null>;
+  rightPanelOpen: boolean;
+  context: NonNullable<React.ContextType<typeof CompanionContext>>;
+  displaySize: number;
+}) {
+  const canvas = useChatCanvas();
+  const teamGutterFits = teamGutters(canvas, displaySize) !== null;
+  const basePlacement =
+    rightPanelOpen || !canvas
+      ? rightPanelOpen
+        ? ({ kind: "narrow" } as const)
+        : ({ kind: "none" } as const)
+      : resolveGutterPlacement(canvas, displaySize);
+  const helpers = useTeamFigures(
+    context.environmentId,
+    context.threadId,
+    context.companions,
+    !teamGutterFits && context.conversation.threadId !== null && basePlacement.kind !== "none",
+  );
+
+  if (basePlacement.kind === "none") return null;
+
+  const placement =
+    basePlacement.kind === "gutter" && helpers.length > 0
+      ? ({ kind: "narrow" } as const)
+      : basePlacement;
+
+  return (
+    <CompanionPortraitSlot
+      listRef={listRef}
+      kind={placement.kind}
+      medallionSize={resolveMedallionSize(displaySize)}
+      helpers={placement.kind === "narrow" ? helpers : []}
+      slotLeft={placement.kind === "gutter" ? placement.slotLeft : 0}
+      slotWidth={placement.kind === "gutter" ? placement.slotWidth : 0}
+      slotBottom={placement.kind === "gutter" ? placement.slotBottom : 0}
+      figureHeight={placement.kind === "gutter" ? placement.figureHeight : 0}
+      speechAbove={placement.kind === "gutter" ? placement.speechAbove : false}
+    />
+  );
+}
+
 export function CompanionPortrait({
   listRef,
   rightPanelOpen,
@@ -932,28 +1014,14 @@ export function CompanionPortrait({
 }) {
   const context = use(CompanionContext);
   const display = usePortraits((state) => state.display);
-  const canvas = useChatCanvas();
   if (!context?.profile || !display.floating) return null;
 
-  const placement =
-    rightPanelOpen || !canvas
-      ? rightPanelOpen
-        ? ({ kind: "narrow" } as const)
-        : ({ kind: "none" } as const)
-      : resolveGutterPlacement(canvas, display.size);
-
-  if (placement.kind === "none") return null;
-
   return (
-    <CompanionPortraitSlot
+    <ActiveCompanionPortrait
       listRef={listRef}
-      kind={placement.kind}
-      medallionSize={resolveMedallionSize(display.size)}
-      slotLeft={placement.kind === "gutter" ? placement.slotLeft : 0}
-      slotWidth={placement.kind === "gutter" ? placement.slotWidth : 0}
-      slotBottom={placement.kind === "gutter" ? placement.slotBottom : 0}
-      figureHeight={placement.kind === "gutter" ? placement.figureHeight : 0}
-      speechAbove={placement.kind === "gutter" ? placement.speechAbove : false}
+      rightPanelOpen={rightPanelOpen}
+      context={context}
+      displaySize={display.size}
     />
   );
 }

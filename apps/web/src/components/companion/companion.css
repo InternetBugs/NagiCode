@@ -232,16 +232,16 @@ html:has(> [data-desktop-companion]) {
     0 1px 4px color-mix(in oklab, var(--foreground) 5%, transparent);
 }
 @media (prefers-reduced-motion: no-preference) {
-  [data-companion-float] > button,
+  [data-companion-float-trigger],
   [data-companion-hero] > button,
   [data-companion-gutter] > button {
     animation: companion-pop 0.28s ease-out;
     transition: transform 0.2s ease-out;
   }
-  [data-companion-float] > button:hover {
+  [data-companion-float-trigger]:hover {
     transform: translateY(2px) scale(1.035);
   }
-  [data-companion-float] > button:active {
+  [data-companion-float-trigger]:active {
     transform: scale(0.97);
   }
   [data-companion-hero] > button:hover,

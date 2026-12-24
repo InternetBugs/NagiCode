@@ -53,7 +53,7 @@ export function CompanionSpeech({
   threadId: ThreadId | null;
   projectId: ProjectId;
   action: Action;
-  position: "above" | "below" | "beside";
+  position: "above" | "below" | "beside" | "under";
 }) {
   const view = useOwnerWindow();
   const language = useLocale();
@@ -138,6 +138,7 @@ export function CompanionSpeech({
         position === "above" &&
           "bottom-full mb-3 after:-bottom-1 after:left-1/2 after:-translate-x-1/2",
         position === "below" && "bottom-0 after:-top-1 after:left-1/2 after:-translate-x-1/2",
+        position === "under" && "top-full mt-2 after:-top-1 after:left-1/2 after:-translate-x-1/2",
         position === "beside"
           ? "start-[calc(50%+3.75rem)] top-2 me-2 after:top-4 after:-start-1 @max-md/portrait:px-2 @max-md/portrait:text-xs"
           : "@max-[10rem]/portrait:px-2 @max-[10rem]/portrait:text-xs",

@@ -417,6 +417,9 @@ describe("SelfRelayServer and SelfRelayService integration", () => {
               },
             },
           });
+          yield* hostA.settingsService.updateSettings({
+            companionLibrary: { type: "setSubagentPersonaEnabled", enabled: true },
+          });
           yield* Ref.update(hostA.journalRef, (cur) => ({
             ...cur,
             preferences: {
@@ -516,6 +519,7 @@ describe("SelfRelayServer and SelfRelayService integration", () => {
 
           const settingsB = yield* hostB.settingsService.getSettings;
           assert.equal(settingsB.companion?.name, "日奈");
+          assert.isTrue(settingsB.companion?.subagentPersonaEnabled);
           assert.equal(settingsB.companionLibrary?.activeId, customId);
 
           const journalB = yield* Ref.get(hostB.journalRef);

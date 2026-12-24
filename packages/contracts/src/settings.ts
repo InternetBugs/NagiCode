@@ -1463,12 +1463,14 @@ export type CompanionCharacter = typeof CompanionCharacter.Type;
 
 export const CompanionProfile = Schema.Struct({
   enabled: Schema.Boolean,
+  subagentPersonaEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   ...CompanionCharacter.fields,
 });
 export type CompanionProfile = typeof CompanionProfile.Type;
 
 export const DEFAULT_COMPANION_PROFILE: CompanionProfile = {
   enabled: true,
+  subagentPersonaEnabled: false,
   name: "伊吕波",
   address: "老师",
   personality: "慵懒随和，偶尔会小声抱怨工作太多。遇到麻烦时头脑清醒，做事细致可靠。",
@@ -1493,6 +1495,7 @@ export type BuiltInCompanionId = (typeof BUILT_IN_COMPANION_IDS)[number];
 
 const HARE_COMPANION_PROFILE: CompanionProfile = {
   enabled: true,
+  subagentPersonaEnabled: false,
   name: "小钩晴",
   address: "老师",
   personality:
@@ -1552,6 +1555,10 @@ export const CompanionLibraryChange = Schema.Union([
     companion: CompanionProfile,
     companionLibrary: CompanionLibrary,
   }),
+  Schema.Struct({
+    type: Schema.Literal("setSubagentPersonaEnabled"),
+    enabled: Schema.Boolean,
+  }),
 ]);
 export type CompanionLibraryChange = typeof CompanionLibraryChange.Type;
 
@@ -1562,7 +1569,10 @@ export function activeCompanionId(
   const profile = settings.companion;
   if (!profile) return IROHA_COMPANION_ID;
   const character = { ...DEFAULT_COMPANION_PROFILE, ...profile, enabled: true };
-  return sameJsonValue(character, DEFAULT_COMPANION_PROFILE) ? IROHA_COMPANION_ID : "legacy";
+  const { subagentPersonaEnabled: _subagentPersonaEnabled, ...identity } = character;
+  const { subagentPersonaEnabled: _defaultSubagentPersonaEnabled, ...defaultIdentity } =
+    DEFAULT_COMPANION_PROFILE;
+  return sameJsonValue(identity, defaultIdentity) ? IROHA_COMPANION_ID : "legacy";
 }
 
 export function companionRoster(settings: Pick<ServerSettings, "companion" | "companionLibrary">) {

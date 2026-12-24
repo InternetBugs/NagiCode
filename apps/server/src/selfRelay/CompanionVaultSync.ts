@@ -64,6 +64,7 @@ interface SyncedProfilesPayload {
   readonly active: {
     readonly id: string;
     readonly enabled: boolean;
+    readonly subagentPersonaEnabled: boolean;
     readonly updatedAt: number;
   };
   readonly characters: Record<string, SyncedCharacterEntry>;
@@ -165,19 +166,25 @@ function portraitSlotKey(companionId: string, action: CompanionPortraitAction): 
 function extractLocalCharacters(settings: Pick<ServerSettings, "companion" | "companionLibrary">): {
   readonly activeId: string;
   readonly enabled: boolean;
+  readonly subagentPersonaEnabled: boolean;
   readonly characters: Record<string, CompanionCharacter>;
 } {
   const activeId = activeCompanionId(settings);
   const enabled = settings.companion?.enabled ?? false;
+  const subagentPersonaEnabled = settings.companion?.subagentPersonaEnabled ?? false;
   const characters: Record<string, CompanionCharacter> = {};
   for (const entry of settings.companionLibrary?.inactive ?? []) {
     characters[entry.id] = entry.profile;
   }
   if (!isBuiltInCompanionId(activeId) && settings.companion) {
-    const { enabled: _enabled, ...profile } = settings.companion;
+    const {
+      enabled: _enabled,
+      subagentPersonaEnabled: _subagentPersonaEnabled,
+      ...profile
+    } = settings.companion;
     characters[activeId] = profile;
   }
-  return { activeId, enabled, characters };
+  return { activeId, enabled, subagentPersonaEnabled, characters };
 }
 
 function buildLocalProfilesPayload(
@@ -207,9 +214,12 @@ function buildLocalProfilesPayload(
 
   const isUntouchedDefaultActive =
     current.activeId === IROHA_COMPANION_ID &&
-    current.enabled === DEFAULT_COMPANION_PROFILE.enabled;
+    current.enabled === DEFAULT_COMPANION_PROFILE.enabled &&
+    current.subagentPersonaEnabled === DEFAULT_COMPANION_PROFILE.subagentPersonaEnabled;
   const activeUpdatedAt = previous
-    ? previous.active.id !== current.activeId || previous.active.enabled !== current.enabled
+    ? previous.active.id !== current.activeId ||
+      previous.active.enabled !== current.enabled ||
+      (previous.active.subagentPersonaEnabled ?? false) !== current.subagentPersonaEnabled
       ? Math.max(now, previous.active.updatedAt + 1)
       : previous.active.updatedAt
     : isUntouchedDefaultActive
@@ -220,6 +230,7 @@ function buildLocalProfilesPayload(
     active: {
       id: current.activeId,
       enabled: current.enabled,
+      subagentPersonaEnabled: current.subagentPersonaEnabled,
       updatedAt: activeUpdatedAt,
     },
     characters,
@@ -281,6 +292,7 @@ function toSettingsCompanionPatch(merged: SyncedProfilesPayload): {
     companion: {
       ...(activeCharacter ?? DEFAULT_COMPANION_PROFILE),
       enabled: merged.active.enabled,
+      subagentPersonaEnabled: merged.active.subagentPersonaEnabled ?? false,
     },
     companionLibrary: {
       activeId: resolvedActiveId as NonNullable<ServerSettings["companionLibrary"]>["activeId"],

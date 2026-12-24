@@ -147,6 +147,18 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
         yield* service.updateSettings({
           companionLibrary: { type: "select", id: IROHA_COMPANION_ID },
         });
+        assert.isFalse((yield* service.getSettings).companion?.subagentPersonaEnabled);
+        yield* service.updateSettings({
+          companionLibrary: { type: "setSubagentPersonaEnabled", enabled: true },
+        });
+        assert.isTrue((yield* service.getSettings).companion?.subagentPersonaEnabled);
+        yield* service.updateSettings({
+          companionLibrary: { type: "select", id: HARE_COMPANION_ID },
+        });
+        assert.isTrue((yield* service.getSettings).companion?.subagentPersonaEnabled);
+        yield* service.updateSettings({
+          companionLibrary: { type: "select", id: IROHA_COMPANION_ID },
+        });
         assert.deepEqual(
           (yield* readSettings).companionLibrary?.inactive.map((entry) => entry.profile.name),
           ["Nova"],
@@ -160,18 +172,30 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
         const created = yield* service.updateSettings(
           yield* decodeServerSettingsPatch({ companionLibrary: { type: "create", id, profile } }),
         );
-        assert.deepEqual(created.companion, { ...profile, enabled: false });
+        assert.deepEqual(created.companion, {
+          ...profile,
+          enabled: false,
+          subagentPersonaEnabled: true,
+        });
         const restored = yield* service.updateSettings({
           companionLibrary: { type: "select", id: "legacy" },
         });
-        assert.deepEqual(restored.companion, { ...DEFAULT_COMPANION_PROFILE, ...previous });
+        assert.deepEqual(restored.companion, {
+          ...DEFAULT_COMPANION_PROFILE,
+          ...previous,
+          subagentPersonaEnabled: true,
+        });
         yield* service.updateSettings({
           companionLibrary: { type: "select", id: IROHA_COMPANION_ID },
         });
         const saved = yield* decodeServerSettingsJson(
           yield* fs.readFileString(config.settingsPath),
         );
-        assert.deepEqual(saved.companion, { ...DEFAULT_COMPANION_PROFILE, enabled: false });
+        assert.deepEqual(saved.companion, {
+          ...DEFAULT_COMPANION_PROFILE,
+          enabled: false,
+          subagentPersonaEnabled: true,
+        });
         assert.deepEqual(
           saved.companionLibrary?.inactive.map((entry) => entry.profile.name),
           ["Ivy", "Nova"],
@@ -188,7 +212,11 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
         const edited = yield* readSettings;
         assert.isUndefined(edited.companion?.greetings);
         const removed = yield* service.updateSettings({ companionLibrary: { type: "delete", id } });
-        assert.deepEqual(removed.companion, { ...DEFAULT_COMPANION_PROFILE, enabled: false });
+        assert.deepEqual(removed.companion, {
+          ...DEFAULT_COMPANION_PROFILE,
+          enabled: false,
+          subagentPersonaEnabled: true,
+        });
         assert.deepEqual(
           removed.companionLibrary?.inactive.map((entry) => entry.id),
           ["legacy"],

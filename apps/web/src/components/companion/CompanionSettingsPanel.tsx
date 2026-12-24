@@ -293,7 +293,7 @@ export function CompanionSettingsPanel(props: CompanionSettingsProps) {
   const settings = useEnvironmentSettings(props.environmentId);
   const profile = settings.companion ?? { ...DEFAULT_COMPANION_PROFILE, enabled: false };
   const id = activeCompanionId(settings);
-  const { enabled, ...character } = profile;
+  const { enabled, subagentPersonaEnabled, ...character } = profile;
   return (
     <CompanionEditor
       key={JSON.stringify([props.environmentId, id, character])}
@@ -301,6 +301,7 @@ export function CompanionSettingsPanel(props: CompanionSettingsProps) {
       id={id}
       profile={character}
       enabled={enabled}
+      subagentPersonaEnabled={subagentPersonaEnabled}
     />
   );
 }
@@ -314,7 +315,13 @@ function CompanionEditor({
   id,
   profile,
   enabled,
-}: CompanionSettingsProps & { id: string; profile: CompanionCharacter; enabled: boolean }) {
+  subagentPersonaEnabled,
+}: CompanionSettingsProps & {
+  id: string;
+  profile: CompanionCharacter;
+  enabled: boolean;
+  subagentPersonaEnabled: boolean;
+}) {
   const gt = useGT();
   const saveSettings = useUpdateEnvironmentSettings(environmentId);
   const canWrite = useEnvironmentScope(environmentId, AuthSettingsWriteScope);
@@ -497,6 +504,16 @@ function CompanionEditor({
                 checked={enabled}
                 disabled={!canWrite || busy}
                 onCheckedChange={(enabled) => save({ type: "enable", enabled })}
+              />
+            </label>
+            <label className="flex shrink-0 cursor-pointer items-center gap-2.5 text-sm font-medium text-foreground">
+              <span>
+                <T>Enable subagent personas</T>
+              </span>
+              <Switch
+                checked={subagentPersonaEnabled}
+                disabled={!canWrite || busy}
+                onCheckedChange={(enabled) => save({ type: "setSubagentPersonaEnabled", enabled })}
               />
             </label>
           </div>

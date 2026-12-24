@@ -419,6 +419,7 @@ const make = Effect.gen(function* () {
     yield* ensureLoaded;
     if (
       !settings.companion?.enabled ||
+      !settings.companion.subagentPersonaEnabled ||
       !allowed(current.preferences, { projectId: thread.projectId, threadId: thread.id })
     )
       return "";

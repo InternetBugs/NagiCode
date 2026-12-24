@@ -404,7 +404,7 @@ export function setProjectMcpServer(
 }
 
 function applyCompanionChange(current: ServerSettings, change: CompanionLibraryChange) {
-  const { enabled, ...profile } = current.companion ?? {
+  const { enabled, subagentPersonaEnabled, ...profile } = current.companion ?? {
     ...DEFAULT_COMPANION_PROFILE,
     enabled: false,
   };
@@ -418,11 +418,13 @@ function applyCompanionChange(current: ServerSettings, change: CompanionLibraryC
         companionLibrary: change.companionLibrary,
       };
     case "enable":
-      return { companion: { ...profile, enabled: change.enabled } };
+      return { companion: { ...profile, enabled: change.enabled, subagentPersonaEnabled } };
+    case "setSubagentPersonaEnabled":
+      return { companion: { ...profile, enabled, subagentPersonaEnabled: change.enabled } };
     case "delete":
       return change.id === activeId
         ? {
-            companion: { ...DEFAULT_COMPANION_PROFILE, enabled },
+            companion: { ...DEFAULT_COMPANION_PROFILE, enabled, subagentPersonaEnabled },
             companionLibrary: { activeId: IROHA_COMPANION_ID, inactive },
           }
         : {
@@ -430,7 +432,10 @@ function applyCompanionChange(current: ServerSettings, change: CompanionLibraryC
           };
     case "edit":
       return change.id === activeId
-        ? { companion: { ...change.profile, enabled }, companionLibrary: { activeId, inactive } }
+        ? {
+            companion: { ...change.profile, enabled, subagentPersonaEnabled },
+            companionLibrary: { activeId, inactive },
+          }
         : {
             companionLibrary: {
               activeId,
@@ -452,7 +457,7 @@ function applyCompanionChange(current: ServerSettings, change: CompanionLibraryC
       const others = inactive.filter(({ id }) => id !== change.id);
       if (!isBuiltInCompanionId(activeId)) others.push({ id: activeId, profile });
       return {
-        companion: { ...selected, enabled },
+        companion: { ...selected, enabled, subagentPersonaEnabled },
         companionLibrary: { activeId: change.id, inactive: others },
       };
     }

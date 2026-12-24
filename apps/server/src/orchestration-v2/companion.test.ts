@@ -58,6 +58,7 @@ it("keeps persona details out of delegated, automatic and command input", () => 
     background: "",
     instructions: "",
     enabled: true,
+    subagentPersonaEnabled: false,
   } satisfies CompanionProfile;
   const lineage: OrchestrationV2AppThread["lineage"] = {
     rootThreadId: ThreadId.make("thread"),
@@ -459,7 +460,20 @@ it.effect(
         projectId,
         lineage: { rootThreadId: threadId, parentThreadId: null, relationshipToParent: null },
       };
-      assert.include(yield* memory.delegation(DEFAULT_SERVER_SETTINGS, parent), "What happened?");
+      assert.notInclude(
+        yield* memory.delegation(DEFAULT_SERVER_SETTINGS, parent),
+        "What happened?",
+      );
+      assert.include(
+        yield* memory.delegation(
+          {
+            ...DEFAULT_SERVER_SETTINGS,
+            companion: { ...DEFAULT_SERVER_SETTINGS.companion!, subagentPersonaEnabled: true },
+          },
+          parent,
+        ),
+        "What happened?",
+      );
       assert.notInclude(
         yield* memory.delegation(DEFAULT_SERVER_SETTINGS, {
           ...parent,

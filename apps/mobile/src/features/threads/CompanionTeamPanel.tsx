@@ -2,9 +2,13 @@ import { useAtomValue } from "@effect/atom-react";
 import { deriveThreadSubagentsOverview } from "@t3tools/client-runtime/state/thread-subagents";
 import { environmentThreadDetails, environmentThreadShells } from "../../state/threads";
 import { useSubagentStop } from "./useSubagentStop";
-import { companionConversation } from "./companion-members";
+import { companionConversation, companionPose } from "./companion-members";
+import { useTeamTarget } from "./companion-target";
 import { companionApi } from "@t3tools/client-runtime/companion";
-import { companionNameFields } from "@t3tools/client-runtime/companion-names";
+import {
+  companionNameFields,
+  companionNicknameFields,
+} from "@t3tools/client-runtime/companion-names";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { provideAtomRuntime } from "@t3tools/client-runtime/state/runtime";
 import {
@@ -121,8 +125,9 @@ function TeamPanel({ environmentId, thread }: TeamProps) {
   );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
-  const [target, setTarget] = useState<string>();
-  const [expanded, setExpanded] = useState(false);
+  const [chosen, setChosen] = useState<string>();
+  const { helperId: target, toggle } = useTeamTarget(threadId);
+  const expanded = target !== null;
   const dialogue = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const followDialogue = useRef(true);
   const phone = use(PhoneWorkspaceContext);
@@ -156,9 +161,9 @@ function TeamPanel({ environmentId, thread }: TeamProps) {
   const lead = activeCompanionId(settings);
   const others = [...roster.keys()].filter((id) => id !== lead);
   const conversation = threadId
-    ? companionConversation(settings, team, threadId, expanded ? target : undefined)
+    ? companionConversation(settings, team, threadId, target ?? undefined)
     : null;
-  const friend = others.find((id) => id === target) ?? others[0];
+  const friend = others.find((id) => id === chosen) ?? others[0];
   if (!friend) return null;
   const relationship = companionRelationship(team, lead, friend);
   const warning = error ? (
@@ -166,92 +171,99 @@ function TeamPanel({ environmentId, thread }: TeamProps) {
       <T>Could not load or save changes. Try again.</T>
     </AppText>
   ) : null;
-  if (!thread || !threadId)
-    return (
-      <SettingsSection title={gt`Relationships`}>
-        <SettingsSwitchRow
-          icon="pin"
-          label={gt`Allow private conversations`}
-          value={team.privateChat}
-          onValueChange={(enabled) => run({ type: "privacy", enabled, revision })}
-        />
-        <View className="gap-2 p-3">
-          <AppText>
-            {roster.get(lead)?.name} ↔ {roster.get(friend)?.name}
-          </AppText>
-          <View className="flex-row flex-wrap gap-2">
-            {others.map((id) => (
-              <Button
-                key={id}
-                size="compact"
-                label={roster.get(id)!.name}
-                onPress={() => setTarget(id)}
-              />
-            ))}
-          </View>
-          <View className="flex-row flex-wrap gap-2">
-            {(
-              [
-                ["friends", gt`Friends`],
-                ["close", gt`More than friends`],
-                ["partners", gt`Partners`],
-              ] as const
-            ).map(([kind, label]) => (
-              <Button
-                key={kind}
-                size="compact"
-                label={(relationship.kind === kind ? "✓ " : "") + label}
-                disabled={busy}
-                onPress={() =>
-                  run({ type: "save", relationship: { ...relationship, kind }, revision })
-                }
-              />
-            ))}
-          </View>
-          <AppText>{relationship.description}</AppText>
-          {warning}
-        </View>
-        {companionNameFields(team, relationship, roster).map((field) => {
-          const label = m(field.title);
-          return (
-            <SettingsRow
-              key={field.key}
-              icon="square.and.pencil"
-              label={label}
-              value={field.value || gt`Default (${{ name: field.fallback }})`}
-              disabled={busy}
-              onPress={() =>
-                prompt({
-                  title: label,
-                  placeholder: field.fallback,
-                  initialValue: field.value,
-                  confirmText: gt`Save`,
-                  onConfirm: (value) => run(field.save(value.trim())),
-                })
-              }
-            />
-          );
-        })}
-        <SettingsSwitchRow
-          icon="pin"
-          label={gt`Natural development`}
-          value={relationship.natural}
-          onValueChange={(natural) =>
-            run({ type: "save", relationship: { ...relationship, natural }, revision })
+  if (!thread || !threadId) {
+    const renderName = (field: ReturnType<typeof companionNameFields>[number]) => {
+      const label = m(field.title);
+      return (
+        <SettingsRow
+          key={field.key}
+          icon="square.and.pencil"
+          label={label}
+          value={field.value || gt`Default (${{ name: field.fallback }})`}
+          disabled={busy}
+          onPress={() =>
+            prompt({
+              title: label,
+              placeholder: field.fallback,
+              initialValue: field.value,
+              confirmText: gt`Save`,
+              onConfirm: (value) => run(field.save(value.trim())),
+            })
           }
         />
-        {team.privateChat && (
+      );
+    };
+    return (
+      <>
+        <SettingsSection title={gt`Character profiles`}>
+          {companionNicknameFields(team, roster).map(renderName)}
+        </SettingsSection>
+        <SettingsSection title={gt`Relationships`}>
           <SettingsSwitchRow
             icon="pin"
-            label={gt`Private conversations for this pair`}
-            value={relationship.privateChat}
-            onValueChange={(privateChat) =>
-              run({ type: "save", relationship: { ...relationship, privateChat }, revision })
+            label={gt`Allow private conversations`}
+            value={team.privateChat}
+            onValueChange={(enabled) => run({ type: "privacy", enabled, revision })}
+          />
+          <View className="gap-2 p-3">
+            <AppText>
+              {roster.get(lead)?.name} ↔ {roster.get(friend)?.name}
+            </AppText>
+            <View className="flex-row flex-wrap gap-2">
+              {others.map((id) => (
+                <Button
+                  key={id}
+                  size="compact"
+                  label={roster.get(id)!.name}
+                  onPress={() => setChosen(id)}
+                />
+              ))}
+            </View>
+            <View className="flex-row flex-wrap gap-2">
+              {(
+                [
+                  ["friends", gt`Friends`],
+                  ["close", gt`More than friends`],
+                  ["partners", gt`Partners`],
+                ] as const
+              ).map(([kind, label]) => (
+                <Button
+                  key={kind}
+                  size="compact"
+                  label={(relationship.kind === kind ? "✓ " : "") + label}
+                  disabled={busy}
+                  onPress={() =>
+                    run({ type: "save", relationship: { ...relationship, kind }, revision })
+                  }
+                />
+              ))}
+            </View>
+            <AppText>{relationship.description}</AppText>
+            {warning}
+          </View>
+          {companionNameFields(team, relationship, roster).map(renderName)}
+          <SettingsSwitchRow
+            icon="pin"
+            label={gt`Natural development`}
+            value={relationship.natural}
+            onValueChange={(natural) =>
+              run({ type: "save", relationship: { ...relationship, natural }, revision })
             }
           />
-        )}
-      </SettingsSection>
+          {team.privateChat && (
+            <SettingsSwitchRow
+              icon="pin"
+              label={gt`Private conversations for this pair`}
+              value={relationship.privateChat}
+              onValueChange={(privateChat) =>
+                run({ type: "save", relationship: { ...relationship, privateChat }, revision })
+              }
+            />
+          )}
+        </SettingsSection>
+      </>
     );
+  }
   if (!conversation?.leadId) {
     return (
       <View className="items-start px-2">
@@ -283,6 +295,7 @@ function TeamPanel({ environmentId, thread }: TeamProps) {
       </View>
     );
   }
+  if (phone && !expanded) return null;
   const { latest, speaker } = companionDialogue(current);
   const { lines } = companionDialogue(relevant);
   const name = roster.get(helper)!.name;
@@ -291,82 +304,81 @@ function TeamPanel({ environmentId, thread }: TeamProps) {
   );
   return (
     <View className="gap-2 rounded-2xl border border-border/60 bg-background px-2 py-2">
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={{ width: cast.length === 2 ? "100%" : cast.length * 164, gap: 8 }}
-      >
-        {cast.map((author) => {
-          const isLead = author.id === leadId;
-          const active = speaker === author.id;
-          const group = tasks.filter((task) => task.helper.id === author.id);
-          const task = group.findLast((task) => task.status === "working") ?? group.at(-1);
-          const speech = latest.get(author.id)?.text;
-          const last = task?.lines.at(-1);
-          const action =
-            task?.status === "working"
-              ? "coding"
-              : task?.status === "completed"
-                ? last?.kind === "reply"
-                  ? "happy"
-                  : "success"
-                : task?.status === "failed"
-                  ? "failed"
-                  : "waiting";
-          return (
-            <Pressable
-              key={author.id}
-              accessibilityRole="button"
-              className="min-w-36 flex-1 items-center gap-1"
-              onPress={() => {
-                followDialogue.current = true;
-                const next = isLead ? helper : author.id;
-                setExpanded(next !== helper || !expanded);
-                setTarget(next);
-              }}
-            >
-              <View
-                className={[
-                  "items-center rounded-2xl border px-3 py-1",
-                  active ? "border-primary/40 bg-primary/10" : "border-transparent",
-                  !isLead && speaker && !active ? "opacity-65" : "",
-                ].join(" ")}
+      {phone && (
+        <View className="flex-row items-center justify-between gap-2 px-1">
+          <AppText className="text-xs font-t3-medium text-foreground-muted" numberOfLines={1}>
+            {"@" + name}
+          </AppText>
+          <Button size="compact" label={gt`Done`} onPress={() => toggle(helper)} />
+        </View>
+      )}
+      {!phone && (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={{ width: cast.length === 2 ? "100%" : cast.length * 164, gap: 8 }}
+        >
+          {cast.map((author) => {
+            const isLead = author.id === leadId;
+            const active = speaker === author.id;
+            const speech = latest.get(author.id)?.text;
+            const { action, at } = companionPose(tasks, author.id);
+            return (
+              <Pressable
+                key={author.id}
+                accessibilityRole="button"
+                className="min-w-36 flex-1 items-center gap-1"
+                onPress={() => {
+                  followDialogue.current = true;
+                  toggle(isLead ? helper : author.id);
+                }}
               >
-                {!keyboard &&
-                  (isLead ? (
-                    <ThreadCompanion thread={thread} author={author} height={112} />
-                  ) : (
-                    <MobileCompanion
-                      author={author}
-                      environmentId={environmentId}
-                      height={112}
-                      action={action}
-                      completedAt={last?.at ?? task?.at ?? null}
-                    />
-                  ))}
-                <AppText className="max-w-28 text-center text-xs font-t3-medium" numberOfLines={1}>
-                  {isLead ? author.name : "@" + author.name}
-                </AppText>
-              </View>
-              {!expanded && speech && (
                 <View
                   className={[
-                    "self-stretch rounded-2xl border px-2.5 py-2",
-                    active ? "border-primary/35 bg-primary/10" : "border-border/70 bg-muted/50",
+                    "items-center rounded-2xl border px-3 py-1",
+                    active ? "border-primary/40 bg-primary/10" : "border-transparent",
+                    !isLead && speaker && !active ? "opacity-65" : "",
                   ].join(" ")}
                 >
+                  {!keyboard &&
+                    (isLead ? (
+                      <ThreadCompanion thread={thread} author={author} height={112} />
+                    ) : (
+                      <MobileCompanion
+                        author={author}
+                        environmentId={environmentId}
+                        height={112}
+                        action={action}
+                        completedAt={at}
+                      />
+                    ))}
                   <AppText
-                    className="text-sm leading-snug text-foreground"
-                    numberOfLines={keyboard ? 1 : 4}
+                    className="max-w-28 text-center text-xs font-t3-medium"
+                    numberOfLines={1}
                   >
-                    {speech}
+                    {isLead ? author.name : "@" + author.name}
                   </AppText>
                 </View>
-              )}
-            </Pressable>
-          );
-        })}
-      </ScrollView>
+                {!expanded && speech && (
+                  <View
+                    className={[
+                      "self-stretch rounded-2xl border px-2.5 py-2",
+                      active ? "border-primary/35 bg-primary/10" : "border-border/70 bg-muted/50",
+                    ].join(" ")}
+                  >
+                    <AppText
+                      className="text-sm leading-snug text-foreground"
+                      numberOfLines={keyboard ? 1 : 4}
+                    >
+                      {speech}
+                    </AppText>
+                  </View>
+                )}
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+      )}
       {expanded && (
         <View className="flex-row flex-wrap items-center gap-2">
           {!invited.includes(helper) && (

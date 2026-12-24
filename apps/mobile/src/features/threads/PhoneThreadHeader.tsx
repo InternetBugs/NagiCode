@@ -4,7 +4,7 @@ import { useGT } from "gt-react-native";
 import { useNavigation } from "@react-navigation/native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useKeyboardState } from "react-native-keyboard-controller";
-import { Animated, Pressable, View } from "react-native";
+import { Animated, Pressable, ScrollView, View } from "react-native";
 import { useEffect, useState } from "react";
 import { NativeStackScreenOptions } from "../../native/StackHeader";
 import { CompactBrandTitle } from "../../components/CompactBrandTitle";
@@ -17,9 +17,10 @@ import {
 } from "../../components/ui/menuActionItems";
 import type { AppBarAction, AppBarMenu, AppBarMenuItem } from "../../components/ui/AppBar.types";
 import * as Dialog from "../../components/ui/Dialog";
-import { ThreadCompanion, useCompanion } from "./MobileCompanion";
+import { MobileCompanion, ThreadCompanion, useCompanion } from "./MobileCompanion";
 import { useTeamAccess } from "./CompanionTeamPanel";
-import { companionConversation } from "./companion-members";
+import { companionConversation, companionPose } from "./companion-members";
+import { useTeamTarget } from "./companion-target";
 import { useAtomValue } from "@effect/atom-react";
 import { useEnvironmentQuery } from "../../state/query";
 import { serverEnvironment } from "../../state/server";
@@ -27,13 +28,18 @@ import { useSelectWorkspaceTab } from "../layout/workspace/useSelectWorkspaceTab
 
 const round =
   "size-[48px] items-center justify-center rounded-full border border-border bg-card/90";
-function HeaderPortrait({
+function HeaderCast({
   thread,
   reading,
+  title,
+  subtitle,
 }: {
   readonly thread: EnvironmentThreadShell;
   readonly reading: boolean;
+  readonly title: string;
+  readonly subtitle: string;
 }) {
+  const gt = useGT();
   const { environmentId, id: threadId } = thread;
   const enabled = useTeamAccess(environmentId);
   const team = useEnvironmentQuery(
@@ -53,16 +59,63 @@ function HeaderPortrait({
     return () => animation.stop();
   }, [scale, small]);
   const settings = useAtomValue(serverEnvironment.settingsValueAtom(environmentId));
-  if (
-    team.data &&
-    settings &&
-    companionConversation(settings, team.data, threadId, undefined).helper
-  )
-    return null;
+  const { helperId, toggle } = useTeamTarget(threadId);
+  const conversation =
+    team.data && settings ? companionConversation(settings, team.data, threadId, undefined) : null;
+  const tasks = conversation?.tasks ?? [];
+  const helpers =
+    conversation?.leadId === undefined
+      ? []
+      : conversation.authors.filter((author) => author.id !== conversation.leadId);
   return (
     <View style={{ height: small ? 54 : 96, justifyContent: "center" }}>
-      <Animated.View style={{ transform: [{ scale }] }}>
-        <ThreadCompanion height={104} thread={thread} />
+      <Animated.View
+        style={{ transform: [{ scale }], flexDirection: "row", alignItems: "flex-end", gap: 4 }}
+      >
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={title}
+          onPress={() => Dialog.alert(title, subtitle)}
+        >
+          <ThreadCompanion height={104} thread={thread} />
+        </Pressable>
+        {helpers.length > 0 && (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            style={{ flexShrink: 1 }}
+            contentContainerStyle={{ alignItems: "flex-end", gap: 4 }}
+          >
+            {helpers.map((author) => {
+              const { action, at } = companionPose(tasks, author.id);
+              return (
+                <Pressable
+                  key={author.id}
+                  accessibilityRole="button"
+                  accessibilityLabel={gt`Message ${{ name: author.name }}`}
+                  onPress={() => toggle(author.id)}
+                >
+                  <View
+                    className={[
+                      "rounded-xl border px-0.5",
+                      helperId === author.id
+                        ? "border-primary/40 bg-primary/10"
+                        : "border-transparent",
+                    ].join(" ")}
+                  >
+                    <MobileCompanion
+                      author={author}
+                      environmentId={environmentId}
+                      height={88}
+                      action={action}
+                      completedAt={at}
+                    />
+                  </View>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+        )}
       </Animated.View>
     </View>
   );
@@ -145,26 +198,32 @@ export function PhoneThreadHeader(props: {
           <CompactBrandTitle accessibilityLabel="NagiCode" />
         </View>
       ) : (
-        <Pressable
-          className="min-h-[48px] min-w-0 flex-1 items-center justify-center"
-          accessibilityRole="button"
-          accessibilityLabel={props.title}
-          onPress={() => Dialog.alert(props.title, props.subtitle)}
-        >
+        <View className="min-h-[48px] min-w-0 flex-1 items-center justify-center">
           {profile.enabled && props.thread ? (
-            <HeaderPortrait thread={props.thread} reading={props.reading} />
-          ) : null}
-          <View className="max-w-full flex-row items-center gap-1 rounded-full border border-border bg-card/90 px-3 py-1.5">
-            <AppText numberOfLines={1} className="shrink font-t3-medium text-sm text-foreground">
-              {props.title}
-            </AppText>
-            <SymbolView
-              name="chevron.down"
-              size={11}
-              tintColorClassName="accent-foreground-muted"
+            <HeaderCast
+              thread={props.thread}
+              reading={props.reading}
+              title={props.title}
+              subtitle={props.subtitle}
             />
-          </View>
-        </Pressable>
+          ) : null}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={props.title}
+            onPress={() => Dialog.alert(props.title, props.subtitle)}
+          >
+            <View className="max-w-full flex-row items-center gap-1 rounded-full border border-border bg-card/90 px-3 py-1.5">
+              <AppText numberOfLines={1} className="shrink font-t3-medium text-sm text-foreground">
+                {props.title}
+              </AppText>
+              <SymbolView
+                name="chevron.down"
+                size={11}
+                tintColorClassName="accent-foreground-muted"
+              />
+            </View>
+          </Pressable>
+        </View>
       )}
       <Menu
         accessibilityRole="button"

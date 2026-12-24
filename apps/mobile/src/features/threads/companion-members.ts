@@ -5,6 +5,8 @@ import type {
 import {
   companionRoster,
   threadCompanions,
+  type CompanionAssignment,
+  type CompanionPortraitAction,
   type CompanionTeam,
   type CompanionTeamCommand,
   type EnvironmentId,
@@ -139,4 +141,21 @@ export function companionConversation(
     ? tasks.filter((task) => task.lead.id === focused.lead.id && task.runId === focused.runId)
     : [];
   return { leadId, invited, active, authors, helper, relevant, current, tasks };
+}
+
+export function companionPose(tasks: readonly CompanionAssignment[], helperId: string) {
+  const group = tasks.filter((task) => task.helper.id === helperId);
+  const task = group.findLast((task) => task.status === "working") ?? group.at(-1);
+  const last = task?.lines.at(-1);
+  const action: CompanionPortraitAction =
+    task?.status === "working"
+      ? "coding"
+      : task?.status === "completed"
+        ? last?.kind === "reply"
+          ? "happy"
+          : "success"
+        : task?.status === "failed"
+          ? "failed"
+          : "waiting";
+  return { action, at: last?.at ?? task?.at ?? null };
 }

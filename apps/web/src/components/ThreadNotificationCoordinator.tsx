@@ -189,7 +189,11 @@ export function startThreadNotifications(
         .has(threadKey({ environmentId, threadId: thread.id }))
     )
       return;
-    const { notificationMode: mode, inAppNotificationsEnabled } = getClientSettings();
+    const {
+      notificationMode: mode,
+      notificationSound: sound,
+      inAppNotificationsEnabled,
+    } = getClientSettings();
     const active = activeThread();
     const title =
       kind === "completion"
@@ -204,7 +208,7 @@ export function startThreadNotifications(
                 ? m(msg("Guest request"))
                 : m(msg("Input needed"));
     if (hasNotificationSound(mode)) {
-      void playNotificationSound(kind, () =>
+      void playNotificationSound(kind, sound, () =>
         hasNotificationSound(getClientSettings().notificationMode),
       );
     }
@@ -469,13 +473,14 @@ export function startThreadNotifications(
       });
     }
     if (hasNotificationSound(nextMode)) {
+      const unlock = () => unlockNotificationAudio(getClientSettings().notificationSound);
       // Electron's default autoplay policy needs no gesture, unlike browsers.
-      if (window.desktopBridge) unlockNotificationAudio();
-      document.addEventListener("pointerdown", unlockNotificationAudio);
-      document.addEventListener("keydown", unlockNotificationAudio);
+      if (window.desktopBridge) unlock();
+      document.addEventListener("pointerdown", unlock);
+      document.addEventListener("keydown", unlock);
       stops.push(() => {
-        document.removeEventListener("pointerdown", unlockNotificationAudio);
-        document.removeEventListener("keydown", unlockNotificationAudio);
+        document.removeEventListener("pointerdown", unlock);
+        document.removeEventListener("keydown", unlock);
       });
     }
     stopModeListeners = () => {

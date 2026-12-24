@@ -875,6 +875,12 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("notification sound alert completion input approval desktop")],
   },
   {
+    id: "notification-sound",
+    title: msg("Notification sound"),
+    to: "/settings/general",
+    searchTerms: [msg("sound audio tune completion input anime")],
+  },
+  {
     id: "in-app-notifications",
     title: msg("In-app notifications"),
     to: "/settings/general",

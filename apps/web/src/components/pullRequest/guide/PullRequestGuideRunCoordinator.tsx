@@ -110,9 +110,9 @@ function watchGuideRun(
         },
       });
     };
-    const mode = getClientSettings().notificationMode;
+    const { notificationMode: mode, notificationSound: sound } = getClientSettings();
     if (hasNotificationSound(mode)) {
-      void playNotificationSound(failure === null ? "completion" : "input", () =>
+      void playNotificationSound(failure === null ? "completion" : "input", sound, () =>
         hasNotificationSound(getClientSettings().notificationMode),
       );
     }

@@ -311,6 +311,29 @@ it.each([true])(
   },
 );
 
+it("keeps committed text when an IME update empties the paragraph at the caret", async () => {
+  const draft = "已经输入的内容";
+  const changes: string[] = [];
+  await using screen = await mountEditor(draft, true, [], (value) => changes.push(value));
+  const { editor } = screen;
+  await act(async () => {
+    editor.view.focus();
+    editor.view.dom.dispatchEvent(new CompositionEvent("compositionstart"));
+  });
+  await replaceDomText(editor, draft + "pin", true);
+  await replaceDomText(editor, "", true);
+  await act(async () => {
+    editor.view.dom.dispatchEvent(new CompositionEvent("compositionend"));
+  });
+  expect(changes).not.toContain("");
+  expect(editor.state.doc.textContent).toBe(draft);
+  expect(editor.view.dom.textContent).toBe(draft);
+  await userEvent.keyboard("a");
+  expect(editor.state.doc.textContent).toBe(draft + "a");
+  await userEvent.keyboard("{ControlOrMeta>}a{/ControlOrMeta}{Backspace}");
+  expect(changes.at(-1)).toBe("");
+});
+
 it.each([{ richText: true, composing: false, text: "*", expected: "*word*" }])(
   "replaces or surrounds selected text: %j",
   async ({ richText, composing, text, expected }) => {

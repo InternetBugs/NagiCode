@@ -1104,6 +1104,49 @@ export function ComposerPromptEditorTiptap(props: ComposerPromptEditorProps) {
   );
 }
 
+const ComposerCompositionExtension = Extension.create({
+  name: "composer-composition",
+  addProseMirrorPlugins() {
+    let composition: { start: TextSelection; currentDoc: ProseMirrorNode } | null = null;
+    return [
+      new Plugin({
+        props: {
+          handleDOMEvents: {
+            compositionstart(view) {
+              const { doc, selection } = view.state;
+              composition =
+                selection instanceof TextSelection &&
+                selection.empty &&
+                serializeEditorDoc(doc).value
+                  ? { start: selection, currentDoc: doc }
+                  : null;
+              return false;
+            },
+          },
+        },
+        appendTransaction(transactions, previous, state) {
+          if (!composition || previous.doc === state.doc) return null;
+          if (
+            previous.doc !== composition.currentDoc ||
+            !transactions.some((tr) => tr.docChanged && tr.getMeta("composition") != null)
+          ) {
+            composition = null;
+            return null;
+          }
+          composition.currentDoc = state.doc;
+          if (serializeEditorDoc(state.doc).value !== "") return null;
+          // With no selection, cancelling preedit can only remove the provisional text.
+          // Restore the committed document before the empty update reaches the draft store.
+          const { start } = composition;
+          composition = null;
+          const tr = state.tr.replaceWith(0, state.doc.content.size, start.$from.doc.content);
+          return tr.setSelection(TextSelection.create(tr.doc, start.from));
+        },
+      }),
+    ];
+  },
+});
+
 /** Decide grouping in dispatch middleware before the history plugin applies the transaction. */
 const ComposerUndoGroupingExtension = Extension.create<
   Record<string, never>,
@@ -1145,6 +1188,7 @@ function createComposerExtensions(richText: boolean) {
     }),
     // Ctrl/Cmd+click would node-select and outline the whole line (Wispr Flow holds Ctrl to dictate).
     Paragraph.extend({ selectable: false }),
+    ComposerCompositionExtension,
     ComposerUndoGroupingExtension,
     ComposerTextDirectionExtension,
     ComposerMentionExtension,

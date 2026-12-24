@@ -65,6 +65,7 @@ const DROPPED_REQUEST_HEADERS = new Set([
   "authorization",
   "dpop",
   "content-length",
+  "transfer-encoding",
   "accept-encoding",
   // Forwarding the client's HTTPS scheme makes the hub reject our loopback Origin.
   "x-forwarded-proto",

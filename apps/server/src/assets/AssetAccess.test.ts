@@ -1945,6 +1945,23 @@ describe("AssetAccess", () => {
           screenshotPng,
         );
 
+        const relayed = yield* Effect.promise(() =>
+          handler(
+            new Request(url, {
+              headers: {
+                host: "127.0.0.1:3773",
+                "x-forwarded-host": "relay.example.com",
+                "x-forwarded-proto": "https",
+                "x-forwarded-prefix": "/r/rt-abcdefghijklmnop",
+              },
+            }),
+          ),
+        );
+        expect(relayed.status).toBe(200);
+        expect(new Uint8Array(yield* Effect.promise(() => relayed.arrayBuffer()))).toEqual(
+          screenshotPng,
+        );
+
         const head = yield* Effect.promise(() => handler(new Request(url, { method: "HEAD" })));
         expect(head.status).toBe(200);
         expect(head.headers.get("etag")).toBe(etag);

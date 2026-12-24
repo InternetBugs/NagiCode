@@ -13,11 +13,11 @@ function isLoopbackHostHeader(host: string | undefined): boolean {
   }
 }
 
-/**
- * `HttpServerRequest.toURL` that honors `X-Forwarded-Proto: https`, and for loopback-tunneled
- * self-hosted relay traffic also honors `X-Forwarded-Host` and `/r/rt-...` `X-Forwarded-Prefix`.
- */
-export const requestUrl = (request: HttpServerRequest.HttpServerRequest): Option.Option<URL> => {
+/** The relay strips its prefix before routing. Only the public path signed by the client includes it. */
+export const requestUrl = (
+  request: HttpServerRequest.HttpServerRequest,
+  path: "local" | "public" = "local",
+): Option.Option<URL> => {
   const modified =
     request.headers["x-forwarded-proto"] === "https" && request.protocol !== "https"
       ? request.modify({ protocol: "https" })
@@ -35,6 +35,7 @@ export const requestUrl = (request: HttpServerRequest.HttpServerRequest): Option
         // Ignore malformed forwarded host.
       }
     }
+    if (path === "local") return url;
     const prefix = extractRelayBasePath(request.headers["x-forwarded-prefix"] ?? "");
     if (prefix && !url.pathname.startsWith(`${prefix}/`) && url.pathname !== prefix) {
       url.pathname = `${prefix}${url.pathname}`;

@@ -122,10 +122,17 @@ const fixture = (
 };
 
 describe("device hub proxy", () => {
-  it("releases the upstream response after forwarding its body and strips tickets", async () => {
+  it("forwards the relayed device list, strips tickets and releases the upstream response", async () => {
     const { handler, requests, finalized } = fixture([AuthOrchestrationReadScope]);
     const response = await handler(
-      new Request("http://t3.test/api/device-hub/api/devices?wsTicket=secret"),
+      new Request("http://127.0.0.1:3773/api/device-hub/api/devices?wsTicket=secret", {
+        headers: {
+          host: "127.0.0.1:3773",
+          "x-forwarded-host": "relay.example.com",
+          "x-forwarded-proto": "https",
+          "x-forwarded-prefix": "/r/rt-abcdefghijklmnop",
+        },
+      }),
     );
     expect(response.status).toBe(200);
     expect(await response.text()).toBe("frame");
@@ -189,7 +196,7 @@ describe("device hub proxy", () => {
     const offer = await handler(
       new Request("http://t3.test/api/device-hub/vendor/serve-sim/helper/udid-1/webrtc/offer", {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: { "content-type": "application/json", "transfer-encoding": "chunked" },
         body: '{"type":"offer"}',
       }),
     );
@@ -197,6 +204,7 @@ describe("device hub proxy", () => {
     await offer.text();
     expect(requests).toEqual(["http://hub.test/vendor/serve-sim/helper/udid-1/webrtc/offer"]);
     expect(headers[0]?.["content-type"]).toBe("application/json");
+    expect(headers[0]?.["transfer-encoding"]).toBeUndefined();
   });
 
   it("lets a viewer read Android stream capabilities and signal WebRTC with read scope", async () => {

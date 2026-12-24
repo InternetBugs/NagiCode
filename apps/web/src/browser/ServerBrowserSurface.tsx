@@ -62,6 +62,8 @@ export interface ServerBrowserHandle {
 const RESIZE_THROTTLE_MS = 150;
 // Shrink hysteresis avoids reconnecting the WS/CDP stream on small layout jitter.
 const CAP_SHRINK_HYSTERESIS = 0.85;
+// High-DPI panels double the encoded frame area for little visible gain.
+const MAX_FRAME_PIXEL_RATIO = 1.5;
 // Reuse nearby probes when a slow link would return the tap's answer after it ends.
 const PROBE_REUSE_PX = 24;
 const PROBE_REUSE_MS = 10_000;
@@ -465,7 +467,7 @@ export function ServerBrowserSurface(props: {
       capTimer = null;
       const size = sizeRef.current;
       if (!size) return;
-      const ratio = window.devicePixelRatio || 1;
+      const ratio = Math.min(window.devicePixelRatio || 1, MAX_FRAME_PIXEL_RATIO);
       const width = Math.max(1, Math.round(size.width * ratio));
       const height = Math.max(1, Math.round(size.height * ratio));
       const current = capRef.current;

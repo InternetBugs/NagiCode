@@ -118,7 +118,9 @@ export function createCdpRelayConnection(
   };
   const send = (message: Record<string, unknown>) => {
     if (closed) return false;
-    if (fitsPayloadBudget(message)) {
+    // Screencast frames are bounded by the host's frame caps; rescanning their base64 payload on
+    // every frame costs more than the budget check saves.
+    if (message["method"] === "Page.screencastFrame" || fitsPayloadBudget(message)) {
       const encoded = JSON.stringify(message);
       // Playwright installs renderer listeners after its first frame-tree reply. Other
       // sessions can consume events immediately, including viewers and raw CDP callers.

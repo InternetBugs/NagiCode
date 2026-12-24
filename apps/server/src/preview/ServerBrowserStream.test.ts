@@ -293,7 +293,7 @@ it.effect.each([
         tabId: "tab",
         maxWidth: 1280,
         maxHeight: 800,
-        quality: 70,
+        quality: 55,
         canOperate,
       },
     ]);
@@ -768,7 +768,7 @@ it.effect("pauses, resumes and resizes frame streaming over the wire for read-on
         tabId: "tab",
         maxWidth: 1280,
         maxHeight: 800,
-        quality: 70,
+        quality: 55,
         canOperate: false,
         paused: true,
       },

@@ -60,6 +60,10 @@ export function installGuard(copy, portrait, initialAccent) {
   let dispatching = false;
   let expiry;
   let inputExpiry;
+  let scrollListeners = null;
+  let hintFrame = 0;
+  let hintX = 0;
+  let hintY = 0;
   const mount = () => {
     if (document.documentElement && !host.isConnected) document.documentElement.append(host);
   };
@@ -67,6 +71,10 @@ export function installGuard(copy, portrait, initialAccent) {
     clearTimeout(expiry);
     clearTimeout(inputExpiry);
     listeners.abort();
+    scrollListeners?.abort();
+    scrollListeners = null;
+    if (hintFrame !== 0) cancelAnimationFrame(hintFrame);
+    hintFrame = 0;
     host.remove();
     delete globalThis.t3BrowserControl;
     delete globalThis.t3BrowserInput;
@@ -90,8 +98,15 @@ export function installGuard(copy, portrait, initialAccent) {
     // The browser can detach the debugger without giving the extension a chance to clean up.
     clearTimeout(expiry);
     expiry = setTimeout(dispose, 45000);
-    if (owner !== next) hint.hidden = true;
+    if (owner !== next) {
+      hint.hidden = true;
+      if (hintFrame !== 0) {
+        cancelAnimationFrame(hintFrame);
+        hintFrame = 0;
+      }
+    }
     owner = next;
+    setScrollListening(owner !== "browser");
     const manual = owner === "browser";
     bar.classList.toggle("manual", manual);
     bar.tabIndex = manual ? 0 : -1;
@@ -118,11 +133,40 @@ export function installGuard(copy, portrait, initialAccent) {
     if (owner !== "agent") return;
     if (event.type === "click" && event.button === 0) globalThis.t3BrowserRequest("take");
     if (event.type === "pointermove") {
-      hint.hidden = false;
-      hint.style.left = Math.max(4, Math.min(innerWidth - 158, event.clientX + 12)) + "px";
-      hint.style.top = Math.max(4, Math.min(innerHeight - 36, event.clientY + 16)) + "px";
+      hintX = event.clientX;
+      hintY = event.clientY;
+      if (hintFrame === 0)
+        hintFrame = requestAnimationFrame(() => {
+          hintFrame = 0;
+          hint.hidden = false;
+          hint.style.left = Math.max(4, Math.min(innerWidth - 158, hintX + 12)) + "px";
+          hint.style.top = Math.max(4, Math.min(innerHeight - 36, hintY + 16)) + "px";
+        });
     }
-    if (event.type === "pointerout" && !event.relatedTarget) hint.hidden = true;
+    if (event.type === "pointerout" && !event.relatedTarget) {
+      if (hintFrame !== 0) {
+        cancelAnimationFrame(hintFrame);
+        hintFrame = 0;
+      }
+      hint.hidden = true;
+    }
+  }
+  // Non-passive wheel/touch listeners force every scroll onto the main thread, so only hold them
+  // while the guard is intercepting input.
+  function setScrollListening(active) {
+    if (active === (scrollListeners !== null)) return;
+    if (!active) {
+      scrollListeners.abort();
+      scrollListeners = null;
+      return;
+    }
+    scrollListeners = new AbortController();
+    for (const event of ["wheel", "touchmove"])
+      window.addEventListener(event, guard, {
+        capture: true,
+        passive: false,
+        signal: scrollListeners.signal,
+      });
   }
   for (const event of [
     "pointermove",
@@ -136,7 +180,6 @@ export function installGuard(copy, portrait, initialAccent) {
     "auxclick",
     "dblclick",
     "contextmenu",
-    "wheel",
     "keydown",
     "keypress",
     "keyup",
@@ -144,7 +187,6 @@ export function installGuard(copy, portrait, initialAccent) {
     "cut",
     "drop",
     "dragstart",
-    "touchmove",
   ]) {
     window.addEventListener(event, guard, {
       capture: true,

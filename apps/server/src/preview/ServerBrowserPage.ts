@@ -31,6 +31,8 @@ const isBrowserControlInterrupted = Schema.is(BrowserControlInterrupted);
 
 const MAX_EVALUATION_BYTES = 64_000;
 const MAX_VISIBLE_TEXT_LENGTH = 20_000;
+// Masking runs before the final cut, so leave room for a secret crossing it.
+const SNAPSHOT_VISIBLE_TEXT_LIMIT = MAX_VISIBLE_TEXT_LENGTH * 2;
 const MAX_SCREENSHOT_WIDTH = 1280;
 // Two attempts must fit in a snapshot's 10-second deadline.
 const SCREENSHOT_TIMEOUT_MS = 3_000;
@@ -199,7 +201,7 @@ const SNAPSHOT_SCRIPT = `(() => {
     url: location.href,
     title: document.title,
     loading: document.readyState !== "complete",
-    visibleText: document.body?.innerText || "",
+    visibleText: (document.body?.innerText || "").slice(0, ${SNAPSHOT_VISIBLE_TEXT_LIMIT}),
   };
 })()`;
 

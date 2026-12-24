@@ -1,10 +1,12 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as SqlClient from "effect/sql/SqlClient";
-import { ProjectId } from "@t3tools/contracts";
+import * as TestClock from "effect/testing/TestClock";
+import { ProjectId, type ReviewDiffPreviewInput } from "@t3tools/contracts";
 
 import * as ServerConfig from "../config.ts";
 import * as ProjectStore from "../orchestration-v2/ProjectStore.ts";
@@ -26,6 +28,9 @@ function layer(input: {
   readonly trackedFolders?: ReadonlyArray<string>;
   readonly threadWorktrees?: ReadonlyArray<{ worktreePath: string; deleted?: boolean }>;
   readonly gitWorktrees?: ReadonlyArray<string>;
+  /** Detects every cwd as Git and records each preview read the driver receives. */
+  readonly previewCalls?: Array<ReviewDiffPreviewInput>;
+  readonly incompletePreview?: boolean;
 }) {
   const projectRoots = input.projectRoots ?? [];
   return ReviewService.layer.pipe(
@@ -85,13 +90,31 @@ function layer(input: {
         detect: (request) =>
           Effect.sync(() => {
             input.detectCalls?.push({ cwd: request.cwd });
-            return null;
+            return input.previewCalls === undefined
+              ? null
+              : ({ kind: "git" } as VcsDriverRegistry.VcsDriverHandle);
           }),
       }),
     ),
     Layer.provide(
       Layer.mock(GitVcsDriver.GitVcsDriver)({
         listWorktreePaths: () => Effect.succeed([...(input.gitWorktrees ?? [])]),
+        getReviewDiffPreview: (previewInput) =>
+          Effect.gen(function* () {
+            input.previewCalls?.push(previewInput);
+            const result = {
+              cwd: previewInput.cwd,
+              generatedAt: yield* DateTime.now,
+              sources: [],
+            };
+            if (input.incompletePreview === true) return { ...result, incomplete: true };
+            if (previewInput.completionDelta === true) {
+              return { ...result, completionMode: "append-files" as const };
+            }
+            return previewInput.trackedOnly === true
+              ? { ...result, incomplete: true, completionToken: "token" }
+              : result;
+          }),
       }),
     ),
     Layer.provide(
@@ -285,6 +308,104 @@ describe("ReviewService", () => {
         const error = yield* review(cwd).pipe(Effect.flip);
         assert.strictEqual(error._tag, "VcsRepositoryDetectionError");
       }
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect("reuses a completed diff preview for an identical read within 3 seconds", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const workspaceRoot = yield* fs.makeTempDirectoryScoped({ prefix: "t3-review-workspace-" });
+      const baseDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-review-base-" });
+      const previewCalls: Array<ReviewDiffPreviewInput> = [];
+
+      const reads = yield* Effect.gen(function* () {
+        const review = yield* ReviewService.ReviewService;
+        const first = yield* review.getDiffPreview({ cwd: workspaceRoot });
+        const second = yield* review.getDiffPreview({ cwd: workspaceRoot });
+        yield* TestClock.adjust("4 seconds");
+        const third = yield* review.getDiffPreview({ cwd: workspaceRoot });
+        return { first, second, third };
+      }).pipe(Effect.provide(layer({ workspaceRoot, baseDir, previewCalls })));
+
+      assert.deepStrictEqual(
+        previewCalls.map((call) => call.cwd),
+        [workspaceRoot, workspaceRoot],
+      );
+      assert.strictEqual(reads.second, reads.first);
+      assert.notStrictEqual(reads.third, reads.first);
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect("reuses both passes of a tracked preview for an identical read within 3 seconds", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const workspaceRoot = yield* fs.makeTempDirectoryScoped({ prefix: "t3-review-workspace-" });
+      const baseDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-review-base-" });
+      const previewCalls: Array<ReviewDiffPreviewInput> = [];
+
+      const reads = yield* Effect.gen(function* () {
+        const review = yield* ReviewService.ReviewService;
+        const trackedInput = {
+          cwd: workspaceRoot,
+          sourceKind: "working-tree" as const,
+          trackedOnly: true,
+        };
+        const completionInput = {
+          ...trackedInput,
+          completionToken: "token",
+          completionDelta: true,
+        };
+        const first = yield* review.getDiffPreview(trackedInput);
+        const firstCompletion = yield* review.getDiffPreview(completionInput);
+        yield* TestClock.adjust("1 second");
+        const second = yield* review.getDiffPreview(trackedInput);
+        const secondCompletion = yield* review.getDiffPreview(completionInput);
+        return { first, firstCompletion, second, secondCompletion };
+      }).pipe(Effect.provide(layer({ workspaceRoot, baseDir, previewCalls })));
+
+      assert.strictEqual(reads.first.completionToken, "token");
+      assert.strictEqual(previewCalls.length, 2);
+      assert.strictEqual(reads.second, reads.first);
+      assert.strictEqual(reads.secondCompletion, reads.firstCompletion);
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect("reads Git again for file, completion, option-changed and incomplete previews", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const workspaceRoot = yield* fs.makeTempDirectoryScoped({ prefix: "t3-review-workspace-" });
+      const baseDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-review-base-" });
+      const previewCalls: Array<ReviewDiffPreviewInput> = [];
+      const incompleteCalls: Array<ReviewDiffPreviewInput> = [];
+
+      yield* Effect.gen(function* () {
+        const review = yield* ReviewService.ReviewService;
+        yield* review.getDiffPreview({ cwd: workspaceRoot });
+        yield* review.getDiffPreview({
+          cwd: workspaceRoot,
+          file: { path: "a.txt", previousPath: null, sourceKind: "working-tree" },
+        });
+        yield* review.getDiffPreview({ cwd: workspaceRoot, completionToken: "token" });
+        yield* review.getDiffPreview({ cwd: workspaceRoot, trackedOnly: true });
+        yield* review.getDiffPreview({ cwd: workspaceRoot, metadataOnly: true });
+      }).pipe(Effect.provide(layer({ workspaceRoot, baseDir, previewCalls })));
+      yield* Effect.gen(function* () {
+        const review = yield* ReviewService.ReviewService;
+        yield* review.getDiffPreview({ cwd: workspaceRoot });
+        yield* review.getDiffPreview({ cwd: workspaceRoot });
+      }).pipe(
+        Effect.provide(
+          layer({
+            workspaceRoot,
+            baseDir,
+            previewCalls: incompleteCalls,
+            incompletePreview: true,
+          }),
+        ),
+      );
+
+      assert.strictEqual(previewCalls.length, 5);
+      assert.strictEqual(incompleteCalls.length, 2);
     }).pipe(Effect.provide(NodeServices.layer)),
   );
 });

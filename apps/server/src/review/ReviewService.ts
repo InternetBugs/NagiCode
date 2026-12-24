@@ -1,3 +1,4 @@
+import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -27,6 +28,10 @@ const WORKSPACE_BOUND_SUBJECTS = {
   "ReviewService.getDiffPreview": "diff preview",
   "ReviewService.getDiffFileContents": "diff file contents",
 } as const;
+
+// How long a completed preview answers a read that restarts right after it finished.
+const DIFF_PREVIEW_REUSE_TTL_MS = 3_000;
+const DIFF_PREVIEW_REUSE_CAPACITY = 8;
 
 export class ReviewService extends Context.Service<
   ReviewService,
@@ -110,11 +115,9 @@ export const make = Effect.gen(function* () {
     return yield* git.getReviewBranchCommits(input);
   });
 
-  const getDiffPreview: ReviewService["Service"]["getDiffPreview"] = Effect.fn(
-    "ReviewService.getDiffPreview",
-  )(function* (input) {
-    yield* assertWorkspaceBoundCwd("ReviewService.getDiffPreview", input.cwd);
-
+  const readGitDiffPreview = Effect.fn("ReviewService.readGitDiffPreview")(function* (
+    input: ReviewDiffPreviewInput,
+  ) {
     const handle = yield* vcsRegistry.detect({ cwd: input.cwd, requestedKind: "auto" });
     if (!handle) {
       return {
@@ -125,6 +128,67 @@ export const make = Effect.gen(function* () {
     }
 
     return yield* git.getReviewDiffPreview(input);
+  });
+
+  // Previews kept briefly so a read that restarts right after another finished (a status reload
+  // that republished the same tree) reuses them instead of re-running Git, answering seconds
+  // stale. A complete preview is two passes — trackedOnly, then completionDelta keyed by its
+  // token — so each pass has its own cache; results with no pass ahead (oversized reads) stay out.
+  type CachedDiffPreview = {
+    readonly result: ReviewDiffPreviewResult;
+    readonly expiresAt: number;
+  };
+  const cachedDiffPreviews = new Map<string, CachedDiffPreview>();
+  const cachedCompletionPasses = new Map<string, CachedDiffPreview>();
+
+  const getDiffPreview: ReviewService["Service"]["getDiffPreview"] = Effect.fn(
+    "ReviewService.getDiffPreview",
+  )(function* (input) {
+    yield* assertWorkspaceBoundCwd("ReviewService.getDiffPreview", input.cwd);
+
+    if (input.file !== undefined) return yield* readGitDiffPreview(input);
+
+    // Length-prefixed fields keep distinct requests from sharing one key without JSON encoding.
+    const key = [
+      input.cwd,
+      input.baseRef ?? "",
+      input.mergeBase ?? "",
+      input.commitSha ?? "",
+      input.sourceKind ?? "",
+      input.ignoreWhitespace === true ? "w" : "",
+      input.trackedOnly === true ? "t" : "",
+      input.metadataOnly === true ? "m" : "",
+      input.includeFileFingerprints === true ? "f" : "",
+    ]
+      .map((part) => `${part.length}:${part}`)
+      .join("");
+
+    const completionPass = input.completionToken !== undefined;
+    const cache = completionPass ? cachedCompletionPasses : cachedDiffPreviews;
+    const cacheKey = completionPass ? input.completionToken : key;
+
+    const cached = cache.get(cacheKey);
+    if (cached !== undefined) {
+      if ((yield* Clock.currentTimeMillis) <= cached.expiresAt) return cached.result;
+      cache.delete(cacheKey);
+    }
+
+    const result: ReviewDiffPreviewResult = yield* readGitDiffPreview(input);
+    const reusable =
+      completionPass ||
+      result.completionToken !== undefined ||
+      (result.incomplete !== true && result.completionMode === undefined);
+    if (reusable) {
+      cache.set(cacheKey, {
+        result,
+        expiresAt: (yield* Clock.currentTimeMillis) + DIFF_PREVIEW_REUSE_TTL_MS,
+      });
+      if (cache.size > DIFF_PREVIEW_REUSE_CAPACITY) {
+        const oldestKey = cache.keys().next().value;
+        if (oldestKey !== undefined) cache.delete(oldestKey);
+      }
+    }
+    return result;
   });
 
   const getDiffFileContents: ReviewService["Service"]["getDiffFileContents"] = Effect.fn(

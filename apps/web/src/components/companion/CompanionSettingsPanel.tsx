@@ -567,16 +567,6 @@ function CompanionEditor({
                 onCheckedChange={(enabled) => save({ type: "enable", enabled })}
               />
             </label>
-            <label className="flex shrink-0 cursor-pointer items-center gap-2.5 text-sm font-medium text-foreground">
-              <span>
-                <T>Enable subagent personas</T>
-              </span>
-              <Switch
-                checked={subagentPersonaEnabled}
-                disabled={!canWrite || busy}
-                onCheckedChange={(enabled) => save({ type: "setSubagentPersonaEnabled", enabled })}
-              />
-            </label>
           </div>
         </div>
 
@@ -621,7 +611,16 @@ function CompanionEditor({
         </div>
 
         {activeTab === "relationships" ? (
-          <Relationships key={environmentId} environmentId={environmentId} />
+          <Relationships
+            key={environmentId}
+            environmentId={environmentId}
+            subagentPersonaEnabled={subagentPersonaEnabled}
+            canWrite={canWrite}
+            saving={busy}
+            onSubagentPersonaChange={(enabled) =>
+              save({ type: "setSubagentPersonaEnabled", enabled })
+            }
+          />
         ) : activeTab === "profile" ? (
           <form
             onSubmit={(event) => {

@@ -55,7 +55,19 @@ export function SidebarCompanionBar(props: BarProps) {
       directory.totals.set(id, (directory.totals.get(id) ?? 0) + 1);
     }
   };
-  for (const thread of props.threads) countThread(thread.environmentId, thread.id);
+  const archivedProjectKeys = new Set(
+    props.projects
+      .filter((project) => project.archivedAt != null)
+      .map((project) => `${project.environmentId}:${project.id}`),
+  );
+  for (const thread of props.threads) {
+    if (
+      thread.settledOverride === "settled" ||
+      archivedProjectKeys.has(`${thread.environmentId}:${thread.projectId}`)
+    )
+      continue;
+    countThread(thread.environmentId, thread.id);
+  }
   for (const id of props.draftIds) {
     const session = sessions[id];
     if (session) countThread(session.environmentId, session.threadId);
@@ -149,6 +161,7 @@ export function SidebarCompanionBar(props: BarProps) {
                 props.selected.companionId === companionId;
               const filter = { environmentId, companionId };
               const count = counts.get(environmentId)?.totals.get(companionId) ?? 0;
+              if (count === 0 && !selected) return null;
               return (
                 <SharedTooltipTrigger
                   key={companionId}

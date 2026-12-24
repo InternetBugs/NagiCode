@@ -29,7 +29,19 @@ import { Select, SelectTrigger, SelectItem, SelectPopup, SelectValue } from "../
 import { sendTeamCommand, TeamFace } from "./Team";
 import { toastManager } from "../ui/toast";
 
-export function Relationships({ environmentId }: { environmentId: EnvironmentId }) {
+export function Relationships({
+  environmentId,
+  subagentPersonaEnabled,
+  canWrite,
+  saving,
+  onSubagentPersonaChange,
+}: {
+  environmentId: EnvironmentId;
+  subagentPersonaEnabled: boolean;
+  canWrite: boolean;
+  saving: boolean;
+  onSubagentPersonaChange: (enabled: boolean) => void;
+}) {
   const gt = useGT();
   const settings = useEnvironmentSettings(environmentId);
   const providers = useEnvironmentProviders().get(environmentId) ?? EMPTY_SERVER_PROVIDERS;
@@ -89,9 +101,30 @@ export function Relationships({ environmentId }: { environmentId: EnvironmentId 
   const patch = (changes: Partial<CompanionRelationship>) =>
     setDraft({ ...relationship, ...changes });
   const dirty = !!draft || !!roleDraft;
+  const locked = !subagentPersonaEnabled;
   return (
     <div className="space-y-5 text-sm">
-      <SettingsSection title={gt`Relationships`} id="companion-relationships">
+      <SettingsSection
+        title={gt`Enable subagent personas`}
+        id="companion-subagent-personas"
+        hideTitle
+      >
+        <div className="flex items-center justify-between gap-2 p-4">
+          <T>Enable subagent personas</T>
+          <Switch
+            aria-label={gt`Enable subagent personas`}
+            checked={subagentPersonaEnabled}
+            disabled={!canWrite || saving || busy}
+            onCheckedChange={onSubagentPersonaChange}
+          />
+        </div>
+      </SettingsSection>
+      <SettingsSection
+        title={gt`Relationships`}
+        id="companion-relationships"
+        inert={locked || undefined}
+        className={locked ? "opacity-50" : undefined}
+      >
         <div className="space-y-4 p-4">
           <div className="flex items-center justify-between gap-2">
             <T>Allow private conversations</T>
@@ -298,7 +331,12 @@ export function Relationships({ environmentId }: { environmentId: EnvironmentId 
           </div>
         </div>
       </SettingsSection>
-      <SettingsSection title={gt`Expertise and models`} id="companion-roles">
+      <SettingsSection
+        title={gt`Expertise and models`}
+        id="companion-roles"
+        inert={locked || undefined}
+        className={locked ? "opacity-50" : undefined}
+      >
         {[first, second].map((id) => {
           const name = roster.get(id)!.name;
           const role = roleDraft?.id === id ? roleDraft : companionRole(team, id);
@@ -364,7 +402,12 @@ export function Relationships({ environmentId }: { environmentId: EnvironmentId 
           );
         })}
       </SettingsSection>
-      <SettingsSection title={gt`Shared memories`} id="companion-shared">
+      <SettingsSection
+        title={gt`Shared memories`}
+        id="companion-shared"
+        inert={locked || undefined}
+        className={locked ? "opacity-50" : undefined}
+      >
         <div className="space-y-3 p-4">
           {!recent.length && (
             <p className="text-muted-foreground">

@@ -4315,15 +4315,13 @@ export default function ChatView(props: ChatViewProps) {
                         : undefined
                     }
                   >
-                    {companions?.canManage && companions.leadId && companions.profile && (
+                    {companions?.canManage && companions.leadId && companions.profile ? (
                       <TeamStage
-                        environmentId={activeThread.environmentId}
-                        threadId={activeThread.id}
-                        lead={{ id: companions.leadId, name: companions.profile.name }}
-                        invited={companions.invited}
-                        draft={isDraftHeroState}
+                        environmentId={environmentId}
+                        threadId={activeThreadId ?? threadId}
+                        companions={companions}
                       />
-                    )}
+                    ) : null}
                     <ChildThreadApprovals threadRef={activeThreadRef} />
                     <div className="relative">
                       <ComposerSurface.Shell contextRow={showComposerContextStrip}>

@@ -15,14 +15,18 @@ export function useTaskCardPlacement() {
 }
 
 function taskCardPlacement(canvas: NonNullable<ReturnType<typeof useChatCanvas>>) {
-  const { layout, container, detailsCardTopInset } = canvas;
+  const { layout, container, detailsCardTopInset, teamGutterTop } = canvas;
   const gap = THREAD_DETAILS_CARD_GAP;
   // Leave the minimap's hit strip and wide inline previews clear of the card.
   const leftEdge = 76;
   const rightEdge = layout.htmlPreview.left - DETAILS_CARD_CLEARANCE;
   const width = Math.min(canvas.preferredDetailsCard?.width ?? 256, rightEdge - leftEdge);
   const top = detailsCardTopInset + gap;
-  const bottom = layout.frame && layout.frame.x < rightEdge ? layout.frame.y : container.height;
+  // Helper portraits stand in this same gutter at the bottom, so the card ends above them.
+  const bottom = Math.min(
+    layout.frame && layout.frame.x < rightEdge ? layout.frame.y : container.height,
+    teamGutterTop === null ? container.height : teamGutterTop - gap,
+  );
   const maxHeight = bottom - top - gap;
   if (width < 148 || maxHeight < 156) return null;
   return { left: rightEdge - width, top, width, maxHeight };

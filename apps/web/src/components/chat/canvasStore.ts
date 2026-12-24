@@ -1,7 +1,7 @@
 import type { ScopedThreadRef } from "@t3tools/contracts";
 import { createStore } from "zustand";
 import type { ThreadPanelPresentation } from "../../rightPanelLayout";
-import type { DetailsCardMeasurement } from "./ChatCanvasContext";
+import type { DetailsCardMeasurement, TeamGutterMeasurement } from "./ChatCanvasContext";
 import { resolveChatCanvasLayout, type ChatCanvasPreview } from "./chatCanvasLayout";
 import { resolveThreadDetailsCardLayout } from "./threadDetailsCardLayout";
 
@@ -38,8 +38,10 @@ interface ChatCanvasStoreState {
     readonly closed?: ChatCanvasMeasurements;
   };
   readonly detailsCardMeasurement: DetailsCardMeasurement | null;
+  readonly teamGutter: TeamGutterMeasurement | null;
   readonly setMeasurements: (next: ChatCanvasMeasurements, rightPanelOpen: boolean) => void;
   readonly measureDetailsCard: (next: DetailsCardMeasurement) => void;
+  readonly setTeamGutter: (next: TeamGutterMeasurement | null) => void;
 }
 
 const INITIAL_MEASUREMENTS: ChatCanvasMeasurements = {
@@ -81,6 +83,7 @@ export const createChatCanvasStore = () =>
     measurements: INITIAL_MEASUREMENTS,
     measurementsByRightPanel: {},
     detailsCardMeasurement: null,
+    teamGutter: null,
     setMeasurements: (next, rightPanelOpen) =>
       set((state) => {
         const key = rightPanelOpen ? "open" : "closed";
@@ -101,6 +104,18 @@ export const createChatCanvasStore = () =>
           current.fullContentHeight === next.fullContentHeight
           ? state
           : { detailsCardMeasurement: next };
+      }),
+    setTeamGutter: (next) =>
+      set((state) => {
+        const current = state.teamGutter;
+        return current === next ||
+          (current !== null &&
+            next !== null &&
+            current.threadRef.environmentId === next.threadRef.environmentId &&
+            current.threadRef.threadId === next.threadRef.threadId &&
+            current.top === next.top)
+          ? state
+          : { teamGutter: next };
       }),
   }));
 

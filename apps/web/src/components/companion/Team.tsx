@@ -8,28 +8,28 @@ import {
   AuthOrchestrationReadScope,
   AuthSettingsWriteScope,
   AuthProvidersManageScope,
+  type CompanionAssignment,
   type CompanionAuthor,
   type CompanionTeamCommand,
   type CompanionTeamLine,
   type EnvironmentId,
   type ServerSettings,
   type ThreadId,
-  type CompanionAssignment,
 } from "@t3tools/contracts";
 import { AsyncResult } from "effect/reactivity";
 import { T, useGT } from "gt-react";
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { runEnvironmentRequest } from "~/connection/runEnvironmentRequest";
 import { useEnvironmentSettings } from "~/hooks/useSettings";
-import { cn } from "~/lib/utils";
 import { useEnvironmentQuerySelector } from "~/state/query";
 import { serverEnvironment } from "~/state/server";
 import { readPreparedConnection, useEnvironmentScope } from "~/state/session";
-import { useChatCanvas } from "../chat/ChatCanvasContext";
+import { useChatCanvas, type ChatCanvas } from "../chat/ChatCanvasContext";
 import { DETAILS_CARD_CLEARANCE } from "../chat/chatCanvasLayout";
 import { forwardWheelToTimeline } from "../chat/timelineMinimapWheel";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
+import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { toastManager } from "../ui/toast";
 import { Face } from "./Face";
 import { PortraitContext, usePortraitLibrary, usePortraits, type Action } from "./portraits";
@@ -97,7 +97,6 @@ export function TeamFace({
 }
 
 type ThreadProps = { environmentId: EnvironmentId; threadId: ThreadId };
-
 function forwardHelperWheel(node: HTMLDivElement | null) {
   if (!node) return;
   const canvas = node.closest("[data-chat-canvas]");
@@ -108,8 +107,7 @@ function forwardHelperWheel(node: HTMLDivElement | null) {
   node.addEventListener("wheel", forward, { passive: false });
   return () => node.removeEventListener("wheel", forward);
 }
-
-function teamGutters(canvas: ReturnType<typeof useChatCanvas>, size: number) {
+function teamGutters(canvas: ChatCanvas | null, size: number) {
   if (!canvas) return null;
   const { container, layout, detailsCardOccupiedBottom = 0, detailsCardTopInset } = canvas;
   const { chat, htmlPreview, frame } = layout;
@@ -118,8 +116,7 @@ function teamGutters(canvas: ReturnType<typeof useChatCanvas>, size: number) {
   const rightEdge = htmlPreview.left + htmlPreview.width + DETAILS_CARD_CLEARANCE;
   const width = Math.floor(Math.min(320, leftEdge - 76, container.width - rightEdge - 16));
   if (width < 156) return null;
-
-  // The task card can occupy the top third. Reserve space for the bubble and name, too.
+  // The task card can occupy the top third. Reserve space for the name, too.
   const top = Math.max(detailsCardTopInset + container.height / 3, detailsCardOccupiedBottom);
   const reservedHeight = 216;
   const height = Math.floor(
@@ -129,8 +126,8 @@ function teamGutters(canvas: ReturnType<typeof useChatCanvas>, size: number) {
   if (
     frame &&
     frame.y + frame.height > container.height - height - reservedHeight &&
-    ((frame.x < leftEdge && frame.x + frame.width > leftEdge - width) ||
-      (frame.x < rightEdge + width && frame.x + frame.width > rightEdge))
+    frame.x < leftEdge &&
+    frame.x + frame.width > leftEdge - width
   )
     return null;
   return {
@@ -140,78 +137,214 @@ function teamGutters(canvas: ReturnType<typeof useChatCanvas>, size: number) {
   };
 }
 
-function StageSpeaker({
-  environmentId,
-  author,
-  active,
-  dimmed,
-  action,
-  text,
-  count,
-  height,
-}: {
-  environmentId: EnvironmentId;
-  author: CompanionAuthor;
-  active: boolean;
-  dimmed?: boolean;
-  action: Action;
-  text?: string | undefined;
-  count?: number;
-  height: number | undefined;
-}) {
+type StageProps = ThreadProps & { companions: ChatCompanions };
+
+export function TeamStage(props: StageProps) {
+  return <Stage key={JSON.stringify([props.environmentId, props.threadId])} {...props} />;
+}
+
+function Stage({ environmentId, threadId, companions }: StageProps) {
+  const canvas = useChatCanvas();
+  const portraitSize = usePortraits((state) => state.display.size);
+  const result = useAtomValue(serverEnvironment.companionTeam(environmentId)(threadId));
+  const team = AsyncResult.getOrElse(result, () => null);
+  const [now, setNow] = useState(() => Date.now());
+  const leadId = companions.leadId;
+  const invited = companions.invited;
+  const tasks = team?.assignments ?? [];
+  const expires =
+    tasks.reduce(
+      (latest, task) =>
+        task.settled ? Math.max(latest, task.lines.at(-1)?.at ?? task.at) : latest,
+      0,
+    ) + 8000;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Retire completed portraits after their last reply.
+  useEffect(() => {
+    const delay = expires - Date.now();
+    if (expires <= now) return;
+    const timer = setTimeout(() => setNow(Date.now()), Math.max(delay, 0) + 10);
+    return () => clearTimeout(timer);
+  }, [expires, now]);
+  const helpers = new Map<string, CompanionAssignment[]>();
+  for (const task of tasks) {
+    if (task.threadId !== threadId) continue;
+    if (task.status === "cancelled" || task.helper.id === leadId) continue;
+    if (task.settled) {
+      if (task.lead.id !== leadId) continue;
+      const last = task.lines.at(-1);
+      if (last?.kind === "answer" && !invited.some(({ id }) => id === task.helper.id)) continue;
+      if ((last?.at ?? task.at) + 8000 <= now) continue;
+    }
+    const group = helpers.get(task.helper.id) ?? [];
+    group.push(task);
+    helpers.set(task.helper.id, group);
+  }
+  const figures = [...helpers.values()].map((group) => ({
+    author: group.at(-1)!.helper,
+    tasks: group,
+  }));
+  for (const helper of invited) {
+    if (!helpers.has(helper.id)) figures.push({ author: helper, tasks: [] });
+  }
+  const gutters = teamGutters(canvas, portraitSize);
+  const height =
+    gutters === null ? 0 : figures.length > 1 ? Math.min(gutters.height, 184) : gutters.height;
+  const stageRef = useRef<HTMLDivElement | null>(null);
+  const setTeamGutter = canvas?.setTeamGutter;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- keeps the canvas store's helper band in step with where this stage sits in the DOM after each commit
+  useLayoutEffect(() => {
+    if (!setTeamGutter) return;
+    const stage = stageRef.current;
+    const root = stage?.closest("[data-chat-canvas]") ?? null;
+    if (!stage || !root) {
+      setTeamGutter(null);
+      return;
+    }
+    setTeamGutter({
+      threadRef: { environmentId, threadId },
+      top: Math.round(stage.getBoundingClientRect().top - root.getBoundingClientRect().top),
+    });
+  });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- releases the helper band this stage reported to the canvas store when it unmounts
+  useEffect(() => () => setTeamGutter?.(null), [setTeamGutter]);
+  if (!gutters || !leadId || !figures.length) return null;
   return (
-    <span
-      className={cn(
-        "flex w-full min-w-0 items-center",
-        height ? "flex-col-reverse gap-3" : "flex-col gap-1 @2xl/team:flex-row @2xl/team:gap-2",
-      )}
-      data-speaker={active || undefined}
+    <div
+      ref={stageRef}
+      className="pointer-events-none absolute bottom-6 flex items-end"
+      style={{ left: gutters.left }}
     >
-      <span
-        className={cn(
-          "flex max-w-full shrink-0 flex-col items-center rounded-2xl px-1 transition-[opacity,transform,background-color] motion-reduce:transition-none",
-          active && "motion-safe:-translate-y-1",
-          active && !height && "bg-primary/10 ring-1 ring-primary/35",
-          dimmed && "opacity-70",
-        )}
+      <div
+        ref={forwardHelperWheel}
+        className="pointer-events-auto flex items-end gap-2 overflow-x-auto py-1"
+        style={{ width: gutters.width }}
       >
-        <TeamFace
-          environmentId={environmentId}
-          author={author}
-          action={action}
-          height={height ?? 138}
-        />
-        <span
-          className={cn(
-            "truncate font-medium",
-            height
-              ? "mt-1 max-w-full rounded-full bg-background px-3 py-1 text-sm shadow-xs"
-              : "max-w-28 pb-1 text-xs",
-            active && height && "bg-primary text-primary-foreground",
+        {figures.map(({ author, tasks: group }) => (
+          <HelperFigure
+            key={author.id}
+            environmentId={environmentId}
+            threadId={threadId}
+            author={author}
+            tasks={group}
+            height={height}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function HelperFigure({
+  environmentId,
+  threadId,
+  author,
+  tasks,
+  height,
+}: ThreadProps & {
+  author: CompanionAuthor;
+  tasks: readonly CompanionAssignment[];
+  height: number;
+}) {
+  const gt = useGT();
+  const [open, setOpen] = useState(false);
+  const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(false);
+  const latest = tasks.at(-1);
+  const action: Action =
+    !latest || latest.settled ? "idle" : latest.status === "waiting" ? "waiting" : "thinking";
+  const lines = companionDialogue(tasks).lines.filter(
+    (line) => line.kind === "mention" || line.kind === "answer",
+  );
+  const ask = async () => {
+    if (!message.trim() || busy) return;
+    setBusy(true);
+    setError(false);
+    const sent = await settlePromise(() =>
+      sendTeamCommand(environmentId, {
+        type: "mention",
+        threadId,
+        helperId: author.id,
+        text: message.trim(),
+      }),
+    );
+    setBusy(false);
+    if (sent._tag === "Failure") setError(true);
+    else setMessage("");
+  };
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger
+        render={
+          <button
+            type="button"
+            aria-label={gt`Message ${{ name: author.name }}`}
+            className="group flex max-w-full flex-col items-center rounded-2xl px-1"
+          >
+            <TeamFace
+              environmentId={environmentId}
+              author={author}
+              action={action}
+              height={height}
+            />
+            <span className="mt-1 max-w-full truncate rounded-full bg-background px-3 py-1 text-sm font-medium shadow-xs group-hover:bg-primary group-hover:text-primary-foreground">
+              {author.name}
+              {tasks.length > 1 ? " · " + tasks.length : ""}
+            </span>
+          </button>
+        }
+      />
+      <PopoverPopup
+        width="md"
+        padding="none"
+        side="top"
+        align="center"
+        sideOffset={12}
+        touchBackdrop
+      >
+        <div className="flex flex-col gap-2 p-3">
+          {lines.length > 0 && (
+            <div className="flex max-h-48 flex-col-reverse overflow-y-auto rounded-xl bg-muted/40 p-2">
+              <div className="space-y-2" role="log">
+                {lines.map((line) => (
+                  <TeamBubble
+                    key={line.at + "/" + line.kind}
+                    environmentId={environmentId}
+                    line={line}
+                    active={line === lines.at(-1)}
+                  />
+                ))}
+              </div>
+            </div>
           )}
-        >
-          {author.name}
-          {count && count > 1 ? " · " + count : ""}
-        </span>
-      </span>
-      {text && (
-        <span
-          className={cn(
-            "min-w-0 rounded-2xl border text-left wrap-anywhere",
-            height
-              ? "relative mx-1 bg-background px-4 py-3 text-sm/5 shadow-sm after:absolute after:bottom-0 after:left-1/2 after:size-3 after:-translate-x-1/2 after:translate-y-[55%] after:rotate-45 after:border-r after:border-b after:border-inherit after:bg-inherit"
-              : "w-full rounded-tl-sm px-3 py-2 text-xs leading-relaxed @2xl/team:flex-1",
-            active ? "border-primary/40 text-foreground" : "border-border text-foreground/85",
-            active && (height ? "bg-message" : "bg-primary/10"),
-            !active && !height && "bg-muted/50",
+          <form
+            className="flex items-center gap-2"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void ask();
+            }}
+          >
+            <span className="max-w-1/4 shrink-0 truncate text-xs">@{author.name}</span>
+            <Input
+              autoFocus
+              maxLength={500}
+              disabled={busy}
+              placeholder={gt`Message ${{ name: author.name }}`}
+              value={message}
+              onChange={(event) => setMessage(event.target.value)}
+            />
+            <Button size="sm" disabled={busy || !message.trim()} type="submit">
+              <T>Send</T>
+            </Button>
+          </form>
+          {error && (
+            <p role="alert" className="text-xs text-destructive">
+              <T>Could not reach this companion. Check the connection and daily budget.</T>
+            </p>
           )}
-        >
-          <span className={height ? "line-clamp-5" : "line-clamp-3 @2xl/team:line-clamp-6"}>
-            {text}
-          </span>
-        </span>
-      )}
-    </span>
+        </div>
+      </PopoverPopup>
+    </Popover>
   );
 }
 
@@ -323,252 +456,5 @@ function KeepHelper({
     <Button variant="outline" size="sm-pill" disabled={pending} onClick={() => void invite()}>
       <span className="max-w-48 truncate">{gt`Keep ${{ name: profile.name }} here`}</span>
     </Button>
-  );
-}
-
-type StageProps = ThreadProps & {
-  lead: CompanionAuthor;
-  invited: readonly CompanionAuthor[];
-  draft: boolean;
-};
-
-export function TeamStage(props: StageProps) {
-  return <Stage key={JSON.stringify([props.environmentId, props.threadId])} {...props} />;
-}
-
-function Stage({ environmentId, threadId, lead, invited, draft }: StageProps) {
-  const canvas = useChatCanvas();
-  const portraitSize = usePortraits((state) => state.display.size);
-  const result = useAtomValue(serverEnvironment.companionTeam(environmentId)(threadId));
-  const team = AsyncResult.getOrElse(result, () => null);
-  const [selectedId, setSelectedId] = useState<string>();
-  const [now, setNow] = useState(() => Date.now());
-  const tasks = team?.assignments ?? [];
-  const expires =
-    tasks.reduce(
-      (latest, task) =>
-        task.settled ? Math.max(latest, task.lines.at(-1)?.at ?? task.at) : latest,
-      0,
-    ) + 8000;
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Retire completed portraits after their last reply.
-  useEffect(() => {
-    const delay = expires - Date.now();
-    if (expires <= now) return;
-    const timer = setTimeout(() => setNow(Date.now()), Math.max(delay, 0) + 10);
-    return () => clearTimeout(timer);
-  }, [expires, now]);
-  const member = invited.find((helper) => helper.id === selectedId);
-  const visible = tasks.filter((task) => {
-    if (task.status === "cancelled" || task.helper.id === lead.id) return false;
-    if (!task.settled) return true;
-    if (task.lead.id !== lead.id) return false;
-    const last = task.lines.at(-1);
-    if (last?.kind === "answer" && !invited.some(({ id }) => id === task.helper.id)) return false;
-    return (!member && task.helper.id === selectedId) || (last?.at ?? task.at) + 8000 > now;
-  });
-  const helpers = new Map<string, CompanionAssignment[]>();
-  for (const task of visible) {
-    const group = helpers.get(task.helper.id) ?? [];
-    group.push(task);
-    helpers.set(task.helper.id, group);
-  }
-  const selected = member ?? (selectedId ? helpers.get(selectedId)?.at(-1)?.helper : undefined);
-  if (selectedId && !selected) setSelectedId(undefined);
-  if (!helpers.size && !invited.length) return null;
-  const finished = [...helpers.values()].flatMap((group) => {
-    const helper = group.at(-1)!.helper;
-    return group.every((task) => task.settled) && !invited.some((member) => member.id === helper.id)
-      ? [helper]
-      : [];
-  });
-  const gutters = teamGutters(canvas, portraitSize);
-  const helperHeight =
-    gutters && helpers.size > 1 ? Math.min(gutters.height, 184) : gutters?.height;
-  const { latest, speaker } = companionDialogue(visible);
-  const showStage =
-    !draft && visible.some((task) => !task.settled || task.lines.at(-1)?.kind !== "answer");
-  const reply = !showStage && !selected && speaker ? latest.get(speaker) : null;
-  return (
-    <>
-      {reply && (
-        <div className="mb-1 max-h-36 overflow-y-auto" role="status">
-          <TeamBubble environmentId={environmentId} line={reply} active />
-        </div>
-      )}
-      {showStage && (
-        <div
-          data-companion-team={gutters ? "sides" : "inline"}
-          className={
-            gutters
-              ? "pointer-events-none absolute bottom-6 flex items-end"
-              : "@container/team mb-1 flex items-start gap-2 overflow-x-auto rounded-2xl border border-border/60 bg-background/95 px-3 pt-4 pb-3 shadow-xs"
-          }
-          style={gutters ? { left: gutters.left } : undefined}
-        >
-          <div
-            ref={gutters ? forwardHelperWheel : undefined}
-            className={
-              gutters ? "pointer-events-auto flex items-end gap-2 overflow-x-auto py-1" : "contents"
-            }
-            style={gutters ? { width: gutters.width } : undefined}
-          >
-            {[...helpers.values()].map((group) => {
-              const task = group.at(-1)!;
-              const active = speaker === task.helper.id;
-              const working = group.some((a) => a.status === "working");
-              const last = task.lines.at(-1);
-              const action = working
-                ? "coding"
-                : task.status === "failed"
-                  ? "failed"
-                  : task.status === "waiting"
-                    ? "waiting"
-                    : last?.kind === "reply"
-                      ? "happy"
-                      : "success";
-              return (
-                <button
-                  type="button"
-                  className={cn(
-                    "min-w-36 flex-1 cursor-pointer rounded-xl focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
-                    gutters ? "hover:bg-accent/40" : "hover:bg-accent",
-                  )}
-                  key={task.helper.id}
-                  onClick={() => setSelectedId(task.helper.id)}
-                  aria-label={task.helper.name + " · " + group.map((a) => a.title).join(" · ")}
-                >
-                  <StageSpeaker
-                    environmentId={environmentId}
-                    author={task.helper}
-                    active={active}
-                    dimmed={!!speaker && !active}
-                    action={action}
-                    count={group.length}
-                    text={latest.get(task.helper.id)?.text}
-                    height={helperHeight}
-                  />
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      )}
-      {(invited.length > 0 || finished.length > 0) && (
-        <div className="mb-1 flex items-center gap-1 overflow-x-auto py-0.5">
-          {invited.map((helper) => (
-            <Button
-              key={helper.id}
-              size="sm-pill"
-              variant={selectedId === helper.id ? "secondary" : "ghost"}
-              aria-pressed={selectedId === helper.id}
-              onClick={() => setSelectedId(helper.id)}
-            >
-              <TeamFace environmentId={environmentId} author={helper} />
-              <span className="max-w-32 truncate">@{helper.name}</span>
-            </Button>
-          ))}
-          {finished.map((helper) => (
-            <KeepHelper
-              key={helper.id}
-              environmentId={environmentId}
-              threadId={threadId}
-              helper={helper}
-            />
-          ))}
-        </div>
-      )}
-      {selected && (
-        <HelperChat
-          key={selected.id}
-          environmentId={environmentId}
-          threadId={threadId}
-          helper={selected}
-          tasks={tasks}
-          onClose={() => setSelectedId(undefined)}
-        />
-      )}
-    </>
-  );
-}
-
-function HelperChat({
-  environmentId,
-  threadId,
-  helper,
-  tasks,
-  onClose,
-}: ThreadProps & {
-  helper: CompanionAuthor;
-  tasks: readonly CompanionAssignment[];
-  onClose: () => void;
-}) {
-  const gt = useGT();
-  const [message, setMessage] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(false);
-  const lines = companionDialogue(
-    tasks.filter((task) => task.helper.id === helper.id),
-  ).lines.filter((line) => line.kind === "mention" || line.kind === "answer");
-  const ask = async () => {
-    if (!message.trim() || busy) return;
-    setBusy(true);
-    setError(false);
-    const sent = await settlePromise(() =>
-      sendTeamCommand(environmentId, {
-        type: "mention",
-        threadId,
-        helperId: helper.id,
-        text: message.trim(),
-      }),
-    );
-    setBusy(false);
-    if (sent._tag === "Failure") setError(true);
-    else setMessage("");
-  };
-  return (
-    <>
-      {lines.length > 0 && (
-        <div className="mb-1 flex max-h-36 flex-col-reverse overflow-y-auto rounded-xl bg-background p-2">
-          <div className="space-y-2" role="log">
-            {lines.map((line) => (
-              <TeamBubble
-                key={line.at + "/" + line.kind}
-                environmentId={environmentId}
-                line={line}
-                active={line === lines.at(-1)}
-              />
-            ))}
-          </div>
-        </div>
-      )}
-      <form
-        className="mb-1 flex items-center gap-2 rounded-xl border bg-background p-2"
-        onSubmit={(event) => {
-          event.preventDefault();
-          void ask();
-        }}
-      >
-        <span className="max-w-1/4 shrink-0 truncate text-xs">@{helper.name}</span>
-        <Input
-          autoFocus
-          maxLength={500}
-          disabled={busy}
-          placeholder={gt`Message ${{ name: helper.name }}`}
-          value={message}
-          onChange={(event) => setMessage(event.target.value)}
-        />
-        <Button size="sm" disabled={busy || !message.trim()} type="submit">
-          <T>Send</T>
-        </Button>
-        <Button size="sm" variant="ghost" type="button" onClick={onClose}>
-          <T>Close</T>
-        </Button>
-      </form>
-      {error && (
-        <p role="alert" className="text-xs text-destructive">
-          <T>Could not reach this companion. Check the connection and daily budget.</T>
-        </p>
-      )}
-    </>
   );
 }

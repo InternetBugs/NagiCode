@@ -298,6 +298,8 @@ function Panel({
         layout: resolveChatCanvasLayout({ container, preview: null }),
         previewKey: null,
         measureDetailsCard: noop,
+        setTeamGutter: noop,
+        teamGutterTop: null,
         detailsCardTopInset: 0,
         preferredDetailsCard: placement,
         detailsCardPlacement: placement,

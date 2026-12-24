@@ -10,7 +10,13 @@ export interface DetailsCardMeasurement {
   readonly fullContentHeight: number;
 }
 
-export const ChatCanvasContext = createContext<{
+/** Where helper portraits stand in the left gutter, in canvas coordinates. */
+export interface TeamGutterMeasurement {
+  readonly threadRef: ScopedThreadRef;
+  readonly top: number;
+}
+
+export interface ChatCanvas {
   container: { width: number; height: number };
   lane: { padding: number; minChatWidth: number };
   layout: ReturnType<typeof resolveChatCanvasLayout>;
@@ -23,7 +29,12 @@ export const ChatCanvasContext = createContext<{
   detailsCardPlacement: ReturnType<typeof resolveThreadDetailsCardLayout>;
   /** Bottom edge of an open inline details card in canvas coordinates; 0 when closed. */
   detailsCardOccupiedBottom?: number;
-} | null>(null);
+  /** Top edge of the helper portraits' band in canvas coordinates; null when none stand there. */
+  readonly teamGutterTop: number | null;
+  readonly setTeamGutter: (next: TeamGutterMeasurement | null) => void;
+}
+
+export const ChatCanvasContext = createContext<ChatCanvas | null>(null);
 
 export const useChatCanvas = () => useContext(ChatCanvasContext);
 

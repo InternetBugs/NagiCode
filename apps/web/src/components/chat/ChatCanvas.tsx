@@ -73,6 +73,7 @@ export function ChatCanvas({
   const [timelineElement, registerTimeline] = useState<HTMLElement | null>(null);
   const measurements = useStore(store, (state) => selectCanvasMeasurements(state, rightPanelOpen));
   const detailsCardMeasurement = useStore(store, (state) => state.detailsCardMeasurement);
+  const teamGutter = useStore(store, (state) => state.teamGutter);
   // composerHeight only positions a floating preview; skip observing the composer otherwise.
   const observedComposerOverlay = preview !== null ? composerOverlayElement : null;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- observes canvas, find bar and timeline resizes and writes the measurements to the canvas store
@@ -174,6 +175,14 @@ export function ChatCanvas({
     preferredDetailsCard: model.preferredDetailsCard,
     detailsCardPlacement: model.detailsCardPlacement,
     detailsCardOccupiedBottom: model.detailsCardOccupiedBottom,
+    teamGutterTop:
+      teamGutter !== null &&
+      threadRef !== null &&
+      teamGutter.threadRef.environmentId === threadRef.environmentId &&
+      teamGutter.threadRef.threadId === threadRef.threadId
+        ? teamGutter.top
+        : null,
+    setTeamGutter: store.getState().setTeamGutter,
   };
   const { layout } = context;
   const frame = layout.overlapsChat ? layout.frame : null;

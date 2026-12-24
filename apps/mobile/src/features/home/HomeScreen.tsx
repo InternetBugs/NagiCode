@@ -1,5 +1,6 @@
 import { createListedThreadGroupsCache } from "@t3tools/client-runtime/state/thread-groups";
 import { useGT, useMessages } from "gt-react-native";
+import { CompanionSidebar, useCompanionSidebar } from "../threads/CompanionSidebar";
 
 import { useContentTopInset } from "../../components/ui/useBarInset";
 import { usePaneRole } from "../../components/ui/Pane";
@@ -186,7 +187,7 @@ interface HomeScreenProps {
   readonly onSelectPendingTask: (pendingTask: PendingNewTask) => void;
   readonly onDeletePendingTask: (pendingTask: PendingNewTask) => void;
   readonly onNewThreadOnBranch: (thread: EnvironmentThreadShell) => void;
-  readonly onNewThreadInProject: (project: EnvironmentProject) => void;
+  readonly onNewThreadInProject: (project: EnvironmentProject, companionThreadId?: string) => void;
 }
 
 const ESTIMATED_THREAD_LIST_V2_ROW_HEIGHT = 72;
@@ -461,7 +462,16 @@ export function HomeScreen(props: HomeScreenProps) {
   const [settledVisibleCount, setSettledVisibleCount] = useState(
     THREAD_LIST_V2_SETTLED_INITIAL_COUNT,
   );
-  const settledResetKey = `${props.selectedEnvironmentId ?? "all"}:${v2ProjectScopeKey ?? "all"}:${props.searchQuery.trim()}`;
+  const companions = useCompanionSidebar(
+    projects,
+    props.threads,
+    selectedEnvironmentId,
+    v2ScopedProjectGroup?.projectRefs ?? null,
+  );
+  const companionBar = (
+    <CompanionSidebar sidebar={companions} onNewThread={props.onNewThreadInProject} />
+  );
+  const settledResetKey = `${companions.selected?.key ?? ""}:${props.selectedEnvironmentId ?? "all"}:${v2ProjectScopeKey ?? "all"}:${props.searchQuery.trim()}`;
   const [lastSettledResetKey, setLastSettledResetKey] = useState(settledResetKey);
   if (lastSettledResetKey !== settledResetKey) {
     setLastSettledResetKey(settledResetKey);
@@ -485,7 +495,7 @@ export function HomeScreen(props: HomeScreenProps) {
     toggleProjectFolder,
   } = useThreadListV2ShelfPreferences();
   const [readListedThreadGroups] = useState(createListedThreadGroupsCache);
-  const listedThreadGroups = readListedThreadGroups(props.threads);
+  const listedThreadGroups = readListedThreadGroups(companions.threads);
   const {
     projectFolders,
     scopeByKey: folderScopeByKey,
@@ -495,7 +505,7 @@ export function HomeScreen(props: HomeScreenProps) {
   } = useThreadListProjectFolders({
     enabled: boringSidebarEnabled,
     projectScopes,
-    threads: props.threads,
+    threads: companions.threads,
     filterScope: v2ScopedProjectGroup,
     collapsedKeys: collapsedProjectFolderKeys,
     selectedThreadKey,
@@ -525,8 +535,8 @@ export function HomeScreen(props: HomeScreenProps) {
     contentOnlyThreadKeys,
     olderSettledShelf,
   } = useThreadListV2({
-    threads: props.threads,
-    pendingTasks: props.pendingTasks,
+    threads: companions.threads,
+    pendingTasks: companions.selected ? [] : props.pendingTasks,
     environmentId: props.selectedEnvironmentId,
     projectRefs: v2ScopedProjectGroup === null ? null : v2ScopedProjectGroup.projectRefs,
     searchQuery: props.searchQuery,
@@ -908,6 +918,7 @@ export function HomeScreen(props: HomeScreenProps) {
     return (
       <View className={containerClassName}>
         <ScreenContent surface={sidebarSurface ? "drawer" : "screen"}>
+          {companionBar}
           <View
             className={cn(
               "flex-1 items-center justify-center px-8",
@@ -958,6 +969,7 @@ export function HomeScreen(props: HomeScreenProps) {
   const v2ListHeader = (
     <>
       {listHeader}
+      {companionBar}
       {Platform.OS === "ios" && workspace ? (
         <ThreadListFilters
           gutter={sidebarSurface ? 8 : 0}
@@ -1031,6 +1043,7 @@ export function HomeScreen(props: HomeScreenProps) {
     return (
       <View className={containerClassName}>
         <ScreenContent surface="screen">
+          {companionBar}
           <View
             className="flex-1 items-center justify-center px-4"
             style={{ paddingBottom: insets.bottom }}

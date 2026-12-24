@@ -1,4 +1,5 @@
 import { formatModelSlugName } from "@t3tools/shared/model";
+import { CompanionStack } from "../thread/CompanionSidebar.tsx";
 import { toServerClock } from "@t3tools/client-runtime/clock";
 import { offersLinkedEnvironments } from "@t3tools/client-runtime/link-request";
 import { canShareWithGuest } from "@t3tools/client-runtime/state/guest-share";
@@ -1523,6 +1524,7 @@ function ThreadListRowView(props: ThreadRowData) {
         style={syncStyle}
       >
         {selectionCheckbox}
+        {!selectionMode && <CompanionStack thread={thread} />}
         {inFolder || project === null ? null : (
           <ProjectFavicon
             environmentId={thread.environmentId}
@@ -1614,7 +1616,10 @@ function ThreadListRowView(props: ThreadRowData) {
       </View>
     ) : cardLayout ? (
       <View layout={cardLayout} style={syncStyle}>
-        {body}
+        <View layout={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+          <View layout={FLEX_ONE_LAYOUT}>{body}</View>
+          <CompanionStack thread={thread} />
+        </View>
       </View>
     ) : (
       body

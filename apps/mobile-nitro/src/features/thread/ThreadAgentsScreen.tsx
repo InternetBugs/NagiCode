@@ -54,6 +54,7 @@ import { resolveSubagentRowPresentation } from "./threadAgentsPresentation.ts";
 import { useThreadInspectorPreviewOpener } from "./threadInspectorContext.ts";
 import { ThreadWorkflowGroup } from "./ThreadWorkflowGroup.tsx";
 import { useSubagentStop } from "./useSubagentStop.ts";
+import { AgentCompanion } from "./CompanionSidebar.tsx";
 
 type Subagent = OrchestrationV2Subagent;
 
@@ -328,15 +329,24 @@ function AgentRow(props: {
         </>
       }
       footer={
-        presentation.detail ? (
-          <Text
-            fontSize={13}
-            color={presentation.tone === "failed" ? theme.closed : theme.muted}
-            numberOfLines={3}
-          >
-            {presentation.detail}
-          </Text>
-        ) : null
+        <>
+          {row.childThreadId && props.level === 0 && (
+            <AgentCompanion
+              environmentId={environmentId}
+              threadId={row.parentThreadId}
+              childThreadId={row.childThreadId}
+            />
+          )}
+          {presentation.detail ? (
+            <Text
+              fontSize={13}
+              color={presentation.tone === "failed" ? theme.closed : theme.muted}
+              numberOfLines={3}
+            >
+              {presentation.detail}
+            </Text>
+          ) : null}
+        </>
       }
       onPress={target === null ? undefined : () => props.tree.onOpen(target, presentation.title)}
       stop={stop}

@@ -46,6 +46,7 @@ import { SUBAGENT_TONE_TEXT_CLASS, SubagentStatusDot } from "./SubagentStatusDot
 import { resolveSubagentRowPresentation } from "./threadAgentsPresentation";
 import { useVisibleSecondClock } from "./use-visible-second-clock";
 import { useSubagentStop } from "./useSubagentStop";
+import { AgentCompanion } from "./CompanionSidebar";
 import { MetaSeparator, ThreadWorkflowGroup } from "./ThreadWorkflowGroup";
 import { ScreenContent } from "../../components/ui/ScreenContent";
 import { useLinkedThreadReach } from "../../state/linkedThread";
@@ -457,18 +458,27 @@ function AgentRow(props: {
         </>
       }
       footer={
-        presentation.detail ? (
-          <Text
-            textRole="label"
-            numberOfLines={3}
-            className={cn(
-              "text-foreground-muted",
-              presentation.tone === "failed" && SUBAGENT_TONE_TEXT_CLASS.failed,
-            )}
-          >
-            {presentation.detail}
-          </Text>
-        ) : null
+        <>
+          {row.childThreadId && props.level === 0 && (
+            <AgentCompanion
+              environmentId={props.environmentId}
+              threadId={row.parentThreadId}
+              childThreadId={row.childThreadId}
+            />
+          )}
+          {presentation.detail ? (
+            <Text
+              textRole="label"
+              numberOfLines={3}
+              className={cn(
+                "text-foreground-muted",
+                presentation.tone === "failed" && SUBAGENT_TONE_TEXT_CLASS.failed,
+              )}
+            >
+              {presentation.detail}
+            </Text>
+          ) : null}
+        </>
       }
       onPress={target === null ? undefined : () => props.onOpen(target, displaySubagent.title)}
       accessibilityHint={

@@ -168,11 +168,16 @@ export function NewTaskDraftScreen(props: {
     readonly cloning?: boolean;
   };
   readonly draftId?: string;
+  readonly companionThreadId?: string | undefined;
   readonly incomingShareId?: string;
 }) {
   const gt = useGT();
   const m = useMessages();
-  const [creationMetadata] = useState(makeTurnCommandMetadata);
+  const [creationMetadata] = useState(() => ({
+    ...makeTurnCommandMetadata(),
+    ...(props.companionThreadId ? { threadId: props.companionThreadId } : {}),
+  }));
+  const draftThreadId = ThreadId.make(creationMetadata.threadId);
   const projects = useProjects();
   const flow = useNewTaskFlow();
   const navigation = useNavigation();
@@ -244,7 +249,7 @@ export function NewTaskDraftScreen(props: {
   const deleteProject = useAtomCommand(projectEnvironment.delete, { reportFailure: false });
   const openScratch = useAtomCommand(projectEnvironment.openScratch);
   const openingScratch = useRef(false);
-  const { profile } = useCompanion(selectedProject?.environmentId ?? null);
+  const { profile } = useCompanion(selectedProject?.environmentId ?? null, draftThreadId);
   const removeClonedProject = async () => {
     if (!selectedProject) return;
     const removed = selectedProject;
@@ -818,6 +823,7 @@ export function NewTaskDraftScreen(props: {
   const hero = (height: number) => (
     <View className="w-full items-center px-4" testID="new-task-hero">
       <MobileCompanion
+        threadId={draftThreadId}
         environmentId={selectedProject.environmentId}
         height={Math.min(430, Math.max(108, height - 168))}
         action="idle"
@@ -1076,7 +1082,7 @@ export function NewTaskDraftScreen(props: {
     {
       environmentId: selectedProject.environmentId,
       projectId: selectedProject.id,
-      threadId: ThreadId.make(creationMetadata.threadId),
+      threadId: draftThreadId,
       modelSelection: flow.selectedModel,
       runtimeMode: flow.runtimeMode,
       interactionMode: DEFAULT_PROVIDER_INTERACTION_MODE,

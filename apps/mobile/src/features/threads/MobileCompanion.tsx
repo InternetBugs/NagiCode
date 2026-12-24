@@ -12,6 +12,8 @@ import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell
 import { resolveThreadListStatus } from "@t3tools/client-runtime/state/thread-status";
 import {
   activeCompanionId,
+  threadCompanions,
+  type ThreadId,
   DEFAULT_COMPANION_PROFILE,
   HARE_COMPANION_ID,
   IBUKI_COMPANION_ID,
@@ -221,10 +223,22 @@ const previews = Atom.family((environmentId: EnvironmentId) =>
 );
 
 const noEnvironment = Atom.make(null);
-export function useCompanion(environmentId: EnvironmentId | null) {
+export function useCompanion(environmentId: EnvironmentId | null, threadId?: ThreadId) {
   const settings = useAtomValue(
     environmentId ? serverEnvironment.settingsValueAtom(environmentId) : noEnvironment,
   );
+  const team = useEnvironmentQuery(
+    environmentId && threadId && settings?.companion?.enabled
+      ? serverEnvironment.companionDirectory(environmentId)
+      : null,
+  );
+  if (settings && threadId) {
+    const { leadId, profile } = threadCompanions(settings, team.data, threadId);
+    return {
+      id: leadId ?? activeCompanionId(settings),
+      profile: profile ?? { ...DEFAULT_COMPANION_PROFILE, enabled: false },
+    };
+  }
   return {
     profile: settings?.companion ?? DEFAULT_COMPANION_PROFILE,
     id: settings ? activeCompanionId(settings) : IROHA_COMPANION_ID,
@@ -265,6 +279,7 @@ export function ThreadCompanion({
   return (
     <MobileCompanion
       key={threadId}
+      threadId={threadId}
       environmentId={environmentId}
       height={height}
       author={author}
@@ -305,14 +320,56 @@ function usePortraitAction(
   return pose;
 }
 
+export function CompanionAvatar({
+  environmentId,
+  author,
+  action,
+}: {
+  environmentId: EnvironmentId;
+  author: CompanionAuthor;
+  action: "idle" | "coding" | "waiting" | "success" | "failed";
+}) {
+  const { data } = useEnvironmentQuery(previews(environmentId));
+  const preview = (pose: string) =>
+    data?.find(
+      (item) =>
+        item.companionId === author.id &&
+        item.action === pose &&
+        item.preview.startsWith("data:image/"),
+    )?.preview;
+  const uri = preview(action) ?? preview("idle");
+  const source = uri
+    ? { uri }
+    : isBuiltInCompanionId(author.id)
+      ? builtInPortraits[author.id].loops[action].poster
+      : null;
+  return (
+    <View className="size-8 items-center overflow-hidden rounded-full border border-border bg-subtle">
+      {source ? (
+        <Image
+          source={source}
+          style={{ width: 43, height: 65 }}
+          contentFit="contain"
+          accessibilityLabel={author.name}
+        />
+      ) : (
+        <AppText className="text-sm leading-7 text-foreground">
+          {Array.from(author.name)[0]}
+        </AppText>
+      )}
+    </View>
+  );
+}
+
 export function MobileCompanion(props: {
+  readonly threadId?: ThreadId;
   readonly environmentId: EnvironmentId | null;
   readonly height: number;
   readonly action: CompanionPortraitAction;
   readonly author?: CompanionAuthor | undefined;
   readonly completedAt?: number | null;
 }) {
-  const active = useCompanion(props.environmentId);
+  const active = useCompanion(props.environmentId, props.threadId);
   const profile = props.author ? { ...active.profile, name: props.author.name } : active.profile;
   const id = props.author?.id ?? active.id;
   const query = useEnvironmentQuery(

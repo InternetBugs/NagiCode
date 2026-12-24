@@ -99,6 +99,7 @@ import {
 } from "../../platform/startupTrace.ts";
 import type { DetailRoutes } from "../../routes.ts";
 import { beginNewChat, selectNewChatProject } from "../../state/newChat.ts";
+import { CompanionSidebar, useCompanionSidebar } from "../thread/CompanionSidebar.tsx";
 import { preferencesAtom, readPreferences, savePreferences } from "../../state/preferences.ts";
 import {
   environmentOperateScopesAtom,
@@ -551,7 +552,7 @@ function ChatsContent() {
       : steadyNavigationThreadShellsAtom,
   );
   const launching = useAtomValue(launchingChatsAtom);
-  const threads = useMemo(() => withLaunchingThreads(shells, launching), [shells, launching]);
+  const allThreads = useMemo(() => withLaunchingThreads(shells, launching), [shells, launching]);
   const allPendingTasks = useAtomValue(pendingTasksAtom);
   const pendingOrder = useAtomValue(pendingThreadOrderAtom);
   const projects = useAtomValue(environmentProjects.projectsAtom);
@@ -608,12 +609,12 @@ function ChatsContent() {
       pickableProjectGroups(
         sortHomeProjectScopes({
           scopes: projectScopes,
-          threads,
+          threads: allThreads,
           pendingTasks: [],
           projectSortOrder: "updated_at",
         }),
       ),
-    [projectScopes, threads],
+    [projectScopes, allThreads],
   );
   const projectScope = resolveHomeProjectFilterScope(projectScopes, projects, {
     selectedProjectKey: savedFilters.projectKey,
@@ -621,6 +622,13 @@ function ChatsContent() {
   });
   const projectFilter = projectScope?.key ?? "all";
   const projectRefs = projectScope?.projectRefs ?? null;
+  const companions = useCompanionSidebar(
+    projects,
+    allThreads,
+    environmentFilter === "all" ? null : environmentFilter,
+    projectRefs,
+  );
+  const threads = companions.threads;
   const saveFilters = useCallback(
     (patch: Partial<typeof savedFilters>) =>
       void savePreferences({
@@ -757,7 +765,7 @@ function ChatsContent() {
 
   const [settledVisibleCount, setSettledVisibleCount] = useState(THREAD_LIST_SETTLED_INITIAL_COUNT);
   const [selection, setSelection] = useState<ThreadSelectionState>(IDLE_THREAD_SELECTION);
-  const settledResetKey = `${environmentFilter}:${projectFilter}:${searchQuery}`;
+  const settledResetKey = `${companions.selected?.key ?? ""}:${environmentFilter}:${projectFilter}:${searchQuery}`;
   const [lastSettledResetKey, setLastSettledResetKey] = useState(settledResetKey);
   const resetSelection = lastSettledResetKey !== settledResetKey;
   if (resetSelection) {
@@ -898,6 +906,7 @@ function ChatsContent() {
     ],
   );
   const pendingTasks = useMemo(() => {
+    if (companions.selected) return [];
     const scopedProjectKeys =
       projectRefs === null
         ? null
@@ -910,7 +919,7 @@ function ChatsContent() {
           scopedProjectKeys.has(`${task.environmentId}:${task.projectId}`)) &&
         (foldedQuery === "" || task.title.toLocaleLowerCase().includes(foldedQuery)),
     );
-  }, [allPendingTasks, environmentFilter, projectRefs, searchQuery]);
+  }, [allPendingTasks, environmentFilter, projectRefs, searchQuery, companions.selected]);
   const snoozeLabelNow = `${now.slice(0, 16)}:00.000Z`;
   const items = useMemo(
     () =>
@@ -1264,6 +1273,7 @@ function ChatsContent() {
   );
 
   const hasAnyThreads =
+    companions.selected !== undefined ||
     threads.some((thread) => thread.archivedAt === null) ||
     allPendingTasks.length > 0 ||
     layout.settledCount > 0 ||
@@ -1641,6 +1651,7 @@ function ChatsContent() {
           : {})}
         railCompose
       />
+      <CompanionSidebar sidebar={companions} />
       {hasAnyThreads ? (
         chatsList
       ) : (

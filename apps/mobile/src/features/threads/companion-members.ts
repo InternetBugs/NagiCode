@@ -1,0 +1,142 @@
+import type {
+  EnvironmentProject,
+  EnvironmentThreadShell,
+} from "@t3tools/client-runtime/state/shell";
+import {
+  companionRoster,
+  threadCompanions,
+  type CompanionTeam,
+  type CompanionTeamCommand,
+  type EnvironmentId,
+  type ServerSettings,
+  type ThreadId,
+} from "@t3tools/contracts";
+
+type Settings = Pick<ServerSettings, "companion" | "companionLibrary">;
+export type MemberCommand = Extract<CompanionTeamCommand, { type: "members" }>;
+export type CompanionDirectory = {
+  environmentId: EnvironmentId;
+  environmentLabel: string;
+  canCreate: boolean;
+  settings: Settings;
+  team: CompanionTeam;
+};
+
+export function companionMembers(settings: Settings, team: CompanionTeam, threadId: ThreadId) {
+  const { leadId, invited, active } = threadCompanions(settings, team, threadId);
+  const roster = companionRoster(settings);
+  const ids = new Set(leadId ? [leadId, ...active, ...invited] : []);
+  const authors = [...ids].map((id) => ({ id, name: roster.get(id)!.name }));
+  return { leadId, invited, active, authors, roster };
+}
+
+export function memberCommands(settings: Settings, team: CompanionTeam, threadId: ThreadId) {
+  const { leadId, invited, active, roster } = companionMembers(settings, team, threadId);
+  const entries: { command: MemberCommand; name: string; working: boolean }[] = [];
+  for (const [companionId, { name }] of roster) {
+    if (companionId === leadId) continue;
+    const command = { type: "members", threadId, companionId } as const;
+    const working = active.includes(companionId);
+    entries.push({ command: { ...command, action: "lead" }, name, working });
+    if (leadId) {
+      const action = invited.includes(companionId) ? "remove" : "invite";
+      entries.push({ command: { ...command, action }, name, working });
+    }
+  }
+  if (leadId)
+    entries.push({
+      command: { type: "members", threadId, action: "disable", companionId: leadId },
+      name: roster.get(leadId)!.name,
+      working: false,
+    });
+  return entries;
+}
+
+export function companionSidebar(
+  directories: readonly CompanionDirectory[],
+  projects: readonly EnvironmentProject[],
+  threads: readonly EnvironmentThreadShell[],
+  environmentId: EnvironmentId | null,
+  projectRefs: readonly { environmentId: EnvironmentId; projectId: string }[] | null,
+  filter: string | null,
+) {
+  const inScope = (env: EnvironmentId, projectId: string) =>
+    !projectRefs ||
+    projectRefs.some((ref) => ref.environmentId === env && ref.projectId === projectId);
+  const entries = directories.flatMap((directory) => {
+    const { environmentId: env, settings, team } = directory;
+    if (environmentId && environmentId !== env) return [];
+    const available = projects.filter(
+      (project) =>
+        project.environmentId === env && project.archivedAt == null && inScope(env, project.id),
+    );
+    if (projectRefs && !available.length) return [];
+    const matches = new Map<string, Set<ThreadId>>();
+    const roster = companionRoster(settings);
+    for (const id of roster.keys()) matches.set(id, new Set());
+    for (const thread of threads) {
+      if (
+        thread.environmentId !== env ||
+        thread.archivedAt != null ||
+        !inScope(env, thread.projectId)
+      )
+        continue;
+      const { leadId, active, invited } = threadCompanions(settings, team, thread.id);
+      if (!leadId) continue;
+      matches.get(leadId)?.add(thread.id);
+      for (const id of active) matches.get(id)?.add(thread.id);
+      for (const id of invited) matches.get(id)?.add(thread.id);
+    }
+    return [...roster].map(([id, profile]) => ({
+      key: env + ":" + id,
+      environmentId: env,
+      environmentLabel: directory.environmentLabel,
+      author: { id, name: profile.name },
+      threads: matches.get(id)!,
+      projects: directory.canCreate ? available : [],
+    }));
+  });
+  const selected = entries.find((entry) => entry.key === filter);
+  return {
+    entries,
+    selected,
+    threads: selected
+      ? threads.filter(
+          (thread) =>
+            thread.environmentId === selected.environmentId && selected.threads.has(thread.id),
+        )
+      : threads,
+  };
+}
+
+export function companionConversation(
+  settings: Settings,
+  team: CompanionTeam,
+  threadId: ThreadId,
+  target: string | undefined,
+) {
+  const { leadId, invited, active, authors, roster } = companionMembers(settings, team, threadId);
+  const tasks = team.assignments.filter(
+    (task) => task.threadId === threadId && task.status !== "cancelled",
+  );
+  const recent = tasks.findLast(
+    (task) =>
+      !task.settled &&
+      task.lead.id === leadId &&
+      task.helper.id !== leadId &&
+      roster.has(task.helper.id),
+  );
+  if (recent && !authors.some((author) => author.id === recent.helper.id))
+    authors.push(recent.helper);
+  const helper =
+    authors.find((author) => author.id === target && author.id !== leadId)?.id ??
+    active[0] ??
+    recent?.helper.id ??
+    invited[0];
+  const relevant = tasks.filter((task) => task.helper.id === helper);
+  const focused = relevant.at(-1);
+  const current = focused
+    ? tasks.filter((task) => task.lead.id === focused.lead.id && task.runId === focused.runId)
+    : [];
+  return { leadId, invited, active, authors, helper, relevant, current, tasks };
+}

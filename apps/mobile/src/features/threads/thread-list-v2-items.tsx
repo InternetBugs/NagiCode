@@ -1,4 +1,5 @@
 import { formatModelSlugName } from "@t3tools/shared/model";
+import { CompanionStack } from "./CompanionSidebar";
 import type { ThreadGroupRow } from "@t3tools/client-runtime/state/thread-groups";
 import { useAtomValue } from "@effect/atom-react";
 import * as Dialog from "../../components/ui/Dialog";
@@ -2336,7 +2337,10 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
       <View className="min-w-0 flex-1">{fadedCardContent}</View>
     </View>
   ) : (
-    fadedCardContent
+    <View className="flex-row items-center gap-2">
+      <View className="min-w-0 flex-1">{fadedCardContent}</View>
+      {!props.preview && <CompanionStack thread={thread} />}
+    </View>
   );
 
   const showsSlimIssues =
@@ -2487,6 +2491,7 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
           )}
         >
           {selectionCheckbox}
+          {!selectionMode && !props.preview && <CompanionStack thread={thread} />}
           {!inFolder && props.project ? (
             <View className={selected && snoozedRow ? undefined : "opacity-40"}>
               <ProjectFavicon

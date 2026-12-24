@@ -1,4 +1,8 @@
 import { useAtomValue } from "@effect/atom-react";
+import { deriveThreadSubagentsOverview } from "@t3tools/client-runtime/state/thread-subagents";
+import { environmentThreadDetails, environmentThreadShells } from "../../state/threads";
+import { useSubagentStop } from "./useSubagentStop";
+import { companionConversation } from "./companion-members";
 import { companionApi } from "@t3tools/client-runtime/companion";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { provideAtomRuntime } from "@t3tools/client-runtime/state/runtime";
@@ -11,6 +15,7 @@ import {
   AuthProvidersManageScope,
   AuthOrchestrationReadScope,
   type EnvironmentId,
+  type ThreadId,
   type CompanionTeamCommand,
   type CompanionTeamLine,
 } from "@t3tools/contracts";
@@ -18,14 +23,16 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import { AsyncResult } from "effect/reactivity";
 import { useKeyboardState } from "react-native-keyboard-controller";
-import { useRef, useState } from "react";
-import { T, useGT } from "gt-react-native";
+import { use, useRef, useState } from "react";
+import { PhoneWorkspaceContext } from "./PhoneWorkspace";
+import { T, useGT, useMessages } from "gt-react-native";
 import { View, ScrollView, Pressable } from "react-native";
 import { connectionAtomRuntime } from "../../connection/runtime";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { environmentSession, useEnvironmentScope } from "../../state/session";
 import { serverEnvironment } from "../../state/server";
 import { Button } from "../../components/ui/Button";
+import { Menu } from "../../components/ui/Menu";
 import { AppText, AppTextInput } from "../../components/ui/AppText";
 import { SettingsSection } from "../settings/components/SettingsSection";
 import { SettingsSwitchRow } from "../settings/components/SettingsSwitchRow";
@@ -62,6 +69,42 @@ export function useTeamAccess(environmentId: EnvironmentId) {
   const read = useEnvironmentScope(environmentId, AuthOrchestrationReadScope);
   return write && manage && read;
 }
+function StopHelper({
+  environmentId,
+  threadId,
+  childThreadId,
+}: {
+  environmentId: EnvironmentId;
+  threadId: ThreadId;
+  childThreadId: ThreadId;
+}) {
+  const ref = { environmentId, threadId };
+  const resolve = useMessages();
+  const projection = useAtomValue(environmentThreadDetails.subagentsSourceAtom(ref));
+  const shells = useAtomValue(environmentThreadShells.descendantSubagentsAtom(ref));
+  const overview = deriveThreadSubagentsOverview({
+    currentThreadId: threadId,
+    projection,
+    shells,
+    resolve,
+  });
+  const row = overview.rows.find((item) => item.childThreadId === childThreadId);
+  const stop = useSubagentStop({
+    environmentId,
+    subagent: row?.rawSubagent ?? row?.subagent ?? null,
+    stopTarget: row?.stopTarget ?? null,
+  });
+  const gt = useGT();
+  return stop ? (
+    <Button
+      size="compact"
+      label={gt({ context: "verb, confirm button" })`Stop`}
+      disabled={stop.disabled}
+      onPress={stop.onPress}
+    />
+  ) : null;
+}
+
 export function CompanionTeamPanel(props: TeamProps) {
   const enabled = useTeamAccess(props.environmentId);
   return enabled ? <TeamPanel {...props} /> : null;
@@ -79,6 +122,7 @@ function TeamPanel({ environmentId, thread }: TeamProps) {
   const [expanded, setExpanded] = useState(false);
   const dialogue = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const followDialogue = useRef(true);
+  const phone = use(PhoneWorkspaceContext);
   const gt = useGT();
   const keyboard = useKeyboardState((state) => state.isVisible);
   const [question, setQuestion] = useState("");
@@ -107,15 +151,12 @@ function TeamPanel({ environmentId, thread }: TeamProps) {
   const roster = companionRoster(settings);
   const lead = activeCompanionId(settings);
   const others = [...roster.keys()].filter((id) => id !== lead);
-  const tasks = team.assignments.filter((task) => task.status !== "cancelled");
-  const helpers = [...new Map(tasks.map((task) => [task.helper.id, task.helper])).values()];
-  const helper = threadId
-    ? expanded && helpers.some((item) => item.id === target)
-      ? target
-      : tasks.at(-1)?.helper.id
-    : (others.find((id) => id === target) ?? others[0]);
-  if (!helper) return null;
-  const relationship = companionRelationship(team, lead, helper);
+  const conversation = threadId
+    ? companionConversation(settings, team, threadId, expanded ? target : undefined)
+    : null;
+  const friend = others.find((id) => id === target) ?? others[0];
+  if (!friend) return null;
+  const relationship = companionRelationship(team, lead, friend);
   const warning = error ? (
     <AppText>
       <T>Could not load or save changes. Try again.</T>
@@ -132,7 +173,7 @@ function TeamPanel({ environmentId, thread }: TeamProps) {
         />
         <View className="gap-2 p-3">
           <AppText>
-            {roster.get(lead)?.name} ↔ {roster.get(helper)?.name}
+            {roster.get(lead)?.name} ↔ {roster.get(friend)?.name}
           </AppText>
           <View className="flex-row flex-wrap gap-2">
             {others.map((id) => (
@@ -186,15 +227,43 @@ function TeamPanel({ environmentId, thread }: TeamProps) {
         )}
       </SettingsSection>
     );
-  const relevant = tasks.filter((task) => task.helper.id === helper);
-  const focused = relevant.at(-1);
-  if (!focused) return null;
-  const current = tasks.filter(
-    (task) => task.lead.id === focused.lead.id && task.runId === focused.runId,
-  );
+  if (!conversation?.leadId) {
+    return (
+      <View className="items-start px-2">
+        <Menu
+          accessibilityRole="button"
+          accessibilityLabel={gt`Turn on companions for this thread`}
+          actions={[...roster].map(([id, profile]) => ({ id, title: profile.name }))}
+          onPressAction={({ nativeEvent }) =>
+            run({ type: "members", action: "lead", threadId, companionId: nativeEvent.event })
+          }
+        >
+          <View className="min-h-10 justify-center px-2">
+            <AppText className="font-t3-medium text-sm text-foreground-muted">
+              <T>Turn on companions for this thread</T>
+            </AppText>
+          </View>
+        </Menu>
+        {warning}
+      </View>
+    );
+  }
+  const { helper, authors: cast, relevant, tasks, current, invited, leadId } = conversation;
+  if (!helper) {
+    if (phone || keyboard) return null;
+    return (
+      <View className="flex-row items-center gap-2 px-3">
+        <ThreadCompanion thread={thread} author={cast[0]!} height={72} />
+        <AppText className="font-t3-medium text-sm text-foreground-muted">{cast[0]!.name}</AppText>
+      </View>
+    );
+  }
   const { latest, speaker } = companionDialogue(current);
   const { lines } = companionDialogue(relevant);
-  const cast = [...helpers.filter((author) => author.id !== focused.lead.id), focused.lead];
+  const name = roster.get(helper)!.name;
+  const working = relevant.findLast(
+    (task) => !task.settled && (task.status === "working" || task.status === "waiting"),
+  );
   return (
     <View className="gap-2 rounded-2xl border border-border/60 bg-background px-2 py-2">
       <ScrollView
@@ -203,7 +272,7 @@ function TeamPanel({ environmentId, thread }: TeamProps) {
         contentContainerStyle={{ width: cast.length === 2 ? "100%" : cast.length * 164, gap: 8 }}
       >
         {cast.map((author) => {
-          const isLead = author.id === focused.lead.id;
+          const isLead = author.id === leadId;
           const active = speaker === author.id;
           const group = tasks.filter((task) => task.helper.id === author.id);
           const task = group.findLast((task) => task.status === "working") ?? group.at(-1);
@@ -235,7 +304,7 @@ function TeamPanel({ environmentId, thread }: TeamProps) {
                 className={[
                   "items-center rounded-2xl border px-3 py-1",
                   active ? "border-primary/40 bg-primary/10" : "border-transparent",
-                  speaker && !active ? "opacity-65" : "",
+                  !isLead && speaker && !active ? "opacity-65" : "",
                 ].join(" ")}
               >
                 {!keyboard &&
@@ -273,6 +342,27 @@ function TeamPanel({ environmentId, thread }: TeamProps) {
           );
         })}
       </ScrollView>
+      {expanded && (
+        <View className="flex-row flex-wrap items-center gap-2">
+          {!invited.includes(helper) && (
+            <Button
+              size="compact"
+              label={gt`Keep ${{ name }} in this thread`}
+              disabled={busy}
+              onPress={() =>
+                run({ type: "members", action: "invite", companionId: helper, threadId })
+              }
+            />
+          )}
+          {working?.childThreadId && (
+            <StopHelper
+              environmentId={environmentId}
+              threadId={threadId}
+              childThreadId={working.childThreadId}
+            />
+          )}
+        </View>
+      )}
       {expanded && lines.length > 0 && (
         <ScrollView
           ref={dialogue}
@@ -303,7 +393,7 @@ function TeamPanel({ environmentId, thread }: TeamProps) {
           <AppTextInput
             className="flex-1"
             maxLength={500}
-            placeholder={gt`Ask about this task`}
+            placeholder={"@" + name}
             value={question}
             onChangeText={setQuestion}
           />

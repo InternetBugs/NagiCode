@@ -213,6 +213,7 @@ export function NewTaskDraftRouteScreen({ route }: StaticScreenProps<NewTaskDraf
       ) : (
         <NewTaskDraftScreen
           initialProjectRef={preparedProjectRef}
+          companionThreadId={params.companionThreadId}
           incomingShareId={
             Array.isArray(params.incomingShareId)
               ? params.incomingShareId[0]

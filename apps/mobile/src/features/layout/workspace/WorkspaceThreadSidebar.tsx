@@ -76,10 +76,15 @@ export function WorkspaceThreadSidebar({
         if (drawer) navigation.navigate("SettingsEnvironmentNew");
         else openSettings(navigation, "SettingsEnvironmentNew");
       }}
-      onNewThreadInProject={(project: EnvironmentProject) =>
+      onManageCompanions={(environmentId) => {
+        drawer?.close();
+        navigation.navigate("SettingsEnvironmentDetail", { environmentId });
+      }}
+      onNewThreadInProject={(project: EnvironmentProject, companionThreadId) =>
         selectThreadRoute({
           draft: {
             requestId: uuidv4(),
+            ...(companionThreadId && { companionThreadId }),
             environmentId: String(project.environmentId),
             projectId: String(project.id),
             title: project.title,

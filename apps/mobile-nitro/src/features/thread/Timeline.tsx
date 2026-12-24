@@ -1,4 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
+import { CompanionMessageName } from "./CompanionSidebar.tsx";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import {
   isAtomCommandInterrupted,
@@ -620,6 +621,7 @@ const AssistantMessage = memo(function AssistantMessage(props: {
   return (
     <View layout={props.showMeta ? ASSISTANT_OUTER_META : ASSISTANT_OUTER_COMPACT}>
       <View layout={{ padding: 14, gap: 8 }} style={{ background: theme.subtle, cornerRadius: 23 }}>
+        {message.runId && <CompanionMessageName {...threadRef} runId={message.runId} />}
         {hasText ? (
           <MessageMarkdown threadRef={threadRef} text={text} streaming={message.streaming} />
         ) : null}

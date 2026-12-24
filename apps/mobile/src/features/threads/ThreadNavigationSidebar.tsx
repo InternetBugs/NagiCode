@@ -2,6 +2,7 @@ import { createListedThreadGroupsCache } from "@t3tools/client-runtime/state/thr
 import { withoutSidebarRowItem } from "@t3tools/client-runtime/thread-row-layout";
 import { useGT, useMessages } from "gt-react-native";
 import { useActiveNewTask } from "../../state/active-new-task";
+import { CompanionSidebar, useCompanionSidebar } from "./CompanionSidebar";
 import { ThreadUndoNotice } from "../home/ThreadUndoNotice";
 import { useAndroidControlSizing } from "../../components/ui/useAndroidControlSizing";
 import { pickableProjectGroups } from "@t3tools/client-runtime/state/project-grouping";
@@ -137,7 +138,8 @@ interface ThreadNavigationSidebarProps {
   readonly onOpenEnvironmentSettings: () => void;
   readonly onAddEnvironment?: () => void;
   readonly onNewThreadOnBranch: (thread: EnvironmentThreadShell) => void;
-  readonly onNewThreadInProject: (project: EnvironmentProject) => void;
+  readonly onNewThreadInProject: (project: EnvironmentProject, companionThreadId?: string) => void;
+  readonly onManageCompanions: (environmentId: EnvironmentProject["environmentId"]) => void;
   readonly onOpenPendingTask: (pendingTask: PendingNewTask) => void;
   readonly onSearchQueryChange: (query: string) => void;
   readonly onSelectThread: (thread: EnvironmentThreadShell) => void;
@@ -284,6 +286,19 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     [projectScopes],
   );
   const selectedProjectScope = resolveHomeProjectFilterScope(projectScopes, projects, options);
+  const companions = useCompanionSidebar(
+    projects,
+    launchingThreads,
+    options.selectedEnvironmentId,
+    selectedProjectScope?.projectRefs ?? null,
+  );
+  const companionBar = (
+    <CompanionSidebar
+      sidebar={companions}
+      onManage={props.onManageCompanions}
+      onNewThread={props.onNewThreadInProject}
+    />
+  );
   // This map reaches LegendList's extraData, which re-renders every row whenever it changes
   // identity; the hook keeps it stable.
   const {
@@ -313,7 +328,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     THREAD_LIST_V2_SETTLED_INITIAL_COUNT,
   );
   const listActive = tabActive && props.visible;
-  const settledResetKey = `${options.selectedEnvironmentId ?? "all"}:${selectedProjectKey ?? "all"}:${props.searchQuery.trim()}`;
+  const settledResetKey = `${companions.selected?.key ?? ""}:${options.selectedEnvironmentId ?? "all"}:${selectedProjectKey ?? "all"}:${props.searchQuery.trim()}`;
   const [lastSettledResetKey, setLastSettledResetKey] = useState(settledResetKey);
   const resetSelection = lastSettledResetKey !== settledResetKey;
   if (resetSelection) {
@@ -343,7 +358,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     toggleProjectFolder,
   } = useThreadListV2ShelfPreferences(props.compactDrawer);
   const [readListedThreadGroups] = useState(createListedThreadGroupsCache);
-  const listedThreadGroups = readListedThreadGroups(launchingThreads);
+  const listedThreadGroups = readListedThreadGroups(companions.threads);
   const {
     projectFolders,
     scopeByKey: folderScopeByKey,
@@ -353,7 +368,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
   } = useThreadListProjectFolders({
     enabled: boringSidebarEnabled,
     projectScopes,
-    threads: launchingThreads,
+    threads: companions.threads,
     filterScope: selectedProjectScope,
     collapsedKeys: collapsedProjectFolderKeys,
     selectedThreadKey,
@@ -382,8 +397,8 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     contentOnlyThreadKeys,
     olderSettledShelf,
   } = useThreadListV2({
-    threads: launchingThreads,
-    pendingTasks,
+    threads: companions.threads,
+    pendingTasks: companions.selected ? [] : pendingTasks,
     environmentId: options.selectedEnvironmentId,
     projectRefs: selectedProjectScope === null ? null : selectedProjectScope.projectRefs,
     searchQuery: props.searchQuery,
@@ -875,6 +890,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
                 scrollEventThrottle={16}
                 showsVerticalScrollIndicator={false}
                 style={styles.threadList}
+                ListHeaderComponent={companionBar}
                 ListEmptyComponent={listEmpty}
               />
             </GestureDetector>
@@ -905,6 +921,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
           overflow: "hidden",
         }}
       >
+        {companionBar}
         {listItems.length === 0 ? (
           <View className="flex-1 items-center justify-center">{listEmpty}</View>
         ) : (

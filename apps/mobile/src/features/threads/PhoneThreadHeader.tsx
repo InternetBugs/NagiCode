@@ -19,6 +19,8 @@ import type { AppBarAction, AppBarMenu, AppBarMenuItem } from "../../components/
 import * as Dialog from "../../components/ui/Dialog";
 import { ThreadCompanion, useCompanion } from "./MobileCompanion";
 import { useTeamAccess } from "./CompanionTeamPanel";
+import { companionConversation } from "./companion-members";
+import { useAtomValue } from "@effect/atom-react";
 import { useEnvironmentQuery } from "../../state/query";
 import { serverEnvironment } from "../../state/server";
 import { useSelectWorkspaceTab } from "../layout/workspace/useSelectWorkspaceTab";
@@ -50,7 +52,13 @@ function HeaderPortrait({
     animation.start();
     return () => animation.stop();
   }, [scale, small]);
-  if (team.data?.assignments.some((task) => task.status !== "cancelled")) return null;
+  const settings = useAtomValue(serverEnvironment.settingsValueAtom(environmentId));
+  if (
+    team.data &&
+    settings &&
+    companionConversation(settings, team.data, threadId, undefined).helper
+  )
+    return null;
   return (
     <View style={{ height: small ? 54 : 96, justifyContent: "center" }}>
       <Animated.View style={{ transform: [{ scale }] }}>
@@ -74,7 +82,7 @@ export function PhoneThreadHeader(props: {
   const select = useSelectWorkspaceTab();
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
-  const { profile } = useCompanion(props.environmentId);
+  const { profile } = useCompanion(props.environmentId, props.thread?.id);
   const items: AppBarMenuItem[] = [
     ...props.actions.map((action) => ({
       ...action,

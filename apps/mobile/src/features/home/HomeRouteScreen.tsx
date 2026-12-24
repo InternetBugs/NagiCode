@@ -261,10 +261,11 @@ function WorkspaceList() {
         onSelectPendingTask={openPendingTask}
         onDeletePendingTask={confirmDeletePendingTask}
         onNewThreadOnBranch={handleNewThreadOnBranch}
-        onNewThreadInProject={(project) => {
+        onNewThreadInProject={(project, companionThreadId) => {
           selectThreadRoute({
             draft: {
               requestId: uuidv4(),
+              ...(companionThreadId && { companionThreadId }),
               environmentId: String(project.environmentId),
               projectId: String(project.id),
               title: project.title,

@@ -1,4 +1,8 @@
 import { useAtomValue } from "@effect/atom-react";
+import { deriveThreadSubagentsOverview } from "@t3tools/client-runtime/state/thread-subagents";
+import { environmentThreadDetails, environmentThreadShells } from "../../state/threads.ts";
+import { useSubagentStop } from "./useSubagentStop.ts";
+import { companionConversation } from "../../../../mobile/src/features/threads/companion-members.ts";
 import { companionApi } from "@t3tools/client-runtime/companion";
 import { provideAtomRuntime } from "@t3tools/client-runtime/state/runtime";
 import {
@@ -43,11 +47,16 @@ import { appAtomRegistry } from "../../state/registry.ts";
 import { environmentSession, useEnvironmentScope, serverEnvironment } from "../../state/server.ts";
 import { useMessages } from "../../i18n/messages.ts";
 import { GroupedSection } from "../../ui/Grouped.tsx";
-import { prompt } from "../../ui/uikit.ts";
+import { chooseOption, prompt } from "../../ui/uikit.ts";
 import { Pressable } from "../../ui/Pressable.tsx";
 import { useTheme } from "../../ui/theme.ts";
 import { ActionRow, ToggleRow, TextBlock } from "../settings/controls.tsx";
-type TeamProps = { environmentId: EnvironmentId; threadId: ThreadId | null };
+type TeamProps = {
+  environmentId: EnvironmentId;
+  threadId: ThreadId | null;
+  leadStatus?: CompanionAssignment["status"];
+  draft?: boolean;
+};
 const previews = Atom.family((environmentId: EnvironmentId) =>
   connectionAtomRuntime
     .atom((get) => {
@@ -78,15 +87,22 @@ const builtIn = {
     failed: ibukiFailed,
   },
 };
-function Portrait({
+export function Portrait({
   id,
+  name,
+  avatar,
+  height = 112,
   environmentId,
   status,
 }: {
   id: string;
+  name: string;
+  avatar?: boolean;
+  height?: number;
   environmentId: EnvironmentId;
   status: CompanionAssignment["status"];
 }) {
+  const theme = useTheme();
   const data = useAtomValue(previews(environmentId), (result) =>
     AsyncResult.getOrElse(result, () => null),
   );
@@ -106,8 +122,27 @@ function Portrait({
     : isBuiltInCompanionId(id)
       ? builtIn[id][action]
       : null;
+  if (avatar)
+    return (
+      <View
+        layout={{ width: 32, height: 32, alignItems: "center", overflow: "hidden", borderWidth: 1 }}
+        style={{ cornerRadius: 16, background: theme.subtle, borderColor: theme.borderSubtle }}
+      >
+        {source ? (
+          <Image
+            image={source}
+            resizeMode="contain"
+            layout={{ width: 43, height: 65, flexShrink: 0 }}
+          />
+        ) : (
+          <Text fontSize={16} color={theme.foreground}>
+            {Array.from(name)[0]}
+          </Text>
+        )}
+      </View>
+    );
   return source ? (
-    <Image image={source} resizeMode="contain" layout={{ width: 74, height: 112 }} />
+    <Image image={source} resizeMode="contain" layout={{ width: (height * 360) / 544, height }} />
   ) : null;
 }
 function NitroTeamBubble({
@@ -150,17 +185,55 @@ function NitroTeamBubble({
     </View>
   );
 }
+function StopHelper({
+  environmentId,
+  threadId,
+  childThreadId,
+}: {
+  environmentId: EnvironmentId;
+  threadId: ThreadId;
+  childThreadId: ThreadId;
+}) {
+  const ref = { environmentId, threadId };
+  const resolve = useMessages();
+  const projection = useAtomValue(environmentThreadDetails.subagentsSourceAtom(ref));
+  const shells = useAtomValue(environmentThreadShells.descendantSubagentsAtom(ref));
+  const overview = deriveThreadSubagentsOverview({
+    currentThreadId: threadId,
+    projection,
+    shells,
+    resolve,
+  });
+  const row = overview.rows.find((item) => item.childThreadId === childThreadId);
+  const stop = useSubagentStop({
+    environmentId,
+    subagent: row?.rawSubagent ?? row?.subagent ?? null,
+    stopTarget: row?.stopTarget ?? null,
+  });
+  const theme = useTheme();
+  return stop ? (
+    <Pressable onPress={stop.onPress}>
+      <Text fontSize={13} color={theme.foreground}>
+        {resolve(msg({ context: "verb, confirm button" })`Stop`)}
+      </Text>
+    </Pressable>
+  ) : null;
+}
+
 export function CompanionTeamPanel(props: TeamProps) {
   const write = useEnvironmentScope(props.environmentId, AuthSettingsWriteScope);
   const manage = useEnvironmentScope(props.environmentId, AuthProvidersManageScope);
   const read = useEnvironmentScope(props.environmentId, AuthOrchestrationReadScope);
   return write && manage && read ? <TeamPanel {...props} /> : null;
 }
-function TeamPanel({ environmentId, threadId }: TeamProps) {
+function TeamPanel({ environmentId, threadId, leadStatus = "waiting", draft }: TeamProps) {
   const prepared = useAtomValue(environmentSession.preparedConnectionValueAtom(environmentId));
   const settings = useAtomValue(serverEnvironment.settingsValueAtom(environmentId));
-  const team = useAtomValue(serverEnvironment.companionTeam(environmentId)(threadId), (result) =>
-    AsyncResult.getOrElse(result, () => null),
+  const team = useAtomValue(
+    draft
+      ? serverEnvironment.companionDirectory(environmentId)
+      : serverEnvironment.companionTeam(environmentId)(threadId),
+    (result) => AsyncResult.getOrElse(result, () => null),
   );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
@@ -191,15 +264,12 @@ function TeamPanel({ environmentId, threadId }: TeamProps) {
   const roster = companionRoster(settings);
   const lead = activeCompanionId(settings);
   const others = [...roster.keys()].filter((id) => id !== lead);
-  const tasks = team.assignments.filter((task) => task.status !== "cancelled");
-  const helpers = [...new Map(tasks.map((task) => [task.helper.id, task.helper])).values()];
-  const helper = threadId
-    ? expanded && helpers.some((item) => item.id === target)
-      ? target
-      : tasks.at(-1)?.helper.id
-    : (others.find((id) => id === target) ?? others[0]);
-  if (!helper) return null;
-  const relationship = companionRelationship(team, lead, helper);
+  const conversation = threadId
+    ? companionConversation(settings, team, threadId, expanded ? target : undefined)
+    : null;
+  const friend = others.find((id) => id === target) ?? others[0];
+  if (!friend) return null;
+  const relationship = companionRelationship(team, lead, friend);
   if (!threadId)
     return (
       <GroupedSection title={m(msg("Relationships"))}>
@@ -213,7 +283,7 @@ function TeamPanel({ environmentId, threadId }: TeamProps) {
           <ActionRow
             key={id}
             title={roster.get(lead)!.name + " ↔ " + roster.get(id)!.name}
-            icon={id === helper ? "checkmark" : "person"}
+            icon={id === friend ? "checkmark" : "person"}
             onPress={() => setTarget(id)}
           />
         ))}
@@ -255,15 +325,59 @@ function TeamPanel({ environmentId, threadId }: TeamProps) {
         )}
       </GroupedSection>
     );
-  const relevant = tasks.filter((task) => task.helper.id === helper);
-  const focused = relevant.at(-1);
-  if (!focused) return null;
-  const current = tasks.filter(
-    (task) => task.lead.id === focused.lead.id && task.runId === focused.runId,
-  );
+  if (!conversation?.leadId) {
+    const title = m(msg("Turn on companions for this thread"));
+    const choices = [...roster];
+    return (
+      <View layout={{ paddingLeft: 10 }}>
+        <Pressable
+          layout={{ minHeight: 40, justifyContent: "center" }}
+          onPress={() => {
+            if (busy) return;
+            void chooseOption(
+              title,
+              choices.map(([, profile]) => ({ title: profile.name, selected: false })),
+            ).then((index) => {
+              const choice = choices[index];
+              if (choice)
+                run({ type: "members", action: "lead", threadId, companionId: choice[0] });
+            });
+          }}
+        >
+          <Text fontSize={14} color={theme.secondary}>
+            {title}
+          </Text>
+        </Pressable>
+        {error && (
+          <TextBlock tone="danger" lines={[m(msg("Could not load or save changes. Try again."))]} />
+        )}
+      </View>
+    );
+  }
+  const { helper, authors: cast, relevant, tasks, current, invited, leadId } = conversation;
+  if (!helper) {
+    const author = cast[0]!;
+    return (
+      <View layout={{ flexDirection: "row", alignItems: "center", gap: 6, paddingLeft: 10 }}>
+        <Portrait
+          environmentId={environmentId}
+          id={author.id}
+          name={author.name}
+          status={leadStatus}
+          height={draft ? 112 : 64}
+        />
+        <Text fontSize={13} color={theme.secondary}>
+          {author.name}
+        </Text>
+      </View>
+    );
+  }
   const { latest, speaker } = companionDialogue(current);
   const { lines } = companionDialogue(relevant);
-  const cast = [...helpers.filter((author) => author.id !== focused.lead.id), focused.lead];
+  const name = roster.get(helper)!.name;
+  const working = relevant.findLast(
+    (task) => !task.settled && (task.status === "working" || task.status === "waiting"),
+  );
   return (
     <View
       layout={{ gap: 8, padding: 8 }}
@@ -271,7 +385,11 @@ function TeamPanel({ environmentId, threadId }: TeamProps) {
     >
       <ScrollView
         showsHorizontalScrollIndicator={false}
-        layout={{ flex: undefined, flexDirection: "row", height: expanded ? 140 : 228 }}
+        layout={{
+          flex: undefined,
+          flexDirection: "row",
+          height: expanded || !latest.size ? 140 : 228,
+        }}
       >
         <ScrollViewContent
           layout={{
@@ -281,7 +399,7 @@ function TeamPanel({ environmentId, threadId }: TeamProps) {
           }}
         >
           {cast.map((author) => {
-            const isLead = author.id === focused.lead.id;
+            const isLead = author.id === leadId;
             const active = speaker === author.id;
             const task = tasks.findLast((task) => task.helper.id === author.id);
             const speech = latest.get(author.id)?.text;
@@ -303,7 +421,7 @@ function TeamPanel({ environmentId, threadId }: TeamProps) {
                     borderWidth: 1,
                   }}
                   style={{
-                    opacity: speaker && !active ? 0.65 : 1,
+                    opacity: !isLead && speaker && !active ? 0.65 : 1,
                     cornerRadius: 14,
                     background: active ? theme.threadSelected : theme.groupedCard,
                     borderColor: active ? theme.primary : theme.groupedCard,
@@ -311,8 +429,9 @@ function TeamPanel({ environmentId, threadId }: TeamProps) {
                 >
                   <Portrait
                     id={author.id}
+                    name={author.name}
                     environmentId={environmentId}
-                    status={isLead ? "waiting" : (task?.status ?? "waiting")}
+                    status={isLead ? leadStatus : (task?.status ?? "waiting")}
                   />
                   <Text fontSize={12} color={theme.foreground} numberOfLines={1}>
                     {isLead ? author.name : "@" + author.name}
@@ -337,6 +456,28 @@ function TeamPanel({ environmentId, threadId }: TeamProps) {
           })}
         </ScrollViewContent>
       </ScrollView>
+      {expanded && (
+        <View layout={{ flexDirection: "row", gap: 12, alignItems: "center" }}>
+          {!invited.includes(helper) && (
+            <Pressable
+              onPress={() =>
+                run({ type: "members", action: "invite", companionId: helper, threadId })
+              }
+            >
+              <Text fontSize={13} color={theme.primary}>
+                {m(msg`Keep ${{ name }} in this thread`)}
+              </Text>
+            </Pressable>
+          )}
+          {working?.childThreadId && (
+            <StopHelper
+              environmentId={environmentId}
+              threadId={threadId}
+              childThreadId={working.childThreadId}
+            />
+          )}
+        </View>
+      )}
       {expanded && lines.length > 0 && (
         <ScrollView layout={{ flex: undefined, maxHeight: 168 }}>
           <ScrollViewContent layout={{ gap: 6 }}>
@@ -357,10 +498,14 @@ function TeamPanel({ environmentId, threadId }: TeamProps) {
           onPress={() => {
             if (!busy)
               void prompt({
-                title: m(msg("Ask about this task")),
+                title: "@" + name,
                 initialValue: "",
                 confirmText: m(msg("Send")),
               }).then((text) => {
+                if (text && text.trim().length > 500) {
+                  setError(true);
+                  return;
+                }
                 if (text?.trim())
                   run({ type: "mention", threadId, helperId: helper, text: text.trim() });
               });

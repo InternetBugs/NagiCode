@@ -74,10 +74,11 @@ export const newChatDraftAtom = Atom.make<NewChatDraft | null>(null).pipe(
 );
 
 /** Opens a draft: reuses the last project when `useLastProjectForNewThreads` is enabled. */
-export function beginNewChat(): void {
+export function beginNewChat(threadId?: ThreadId): void {
+  const draft = { ...freshDraft(), ...(threadId ? { threadId } : {}) };
   const preferences = readPreferences();
   if (!preferences.useLastProjectForNewThreads) {
-    appAtomRegistry.set(newChatDraftAtom, freshDraft());
+    appAtomRegistry.set(newChatDraftAtom, draft);
     return;
   }
   const previous = appAtomRegistry.get(newChatDraftAtom);
@@ -92,7 +93,7 @@ export function beginNewChat(): void {
         ? { environmentId: previous.environmentId, projectId: previous.projectId }
         : undefined;
   appAtomRegistry.set(newChatDraftAtom, {
-    ...freshDraft(),
+    ...draft,
     ...(seed === undefined ? {} : seed),
   });
 }

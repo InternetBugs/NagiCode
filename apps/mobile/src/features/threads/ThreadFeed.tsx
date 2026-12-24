@@ -1,3 +1,4 @@
+import { CompanionMessageName } from "./CompanionSidebar";
 import { CollapsibleUserMessageBody } from "./CollapsibleUserMessageBody";
 import { msg, part, plural, T, useGT, useLocale, useMessages } from "gt-react-native";
 import { m } from "../../i18n/messages";
@@ -2892,6 +2893,13 @@ function renderFeedEntry(
         style={{ paddingHorizontal: ASSISTANT_ROW_HORIZONTAL_PADDING }}
         {...(enterAnimated ? { entering: FadeIn.duration(220) } : {})}
       >
+        {message.runId && (
+          <CompanionMessageName
+            environmentId={props.environmentId}
+            threadId={props.threadId}
+            runId={message.runId}
+          />
+        )}
         {renderedText.trim().length > 0 ? (
           <MarkdownImageAvailableWidthContext value={props.markdownContentWidth}>
             <AssistantMarkdownContent

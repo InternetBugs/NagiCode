@@ -160,6 +160,8 @@ import {
 } from "./ThreadHostPressureIcon.tsx";
 import { ThreadSideChatsRow } from "./ThreadSideChatsRow.tsx";
 import { CompanionTeamPanel } from "./CompanionTeamPanel.tsx";
+import { leadStatus } from "./CompanionSidebar.tsx";
+import { resolveThreadListStatus } from "@t3tools/client-runtime/state/thread-status";
 import { MissingWorkspaceCard } from "./ThreadWorkspaceSheet.tsx";
 import { useCanMoveThreadWorkspace, useMissingWorkspace } from "./useThreadWorkspace.ts";
 import {
@@ -1678,7 +1680,12 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
                   <ChildThreadApprovals threadRef={threadRef} />
                   <ThreadGuestShareBar threadRef={threadRef} canOperateThread={canOperate} />
                   <ThreadSideChatsRow environmentId={environmentId} threadId={threadId} />
-                  <CompanionTeamPanel environmentId={environmentId} threadId={threadId} />
+                  <CompanionTeamPanel
+                    key={threadId}
+                    environmentId={environmentId}
+                    threadId={threadId}
+                    leadStatus={shell ? leadStatus(resolveThreadListStatus(shell)) : "waiting"}
+                  />
                   <BackgroundWorkLine threadRef={threadRef} canOperate={canOperate} />
                   <ThreadInlineWorkflowCards threadRef={threadRef} />
                   <QueuedPill target={threadRef} count={runControls.queuedCount} />

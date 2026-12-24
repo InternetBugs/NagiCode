@@ -66,6 +66,19 @@ export const CompanionAssignment = Schema.Struct({
   settled: Schema.Boolean,
 });
 export type CompanionAssignment = typeof CompanionAssignment.Type;
+
+export function companionDialogue(tasks: readonly CompanionAssignment[]) {
+  const lines = tasks
+    .flatMap((task) => task.lines)
+    .filter((line) => line.kind !== "private")
+    .sort((a, b) => a.at - b.at);
+  const latest = new Map<string, CompanionTeamLine>();
+  for (const line of lines) {
+    if (line.author) latest.set(line.author.id, line);
+  }
+  return { lines, latest, speaker: lines.at(-1)?.author?.id };
+}
+
 export const CompanionRelationshipEvent = Schema.Struct({
   id: Schema.String,
   firstId: Id,

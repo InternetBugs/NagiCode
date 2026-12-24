@@ -1,11 +1,13 @@
 import { useAtomValue } from "@effect/atom-react";
 import { companionApi } from "@t3tools/client-runtime/companion";
 import {
+  companionDialogue,
   AuthOrchestrationReadScope,
   AuthSettingsWriteScope,
   AuthProvidersManageScope,
   type CompanionAuthor,
   type CompanionTeamCommand,
+  type CompanionTeamLine,
   type EnvironmentId,
   type ThreadId,
   type CompanionAssignment,
@@ -19,7 +21,7 @@ import { readPreparedConnection, useEnvironmentScope } from "~/state/session";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Face } from "./Face";
-import { PortraitContext, usePortraitLibrary, usePortraits, type Action } from "./portraits";
+import { PortraitContext, usePortraitLibrary, type Action } from "./portraits";
 
 export function useTeamAccess(environmentId: EnvironmentId) {
   const read = useEnvironmentScope(environmentId, AuthOrchestrationReadScope);
@@ -58,6 +60,95 @@ export function TeamFace({
 }
 
 type ThreadProps = { environmentId: EnvironmentId; threadId: ThreadId };
+function StageSpeaker({
+  environmentId,
+  author,
+  active,
+  speaking,
+  action,
+  text,
+  count,
+}: {
+  environmentId: EnvironmentId;
+  author: CompanionAuthor;
+  active: boolean;
+  speaking: boolean;
+  action: Action;
+  text?: string | undefined;
+  count?: number;
+}) {
+  return (
+    <span
+      className="flex w-full min-w-0 flex-col items-center gap-1 @2xl/team:flex-row @2xl/team:gap-2"
+      data-speaker={active || undefined}
+    >
+      <span
+        className={[
+          "flex shrink-0 flex-col items-center rounded-2xl px-1 transition-[opacity,transform,background-color] motion-reduce:transition-none",
+          active
+            ? "bg-primary/10 ring-1 ring-primary/35 motion-safe:-translate-y-1"
+            : speaking
+              ? "opacity-65"
+              : "",
+        ].join(" ")}
+      >
+        <TeamFace environmentId={environmentId} author={author} action={action} height={138} />
+        <span className="max-w-28 truncate pb-1 text-xs font-medium">
+          {author.name}
+          {count && count > 1 ? " · " + count : ""}
+        </span>
+      </span>
+      {text && (
+        <span
+          className={[
+            "w-full min-w-0 rounded-2xl rounded-tl-sm border px-3 py-2 text-left text-xs leading-relaxed wrap-anywhere @2xl/team:flex-1",
+            active
+              ? "border-primary/35 bg-primary/10 text-foreground"
+              : "border-border/60 bg-muted/50 text-foreground/85",
+          ].join(" ")}
+        >
+          <span className="line-clamp-3 @2xl/team:line-clamp-6">{text}</span>
+        </span>
+      )}
+    </span>
+  );
+}
+
+function TeamBubble({
+  environmentId,
+  line,
+  active,
+}: Pick<ThreadProps, "environmentId"> & {
+  line: CompanionTeamLine;
+  active: boolean;
+}) {
+  const user = line.author === null;
+  const bubbleLayout = [
+    "flex items-end gap-2",
+    user ? "justify-end" : "justify-start",
+    active ? "opacity-100" : "opacity-75",
+  ].join(" ");
+  const bubbleSurface = [
+    "max-w-[min(90%,42rem)] rounded-2xl border px-3 py-2 text-xs shadow-xs",
+    user
+      ? "border-border/70 bg-muted/50"
+      : active
+        ? "border-primary/45 bg-primary/10 ring-1 ring-primary/20"
+        : "border-border/60 bg-background/85",
+  ].join(" ");
+  return (
+    <div className={bubbleLayout}>
+      {line.author && <TeamFace environmentId={environmentId} author={line.author} />}
+      <div className={bubbleSurface}>
+        <div className="mb-0.5 font-medium text-foreground/70">
+          {line.author?.name ?? <T>You</T>}
+        </div>
+        <div className="wrap-anywhere text-foreground/90">{line.text}</div>
+      </div>
+    </div>
+  );
+}
+
 export function TeamHistory(props: ThreadProps & { taskId: string }) {
   const enabled = useTeamAccess(props.environmentId);
   return enabled ? <TaskDialogue {...props} /> : null;
@@ -67,19 +158,16 @@ function TaskDialogue({ environmentId, threadId, taskId }: ThreadProps & { taskI
     AsyncResult.getOrElse(result, () => null)?.assignments.find((a) => a.id === taskId),
   );
   if (!task) return null;
+  const { lines } = companionDialogue([task]);
   return (
     <div className="my-2 space-y-2 border-l border-border/70 pl-3 text-sm">
-      {task.lines.map((line) => (
-        <div
+      {lines.map((line) => (
+        <TeamBubble
           key={line.at + "/" + line.kind + "/" + line.author?.id}
-          className="flex items-start gap-2"
-        >
-          {line.author && <TeamFace environmentId={environmentId} author={line.author} />}
-          <div className="min-w-0">
-            <span className="mr-2 font-medium">{line.author?.name ?? <T>You</T>}</span>
-            <span className="wrap-anywhere text-foreground/85">{line.text}</span>
-          </div>
-        </div>
+          environmentId={environmentId}
+          line={line}
+          active={line === lines.at(-1)}
+        />
       ))}
     </div>
   );
@@ -90,7 +178,6 @@ export function TeamStage(props: ThreadProps) {
 }
 function Stage({ environmentId, threadId }: ThreadProps) {
   const gt = useGT();
-  const floating = usePortraits((state) => state.display.floating);
   const result = useAtomValue(serverEnvironment.companionTeam(environmentId)(threadId));
   const team = AsyncResult.getOrElse(result, () => null);
   const [selected, setSelected] = useState<CompanionAuthor>();
@@ -112,18 +199,23 @@ function Stage({ environmentId, threadId }: ThreadProps) {
     const timer = setTimeout(() => setNow(Date.now()), Math.max(delay, 0) + 10);
     return () => clearTimeout(timer);
   }, [expires, now]);
+  const pinned =
+    selected &&
+    tasks.findLast((task) => task.helper.id === selected.id && task.status !== "cancelled");
+  const visible = tasks.filter(
+    (task) =>
+      task.status !== "cancelled" &&
+      (!task.settled || task === pinned || (task.lines.at(-1)?.at ?? task.at) + 8000 > now),
+  );
   const helpers = new Map<string, CompanionAssignment[]>();
-  for (const task of tasks) {
-    if (
-      task.status === "cancelled" ||
-      (task.settled && (task.lines.at(-1)?.at ?? task.at) + 8000 <= now)
-    )
-      continue;
+  for (const task of visible) {
     const group = helpers.get(task.helper.id) ?? [];
     group.push(task);
     helpers.set(task.helper.id, group);
   }
-  if (!helpers.size && !selected) return null;
+  if (!helpers.size) return null;
+  const lead = visible.at(-1)!.lead;
+  const { latest, speaker } = companionDialogue(visible);
   const ask = async () => {
     if (!selected || !message.trim() || busy) return;
     setBusy(true);
@@ -144,16 +236,21 @@ function Stage({ environmentId, threadId }: ThreadProps) {
     }
   };
   return (
-    <div className="mb-1 space-y-1 rounded-xl border border-border/60 bg-background/95 p-2 shadow-xs">
-      <div className="flex gap-3 overflow-x-auto">
-        {!floating && helpers.size > 0 && (
-          <TeamFace
+    <div
+      data-companion-team=""
+      className="@container/team mb-1 space-y-2 rounded-2xl border border-border/60 bg-background/95 p-2 shadow-xs"
+    >
+      <div className="flex items-start gap-2 overflow-x-auto px-1 pt-2 pb-1">
+        <div className="min-w-36 flex-1">
+          <StageSpeaker
             environmentId={environmentId}
-            author={[...helpers.values()][0]![0]!.lead}
-            action="thinking"
-            height={88}
+            author={lead}
+            active={speaker === lead.id}
+            speaking={!!speaker}
+            action={speaker === lead.id ? "happy" : "thinking"}
+            text={latest.get(lead.id)?.text}
           />
-        )}
+        </div>
         {[...helpers.values()].map((group) => {
           const task = group.at(-1)!;
           const working = group.some((a) => a.status === "working");
@@ -170,27 +267,20 @@ function Stage({ environmentId, threadId }: ThreadProps) {
           return (
             <button
               type="button"
-              className="flex min-w-48 flex-1 items-center gap-2 rounded-lg px-1 text-left hover:bg-accent"
+              className="min-w-36 flex-1 rounded-xl hover:bg-accent"
               key={task.helper.id}
               onClick={() => setSelected(task.helper)}
               aria-label={task.helper.name + " · " + group.map((a) => a.title).join(" · ")}
             >
-              <TeamFace
+              <StageSpeaker
                 environmentId={environmentId}
                 author={task.helper}
+                active={speaker === task.helper.id}
+                speaking={!!speaker}
                 action={action}
-                height={88}
+                count={group.length}
+                text={latest.get(task.helper.id)?.text}
               />
-              <span className="min-w-0 text-xs">
-                <strong className="block truncate">
-                  {task.helper.name}
-                  {group.length > 1 && " · " + group.length}
-                </strong>
-                <span className="mt-1 line-clamp-3 wrap-anywhere text-muted-foreground">
-                  {last?.author?.name && last.author.name + " · "}
-                  {last?.text || task.progress || task.title}
-                </span>
-              </span>
             </button>
           );
         })}
@@ -203,7 +293,7 @@ function Stage({ environmentId, threadId }: ThreadProps) {
             void ask();
           }}
         >
-          <span className="text-xs">@{selected.name}</span>
+          <span className="max-w-32 shrink-0 truncate text-xs">@{selected.name}</span>
           <Input
             autoFocus
             maxLength={500}

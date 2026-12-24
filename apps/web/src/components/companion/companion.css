@@ -17,6 +17,13 @@ html:has(> [data-desktop-companion]) {
 [data-companion-float][data-size="96"] ~ * {
   --companion-headroom: calc(96px + 4rem);
 }
+[data-companion-chat]:has([data-companion-team])
+  :is([data-companion-float], [data-companion-gutter]) {
+  display: none;
+}
+[data-companion-chat]:has([data-companion-team]) [data-companion-float] ~ * {
+  --companion-headroom: 0px;
+}
 [data-companion-gutter],
 [data-companion-float] {
   contain: layout style;

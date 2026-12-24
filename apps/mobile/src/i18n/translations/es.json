@@ -13629,5 +13629,7 @@
   "ac358c2220956df3": "Desactivar compañeros aquí",
   "c50d0d0ccd88d15d": "Activar compañeros aquí",
   "f401263313450c8f": ["Nueva conversación con ", ["name"]],
-  "9f7b459d4897a653": "Activar compañeros aquí"
+  "9f7b459d4897a653": "Activar compañeros aquí",
+  "a6023b88350e9c43": [["share"], " caché"],
+  "517bdc3c3b458828": [["speed"], " tok/s"]
 }

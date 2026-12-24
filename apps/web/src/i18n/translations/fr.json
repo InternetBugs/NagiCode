@@ -23111,5 +23111,16 @@
   "6085c61492b07f9a": ["Nouvelle discussion avec ", ["name"], " dans ", ["project"]],
   "dbb7be1281e54a44": "Gérer les compagnons",
   "c41d6c74879fdf96": "Activer le compagnon",
-  "886bb8e6a6f5efee": "Compagnons"
+  "886bb8e6a6f5efee": "Compagnons",
+  "352237bb576ca41c": [["percent"], "% en cache"],
+  "517bdc3c3b458828": [["speed"], " tok/s"],
+  "ef8fc0bb165b92d0": [["speed"], " tokens par seconde"],
+  "25ac53ba23f108ae": ["Cache : ", ["percent"], "% de l’entrée du dernier tour"],
+  "4b1b664648e66d30": "Lectures du cache de prompt sur l’entrée totale du tour",
+  "dae4899513d38f9c": ["TPS : ", ["speed"], " tokens de sortie par seconde"],
+  "66c65d230c2dea40": ["Dernier tour : ", ["tokens"], " tokens de sortie en ", ["duration"]],
+  "66ac3a81448641dc": ["Le dernier tour a duré ", ["duration"]],
+  "dbb5fbce2c572f35": "Temps écoulé total, exécutions d’outils incluses",
+  "e2e3bcdc78ccb092": "Cache",
+  "b1b78ca6591dac49": "TPS"
 }

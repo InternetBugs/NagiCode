@@ -22752,5 +22752,16 @@
   "6085c61492b07f9a": ["New thread with ", ["name"], " in ", ["project"]],
   "dbb7be1281e54a44": "Manage companions",
   "c41d6c74879fdf96": "Enable companion",
-  "886bb8e6a6f5efee": "Companions"
+  "886bb8e6a6f5efee": "Companions",
+  "352237bb576ca41c": [["percent"], "% cached"],
+  "517bdc3c3b458828": [["speed"], " tok/s"],
+  "ef8fc0bb165b92d0": [["speed"], " tokens per second"],
+  "25ac53ba23f108ae": ["Cache: ", ["percent"], "% of the latest turn's input"],
+  "4b1b664648e66d30": "Prompt cache reads over the turn's total input",
+  "dae4899513d38f9c": ["TPS: ", ["speed"], " output tokens per second"],
+  "66c65d230c2dea40": ["Latest turn: ", ["tokens"], " output tokens in ", ["duration"]],
+  "66ac3a81448641dc": ["Latest turn took ", ["duration"]],
+  "dbb5fbce2c572f35": "Wall time, tool runs included",
+  "e2e3bcdc78ccb092": "Cache",
+  "b1b78ca6591dac49": "TPS"
 }

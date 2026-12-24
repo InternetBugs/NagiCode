@@ -13652,5 +13652,7 @@
   "ac358c2220956df3": "Désactiver les compagnons ici",
   "c50d0d0ccd88d15d": "Activer les compagnons ici",
   "f401263313450c8f": ["Nouvelle discussion avec ", ["name"]],
-  "9f7b459d4897a653": "Activer les compagnons ici"
+  "9f7b459d4897a653": "Activer les compagnons ici",
+  "a6023b88350e9c43": [["share"], " en cache"],
+  "517bdc3c3b458828": [["speed"], " tok/s"]
 }

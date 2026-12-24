@@ -14721,5 +14721,7 @@
   "ac358c2220956df3": "Wyłącz towarzyszy w tym wątku",
   "c50d0d0ccd88d15d": "Włącz towarzyszy w tym wątku",
   "f401263313450c8f": ["Nowy wątek z ", ["name"]],
-  "9f7b459d4897a653": "Włącz towarzyszy w tym wątku"
+  "9f7b459d4897a653": "Włącz towarzyszy w tym wątku",
+  "a6023b88350e9c43": [["share"], " cache"],
+  "517bdc3c3b458828": [["speed"], " tok/s"]
 }

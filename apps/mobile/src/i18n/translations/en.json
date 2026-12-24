@@ -13427,5 +13427,7 @@
   "ac358c2220956df3": "Turn off companions for this thread",
   "c50d0d0ccd88d15d": "Turn on companions for this thread",
   "f401263313450c8f": ["New thread with ", ["name"]],
-  "9f7b459d4897a653": "Turn on companions for this thread"
+  "9f7b459d4897a653": "Turn on companions for this thread",
+  "a6023b88350e9c43": [["share"], " cache"],
+  "517bdc3c3b458828": [["speed"], " tok/s"]
 }

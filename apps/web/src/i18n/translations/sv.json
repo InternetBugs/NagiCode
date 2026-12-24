@@ -22894,5 +22894,16 @@
   "6085c61492b07f9a": ["Ny tråd med ", ["name"], " i ", ["project"]],
   "dbb7be1281e54a44": "Hantera följeslagare",
   "c41d6c74879fdf96": "Aktivera följeslagare",
-  "886bb8e6a6f5efee": "Följeslagare"
+  "886bb8e6a6f5efee": "Följeslagare",
+  "352237bb576ca41c": [["percent"], "% cachat"],
+  "517bdc3c3b458828": [["speed"], " tok/s"],
+  "ef8fc0bb165b92d0": [["speed"], " tokens per sekund"],
+  "25ac53ba23f108ae": ["Cache: ", ["percent"], "% av senaste turens indata"],
+  "4b1b664648e66d30": "Promptcache-läsningar av turens totala indata",
+  "dae4899513d38f9c": ["TPS: ", ["speed"], " utdata-tokens per sekund"],
+  "66c65d230c2dea40": ["Senaste turen: ", ["tokens"], " utdata-tokens på ", ["duration"]],
+  "66ac3a81448641dc": ["Senaste turen tog ", ["duration"]],
+  "dbb5fbce2c572f35": "Total tid, inklusive verktygskörningar",
+  "e2e3bcdc78ccb092": "Cache",
+  "b1b78ca6591dac49": "TPS"
 }

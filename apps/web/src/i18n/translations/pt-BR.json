@@ -23035,5 +23035,16 @@
   "6085c61492b07f9a": ["Nova conversa com ", ["name"], " em ", ["project"]],
   "dbb7be1281e54a44": "Gerenciar companheiros",
   "c41d6c74879fdf96": "Ativar companhia",
-  "886bb8e6a6f5efee": "Companheiros"
+  "886bb8e6a6f5efee": "Companheiros",
+  "352237bb576ca41c": [["percent"], "% em cache"],
+  "517bdc3c3b458828": [["speed"], " tok/s"],
+  "ef8fc0bb165b92d0": [["speed"], " tokens por segundo"],
+  "25ac53ba23f108ae": ["Cache: ", ["percent"], "% da entrada do último turno"],
+  "4b1b664648e66d30": "Leituras do cache de prompt sobre a entrada total do turno",
+  "dae4899513d38f9c": ["TPS: ", ["speed"], " tokens de saída por segundo"],
+  "66c65d230c2dea40": ["Último turno: ", ["tokens"], " tokens de saída em ", ["duration"]],
+  "66ac3a81448641dc": ["O último turno levou ", ["duration"]],
+  "dbb5fbce2c572f35": "Tempo total decorrido, incluindo execuções de ferramentas",
+  "e2e3bcdc78ccb092": "Cache",
+  "b1b78ca6591dac49": "TPS"
 }

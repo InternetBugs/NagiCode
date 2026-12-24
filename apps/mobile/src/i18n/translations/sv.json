@@ -13497,5 +13497,7 @@
   "ac358c2220956df3": "Stäng av följeslagare i tråden",
   "c50d0d0ccd88d15d": "Aktivera följeslagare i tråden",
   "f401263313450c8f": ["Ny tråd med ", ["name"]],
-  "9f7b459d4897a653": "Aktivera följeslagare i tråden"
+  "9f7b459d4897a653": "Aktivera följeslagare i tråden",
+  "a6023b88350e9c43": [["share"], " cache"],
+  "517bdc3c3b458828": [["speed"], " tok/s"]
 }

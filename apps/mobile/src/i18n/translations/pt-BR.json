@@ -13613,5 +13613,7 @@
   "ac358c2220956df3": "Desativar companhia nesta conversa",
   "c50d0d0ccd88d15d": "Ativar companhia nesta conversa",
   "f401263313450c8f": ["Nova conversa com ", ["name"]],
-  "9f7b459d4897a653": "Ativar companhia nesta conversa"
+  "9f7b459d4897a653": "Ativar companhia nesta conversa",
+  "a6023b88350e9c43": [["share"], " cache"],
+  "517bdc3c3b458828": [["speed"], " tok/s"]
 }

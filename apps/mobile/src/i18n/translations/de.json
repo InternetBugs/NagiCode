@@ -13647,5 +13647,7 @@
   "ac358c2220956df3": "Begleitung für diesen Chat deaktivieren",
   "c50d0d0ccd88d15d": "Begleitung für diesen Chat aktivieren",
   "f401263313450c8f": ["Neuer Chat mit ", ["name"]],
-  "9f7b459d4897a653": "Begleitung für diesen Chat aktivieren"
+  "9f7b459d4897a653": "Begleitung für diesen Chat aktivieren",
+  "a6023b88350e9c43": [["share"], " Cache"],
+  "517bdc3c3b458828": [["speed"], " Tok/s"]
 }

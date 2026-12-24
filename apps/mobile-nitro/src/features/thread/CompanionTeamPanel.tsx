@@ -251,7 +251,7 @@ function TeamPanel({ environmentId, threadId }: TeamProps) {
   );
   const { latest, speaker } = companionDialogue(current);
   const { lines } = companionDialogue(relevant);
-  const cast = [focused.lead, ...helpers.filter((author) => author.id !== focused.lead.id)];
+  const cast = [...helpers.filter((author) => author.id !== focused.lead.id), focused.lead];
   return (
     <View
       layout={{ gap: 8, padding: 8 }}

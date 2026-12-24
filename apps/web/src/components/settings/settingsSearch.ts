@@ -1340,6 +1340,20 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("device hub simulator emulator ios android install start version")],
   },
   {
+    id: "android-emulator-idle-shutdown",
+    title: msg("Shut down idle Android emulators"),
+    to: "/settings/devices",
+    targetId: "devices",
+    searchTerms: [msg("android emulator idle timeout sleep shut down stop memory")],
+  },
+  {
+    id: "android-emulator-exit-shutdown",
+    title: msg("Shut down Android emulators on exit"),
+    to: "/settings/devices",
+    targetId: "devices",
+    searchTerms: [msg("android emulator quit exit shut down stop memory")],
+  },
+  {
     id: "device-platform-support",
     title: msg("Local simulators"),
     to: "/settings/devices",

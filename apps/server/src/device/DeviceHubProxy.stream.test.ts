@@ -71,7 +71,8 @@ it.effect("preserves binary input and admission frames through the real socket p
                 hostId: LOCAL_DEVICE_HOST_ID,
                 hub: { origin: `http://127.0.0.1:${address.port}` },
               }),
-          } as DeviceService.DeviceService["Service"]),
+            watchLocalEmulator: () => Effect.void,
+          } as unknown as DeviceService.DeviceService["Service"]),
         ),
       ),
     );

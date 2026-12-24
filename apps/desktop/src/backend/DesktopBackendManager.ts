@@ -59,6 +59,8 @@ export const BACKEND_QUIT_STOP_TIMEOUT = Duration.sum(
   Duration.seconds(2),
 );
 const DEFAULT_BACKEND_OUTPUT_DRAIN_TIMEOUT = Duration.seconds(5);
+// Stopping booted emulators takes an adb round trip each; quitting must not wait on a stuck one.
+const OWNED_EMULATOR_STOP_TIMEOUT = Duration.seconds(5);
 const BACKEND_READINESS_PATH = "/.well-known/t3/environment";
 // Three restarts without readiness is about 2 s of backoff: past a blip, early enough to help.
 const STARTUP_FAILURE_RESTART_ATTEMPTS = 3;
@@ -102,6 +104,8 @@ export interface DesktopBackendStartConfig extends BackendProcessContext {
   readonly preflightFailure: Option.Option<PreflightFailure>;
   /** Set for a backend without a control channel; each evaluation yields a fresh probe. */
   readonly readinessProbe?: Effect.Effect<BackendReadinessProbe>;
+  /** Runs before the backend is ended, which on Windows leaves its finalizers unrun. */
+  readonly stopOwnedEmulators?: Effect.Effect<void>;
   readonly hostTailscaleServe?: {
     readonly tailscaleServeEnabled: boolean;
     readonly tailscaleServePort: number;
@@ -1281,7 +1285,7 @@ export const makeBackendInstance = Effect.fn("makeBackendInstance")(function* (
   const stop = Effect.fn("desktop.backendInstance.stop")(function* (options?: {
     readonly timeout?: Duration.Duration;
   }) {
-    const { active, restartFiber, notifyShutdown } = yield* mutex.withPermits(1)(
+    const { active, restartFiber, notifyShutdown, config } = yield* mutex.withPermits(1)(
       Effect.gen(function* () {
         const result = yield* SubscriptionRef.modify(state, (latest) => {
           const active = Option.map(latest.active, (run) =>
@@ -1292,6 +1296,7 @@ export const makeBackendInstance = Effect.fn("makeBackendInstance")(function* (
               active,
               restartFiber: latest.restartFiber,
               notifyShutdown: latest.ready,
+              config: latest.config,
             },
             {
               ...latest,
@@ -1308,6 +1313,11 @@ export const makeBackendInstance = Effect.fn("makeBackendInstance")(function* (
 
     if (notifyShutdown) {
       yield* (spec.onShutdown?.() ?? Effect.void).pipe(Effect.ignore);
+      // Only this process knows which emulators its backend booted, and the backend dies with it.
+      yield* Option.match(config, {
+        onNone: () => Effect.void,
+        onSome: (startConfig) => startConfig.stopOwnedEmulators ?? Effect.void,
+      }).pipe(Effect.timeout(OWNED_EMULATOR_STOP_TIMEOUT), Effect.ignore);
     }
     yield* Option.match(restartFiber, {
       onNone: () => Effect.void,

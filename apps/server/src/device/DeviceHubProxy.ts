@@ -2,9 +2,17 @@ import { requestUrl } from "../requestUrl.ts";
 // Loopback-only hubs expose shell execution or unauthenticated actions.
 // Proxy with environment read scope for streams and operate scope for input and tuning.
 import { AuthOrchestrationReadScope, AuthOrchestrationOperateScope } from "@t3tools/contracts";
+import {
+  DESKTOP_EMULATOR_SHUTDOWN_PATH,
+  DESKTOP_EMULATOR_SHUTDOWN_PROOF_PARAM,
+  DESKTOP_READINESS_CHALLENGE_MAX_LENGTH,
+  DESKTOP_READINESS_CHALLENGE_PARAM,
+  isValidDesktopReadinessProof,
+} from "@t3tools/shared/desktopReadinessProof";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 import {
   HttpClient,
@@ -19,6 +27,7 @@ import * as NodeHttpServerRequest from "@effect/platform-node/NodeHttpServerRequ
 import * as NodeSocket from "@effect/platform-node/NodeSocket";
 
 import { authenticateMediaRequest, failEnvironmentInternal } from "../auth/http.ts";
+import * as ServerConfig from "../config.ts";
 import * as SessionStore from "../auth/SessionStore.ts";
 import * as DeviceService from "./DeviceService.ts";
 import { repeatStillFrame } from "./mjpegStillFrame.ts";
@@ -142,6 +151,7 @@ const proxyHttp = Effect.fn("DeviceHubProxy.proxyHttp")(function* (
   upstreamUrl: string,
   invalidated: Effect.Effect<void>,
   extraHeaders: Readonly<Record<string, string>> = {},
+  holdViewer: Effect.Effect<void, never, Scope.Scope> = Effect.void,
 ) {
   const httpClient = HttpClient.withScope(yield* HttpClient.HttpClient);
   const method = request.method;
@@ -185,7 +195,8 @@ const proxyHttp = Effect.fn("DeviceHubProxy.proxyHttp")(function* (
   const body = headers["content-type"]?.startsWith("multipart/x-mixed-replace")
     ? repeatStillFrame(response.stream)
     : response.stream;
-  return HttpServerResponse.stream(body.pipe(Stream.interruptWhen(invalidated)), {
+  const watched = Stream.unwrap(holdViewer.pipe(Effect.as(body))).pipe(Stream.scoped);
+  return HttpServerResponse.stream(watched.pipe(Stream.interruptWhen(invalidated)), {
     status: response.status,
     headers,
     ...(headers["content-type"] ? { contentType: headers["content-type"] } : {}),
@@ -234,12 +245,12 @@ const handler = Effect.gen(function* () {
   upstreamSearch.delete("wsTicket");
   upstreamSearch.delete("hostId");
   const search = upstreamSearch.size > 0 ? `?${upstreamSearch.toString()}` : "";
-  const screenshotDevice = upstreamSearch.get("device");
+  const targetDevice = upstreamSearch.get("device");
   if (
-    screenshotDevice &&
+    targetDevice &&
     ["/vendor/serve-sim/api/screenshot", "/vendor/serve-emu/api/screenshot"].includes(hubPath)
   ) {
-    const { png } = yield* devices.screenshot({ hostId: ready.hostId, deviceId: screenshotDevice });
+    const { png } = yield* devices.screenshot({ hostId: ready.hostId, deviceId: targetDevice });
     return HttpServerResponse.uint8Array(png, {
       contentType: "image/png",
       headers: { "cache-control": "no-store, no-transform" },
@@ -257,7 +268,11 @@ const handler = Effect.gen(function* () {
   const upstreamHeaders =
     routed?.headers ??
     (ready.hub.token === undefined ? undefined : { authorization: `Bearer ${ready.hub.token}` });
+  // A request that names a device is a client using it, so it is held against an idle shutdown
+  // for as long as its socket or response stream lives.
+  const holdViewer = targetDevice ? devices.watchLocalEmulator(targetDevice) : Effect.void;
   if (upgrade) {
+    if (targetDevice && hubPath === "/vendor/serve-emu/ws") yield* holdViewer;
     return yield* Effect.raceFirst(
       proxyWebSocket(
         request,
@@ -268,7 +283,34 @@ const handler = Effect.gen(function* () {
       invalidated.pipe(Effect.as(HttpServerResponse.empty())),
     );
   }
-  return yield* proxyHttp(request, upstreamUrl, invalidated, upstreamHeaders);
+  return yield* proxyHttp(request, upstreamUrl, invalidated, upstreamHeaders, holdViewer);
 });
 
 export const layer = HttpRouter.add("*", `${DeviceService.DEVICE_HUB_ROUTE_PREFIX}/*`, handler);
+
+// The desktop app ends a backend on Windows without letting its finalizers run, so it posts the
+// launch's readiness proof here first. A backend that was not handed that secret never answers.
+export const layerEmulatorShutdownRoute = HttpRouter.add(
+  "POST",
+  DESKTOP_EMULATOR_SHUTDOWN_PATH,
+  Effect.gen(function* () {
+    const config = yield* ServerConfig.ServerConfig;
+    const request = yield* HttpServerRequest.HttpServerRequest;
+    const secret = config.desktopReadinessSecret;
+    const search = Option.getOrUndefined(requestUrl(request))?.searchParams;
+    const challenge = search?.get(DESKTOP_READINESS_CHALLENGE_PARAM);
+    const proof = search?.get(DESKTOP_EMULATOR_SHUTDOWN_PROOF_PARAM);
+    if (
+      secret === undefined ||
+      !challenge ||
+      !proof ||
+      challenge.length > DESKTOP_READINESS_CHALLENGE_MAX_LENGTH ||
+      !(yield* isValidDesktopReadinessProof(secret, challenge, proof))
+    ) {
+      return HttpServerResponse.empty({ status: 404 });
+    }
+    const devices = yield* DeviceService.DeviceService;
+    yield* devices.shutdownOwnedEmulators;
+    return HttpServerResponse.empty({ status: 204 });
+  }),
+);

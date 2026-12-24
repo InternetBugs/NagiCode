@@ -9,6 +9,7 @@ import {
 import { ScopedSwitch } from "./ScopedSwitch";
 import { DeviceSourcesSettings } from "./DeviceSourcesSettings";
 import {
+  AndroidEmulatorIdleMinutes,
   AuthSettingsWriteScope,
   BrowserImportFailureReason,
   BROWSER_PROFILE_MAX_COUNT,
@@ -885,6 +886,10 @@ function DeviceIntegrationSettings() {
           enabled={settings.enableDeviceSupport}
           agentAccessEnabled={settings.enableAgentDeviceAccess}
         />
+        <AndroidEmulatorPowerSettings
+          environmentId={environmentId}
+          enabled={settings.enableDeviceSupport}
+        />
       </SettingsSection>
       <DeviceSourcesSettings
         supportsEas={state.supportsEasHosts === true}
@@ -1092,6 +1097,89 @@ function DeviceIntegrationControls({
           environmentId={environmentId}
         />
       ) : null}
+    </>
+  );
+}
+
+const ANDROID_EMULATOR_IDLE_MINUTES: ReadonlyArray<typeof AndroidEmulatorIdleMinutes.Type> = [
+  0, 5, 10, 15, 30, 60,
+];
+
+function AndroidEmulatorPowerSettings({
+  environmentId,
+  enabled,
+}: {
+  readonly environmentId: EnvironmentId | null;
+  readonly enabled: boolean;
+}) {
+  const searchableSetting = useSearchableSetting();
+  const gt = useGT();
+  const { scope } = useSettingsScope();
+  const idleMinutes = useScopedSettings((settings) => settings.androidEmulatorIdleMinutes);
+  const idleMixed = useScopedSettingsMixed(["androidEmulatorIdleMinutes"]);
+  const shutdownOnExit = useScopedSettings((settings) => settings.shutdownAndroidEmulatorsOnExit);
+  const updateSettings = useUpdateScopedSettings();
+  const canConfigure = useEnvironmentScope(environmentId, AuthSettingsWriteScope);
+  const projectScope = scope.kind === "project" || scope.kind === "checkout";
+  const disabled = !canConfigure || projectScope;
+
+  if (!enabled) return null;
+
+  const idleLabel = (minutes: number) =>
+    minutes === 0 ? gt`Never` : gt`After ${{ minutes }} minutes`;
+
+  return (
+    <>
+      <SettingsRow
+        {...searchableSetting("android-emulator-idle-shutdown")}
+        serverScoped
+        settingKeys={["androidEmulatorIdleMinutes"]}
+        description={gt`Shut down Android emulators that NagiCode started once nothing has used them for this long. Emulators started elsewhere keep running.`}
+        control={
+          <Select
+            disabled={disabled}
+            value={String(idleMinutes)}
+            onValueChange={(value) => {
+              const next = ANDROID_EMULATOR_IDLE_MINUTES.find(
+                (minutes) => String(minutes) === value,
+              );
+              if (next !== undefined) updateSettings({ androidEmulatorIdleMinutes: next });
+            }}
+          >
+            <SelectTrigger
+              size="sm"
+              className="w-full sm:w-40"
+              aria-label={gt`Idle time before Android emulators shut down`}
+            >
+              <SelectValue>{idleMixed ? gt`Mixed` : idleLabel(idleMinutes)}</SelectValue>
+            </SelectTrigger>
+            <SelectPopup align="end" alignItemWithTrigger={false}>
+              {ANDROID_EMULATOR_IDLE_MINUTES.map((minutes) => (
+                <SelectItem hideIndicator key={minutes} value={String(minutes)}>
+                  {idleLabel(minutes)}
+                </SelectItem>
+              ))}
+            </SelectPopup>
+          </Select>
+        }
+      />
+      <SettingsRow
+        {...searchableSetting("android-emulator-exit-shutdown")}
+        serverScoped
+        settingKeys={["shutdownAndroidEmulatorsOnExit"]}
+        description={gt`Shut down Android emulators that NagiCode started when NagiCode exits.`}
+        control={
+          <ScopedSwitch
+            settingKeys={["shutdownAndroidEmulatorsOnExit"]}
+            checked={shutdownOnExit}
+            disabled={disabled}
+            aria-label={gt`Shut down Android emulators on exit`}
+            onCheckedChange={(checked) =>
+              updateSettings({ shutdownAndroidEmulatorsOnExit: Boolean(checked) })
+            }
+          />
+        }
+      />
     </>
   );
 }

@@ -33,6 +33,7 @@ import {
   type ThreadId,
 } from "@t3tools/contracts";
 import { extractPng } from "@t3tools/shared/png";
+import { backgroundWorkHoldsCompletion } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import { SshCommandError } from "@t3tools/ssh/errors";
 import * as FileSystem from "effect/FileSystem";
 import { resolveNodeExecutable, nodeRuntimeUnavailableMessage } from "@t3tools/shared/nodeRuntime";
@@ -69,6 +70,8 @@ import * as SynchronizedRef from "effect/SynchronizedRef";
 import * as HttpClient from "effect/http/HttpClient";
 
 import * as ServerSettings from "../serverSettings.ts";
+import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
+import * as LocalEmulatorCleanup from "./LocalEmulatorCleanup.ts";
 import { isLocalSshDeviceHost, remoteSshDeviceHosts } from "./localSshDeviceHost.ts";
 
 import { readDeviceDetail, runDeviceAction } from "./DeviceActions.ts";
@@ -244,6 +247,9 @@ export class DeviceService extends Context.Service<
     ) => Effect.Effect<DeviceSession, DeviceError>;
     readonly close: (input: DeviceCloseInput) => Effect.Effect<void, DeviceError>;
     readonly shutdown: (input: DeviceShutdownInput) => Effect.Effect<void, DeviceError>;
+    readonly watchLocalEmulator: (serial: string) => Effect.Effect<void, never, Scope.Scope>;
+    /** Stops the emulators this server booted, for a caller that is about to end this server. */
+    readonly shutdownOwnedEmulators: Effect.Effect<void>;
     readonly detail: (input: DeviceDetailInput) => Effect.Effect<DeviceDetail, DeviceError>;
     readonly action: (input: DeviceActionInput) => Effect.Effect<DeviceDetail, DeviceError>;
     readonly screenshot: (input: {
@@ -354,6 +360,7 @@ export const makeWithHosts = Effect.fn("DeviceService.makeWithHosts")(function* 
   const settings = yield* ServerSettings.ServerSettingsService;
   const digest = yield* Digest.Digest;
   const lifecycleLock = yield* Semaphore.make(1);
+  const emulators = yield* LocalEmulatorCleanup.make();
   const readDeviceSettings = settings.getSettings.pipe(
     Effect.map((value) => ({
       enabled: value.enableDeviceSupport,
@@ -971,6 +978,7 @@ export const makeWithHosts = Effect.fn("DeviceService.makeWithHosts")(function* 
       if (!device) {
         return yield* missingAfterRefresh(state, host.id, input.deviceId, input.platform);
       }
+      yield* emulators.touch(host.id, device.id);
       // Hosts that route their own streams never encode emulator video with serve-emu's ffmpeg.
       if (device.platform === "android" && !device.physical && !ready.upstream) {
         // Resolve the override on the device host the way its hub does.
@@ -1011,6 +1019,11 @@ export const makeWithHosts = Effect.fn("DeviceService.makeWithHosts")(function* 
           ],
         }));
         const bootedId = yield* ready.devices.boot(device, context).pipe(
+          Effect.tap((serial) =>
+            booting.platform === "android" && !booting.physical
+              ? emulators.register(ready, serial)
+              : Effect.void,
+          ),
           Effect.ensuring(
             publish((current) => ({
               ...current,
@@ -1094,6 +1107,7 @@ export const makeWithHosts = Effect.fn("DeviceService.makeWithHosts")(function* 
     platform: DevicePlatform,
   ) {
     yield* ready.devices.shutdown({ id: deviceId, platform });
+    emulators.forget(ready.hostId, deviceId);
     yield* publish((state) => ({
       ...state,
       devices: state.devices.map((device) =>
@@ -1195,6 +1209,7 @@ export const makeWithHosts = Effect.fn("DeviceService.makeWithHosts")(function* 
   const screenshot: DeviceService["Service"]["screenshot"] = Effect.fn("DeviceService.screenshot")(
     function* (input) {
       const { ready, device } = yield* resolveDevice(input.hostId, input.deviceId);
+      yield* emulators.touch(ready.hostId, device.id);
       const bytes = yield* ready.devices.screenshot(device);
       const png = extractPng(bytes);
       if (png === undefined) {
@@ -1238,6 +1253,7 @@ export const makeWithHosts = Effect.fn("DeviceService.makeWithHosts")(function* 
   const action: DeviceService["Service"]["action"] = Effect.fn("DeviceService.action")(
     function* (input) {
       const { ready, device } = yield* resolveDevice(input.hostId, input.deviceId);
+      yield* emulators.touch(ready.hostId, device.id);
       yield* runDeviceAction(ready, device.platform, input);
       return yield* detail({ hostId: ready.hostId, deviceId: device.id });
     },
@@ -1512,6 +1528,8 @@ export const makeWithHosts = Effect.fn("DeviceService.makeWithHosts")(function* 
       open,
       close,
       shutdown,
+      watchLocalEmulator: emulators.watch,
+      shutdownOwnedEmulators: emulators.stopOwned,
       detail,
       action,
       screenshot,
@@ -1525,6 +1543,32 @@ export const makeWithHosts = Effect.fn("DeviceService.makeWithHosts")(function* 
       agentClaims,
       releaseIdleClaim,
     }),
+    startEmulatorCleanup: (threadBusy: (id: ThreadId) => Effect.Effect<boolean>) =>
+      emulators.start(
+        SynchronizedRef.get(stateRef).pipe(Effect.map(({ state }) => state.sessions)),
+        threadBusy,
+        (serial, idle) =>
+          lifecycleLock
+            .withPermit(
+              Effect.gen(function* () {
+                const ready = yield* currentReadiness(LOCAL_DEVICE_HOST_ID);
+                if (!ready || !idle()) return;
+                yield* shutdownDevice(ready, serial, "android");
+                yield* publish((state) => ({
+                  ...state,
+                  sessions: state.sessions.filter(
+                    (session) =>
+                      session.hostId !== LOCAL_DEVICE_HOST_ID || session.deviceId !== serial,
+                  ),
+                }));
+              }),
+            )
+            .pipe(
+              Effect.catch((cause) =>
+                Effect.logWarning("Could not stop idle emulator", { serial, cause }),
+              ),
+            ),
+      ),
     setHostStatus,
     withLifecycleLock: lifecycleLock.withPermit,
     refreshHosts: Effect.gen(function* () {
@@ -1989,10 +2033,25 @@ export const make = Effect.gen(function* () {
   };
 });
 
-export const layer = Layer.effect(DeviceService, make).pipe(
-  Layer.provide(LocalDeviceHost.layer),
-  Layer.provide(SecretResolverLayer.layer),
-);
+export const layer = Layer.effect(
+  DeviceService,
+  Effect.gen(function* () {
+    const service = yield* make;
+    const projections = yield* ProjectionStore.ProjectionStoreV2;
+    yield* service.startEmulatorCleanup((id) =>
+      projections.getThreadShell(id).pipe(
+        Effect.map(
+          (thread) =>
+            thread !== null &&
+            (thread.activeRunId !== null ||
+              backgroundWorkHoldsCompletion(thread.pendingBackgroundTasks ?? [])),
+        ),
+        Effect.orElseSucceed(() => true),
+      ),
+    );
+    return service;
+  }),
+).pipe(Layer.provide(LocalDeviceHost.layer), Layer.provide(SecretResolverLayer.layer));
 
 export const stateStream = (service: DeviceService["Service"]): Stream.Stream<DeviceServiceState> =>
   Stream.unwrap(

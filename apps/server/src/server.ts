@@ -532,6 +532,7 @@ const layerPreview = Layer.empty.pipe(
 );
 
 const layerDevice = DeviceService.layer.pipe(
+  Layer.provide(ProjectionStoreV2.layer),
   Layer.provide(layerServerSettings),
   Layer.provide(ProcessRunner.layer),
   Layer.provide(NetService.layer),
@@ -888,6 +889,7 @@ const layerMakeRoutes = Layer.mergeAll(
     GuestHttp.layer,
     LinkThreadHttp.layer,
     DeviceHubProxy.layer,
+    DeviceHubProxy.layerEmulatorShutdownRoute,
     ServerBrowserStream.routeLayer,
     BrowserExtension.routeLayer,
     PreviewTunnel.routeLayer,

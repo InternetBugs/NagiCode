@@ -6,6 +6,9 @@ import * as Hex from "effect/encoding/Hex";
 export const DESKTOP_READINESS_PROOF_PATH = "/.well-known/t3/desktop-readiness";
 export const DESKTOP_READINESS_CHALLENGE_PARAM = "challenge";
 export const DESKTOP_READINESS_CHALLENGE_MAX_LENGTH = 128;
+/** Where the desktop app asks a backend it is about to end to stop the emulators that backend booted. */
+export const DESKTOP_EMULATOR_SHUTDOWN_PATH = "/.well-known/t3/desktop-emulator-shutdown";
+export const DESKTOP_EMULATOR_SHUTDOWN_PROOF_PARAM = "proof";
 
 const utf8 = (value: string) => new TextEncoder().encode(value);
 

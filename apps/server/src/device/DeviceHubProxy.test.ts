@@ -88,6 +88,7 @@ const fixture = (
               helpers: { serveSimAxSettings: null, serveSimCli: null },
               ...(upstream ? { upstream } : {}),
             }),
+          watchLocalEmulator: () => Effect.void,
           screenshot: (input) =>
             Effect.sync(() => {
               screenshots.push(input);

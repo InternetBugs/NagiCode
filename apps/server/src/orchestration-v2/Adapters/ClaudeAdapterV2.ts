@@ -3401,6 +3401,22 @@ function normalizeClaudeResultText(text: string): string {
   return text.replace(/\s+/g, " ").trim();
 }
 
+const CLAUDE_SYNTHETIC_API_ERROR_MAX_LENGTH = 500;
+
+function boundSyntheticApiErrorText(message: SDKMessage, text: string): string {
+  if (
+    message.type !== "assistant" ||
+    message.message.model !== "<synthetic>" ||
+    !text.trimStart().startsWith("API Error:")
+  ) {
+    return text;
+  }
+  // Upstream proxies can echo the entire request payload inside synthetic API Error frames.
+  const sanitized = makeProviderFailure({ message: text }).message;
+  if (sanitized.length <= CLAUDE_SYNTHETIC_API_ERROR_MAX_LENGTH) return sanitized;
+  return `${withoutTrailingHighSurrogate(sanitized.slice(0, CLAUDE_SYNTHETIC_API_ERROR_MAX_LENGTH))}…`;
+}
+
 function assistantTextFromSdkMessage(
   message: SDKMessage,
 ): { readonly nativeItemId: string; readonly text: string } | null {
@@ -3409,7 +3425,7 @@ function assistantTextFromSdkMessage(
   }
   return {
     nativeItemId: message.uuid,
-    text: textFromClaudeContent(message.message.content),
+    text: boundSyntheticApiErrorText(message, textFromClaudeContent(message.message.content)),
   };
 }
 

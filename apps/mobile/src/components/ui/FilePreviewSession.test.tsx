@@ -52,9 +52,6 @@ vi.mock("./ControlPill", () => ({
   ),
 }));
 vi.mock("../../lib/openExternalUrl", () => ({ tryOpenExternalUrl: vi.fn() }));
-vi.mock("react-native-pdf-jsi", () => ({
-  default: () => <p>Project manual</p>,
-}));
 vi.mock("expo-file-system", () => ({
   File: class {
     open() {
@@ -89,7 +86,10 @@ vi.mock("../../state/query", () => ({
 vi.mock("../../state/atom-registry", () => ({
   appAtomRegistry: { get: () => AsyncResult.success(grant) },
 }));
-vi.mock("expo", () => ({ requireNativeModule: vi.fn() }));
+vi.mock("expo", () => ({
+  requireNativeModule: vi.fn(),
+  requireNativeView: () => () => <p>Project manual</p>,
+}));
 vi.mock("expo-clipboard", () => ({ setStringAsync: vi.fn() }));
 vi.mock("expo-haptics", () => ({ notificationAsync: vi.fn() }));
 vi.mock("react-native", () => ({

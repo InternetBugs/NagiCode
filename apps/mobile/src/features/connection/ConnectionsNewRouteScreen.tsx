@@ -2,7 +2,7 @@ import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { T, useGT } from "gt-react-native";
 import * as Dialog from "../../components/ui/Dialog";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
-import { CameraView, useCameraPermissions } from "expo-camera";
+import { useCameraPermissions } from "expo-camera";
 import * as Haptics from "expo-haptics";
 import {
   StackActions,
@@ -22,6 +22,7 @@ import { useAppearancePreferences } from "../settings/appearance/AppearancePrefe
 import { SettingsScreen } from "../settings/components/SettingsScreen";
 import { AppText as Text, AppTextInput, type AppTextInputProps } from "../../components/ui/AppText";
 import { FrostedCutout } from "../../components/ui/FrostedCutout";
+import { QrScannerView } from "../../components/QrScannerView";
 import { buildPairingUrl, extractPairingUrlFromQrPayload, parsePairingUrl } from "./pairing";
 import { useRemoteConnections } from "../../state/use-remote-environment-registry";
 import { SymbolView } from "../../components/ui/AppSymbol";
@@ -324,12 +325,7 @@ function PairingScanCard(props: {
 
       {props.cameraActive ? (
         <>
-          <CameraView
-            active
-            barcodeScannerSettings={{ barcodeTypes: ["qr"] }}
-            onBarcodeScanned={props.onScan}
-            style={StyleSheet.absoluteFill}
-          />
+          <QrScannerView active onScan={props.onScan} style={StyleSheet.absoluteFill} />
           <FrostedCutout
             cutoutTop={SCAN_RETICLE_TOP}
             cutoutWidth={SCAN_RETICLE_SIZE}

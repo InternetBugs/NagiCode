@@ -383,7 +383,8 @@ const config: ExpoConfig = {
         cameraPermission:
           "Allow NagiCode to use your camera to scan pairing QR codes and take photos to attach.",
         microphonePermission: false,
-        barcodeScannerEnabled: true,
+        // Android scans QR codes with the app's ZXing view; iOS keeps AVFoundation scanning.
+        barcodeScannerEnabled: false,
         recordAudioAndroid: false,
       },
     ],
@@ -409,6 +410,10 @@ const config: ExpoConfig = {
       {
         android: {
           minSdkVersion: 24,
+          // Ship compressed native libraries and strip unused release resources.
+          useLegacyPackaging: true,
+          enableMinifyInReleaseBuilds: true,
+          enableShrinkResourcesInReleaseBuilds: true,
           // SDK 58 lacks Kotlin 2.3's runtime-inert annotation. R8 needs explicit InputMerger constructors for widgets.
           extraProguardRules: [
             "-dontwarn kotlin.MustUseReturnValues",
@@ -427,6 +432,7 @@ const config: ExpoConfig = {
     ...(!isIosPersonalTeamBuild ? ["./plugins/withWidgetLogoAsset.cjs", widgetsPlugin] : []),
     "./plugins/withAndroidNetworkSecurityConfig.cjs",
     "./plugins/withAndroidGradleHeap.cjs",
+    "./plugins/withAndroidCameraScanner.cjs",
     "./plugins/withAndroidInputBackground.cjs",
     "./plugins/withAndroidModernPopupMenu.cjs",
     "./plugins/withAndroidModernAlertDialog.cjs",

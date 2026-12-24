@@ -5,16 +5,27 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import { Atom, AsyncResult } from "effect/reactivity";
 import { msg, useGT } from "gt-react-native";
+import { requireNativeView } from "expo";
 import { useEffect, useRef, useState } from "react";
-import { View } from "react-native";
-import Pdf from "react-native-pdf-jsi";
+import { View, type NativeSyntheticEvent, type ViewProps } from "react-native";
 
 import { FilePreviewLoading, FilePreviewNotice } from "../features/files/FilePreviewFeedback";
-import { pdfInitialPage, pdfLinkUrl, preparePdfPreview } from "../lib/pdfPreview";
+import { pdfInitialPage, preparePdfPreview } from "../lib/pdfPreview";
 import { m } from "../i18n/messages";
-import { tryOpenExternalUrl } from "../lib/openExternalUrl";
 import { ControlPill } from "./ui/ControlPill";
 import type { PdfPreviewProps } from "./PdfPreview";
+
+interface NativePdfViewProps extends ViewProps {
+  readonly source: string;
+  readonly initialPage: number;
+  readonly password: string;
+  readonly onPasswordRequired: (
+    event: NativeSyntheticEvent<{ readonly incorrect: boolean }>,
+  ) => void;
+  readonly onError: (event: NativeSyntheticEvent<{ readonly message: string }>) => void;
+}
+
+const NativePdfView = requireNativeView<NativePdfViewProps>("T3PdfView");
 
 const preparedPdfAtom = Atom.family((uri: string) =>
   Atom.make(
@@ -131,20 +142,14 @@ function PdfPreviewSession(props: {
           }}
         />
       ) : (
-        <Pdf
-          password={attempt?.file === file ? attempt?.password : undefined}
-          onPasswordRequired={({ incorrect }) => {
+        <NativePdfView
+          password={attempt?.file === file ? attempt?.password : ""}
+          onPasswordRequired={(event) => {
             setAttempt(null);
-            setChallenge({ file, incorrect });
+            setChallenge({ file, incorrect: event.nativeEvent.incorrect });
           }}
-          source={{ uri: localUri }}
+          source={localUri}
           initialPage={pdfInitialPage(props.uri) - 1}
-          enableAnnotationRendering
-          enableDoubleTapZoom
-          onLinkPress={({ url: href }) => {
-            const url = pdfLinkUrl(href, props.uri);
-            if (url !== null) void tryOpenExternalUrl(url, "file-preview");
-          }}
           onError={() => {
             setUnrenderable(file);
           }}

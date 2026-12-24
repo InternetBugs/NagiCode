@@ -13488,5 +13488,14 @@
   "2adf6304a43462ec": "Kunde inte läsa eller spara ändringar. Försök igen.",
   "e03481e963724d3e": "Fråga om uppgiften",
   "3c1b66a2c683daa3": "Skicka",
-  "878f0f9cf4c5cd74": "Kunde inte läsa eller spara ändringar. Försök igen."
+  "878f0f9cf4c5cd74": "Kunde inte läsa eller spara ändringar. Försök igen.",
+  "dbb7be1281e54a44": "Hantera följeslagare",
+  "e7b839bd45c491e8": ["Låt ", ["name"], " stanna i tråden"],
+  "d14de86c6f7fa71a": ["Gör ", ["name"], " till huvudfigur"],
+  "c5b23392cd30ed15": ["Bjud in ", ["name"]],
+  "e749e6657cfc0530": ["Ta bort ", ["name"], " efter uppgiften"],
+  "ac358c2220956df3": "Stäng av följeslagare i tråden",
+  "c50d0d0ccd88d15d": "Aktivera följeslagare i tråden",
+  "f401263313450c8f": ["Ny tråd med ", ["name"]],
+  "9f7b459d4897a653": "Aktivera följeslagare i tråden"
 }

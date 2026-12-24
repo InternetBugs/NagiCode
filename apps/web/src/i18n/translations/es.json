@@ -23012,5 +23012,22 @@
   "6d7f7e9d1c304fbf": "Falló la guía de revisión",
   "3c0251c48f1b09b1": "Abrir guía",
   "f105ebba00bd4f07": "No se pudo iniciar una guía de revisión",
-  "a2bdfb8822da30e2": "Activar personalidades de subagentes"
+  "a2bdfb8822da30e2": "Activar personalidades de subagentes",
+  "649ae3dfb5b52d29": "No se encontraron conversaciones",
+  "56d6db19bed4570d": "Comentarios espontáneos (minutos, 0 para desactivar)",
+  "5de5f07cf93690ad": ["Mantener a ", ["name"], " aquí"],
+  "420495e182c8f41c": ["Enviar mensaje a ", ["name"]],
+  "842fa9c6a731c860": "No se pudieron cargar los compañeros",
+  "4cc9c8e9434ae58c": "Compañía desactivada en esta conversación",
+  "ee38a3adf88fb3c2": "Compañeros",
+  "f72ede4f07bf0f62": "Desactivar aquí",
+  "72b5024d473744fa": "Compañero principal",
+  "d0c6c080016dc88e": "Hacer principal",
+  "8cee1d869e9d7cad": "Salir al terminar",
+  "b95f4196cd74e4c2": "Invitar",
+  "9f36849dd3e9e235": "Detener flujo de trabajo",
+  "6085c61492b07f9a": ["Nueva conversación con ", ["name"], " en ", ["project"]],
+  "dbb7be1281e54a44": "Gestionar compañeros",
+  "c41d6c74879fdf96": "Activar compañero",
+  "886bb8e6a6f5efee": "Compañeros"
 }

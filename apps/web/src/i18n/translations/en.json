@@ -22735,5 +22735,22 @@
   "6d7f7e9d1c304fbf": "Review guide failed",
   "3c0251c48f1b09b1": "Open guide",
   "f105ebba00bd4f07": "Could not start a review guide",
-  "a2bdfb8822da30e2": "Enable subagent personas"
+  "a2bdfb8822da30e2": "Enable subagent personas",
+  "649ae3dfb5b52d29": "No threads found",
+  "56d6db19bed4570d": "Spontaneous remarks (minutes, 0 to turn off)",
+  "5de5f07cf93690ad": ["Keep ", ["name"], " here"],
+  "420495e182c8f41c": ["Message ", ["name"]],
+  "842fa9c6a731c860": "Could not load companions",
+  "4cc9c8e9434ae58c": "Companion turned off for this thread",
+  "ee38a3adf88fb3c2": "Companions",
+  "f72ede4f07bf0f62": "Turn off for this thread",
+  "72b5024d473744fa": "Lead companion",
+  "d0c6c080016dc88e": "Make lead",
+  "8cee1d869e9d7cad": "Leave after task",
+  "b95f4196cd74e4c2": "Invite",
+  "9f36849dd3e9e235": "Stop workflow",
+  "6085c61492b07f9a": ["New thread with ", ["name"], " in ", ["project"]],
+  "dbb7be1281e54a44": "Manage companions",
+  "c41d6c74879fdf96": "Enable companion",
+  "886bb8e6a6f5efee": "Companions"
 }

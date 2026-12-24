@@ -13638,5 +13638,14 @@
   "2adf6304a43462ec": "Änderungen konnten nicht geladen oder gespeichert werden. Erneut versuchen.",
   "e03481e963724d3e": "Nach der Aufgabe fragen",
   "3c1b66a2c683daa3": "Senden",
-  "878f0f9cf4c5cd74": "Änderungen konnten nicht geladen oder gespeichert werden. Erneut versuchen."
+  "878f0f9cf4c5cd74": "Änderungen konnten nicht geladen oder gespeichert werden. Erneut versuchen.",
+  "dbb7be1281e54a44": "Begleiter verwalten",
+  "e7b839bd45c491e8": [["name"], " in diesem Chat behalten"],
+  "d14de86c6f7fa71a": [["name"], " als Hauptfigur festlegen"],
+  "c5b23392cd30ed15": [["name"], " einladen"],
+  "e749e6657cfc0530": [["name"], " nach dieser Aufgabe entfernen"],
+  "ac358c2220956df3": "Begleitung für diesen Chat deaktivieren",
+  "c50d0d0ccd88d15d": "Begleitung für diesen Chat aktivieren",
+  "f401263313450c8f": ["Neuer Chat mit ", ["name"]],
+  "9f7b459d4897a653": "Begleitung für diesen Chat aktivieren"
 }

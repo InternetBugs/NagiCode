@@ -13620,5 +13620,14 @@
   "2adf6304a43462ec": "No se pudieron cargar o guardar los cambios. Inténtalo de nuevo.",
   "e03481e963724d3e": "Preguntar por la tarea",
   "3c1b66a2c683daa3": "Enviar",
-  "878f0f9cf4c5cd74": "No se pudieron cargar o guardar los cambios. Inténtalo de nuevo."
+  "878f0f9cf4c5cd74": "No se pudieron cargar o guardar los cambios. Inténtalo de nuevo.",
+  "dbb7be1281e54a44": "Gestionar compañeros",
+  "e7b839bd45c491e8": ["Mantener a ", ["name"], " en esta conversación"],
+  "d14de86c6f7fa71a": ["Elegir a ", ["name"], " como principal"],
+  "c5b23392cd30ed15": ["Invitar a ", ["name"]],
+  "e749e6657cfc0530": ["Quitar a ", ["name"], " al terminar esta tarea"],
+  "ac358c2220956df3": "Desactivar compañeros aquí",
+  "c50d0d0ccd88d15d": "Activar compañeros aquí",
+  "f401263313450c8f": ["Nueva conversación con ", ["name"]],
+  "9f7b459d4897a653": "Activar compañeros aquí"
 }

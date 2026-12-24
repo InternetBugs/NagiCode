@@ -23056,5 +23056,22 @@
   "6d7f7e9d1c304fbf": "Review-Leitfaden fehlgeschlagen",
   "3c0251c48f1b09b1": "Leitfaden öffnen",
   "f105ebba00bd4f07": "Review-Leitfaden konnte nicht gestartet werden",
-  "a2bdfb8822da30e2": "Subagent-Personas aktivieren"
+  "a2bdfb8822da30e2": "Subagent-Personas aktivieren",
+  "649ae3dfb5b52d29": "Keine Chats gefunden",
+  "56d6db19bed4570d": "Spontane Kommentare (Minuten, 0 zum Ausschalten)",
+  "5de5f07cf93690ad": [["name"], " hier behalten"],
+  "420495e182c8f41c": ["Nachricht an ", ["name"]],
+  "842fa9c6a731c860": "Begleiter konnten nicht geladen werden",
+  "4cc9c8e9434ae58c": "Begleitung für diesen Chat deaktiviert",
+  "ee38a3adf88fb3c2": "Begleiter",
+  "f72ede4f07bf0f62": "Für diesen Chat deaktivieren",
+  "72b5024d473744fa": "Hauptbegleitung",
+  "d0c6c080016dc88e": "Als Hauptfigur",
+  "8cee1d869e9d7cad": "Nach Aufgabe gehen",
+  "b95f4196cd74e4c2": "Einladen",
+  "9f36849dd3e9e235": "Workflow stoppen",
+  "6085c61492b07f9a": ["Neuer Chat mit ", ["name"], " in ", ["project"]],
+  "dbb7be1281e54a44": "Begleiter verwalten",
+  "c41d6c74879fdf96": "Begleitung aktivieren",
+  "886bb8e6a6f5efee": "Begleiter"
 }

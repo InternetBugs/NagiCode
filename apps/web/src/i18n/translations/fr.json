@@ -23094,5 +23094,22 @@
   "6d7f7e9d1c304fbf": "Échec du guide de revue",
   "3c0251c48f1b09b1": "Ouvrir le guide",
   "f105ebba00bd4f07": "Impossible de démarrer un guide de revue",
-  "a2bdfb8822da30e2": "Activer les personnalités des sous-agents"
+  "a2bdfb8822da30e2": "Activer les personnalités des sous-agents",
+  "649ae3dfb5b52d29": "Aucune discussion trouvée",
+  "56d6db19bed4570d": "Remarques spontanées (minutes, 0 pour désactiver)",
+  "5de5f07cf93690ad": ["Garder ", ["name"], " ici"],
+  "420495e182c8f41c": ["Écrire à ", ["name"]],
+  "842fa9c6a731c860": "Impossible de charger les compagnons",
+  "4cc9c8e9434ae58c": "Compagnons désactivés pour cette discussion",
+  "ee38a3adf88fb3c2": "Compagnons",
+  "f72ede4f07bf0f62": "Désactiver ici",
+  "72b5024d473744fa": "Compagnon principal",
+  "d0c6c080016dc88e": "Choisir comme principal",
+  "8cee1d869e9d7cad": "Partir après la tâche",
+  "b95f4196cd74e4c2": "Inviter",
+  "9f36849dd3e9e235": "Arrêter le workflow",
+  "6085c61492b07f9a": ["Nouvelle discussion avec ", ["name"], " dans ", ["project"]],
+  "dbb7be1281e54a44": "Gérer les compagnons",
+  "c41d6c74879fdf96": "Activer le compagnon",
+  "886bb8e6a6f5efee": "Compagnons"
 }

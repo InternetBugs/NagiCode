@@ -13643,5 +13643,14 @@
   "2adf6304a43462ec": "Chargement ou enregistrement impossible. Réessayez.",
   "e03481e963724d3e": "Poser une question sur la tâche",
   "3c1b66a2c683daa3": "Envoyer",
-  "878f0f9cf4c5cd74": "Chargement ou enregistrement impossible. Réessayez."
+  "878f0f9cf4c5cd74": "Chargement ou enregistrement impossible. Réessayez.",
+  "dbb7be1281e54a44": "Gérer les compagnons",
+  "e7b839bd45c491e8": ["Garder ", ["name"], " dans cette discussion"],
+  "d14de86c6f7fa71a": ["Choisir ", ["name"], " comme compagnon principal"],
+  "c5b23392cd30ed15": ["Inviter ", ["name"]],
+  "e749e6657cfc0530": ["Retirer ", ["name"], " après cette tâche"],
+  "ac358c2220956df3": "Désactiver les compagnons ici",
+  "c50d0d0ccd88d15d": "Activer les compagnons ici",
+  "f401263313450c8f": ["Nouvelle discussion avec ", ["name"]],
+  "9f7b459d4897a653": "Activer les compagnons ici"
 }

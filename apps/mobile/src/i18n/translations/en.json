@@ -13418,5 +13418,14 @@
   "2adf6304a43462ec": "Could not load or save changes. Try again.",
   "e03481e963724d3e": "Ask about this task",
   "3c1b66a2c683daa3": "Send",
-  "878f0f9cf4c5cd74": "Could not load or save changes. Try again."
+  "878f0f9cf4c5cd74": "Could not load or save changes. Try again.",
+  "dbb7be1281e54a44": "Manage companions",
+  "e7b839bd45c491e8": ["Keep ", ["name"], " in this thread"],
+  "d14de86c6f7fa71a": ["Make ", ["name"], " the lead"],
+  "c5b23392cd30ed15": ["Invite ", ["name"]],
+  "e749e6657cfc0530": ["Remove ", ["name"], " after this task"],
+  "ac358c2220956df3": "Turn off companions for this thread",
+  "c50d0d0ccd88d15d": "Turn on companions for this thread",
+  "f401263313450c8f": ["New thread with ", ["name"]],
+  "9f7b459d4897a653": "Turn on companions for this thread"
 }

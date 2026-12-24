@@ -14712,5 +14712,14 @@
   "2adf6304a43462ec": "Nie udało się wczytać lub zapisać zmian. Spróbuj ponownie.",
   "e03481e963724d3e": "Zapytaj o zadanie",
   "3c1b66a2c683daa3": "Wyślij",
-  "878f0f9cf4c5cd74": "Nie udało się wczytać lub zapisać zmian. Spróbuj ponownie."
+  "878f0f9cf4c5cd74": "Nie udało się wczytać lub zapisać zmian. Spróbuj ponownie.",
+  "dbb7be1281e54a44": "Zarządzaj towarzyszami",
+  "e7b839bd45c491e8": ["Zatrzymaj ", ["name"], " w tym wątku"],
+  "d14de86c6f7fa71a": ["Ustaw ", ["name"], " jako główną postać"],
+  "c5b23392cd30ed15": ["Zaproś ", ["name"]],
+  "e749e6657cfc0530": ["Usuń ", ["name"], " po tym zadaniu"],
+  "ac358c2220956df3": "Wyłącz towarzyszy w tym wątku",
+  "c50d0d0ccd88d15d": "Włącz towarzyszy w tym wątku",
+  "f401263313450c8f": ["Nowy wątek z ", ["name"]],
+  "9f7b459d4897a653": "Włącz towarzyszy w tym wątku"
 }

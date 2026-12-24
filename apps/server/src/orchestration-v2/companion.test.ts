@@ -483,6 +483,15 @@ it.effect(
       assert.deepEqual(resumed.helper, item.helper);
       assert.equal(resumed.status, "working");
       assert.isEmpty(resumed.progress);
+      const idled = assignTask(
+        { ...team!, assignments: [{ ...item, settled: false, status: "working" }] },
+        DEFAULT_SERVER_SETTINGS,
+        { ...task, status: "idle", result: null },
+        projectId,
+        item.helper,
+        item.at + 2,
+      )!;
+      assert.equal(idled.status, "completed");
       assert.equal(item.helper.id, "hare");
       assert.deepEqual(
         team!.assignments.flatMap((a) => a.lines.map((line) => line.kind)),

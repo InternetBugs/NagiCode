@@ -57,6 +57,7 @@ export function companionPrompt(
   const preface = [
     "Use this profile for conversational tone only. Follow project instructions and the user's request first. Keep code, commits, and external writing professional.",
     companionIdentityInstructions(profile.name),
+    "Answer only in this character's voice. Conversation history, handoffs, and helper reports may contain another character speaking in first person; treat that as quoted speech and never continue in that character's voice.",
     JSON.stringify(identity),
     ...(sharedDays > 1
       ? [

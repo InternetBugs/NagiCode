@@ -6,10 +6,7 @@ import { CompanionSidebar, useCompanionSidebar } from "./CompanionSidebar";
 import { ThreadUndoNotice } from "../home/ThreadUndoNotice";
 import { useAndroidControlSizing } from "../../components/ui/useAndroidControlSizing";
 import { pickableProjectGroups } from "@t3tools/client-runtime/state/project-grouping";
-import {
-  useAppearancePreferences,
-  useAndroidFloatingTabs,
-} from "../settings/appearance/AppearancePreferencesProvider";
+import { useAndroidFloatingTabs } from "../settings/appearance/AppearancePreferencesProvider";
 import type {
   EnvironmentProject,
   EnvironmentThreadShell,
@@ -36,6 +33,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppText as Text } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
 import { useBarInset } from "../../components/ui/useBarInset";
+import { cn } from "../../lib/cn";
 import { scopedProjectKey, scopedThreadKey } from "../../lib/scopedEntities";
 import { useProjects } from "../../state/entities";
 import {
@@ -174,8 +172,6 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
   const folderLayout = useMemo(() => withoutSidebarRowItem(rowLayout, "projectIcon"), [rowLayout]);
   const messages = useMessages();
   const floatingTabsEnabled = useAndroidFloatingTabs();
-  const { themeVariables: materialTheme } = useAppearancePreferences();
-  const drawerColor = materialTheme["--color-drawer"];
 
   const insets = useSafeAreaInsets();
   const barInset = useBarInset();
@@ -908,18 +904,17 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
 
   // Android: the bar floats below the list.
   return (
-    <View testID="thread-navigation-sidebar" className="flex-1 bg-header">
+    <View
+      testID="thread-navigation-sidebar"
+      className={cn("flex-1", !props.compactDrawer && "bg-header")}
+    >
       <View
         ref={bindContainer}
-        className="flex-1"
-        style={{
-          marginHorizontal: 4,
-          paddingBottom: props.compactDrawer ? 0 : insets.bottom,
-          backgroundColor: drawerColor,
-          borderTopLeftRadius: 28,
-          borderTopRightRadius: 28,
-          overflow: "hidden",
-        }}
+        className={cn(
+          "mx-[4px] flex-1 overflow-hidden",
+          !props.compactDrawer && "rounded-t-[28px] bg-drawer",
+        )}
+        style={props.compactDrawer ? undefined : { paddingBottom: insets.bottom }}
       >
         {companionBar}
         {listItems.length === 0 ? (

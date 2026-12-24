@@ -1,4 +1,4 @@
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { useGT } from "gt-react-native";
 import { useNavigation } from "@react-navigation/native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -17,6 +17,9 @@ import {
 import type { AppBarAction, AppBarMenu, AppBarMenuItem } from "../../components/ui/AppBar.types";
 import * as Dialog from "../../components/ui/Dialog";
 import { MobileCompanion, useCompanion } from "./MobileCompanion";
+import { useTeamAccess } from "./CompanionTeamPanel";
+import { useEnvironmentQuery } from "../../state/query";
+import { serverEnvironment } from "../../state/server";
 import type { resolveThreadListV2RowStatus } from "./threadListV2";
 import { useSelectWorkspaceTab } from "../layout/workspace/useSelectWorkspaceTab";
 
@@ -43,13 +46,19 @@ function portraitAction(status: Status | undefined) {
 }
 function HeaderPortrait({
   environmentId,
+  threadId,
   reading,
   status,
 }: {
   readonly environmentId: EnvironmentId;
+  readonly threadId: ThreadId;
   readonly reading: boolean;
   readonly status: Status | undefined;
 }) {
+  const enabled = useTeamAccess(environmentId);
+  const team = useEnvironmentQuery(
+    enabled ? serverEnvironment.companionTeam(environmentId)(threadId) : null,
+  );
   const keyboard = useKeyboardState((state) => state.isVisible);
   const small = reading || keyboard;
   const [scale] = useState(() => new Animated.Value(1));
@@ -63,6 +72,7 @@ function HeaderPortrait({
     animation.start();
     return () => animation.stop();
   }, [scale, small]);
+  if (team.data?.assignments.some((task) => task.status !== "cancelled")) return null;
   return (
     <View style={{ height: small ? 54 : 96, justifyContent: "center" }}>
       <Animated.View style={{ transform: [{ scale }] }}>
@@ -79,6 +89,7 @@ export function PhoneThreadHeader(props: {
   readonly title: string;
   readonly subtitle: string;
   readonly draft: boolean;
+  readonly threadId?: ThreadId | null;
   readonly environmentId: EnvironmentId | null;
   readonly reading: boolean;
   readonly onOpenSidebar: () => void;
@@ -159,9 +170,10 @@ export function PhoneThreadHeader(props: {
           accessibilityLabel={props.title}
           onPress={() => Dialog.alert(props.title, props.subtitle)}
         >
-          {profile.enabled && props.environmentId ? (
+          {profile.enabled && props.environmentId && props.threadId ? (
             <HeaderPortrait
               environmentId={props.environmentId}
+              threadId={props.threadId}
               reading={props.reading}
               status={props.status}
             />

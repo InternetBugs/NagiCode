@@ -2,10 +2,12 @@ import { useAtomValue } from "@effect/atom-react";
 import { companionApi } from "@t3tools/client-runtime/companion";
 import { provideAtomRuntime } from "@t3tools/client-runtime/state/runtime";
 import {
+  companionDialogue,
   activeCompanionId,
   IROHA_COMPANION_ID,
   HARE_COMPANION_ID,
   type CompanionAssignment,
+  type CompanionTeamLine,
   companionRelationship,
   companionRoster,
   AuthSettingsWriteScope,
@@ -20,7 +22,7 @@ import * as Option from "effect/Option";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { useState } from "react";
 import { msg } from "gt-i18n";
-import { Image, Text, View } from "nitro-ui-renderer";
+import { Image, ScrollView, ScrollViewContent, Text, View } from "nitro-ui-renderer";
 import iroha from "../../../../web/src/components/companion/iroha/idle.webp";
 import irohaWorking from "../../../../web/src/components/companion/iroha/laptop.webp";
 import irohaSuccess from "../../../../web/src/components/companion/iroha/success.webp";
@@ -93,8 +95,48 @@ function Portrait({
       ? builtIn[id][action]
       : null;
   return source ? (
-    <Image image={source} resizeMode="contain" layout={{ width: 44, height: 66 }} />
+    <Image image={source} resizeMode="contain" layout={{ width: 74, height: 112 }} />
   ) : null;
+}
+function NitroTeamBubble({
+  line,
+  active,
+  right,
+  theme,
+}: {
+  line: CompanionTeamLine;
+  active: boolean;
+  right: boolean;
+  theme: ReturnType<typeof useTheme>;
+}) {
+  const user = line.author === null;
+  const m = useMessages();
+  return (
+    <View
+      layout={{
+        alignSelf: right ? "flex-end" : "flex-start",
+        maxWidth: "90%",
+        paddingTop: 7,
+        paddingBottom: 7,
+        paddingLeft: 11,
+        paddingRight: 11,
+        borderWidth: 1,
+      }}
+      style={{
+        background: user ? theme.subtle : active ? theme.threadSelected : theme.groupedCard,
+        borderColor: active ? theme.primary : theme.borderSubtle,
+        cornerRadius: 16,
+        opacity: active || user ? 1 : 0.72,
+      }}
+    >
+      <Text fontSize={11} color={theme.muted}>
+        {line.author?.name ?? m(msg("You"))}
+      </Text>
+      <Text fontSize={14} color={theme.foreground}>
+        {line.text}
+      </Text>
+    </View>
+  );
 }
 export function CompanionTeamPanel(props: TeamProps) {
   const write = useEnvironmentScope(props.environmentId, AuthSettingsWriteScope);
@@ -139,11 +181,13 @@ function TeamPanel({ environmentId, threadId }: TeamProps) {
   const others = [...roster.keys()].filter((id) => id !== lead);
   const tasks = team.assignments.filter((task) => task.status !== "cancelled");
   const helpers = [...new Map(tasks.map((task) => [task.helper.id, task.helper])).values()];
-  const helper = target ?? (threadId ? helpers.at(-1)?.id : others[0]);
+  const helper = threadId
+    ? expanded && helpers.some((item) => item.id === target)
+      ? target
+      : tasks.at(-1)?.helper.id
+    : (others.find((id) => id === target) ?? others[0]);
   if (!helper) return null;
   const relationship = companionRelationship(team, lead, helper);
-  const relevant = tasks.filter((task) => task.helper.id === helper);
-  const lines = relevant.flatMap((task) => task.lines).sort((a, b) => a.at - b.at);
   if (!threadId)
     return (
       <GroupedSection title={m(msg("Relationships"))}>
@@ -199,44 +243,103 @@ function TeamPanel({ environmentId, threadId }: TeamProps) {
         )}
       </GroupedSection>
     );
-  if (!helpers.length) return null;
+  const relevant = tasks.filter((task) => task.helper.id === helper);
+  const focused = relevant.at(-1);
+  if (!focused) return null;
+  const current = tasks.filter(
+    (task) => task.lead.id === focused.lead.id && task.runId === focused.runId,
+  );
+  const { latest, speaker } = companionDialogue(current);
+  const { lines } = companionDialogue(relevant);
+  const cast = [focused.lead, ...helpers.filter((author) => author.id !== focused.lead.id)];
   return (
-    <View layout={{ gap: 4, paddingLeft: 8, paddingRight: 8 }}>
-      <View layout={{ flexDirection: "row", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
-        {(expanded || tasks.some((a) => !a.settled)) && (
-          <Portrait id={tasks.at(-1)!.lead.id} environmentId={environmentId} status="waiting" />
-        )}
-        {helpers.map((person) => (
-          <Pressable
-            key={person.id}
-            onPress={() => {
-              setExpanded(target !== person.id || !expanded);
-              setTarget(person.id);
-            }}
-          >
-            {(expanded || tasks.some((a) => a.helper.id === person.id && !a.settled)) && (
-              <Portrait
-                id={person.id}
-                environmentId={environmentId}
-                status={tasks.findLast((a) => a.helper.id === person.id)!.status}
-              />
-            )}
-            <Text fontSize={14} color={theme.foreground}>
-              @{person.name}
-            </Text>
-          </Pressable>
-        ))}
-      </View>
-      {lines.slice(expanded ? -4 : -1).map((line) => (
-        <Text
-          key={line.kind + line.at + line.author?.id}
-          fontSize={12}
-          numberOfLines={2}
-          color={theme.secondary}
+    <View
+      layout={{ gap: 8, padding: 8 }}
+      style={{ background: theme.groupedCard, cornerRadius: 18 }}
+    >
+      <ScrollView
+        showsHorizontalScrollIndicator={false}
+        layout={{ flex: undefined, flexDirection: "row", height: expanded ? 140 : 228 }}
+      >
+        <ScrollViewContent
+          layout={{
+            flexDirection: "row",
+            gap: 8,
+            width: cast.length === 2 ? "100%" : cast.length * 164,
+          }}
         >
-          {(line.author?.name ?? "") + " " + line.text}
-        </Text>
-      ))}
+          {cast.map((author) => {
+            const isLead = author.id === focused.lead.id;
+            const active = speaker === author.id;
+            const task = tasks.findLast((task) => task.helper.id === author.id);
+            const speech = latest.get(author.id)?.text;
+            return (
+              <Pressable
+                key={author.id}
+                layout={{ minWidth: 140, flex: 1, alignItems: "center", gap: 4 }}
+                onPress={() => {
+                  const next = isLead ? helper : author.id;
+                  setExpanded(next !== helper || !expanded);
+                  setTarget(next);
+                }}
+              >
+                <View
+                  layout={{
+                    alignItems: "center",
+                    paddingLeft: 10,
+                    paddingRight: 10,
+                    borderWidth: 1,
+                  }}
+                  style={{
+                    opacity: speaker && !active ? 0.65 : 1,
+                    cornerRadius: 14,
+                    background: active ? theme.threadSelected : theme.groupedCard,
+                    borderColor: active ? theme.primary : theme.groupedCard,
+                  }}
+                >
+                  <Portrait
+                    id={author.id}
+                    environmentId={environmentId}
+                    status={isLead ? "waiting" : (task?.status ?? "waiting")}
+                  />
+                  <Text fontSize={12} color={theme.foreground} numberOfLines={1}>
+                    {isLead ? author.name : "@" + author.name}
+                  </Text>
+                </View>
+                {!expanded && speech && (
+                  <View
+                    layout={{ alignSelf: "stretch", padding: 7, borderWidth: 1 }}
+                    style={{
+                      background: active ? theme.threadSelected : theme.subtle,
+                      borderColor: active ? theme.primary : theme.borderSubtle,
+                      cornerRadius: 14,
+                    }}
+                  >
+                    <Text fontSize={13} color={theme.foreground} numberOfLines={4}>
+                      {speech}
+                    </Text>
+                  </View>
+                )}
+              </Pressable>
+            );
+          })}
+        </ScrollViewContent>
+      </ScrollView>
+      {expanded && lines.length > 0 && (
+        <ScrollView layout={{ flex: undefined, maxHeight: 168 }}>
+          <ScrollViewContent layout={{ gap: 6 }}>
+            {lines.map((line) => (
+              <NitroTeamBubble
+                key={line.kind + line.at + line.author?.id}
+                line={line}
+                active={line === lines.at(-1)}
+                right={line.author?.id !== helper}
+                theme={theme}
+              />
+            ))}
+          </ScrollViewContent>
+        </ScrollView>
+      )}
       {expanded && (
         <Pressable
           onPress={() => {

@@ -2,6 +2,7 @@ import { useAtomValue } from "@effect/atom-react";
 import { companionApi } from "@t3tools/client-runtime/companion";
 import { provideAtomRuntime } from "@t3tools/client-runtime/state/runtime";
 import {
+  companionDialogue,
   activeCompanionId,
   companionRelationship,
   companionRoster,
@@ -11,10 +12,12 @@ import {
   type EnvironmentId,
   type ThreadId,
   type CompanionTeamCommand,
+  type CompanionTeamLine,
 } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import { AsyncResult } from "effect/reactivity";
+import { useKeyboardState } from "react-native-keyboard-controller";
 import { useRef, useState } from "react";
 import { T, useGT } from "gt-react-native";
 import { View, ScrollView, Pressable } from "react-native";
@@ -28,11 +31,40 @@ import { SettingsSection } from "../settings/components/SettingsSection";
 import { SettingsSwitchRow } from "../settings/components/SettingsSwitchRow";
 import { MobileCompanion } from "./MobileCompanion";
 type TeamProps = { environmentId: EnvironmentId; threadId: ThreadId | null };
+function MobileTeamBubble({
+  line,
+  active,
+  right,
+}: {
+  line: CompanionTeamLine;
+  active: boolean;
+  right: boolean;
+}) {
+  return (
+    <View
+      className={[
+        "max-w-[92%] rounded-2xl border px-3 py-2",
+        right ? "self-end rounded-tr-sm" : "self-start rounded-tl-sm",
+        active ? "border-primary/40 bg-primary/10" : "border-border/60 bg-muted/50",
+      ].join(" ")}
+    >
+      <AppText className="text-2xs font-t3-medium text-foreground-muted">
+        {line.author?.name ?? <T>You</T>}
+      </AppText>
+      <AppText className="text-sm leading-snug text-foreground">{line.text}</AppText>
+    </View>
+  );
+}
+
+export function useTeamAccess(environmentId: EnvironmentId) {
+  const write = useEnvironmentScope(environmentId, AuthSettingsWriteScope);
+  const manage = useEnvironmentScope(environmentId, AuthProvidersManageScope);
+  const read = useEnvironmentScope(environmentId, AuthOrchestrationReadScope);
+  return write && manage && read;
+}
 export function CompanionTeamPanel(props: TeamProps) {
-  const write = useEnvironmentScope(props.environmentId, AuthSettingsWriteScope);
-  const manage = useEnvironmentScope(props.environmentId, AuthProvidersManageScope);
-  const read = useEnvironmentScope(props.environmentId, AuthOrchestrationReadScope);
-  return write && manage && read ? <TeamPanel {...props} /> : null;
+  const enabled = useTeamAccess(props.environmentId);
+  return enabled ? <TeamPanel {...props} /> : null;
 }
 function TeamPanel({ environmentId, threadId }: TeamProps) {
   const prepared = useAtomValue(environmentSession.preparedConnectionValueAtom(environmentId));
@@ -47,6 +79,7 @@ function TeamPanel({ environmentId, threadId }: TeamProps) {
   const dialogue = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const followDialogue = useRef(true);
   const gt = useGT();
+  const keyboard = useKeyboardState((state) => state.isVisible);
   const [question, setQuestion] = useState("");
   if (!team || !settings?.companion?.enabled || Option.isNone(prepared)) return null;
   const run = (command: CompanionTeamCommand) => {
@@ -75,11 +108,13 @@ function TeamPanel({ environmentId, threadId }: TeamProps) {
   const others = [...roster.keys()].filter((id) => id !== lead);
   const tasks = team.assignments.filter((task) => task.status !== "cancelled");
   const helpers = [...new Map(tasks.map((task) => [task.helper.id, task.helper])).values()];
-  const helper = target ?? (threadId ? helpers.at(-1)?.id : others[0]);
+  const helper = threadId
+    ? expanded && helpers.some((item) => item.id === target)
+      ? target
+      : tasks.at(-1)?.helper.id
+    : (others.find((id) => id === target) ?? others[0]);
   if (!helper) return null;
   const relationship = companionRelationship(team, lead, helper);
-  const relevant = tasks.filter((task) => task.helper.id === helper);
-  const lines = relevant.flatMap((task) => task.lines).sort((a, b) => a.at - b.at);
   const warning = error ? (
     <AppText>
       <T>Could not load or save changes. Try again.</T>
@@ -150,96 +185,133 @@ function TeamPanel({ environmentId, threadId }: TeamProps) {
         )}
       </SettingsSection>
     );
-  if (!helpers.length) return null;
+  const relevant = tasks.filter((task) => task.helper.id === helper);
+  const focused = relevant.at(-1);
+  if (!focused) return null;
+  const current = tasks.filter(
+    (task) => task.lead.id === focused.lead.id && task.runId === focused.runId,
+  );
+  const { latest, speaker } = companionDialogue(current);
+  const { lines } = companionDialogue(relevant);
+  const cast = [focused.lead, ...helpers.filter((author) => author.id !== focused.lead.id)];
   return (
-    <View className="gap-1 px-3 py-1">
-      <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-        {(expanded || tasks.some((a) => !a.settled)) && (
-          <MobileCompanion
-            author={tasks.at(-1)!.lead}
-            environmentId={environmentId}
-            height={72}
-            action="thinking"
-          />
-        )}
-        {helpers.map((author) => {
-          const task =
-            tasks.findLast((a) => a.helper.id === author.id && !a.settled) ??
-            tasks.findLast((a) => a.helper.id === author.id)!;
+    <View className="gap-2 rounded-2xl border border-border/60 bg-background px-2 py-2">
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={{ width: cast.length === 2 ? "100%" : cast.length * 164, gap: 8 }}
+      >
+        {cast.map((author) => {
+          const isLead = author.id === focused.lead.id;
+          const active = speaker === author.id;
+          const group = tasks.filter((task) => task.helper.id === author.id);
+          const task = group.findLast((task) => task.status === "working") ?? group.at(-1);
+          const speech = latest.get(author.id)?.text;
+          const action = isLead
+            ? active
+              ? "success"
+              : "thinking"
+            : task?.status === "working"
+              ? "coding"
+              : task?.status === "completed"
+                ? "success"
+                : task?.status === "failed"
+                  ? "failed"
+                  : "waiting";
           return (
             <Pressable
               key={author.id}
               accessibilityRole="button"
-              className="mr-3 flex-row items-center gap-1"
+              className="min-w-36 flex-1 items-center gap-1"
               onPress={() => {
                 followDialogue.current = true;
-                setExpanded(target !== author.id || !expanded);
-                setTarget(author.id);
+                const next = isLead ? helper : author.id;
+                setExpanded(next !== helper || !expanded);
+                setTarget(next);
               }}
             >
-              {(!task.settled || expanded) && (
-                <MobileCompanion
-                  author={author}
-                  environmentId={environmentId}
-                  height={72}
-                  action={
-                    task.status === "working"
-                      ? "coding"
-                      : task.status === "completed"
-                        ? "success"
-                        : task.status === "failed"
-                          ? "failed"
-                          : "waiting"
-                  }
-                />
+              <View
+                className={[
+                  "items-center rounded-2xl border px-3 py-1",
+                  active ? "border-primary/40 bg-primary/10" : "border-transparent",
+                  speaker && !active ? "opacity-65" : "",
+                ].join(" ")}
+              >
+                {!keyboard && (
+                  <MobileCompanion
+                    author={author}
+                    environmentId={environmentId}
+                    height={112}
+                    action={action}
+                  />
+                )}
+                <AppText className="max-w-28 text-center text-xs font-t3-medium" numberOfLines={1}>
+                  {isLead ? author.name : "@" + author.name}
+                </AppText>
+              </View>
+              {!expanded && speech && (
+                <View
+                  className={[
+                    "self-stretch rounded-2xl border px-2.5 py-2",
+                    active ? "border-primary/35 bg-primary/10" : "border-border/70 bg-muted/50",
+                  ].join(" ")}
+                >
+                  <AppText
+                    className="text-sm leading-snug text-foreground"
+                    numberOfLines={keyboard ? 1 : 4}
+                  >
+                    {speech}
+                  </AppText>
+                </View>
               )}
-              <AppText>@{author.name}</AppText>
             </Pressable>
           );
         })}
       </ScrollView>
-      {expanded ? (
-        <>
-          <ScrollView
-            ref={dialogue}
-            style={{ maxHeight: 145 }}
-            nestedScrollEnabled
-            scrollEventThrottle={100}
-            onScroll={({ nativeEvent: { contentSize, contentOffset, layoutMeasurement } }) => {
-              followDialogue.current =
-                contentSize.height - contentOffset.y - layoutMeasurement.height < 24;
-            }}
-            onContentSizeChange={() => {
-              if (followDialogue.current) dialogue.current?.scrollToEnd({ animated: false });
-            }}
-          >
-            {lines.map((line) => (
-              <AppText key={line.kind + line.at + line.author?.id}>
-                {line.author?.name} {line.text}
-              </AppText>
-            ))}
-          </ScrollView>
-          <View className="flex-row items-center gap-2">
-            <AppTextInput
-              className="flex-1"
-              maxLength={500}
-              placeholder={gt`Ask about this task`}
-              value={question}
-              onChangeText={setQuestion}
+      {expanded && lines.length > 0 && (
+        <ScrollView
+          ref={dialogue}
+          style={{ maxHeight: keyboard ? 94 : 168 }}
+          contentContainerStyle={{ gap: 6 }}
+          nestedScrollEnabled
+          scrollEventThrottle={100}
+          onScroll={({ nativeEvent: { contentSize, contentOffset, layoutMeasurement } }) => {
+            followDialogue.current =
+              contentSize.height - contentOffset.y - layoutMeasurement.height < 24;
+          }}
+          onContentSizeChange={() => {
+            if (followDialogue.current) dialogue.current?.scrollToEnd({ animated: false });
+          }}
+        >
+          {lines.map((line) => (
+            <MobileTeamBubble
+              key={line.kind + line.at + line.author?.id}
+              line={line}
+              active={line === lines.at(-1)}
+              right={line.author?.id !== helper}
             />
-            <Button
-              size="compact"
-              label={gt`Send`}
-              loading={busy}
-              disabled={!question.trim()}
-              onPress={() => {
-                run({ type: "mention", threadId, helperId: helper, text: question });
-              }}
-            />
-          </View>
-        </>
-      ) : (
-        <AppText numberOfLines={2}>{lines.at(-1)?.text ?? relevant.at(-1)?.title}</AppText>
+          ))}
+        </ScrollView>
+      )}
+      {expanded && (
+        <View className="flex-row items-center gap-2">
+          <AppTextInput
+            className="flex-1"
+            maxLength={500}
+            placeholder={gt`Ask about this task`}
+            value={question}
+            onChangeText={setQuestion}
+          />
+          <Button
+            size="compact"
+            label={gt`Send`}
+            loading={busy}
+            disabled={!question.trim()}
+            onPress={() => {
+              run({ type: "mention", threadId, helperId: helper, text: question });
+            }}
+          />
+        </View>
       )}
       {warning}
     </View>

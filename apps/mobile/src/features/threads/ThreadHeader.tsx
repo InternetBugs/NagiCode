@@ -4,7 +4,7 @@ import { PhoneWorkspaceContext } from "./PhoneWorkspace";
 import { PhoneThreadHeader } from "./PhoneThreadHeader";
 import type { resolveThreadListV2RowStatus } from "./threadListV2";
 import { useAtomValue } from "@effect/atom-react";
-import { AuthOrchestrationOperateScope, EnvironmentId } from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope, EnvironmentId, ThreadId } from "@t3tools/contracts";
 import * as Cause from "effect/Cause";
 import { AsyncResult } from "effect/reactivity";
 
@@ -93,6 +93,7 @@ export function ThreadHeader(props: {
         subtitle={props.subtitle}
         status={props.status}
         draft={props.draft === true}
+        threadId={props.draft ? null : ThreadId.make(String(props.gitControls.threadId))}
         actions={actions}
         menus={menus}
         environmentId={environmentId}

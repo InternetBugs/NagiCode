@@ -1,8 +1,9 @@
 import { useAtomValue } from "@effect/atom-react";
-import { useNavigation } from "@react-navigation/native";
+import { isPickableProjectMember } from "@t3tools/client-runtime/state/project-grouping";
+import { useIsFocused, useNavigation, useNavigationState } from "@react-navigation/native";
 import { AsyncResult } from "effect/reactivity";
 import { useGT, useMessages } from "gt-react-native";
-import { use, useEffect, useRef } from "react";
+import { use, useLayoutEffect, useState } from "react";
 import { ScrollView, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -12,74 +13,68 @@ import { Button } from "../../components/ui/Button";
 import { uuidv4 } from "../../lib/uuid";
 import { useProjects } from "../../state/entities";
 import { mobilePreferencesAtom } from "../../state/preferences";
-import { useWorkspaceState } from "../../state/workspace";
-import { useAdaptiveWorkspaceLayout } from "../layout/adaptive-workspace-context";
+import { useWorkspaceConnectionState, useWorkspaceState } from "../../state/workspace";
 import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
 import { openSettings } from "../settings/settings-navigation";
 import { MobileCompanion, useCompanion } from "../threads/MobileCompanion";
 import { PhoneThreadHeader } from "../threads/PhoneThreadHeader";
-import { PhoneWorkspace, PhoneWorkspaceContext } from "../threads/PhoneWorkspace";
-import { consumeHomeAfterPairing, homeAfterPairingAtom } from "./home-after-pairing";
+import { PhoneThreadList, PhoneWorkspace, PhoneWorkspaceContext } from "../threads/PhoneWorkspace";
 import { deriveHomeEmptyState } from "./home-empty-state";
 import { useHomeRouteVisible } from "./home-route-visibility";
 
 export function PhoneHome() {
-  return (
-    <PhoneWorkspace>
-      <PhoneHomeContent />
-    </PhoneWorkspace>
+  const { hasConnections, hasReadyEnvironment } = useWorkspaceConnectionState();
+  const focused = useIsFocused();
+  const visible = useHomeRouteVisible();
+  const { width } = useWindowDimensions();
+  // Back should still reach the list if the host reconnects while a thread is open.
+  const hasDetail = useNavigationState((state) =>
+    state.routes.some((route) => route.name === "Thread" || route.name === "NewTaskProject"),
   );
+  const [opened, setOpened] = useState(false);
+  const showList = hasConnections && (opened || hasDetail);
+  if (showList !== opened) setOpened(showList);
+  if (!hasReadyEnvironment) {
+    return (
+      <PhoneWorkspace>
+        <PhoneConnectionScreen />
+      </PhoneWorkspace>
+    );
+  }
+  if (!focused || !visible) return null;
+  return showList ? <PhoneThreadList width={width} /> : <OpenPhoneDraft />;
 }
 
-function PhoneHomeContent() {
-  const phone = use(PhoneWorkspaceContext)!;
-  const gt = useGT();
-  const m = useMessages();
+function OpenPhoneDraft() {
   const navigation = useNavigation();
-  const { startNewTask } = useAdaptiveWorkspaceLayout();
   const selectDetail = useSelectWorkspaceDetail();
-  const visible = useHomeRouteVisible();
-  const { height } = useWindowDimensions();
-  const insets = useSafeAreaInsets();
   const { state, environments } = useWorkspaceState();
   const projects = useProjects();
   const preferences = useAtomValue(mobilePreferencesAtom);
-  const saved = AsyncResult.isSuccess(preferences) ? preferences.value : null;
-  const available = projects.filter(
-    (project) =>
-      project.archivedAt === null &&
-      environments.some(
-        (env) => env.environmentId === project.environmentId && env.connectionState === "connected",
-      ),
-  );
-  const project =
-    available.find(
-      (item) =>
-        item.environmentId === saved?.lastThreadProject?.environmentId &&
-        item.id === saved.lastThreadProject.projectId,
-    ) ?? available[0];
-  const environmentId =
-    project?.environmentId ??
-    environments.find((env) => env.connectionState === "connected")?.environmentId ??
-    null;
-  const { profile } = useCompanion(environmentId);
-  const homeAfterPairing = useAtomValue(homeAfterPairingAtom);
-  const initialHome = useRef(true);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- open the initial draft once the paired host publishes its projects, without trapping Back
-  useEffect(() => {
-    if (
-      !initialHome.current ||
-      !visible ||
-      !navigation.isFocused() ||
-      !saved ||
-      !state.hasReadyEnvironment ||
-      !project
-    )
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- open the initial route once the host publishes its projects
+  useLayoutEffect(() => {
+    if (AsyncResult.isInitial(preferences) || !navigation.isFocused()) return;
+    const saved = AsyncResult.isSuccess(preferences) ? preferences.value : undefined;
+    const available = projects.filter(
+      (project) =>
+        isPickableProjectMember(project) &&
+        environments.some(
+          (env) =>
+            env.environmentId === project.environmentId &&
+            env.isEnabled &&
+            env.connectionState === "connected",
+        ),
+    );
+    const last = saved?.lastThreadProject;
+    const project =
+      available.find(
+        (item) => item.environmentId === last?.environmentId && item.id === last.projectId,
+      ) ?? available[0];
+    if (!project && state.hasSyncingConnectedEnvironment) return;
+    if (!project || saved?.useLastProjectForNewThreads === false) {
+      navigation.navigate("NewTaskProject");
       return;
-    initialHome.current = false;
-    if (phone.drawerVisible || navigation.getState()?.routes.length !== 1) return;
-    if (!homeAfterPairing && saved.useLastProjectForNewThreads === false) return;
-    if (homeAfterPairing) consumeHomeAfterPairing();
+    }
     selectDetail({
       name: "Thread",
       params: {
@@ -88,25 +83,37 @@ function PhoneHomeContent() {
     });
   }, [
     navigation,
-    homeAfterPairing,
-    phone.drawerVisible,
-    project,
-    saved,
+    environments,
+    preferences,
+    projects,
     selectDetail,
-    state.hasReadyEnvironment,
-    visible,
+    state.hasSyncingConnectedEnvironment,
   ]);
 
-  const empty = deriveHomeEmptyState(state, available.length, m);
-  const ready = state.hasReadyEnvironment;
-  const showProjects = ready && !empty.loading;
+  return (
+    <View className="flex-1 items-center justify-center bg-screen">
+      <AppActivityIndicator colorClassName="accent-icon-muted" />
+    </View>
+  );
+}
+
+function PhoneConnectionScreen() {
+  const phone = use(PhoneWorkspaceContext)!;
+  const gt = useGT();
+  const m = useMessages();
+  const navigation = useNavigation();
+  const { height } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const { state } = useWorkspaceState();
+  const { profile } = useCompanion(null);
+  const empty = deriveHomeEmptyState(state, 0, m);
   return (
     <View className="flex-1 bg-screen">
       <PhoneThreadHeader
         title="NagiCode"
         subtitle=""
         draft
-        environmentId={environmentId}
+        environmentId={null}
         reading={false}
         onOpenSidebar={phone.open}
         actions={[]}
@@ -124,7 +131,7 @@ function PhoneHomeContent() {
         {profile.enabled ? (
           <>
             <MobileCompanion
-              environmentId={environmentId}
+              environmentId={null}
               height={Math.max(
                 112,
                 Math.min(380, (height - insets.top - insets.bottom - 280) * 0.8),
@@ -136,19 +143,12 @@ function PhoneHomeContent() {
         ) : null}
         <View className="max-w-[360px] items-center rounded-[22px] bg-subtle px-5 py-4">
           <AppText className="text-center text-base font-t3-medium text-foreground">
-            {showProjects ? gt`What should we work on?` : empty.detail}
+            {empty.detail}
           </AppText>
         </View>
         <View className="mt-5 items-center">
           {empty.loading ? (
             <AppActivityIndicator colorClassName="accent-icon-muted" />
-          ) : showProjects ? (
-            <Button
-              tone="primary"
-              icon="square.and.pencil"
-              label={project ? gt`New thread` : gt`Choose project`}
-              onPress={startNewTask}
-            />
           ) : (
             <Button
               tone="primary"

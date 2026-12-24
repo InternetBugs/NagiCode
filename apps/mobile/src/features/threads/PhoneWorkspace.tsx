@@ -29,14 +29,12 @@ export const PhoneWorkspaceContext = createContext<{
 
 const DRAWER_CONTENT_RADIUS = 24;
 
-function Drawer({
+export function PhoneThreadList({
   width,
-  close,
-  progress,
+  close = Keyboard.dismiss,
 }: {
   readonly width: number;
-  readonly close: () => void;
-  readonly progress: Animated.Value;
+  readonly close?: () => void;
 }) {
   const gt = useGT();
   const insets = useSafeAreaInsets();
@@ -50,16 +48,7 @@ function Drawer({
     action();
   };
   return (
-    <Animated.View
-      style={{
-        width,
-        paddingBottom: insets.bottom + 8,
-        transform: [
-          { translateX: progress.interpolate({ inputRange: [0, 1], outputRange: [-width, 0] }) },
-        ],
-      }}
-      className="absolute bottom-0 left-0 top-0 z-10 bg-drawer"
-    >
+    <View className="flex-1 bg-drawer" style={{ paddingBottom: insets.bottom + 8 }}>
       <View style={{ height: insets.top + 6 }} />
       <View className="flex-row items-center gap-2 px-3">
         <Pressable
@@ -125,7 +114,7 @@ function Drawer({
           <SymbolView name="square.and.pencil" size={20} tintColorClassName="accent-foreground" />
         </Pressable>
       </View>
-    </Animated.View>
+    </View>
   );
 }
 
@@ -212,7 +201,17 @@ export function PhoneWorkspace({ children }: { readonly children: ReactNode }) {
             />
           ) : null}
         </Animated.View>
-        {visible ? <Drawer width={drawerWidth} close={close} progress={progress} /> : null}
+        {visible ? (
+          <Animated.View
+            className="absolute bottom-0 left-0 top-0 z-10"
+            style={{
+              width: drawerWidth,
+              transform: [{ translateX: Animated.subtract(translateX, drawerWidth) }],
+            }}
+          >
+            <PhoneThreadList width={drawerWidth} close={close} />
+          </Animated.View>
+        ) : null}
       </View>
     </PhoneWorkspaceContext>
   );

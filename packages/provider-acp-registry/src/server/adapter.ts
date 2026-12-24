@@ -285,8 +285,10 @@ export const makeAcpRegistryAdapterV2 = Effect.fn("makeAcpRegistryAdapterV2")(fu
         : isOpenCode
           ? { extractElicitationForm: extractOpenCodeElicitationForm }
           : {}),
-    // glm-acp-agent is the one agent whose per-turn usage a live probe has verified.
-    ...(isGlm ? { reportsPerTurnPromptUsage: true } : {}),
+    // glm-acp-agent and omp (19.8.6+) report per-turn PromptResponse.usage.
+    ...(isGlm || isOmp ? { reportsPerTurnPromptUsage: true } : {}),
+    // omp counts cache reads and writes outside inputTokens; outputTokens includes reasoning.
+    ...(isOmp ? { promptUsageInputExcludesCache: true } : {}),
     ...(watchKimiPromptOutcome === undefined
       ? {}
       : {

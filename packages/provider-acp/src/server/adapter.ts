@@ -411,13 +411,13 @@ export function acpPerTurnPromptUsage(
   usage: EffectAcpSchema.Usage | null | undefined,
   hasSubagents: boolean,
   terminalStatus: OrchestrationV2ProviderTurn["status"],
-  geminiUsage = false,
+  inputExcludesCache = false,
 ): TurnTokenUsage {
   if (usage == null) {
     return { usageScope: "main_agent", usageStatus: "unavailable", hasSubagents };
   }
-  const inputTokens = geminiUsage
-    ? usage.inputTokens + (usage.cachedReadTokens ?? 0)
+  const inputTokens = inputExcludesCache
+    ? usage.inputTokens + (usage.cachedReadTokens ?? 0) + (usage.cachedWriteTokens ?? 0)
     : usage.inputTokens;
   const outputTokens = usage.outputTokens;
   // TurnTokenUsage contract: input includes cache read + write and reasoning
@@ -843,8 +843,11 @@ export interface AcpAdapterV2Flavor {
    * leaves usage semantics open, so this stays unset until proven live.
    */
   readonly reportsPerTurnPromptUsage?: boolean;
-  /** Antigravity 1.5+ usage: inputTokens leaves out cachedReadTokens, while outputTokens already includes thoughtTokens. */
-  readonly geminiPromptUsage?: boolean;
+  /**
+   * inputTokens leaves out cachedReadTokens and cachedWriteTokens (Antigravity 1.5+, omp),
+   * while outputTokens already includes thoughtTokens.
+   */
+  readonly promptUsageInputExcludesCache?: boolean;
   /**
    * Fails a dispatched prompt after this long with no update for its session while no
    * agent request, tool or subagent is open, and replaces the agent before the next turn.
@@ -10868,7 +10871,7 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
                   context.promptUsage,
                   context.subagents.size > 0,
                   status,
-                  flavor.geminiPromptUsage,
+                  flavor.promptUsageInputExcludesCache,
                 ),
               }),
         });

@@ -224,6 +224,30 @@ describe("acpPerTurnPromptUsage", () => {
         reasoningTokens: 19,
       },
     );
+    // omp: inputTokens excludes cached reads and writes, so both fold back into the turn's input.
+    assert.deepEqual(
+      acpPerTurnPromptUsage(
+        {
+          inputTokens: 482,
+          outputTokens: 81,
+          totalTokens: 39663,
+          cachedReadTokens: 39100,
+          cachedWriteTokens: 0,
+        },
+        false,
+        "completed",
+        true,
+      ),
+      {
+        usageScope: "main_agent",
+        usageStatus: "complete",
+        hasSubagents: false,
+        inputTokens: 39582,
+        outputTokens: 81,
+        cachedInputTokens: 39100,
+        cacheCreationTokens: 0,
+      },
+    );
   });
 });
 

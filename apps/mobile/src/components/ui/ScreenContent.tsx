@@ -19,6 +19,7 @@ export function ScreenContent({
   surface = "sheet",
   insetHorizontal,
   fitToContents = false,
+  edgeToEdge = false,
   onLayout,
 }: {
   readonly children: ReactNode;
@@ -26,6 +27,7 @@ export function ScreenContent({
   /** Keeps the card off the window edge. Defaults to on wherever the workspace is split. */
   readonly insetHorizontal?: boolean;
   readonly fitToContents?: boolean;
+  readonly edgeToEdge?: boolean;
   readonly onLayout?: (event: LayoutChangeEvent) => void;
 }) {
   const { layout } = useAdaptiveWorkspaceLayout();
@@ -36,6 +38,16 @@ export function ScreenContent({
       </View>
     ) : (
       children
+    );
+  }
+  if (edgeToEdge) {
+    return (
+      <View
+        className={`${fitToContents ? "shrink" : "flex-1"} ${SURFACE_CLASS_NAMES[surface]}`}
+        onLayout={onLayout}
+      >
+        {children}
+      </View>
     );
   }
 

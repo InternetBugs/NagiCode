@@ -5,7 +5,6 @@ import {
   BackHandler,
   Keyboard,
   Pressable,
-  StyleSheet,
   View,
   useWindowDimensions,
 } from "react-native";
@@ -25,9 +24,9 @@ export const PhoneWorkspaceContext = createContext<{
   readonly drawerVisible: boolean;
   readonly reading: boolean;
   readonly setReading: (reading: boolean) => void;
+  readonly overlayHeaderHeight: number;
+  readonly setOverlayHeaderHeight: (height: number) => void;
 } | null>(null);
-
-const DRAWER_CONTENT_RADIUS = 24;
 
 export function PhoneThreadList({
   width,
@@ -119,16 +118,12 @@ export function PhoneThreadList({
 }
 
 export function PhoneWorkspace({ children }: { readonly children: ReactNode }) {
-  const gt = useGT();
   const { width } = useWindowDimensions();
-  const drawerWidth = Math.min(Math.round(width * 0.84), 410);
   const [progress] = useState(() => new Animated.Value(0));
-  const translateX = useMemo(
-    () => Animated.multiply(progress, drawerWidth),
-    [progress, drawerWidth],
-  );
+  const translateX = useMemo(() => Animated.multiply(progress, width), [progress, width]);
   const [visible, setVisible] = useState(false);
   const [reading, setReading] = useState(false);
+  const [overlayHeaderHeight, setOverlayHeaderHeight] = useState(0);
   const close = useCallback(() => {
     Keyboard.dismiss();
     Animated.timing(progress, { toValue: 0, duration: 190, useNativeDriver: true }).start(
@@ -154,7 +149,16 @@ export function PhoneWorkspace({ children }: { readonly children: ReactNode }) {
   );
   const origin = useRef({ x: 0, y: 0 });
   return (
-    <PhoneWorkspaceContext value={{ open, reading, setReading, drawerVisible: visible }}>
+    <PhoneWorkspaceContext
+      value={{
+        open,
+        reading,
+        setReading,
+        drawerVisible: visible,
+        overlayHeaderHeight,
+        setOverlayHeaderHeight,
+      }}
+    >
       <View
         className="flex-1 overflow-hidden bg-drawer"
         onStartShouldSetResponderCapture={(event) => {
@@ -167,7 +171,7 @@ export function PhoneWorkspace({ children }: { readonly children: ReactNode }) {
           return (
             Math.abs(dx) > Math.abs(dy) * 1.5 &&
             (visible
-              ? origin.current.x >= drawerWidth - 16 && dx < -32
+              ? origin.current.x >= width - 32 && dx < -32
               : origin.current.x < 32 && dx > 32)
           );
         }}
@@ -177,9 +181,6 @@ export function PhoneWorkspace({ children }: { readonly children: ReactNode }) {
           style={{
             flex: 1,
             transform: [{ translateX }],
-            borderTopLeftRadius: visible ? DRAWER_CONTENT_RADIUS : 0,
-            borderBottomLeftRadius: visible ? DRAWER_CONTENT_RADIUS : 0,
-            overflow: "hidden",
           }}
         >
           <View
@@ -191,25 +192,16 @@ export function PhoneWorkspace({ children }: { readonly children: ReactNode }) {
           >
             {children}
           </View>
-          {visible ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={gt`Hide sidebar`}
-              onPress={close}
-              style={StyleSheet.absoluteFill}
-              className="bg-black/10"
-            />
-          ) : null}
         </Animated.View>
         {visible ? (
           <Animated.View
             className="absolute bottom-0 left-0 top-0 z-10"
             style={{
-              width: drawerWidth,
-              transform: [{ translateX: Animated.subtract(translateX, drawerWidth) }],
+              width,
+              transform: [{ translateX: Animated.subtract(translateX, width) }],
             }}
           >
-            <PhoneThreadList width={drawerWidth} close={close} />
+            <PhoneThreadList width={width} close={close} />
           </Animated.View>
         ) : null}
       </View>

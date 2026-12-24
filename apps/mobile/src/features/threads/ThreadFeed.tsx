@@ -499,6 +499,7 @@ export interface ThreadFeedProps {
   readonly contentSideInsets?: { readonly left: number; readonly right: number };
   readonly layoutVariant?: LayoutVariant;
   readonly usesAutomaticContentInsets?: boolean;
+  readonly overlayTopInset?: number;
   readonly onHeaderMaterialVisibilityChange?: (visible: boolean) => void;
   readonly onIsAtEndChange?: (isAtEnd: boolean) => void;
   readonly skills?: ReadonlyArray<SelectableMarkdownSkill>;
@@ -3623,9 +3624,13 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   const bottomContentInset = props.contentBottomInset ?? 18;
   const usesNativeAutomaticInsets =
     props.usesAutomaticContentInsets === true && Platform.OS === "ios";
+  const overlayTopInset = props.overlayTopInset ?? 0;
   // Without the native contentInset, a list-header spacer clears the bar the column lays content under.
-  const topContentInset = usesNativeAutomaticInsets ? 0 : columnTopInset;
-  const anchorTopInset = usesNativeAutomaticInsets ? barInset : topContentInset;
+  const topContentInset = usesNativeAutomaticInsets ? 0 : Math.max(columnTopInset, overlayTopInset);
+  const anchorTopInset = usesNativeAutomaticInsets
+    ? Math.max(barInset, overlayTopInset)
+    : topContentInset;
+  const placeholderTopInset = Math.max(topContentInset, overlayTopInset);
 
   const theme = useUniwindTheme();
   const iconSubtleColor = theme["--color-icon-subtle"];
@@ -5095,7 +5100,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
         <ThreadFeedPlaceholder
           title={props.contentPresentation.title}
           detail={props.contentPresentation.detail}
-          topInset={topContentInset}
+          topInset={placeholderTopInset}
           bottomInset={bottomContentInset}
           horizontalPadding={horizontalPadding}
         />
@@ -5277,7 +5282,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             <ThreadFeedPlaceholder
               title={gt`No conversation yet`}
               detail={gt`Ask the agent to inspect the repo, run a command, or continue the active thread.`}
-              topInset={topContentInset}
+              topInset={placeholderTopInset}
               bottomInset={bottomContentInset}
               horizontalPadding={horizontalPadding}
             />
@@ -5304,7 +5309,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             pointerEvents="none"
             className="absolute z-[100]"
             style={{
-              top: barInset + 8,
+              top: Math.max(barInset, overlayTopInset) + 8,
               left: contentLeftInset + 12,
               right: contentRightInset + 12,
             }}

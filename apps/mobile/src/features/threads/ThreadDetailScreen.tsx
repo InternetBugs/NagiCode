@@ -558,7 +558,9 @@ function ThreadDetailBody(
     }
   };
   const windowHeight = useWindowDimensions().height;
-  const navigationHeaderHeight = useBarOverlap();
+  const phone = use(PhoneWorkspaceContext);
+  const phoneOverlayHeaderHeight = phone?.overlayHeaderHeight ?? 0;
+  const navigationHeaderHeight = Math.max(useBarOverlap(), phoneOverlayHeaderHeight);
   const [screenMetrics, setScreenMetrics] = useState<NativeLayoutMetrics | null>(null);
   const columnMetrics = useNativeColumnLayoutMetrics();
   const nativeMetrics = usesNativeWorkspaceColumns ? columnMetrics : screenMetrics;
@@ -633,7 +635,7 @@ function ThreadDetailBody(
   };
   const [anchorMessageId, setAnchorMessageId] = useState<MessageId | null>(null);
   const [isAtEnd, setIsAtEnd] = useState(true);
-  const setReading = use(PhoneWorkspaceContext)?.setReading;
+  const setReading = phone?.setReading;
   const [sendingWithKeyboard, setSendingWithKeyboard] = useState(false);
   if (sendingWithKeyboard && !isKeyboardVisible) setSendingWithKeyboard(false);
   const hasSidebarTabBar = useSidebarWorkspaceTabs() === "picker";
@@ -1764,6 +1766,7 @@ function ThreadDetailBody(
                     contentSideInsets={deriveContentSideInsets(nativeMetrics)}
                     layoutVariant={layoutVariant}
                     usesAutomaticContentInsets={props.usesAutomaticContentInsets}
+                    overlayTopInset={phoneOverlayHeaderHeight}
                     onHeaderMaterialVisibilityChange={props.onHeaderMaterialVisibilityChange}
                     onIsAtEndChange={(atEnd) => {
                       setIsAtEnd(atEnd);

@@ -469,8 +469,10 @@ function ReopenedThreadClose(props: {
 
 export function ThreadRouteScreen(props: ThreadRouteScreenProps) {
   const { layout } = useAdaptiveWorkspaceLayout();
+  const usePhoneWorkspace =
+    layout.variant === "compact" && !props.inspectorPresentation && !props.onReturnToThread;
   const screen = (
-    <ThreadScreenHost>
+    <ThreadScreenHost overlayHeader={usePhoneWorkspace}>
       {props.route.params?.draft ? (
         <NewTaskDraftRouteScreen
           key={draftRouteIdentity(props.route.params.draft)}
@@ -481,11 +483,7 @@ export function ThreadRouteScreen(props: ThreadRouteScreenProps) {
       )}
     </ThreadScreenHost>
   );
-  return layout.variant === "compact" && !props.inspectorPresentation && !props.onReturnToThread ? (
-    <PhoneWorkspace>{screen}</PhoneWorkspace>
-  ) : (
-    screen
-  );
+  return usePhoneWorkspace ? <PhoneWorkspace>{screen}</PhoneWorkspace> : screen;
 }
 
 function LiveThreadRouteController(props: ThreadRouteScreenProps) {

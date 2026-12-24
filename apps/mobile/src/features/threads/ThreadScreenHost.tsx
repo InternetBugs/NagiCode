@@ -111,31 +111,39 @@ function shallowEqual(previous: object, next: object): boolean {
 
 const ThreadScreenContext = createContext<ReturnType<typeof createThreadScreenStore> | null>(null);
 
-function ThreadScreenOutlet() {
+function ThreadScreenOutlet({ overlayHeader = false }: { readonly overlayHeader?: boolean }) {
   const store = useContext(ThreadScreenContext)!;
   const content = useSyncExternalStore(store.subscribe, store.getSnapshot);
   if (content === null) return null;
   const screenProps = "props" in content ? content.props : null;
   const fallback = "fallback" in content ? content.fallback : null;
+  const floatHeader = overlayHeader && screenProps !== null && !screenProps.draftMode;
   return (
     <>
-      {content.header}
-      <ScreenContent surface="canvas">
+      {floatHeader ? null : content.header}
+      <ScreenContent surface="canvas" edgeToEdge={floatHeader}>
         {screenProps === null ? fallback : <ThreadDetailScreen {...screenProps} />}
       </ScreenContent>
+      {floatHeader ? content.header : null}
     </>
   );
 }
 
 // Controllers can change from draft to live without replacing the native screen,
 // the keyboard host, or the editor. Publish before paint to avoid an intermediate frame.
-export function ThreadScreenHost({ children }: { readonly children: ReactNode }) {
+export function ThreadScreenHost({
+  children,
+  overlayHeader = false,
+}: {
+  readonly children: ReactNode;
+  readonly overlayHeader?: boolean;
+}) {
   const [store] = useState(createThreadScreenStore);
   return (
     <ThreadScreenContext.Provider value={store}>
       {children}
       <View className="flex-1 bg-screen android:bg-header">
-        <ThreadScreenOutlet />
+        <ThreadScreenOutlet overlayHeader={overlayHeader} />
       </View>
     </ThreadScreenContext.Provider>
   );

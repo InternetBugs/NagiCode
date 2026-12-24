@@ -1241,7 +1241,6 @@ export function Composer(props: {
     );
   const trailingControls = (
     <>
-      {expanded ? <TurnMetricsControl threadRef={props.threadRef} /> : null}
       {compactControl}
       {/* The expanded row spells out the model, as apps/mobile's expanded toolbar does. */}
       <ModelChip threadRef={props.threadRef} compact={!expanded} />
@@ -1428,7 +1427,7 @@ export function Composer(props: {
           {message}
         </Text>
       )}
-      {expanded ? null : <TurnMetricsControl threadRef={props.threadRef} placement="above" />}
+      <TurnMetricsControl threadRef={props.threadRef} />
       <ComposerSurface radius={pillRadius}>
         {/* One-line drafts carry their attachments in the bar, like apps/mobile. */}
         {(expanded && attachments.length > 0) || keptAttachments.length > 0 ? (

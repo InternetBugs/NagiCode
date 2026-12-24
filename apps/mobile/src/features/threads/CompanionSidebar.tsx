@@ -242,85 +242,83 @@ export function CompanionSidebar({
       contentContainerStyle={{ gap: 6, padding: 8 }}
       style={{ flexGrow: 0 }}
     >
-      {sidebar.entries.map(
-        ({ key, environmentId, environmentLabel, author, projects, threads }) => {
-          const selected = key === sidebar.selected?.key;
-          const start = async (project: EnvironmentProject) => {
-            if (busy) return;
-            setBusy(true);
-            const threadId = ThreadId.make(uuidv4());
-            try {
-              await saveMember(environmentId, {
-                type: "members",
-                threadId,
-                action: "lead",
-                companionId: author.id,
-              });
-              onNewThread(project, threadId);
-            } catch {
-              Dialog.alert(gt`Could not load or save changes. Try again.`);
-            } finally {
-              setBusy(false);
-            }
-          };
-          const newThread = gt`New thread with ${{ name: author.name }}`;
-          return (
-            <Menu
-              key={key}
-              shouldOpenOnLongPress
-              actions={[
-                ...(projects.length === 0
-                  ? []
-                  : projects.length === 1
-                    ? [{ id: "0", title: newThread }]
-                    : [
-                        {
-                          id: "projects",
-                          title: newThread,
-                          subactions: projects.map((project, index) => ({
-                            id: String(index),
-                            title: project.title,
-                          })),
-                        },
-                      ]),
-                { id: "manage", title: gt`Manage companions` },
-              ]}
-              onPressAction={({ nativeEvent }) => {
-                if (nativeEvent.event === "manage") {
-                  if (onManage) onManage(environmentId);
-                  else navigation.navigate("SettingsEnvironmentDetail", { environmentId });
-                  return;
-                }
-                const project = projects[Number(nativeEvent.event)];
-                if (project) void start(project);
-              }}
+      {sidebar.entries.map(({ key, environmentId, environmentLabel, author, projects, count }) => {
+        const selected = key === sidebar.selected?.key;
+        const start = async (project: EnvironmentProject) => {
+          if (busy) return;
+          setBusy(true);
+          const threadId = ThreadId.make(uuidv4());
+          try {
+            await saveMember(environmentId, {
+              type: "members",
+              threadId,
+              action: "lead",
+              companionId: author.id,
+            });
+            onNewThread(project, threadId);
+          } catch {
+            Dialog.alert(gt`Could not load or save changes. Try again.`);
+          } finally {
+            setBusy(false);
+          }
+        };
+        const newThread = gt`New thread with ${{ name: author.name }}`;
+        return (
+          <Menu
+            key={key}
+            shouldOpenOnLongPress
+            actions={[
+              ...(projects.length === 0
+                ? []
+                : projects.length === 1
+                  ? [{ id: "0", title: newThread }]
+                  : [
+                      {
+                        id: "projects",
+                        title: newThread,
+                        subactions: projects.map((project, index) => ({
+                          id: String(index),
+                          title: project.title,
+                        })),
+                      },
+                    ]),
+              { id: "manage", title: gt`Manage companions` },
+            ]}
+            onPressAction={({ nativeEvent }) => {
+              if (nativeEvent.event === "manage") {
+                if (onManage) onManage(environmentId);
+                else navigation.navigate("SettingsEnvironmentDetail", { environmentId });
+                return;
+              }
+              const project = projects[Number(nativeEvent.event)];
+              if (project) void start(project);
+            }}
+          >
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ selected }}
+              onPress={() => sidebar.toggle(key)}
+              className={
+                "flex-row items-center gap-1.5 rounded-full border p-1 pr-3 " +
+                (selected ? "bg-primary/10 border-primary" : "bg-card border-border")
+              }
             >
-              <Pressable
-                accessibilityRole="button"
-                accessibilityState={{ selected }}
-                onPress={() => sidebar.toggle(key)}
-                className={
-                  "flex-row items-center gap-1.5 rounded-full border p-1 pr-3 " +
-                  (selected ? "bg-primary/10 border-primary" : "bg-card border-border")
-                }
-              >
-                <CompanionAvatar environmentId={environmentId} author={author} action="idle" />
-                <View>
-                  <AppText className="max-w-28 text-sm text-foreground" numberOfLines={1}>
-                    {author.name}
+              <CompanionAvatar environmentId={environmentId} author={author} action="idle" />
+              <View>
+                <AppText className="max-w-28 text-sm text-foreground" numberOfLines={1}>
+                  {author.name}
+                </AppText>
+                {multiple && (
+                  <AppText className="max-w-24 text-2xs text-foreground-muted" numberOfLines={1}>
+                    {environmentLabel}
                   </AppText>
-                  {multiple && (
-                    <AppText className="max-w-24 text-2xs text-foreground-muted" numberOfLines={1}>
-                      {environmentLabel}
-                    </AppText>
-                  )}
-                </View>
-                <AppText className="text-xs text-foreground-muted">{threads.size}</AppText>
-              </Pressable>
-            </Menu>
-          );
-        },
-      )}
+                )}
+              </View>
+              <AppText className="text-xs text-foreground-muted">{count}</AppText>
+            </Pressable>
+          </Menu>
+        );
+      })}
     </ScrollView>
   );
 }

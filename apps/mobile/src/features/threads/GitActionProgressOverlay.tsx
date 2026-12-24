@@ -1,3 +1,4 @@
+import { use } from "react";
 import { useGT } from "gt-react-native";
 import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
 import Animated, { FadeIn, FadeOut, ReduceMotion } from "react-native-reanimated";
@@ -5,6 +6,7 @@ import { Toast } from "../../components/ui/Toast";
 import { useBarInset } from "../../components/ui/useBarInset";
 import { MOBILE_MOTION } from "../../lib/designTokens";
 import type { GitActionProgress } from "../../state/use-vcs-action-state";
+import { PhoneWorkspaceContext } from "./PhoneWorkspace";
 
 export function GitActionProgressOverlay(props: {
   readonly progress: GitActionProgress;
@@ -14,7 +16,8 @@ export function GitActionProgressOverlay(props: {
   const gt = useGT();
   const { progress, onDismiss } = props;
   const openPullRequest = props.onOpenPullRequest;
-  const top = useBarInset() + 8;
+  const overlayHeaderHeight = use(PhoneWorkspaceContext)?.overlayHeaderHeight ?? 0;
+  const top = Math.max(useBarInset(), overlayHeaderHeight) + 8;
   const handlePress = () => {
     if (progress.prUrl) {
       void (openPullRequest

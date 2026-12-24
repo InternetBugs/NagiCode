@@ -65,39 +65,56 @@ export function companionSidebar(
   const inScope = (env: EnvironmentId, projectId: string) =>
     !projectRefs ||
     projectRefs.some((ref) => ref.environmentId === env && ref.projectId === projectId);
-  const entries = directories.flatMap((directory) => {
-    const { environmentId: env, settings, team } = directory;
-    if (environmentId && environmentId !== env) return [];
-    const available = projects.filter(
-      (project) =>
-        project.environmentId === env && project.archivedAt == null && inScope(env, project.id),
-    );
-    if (projectRefs && !available.length) return [];
-    const matches = new Map<string, Set<ThreadId>>();
-    const roster = companionRoster(settings);
-    for (const id of roster.keys()) matches.set(id, new Set());
-    for (const thread of threads) {
-      if (
-        thread.environmentId !== env ||
-        thread.archivedAt != null ||
-        !inScope(env, thread.projectId)
-      )
-        continue;
-      const { leadId, active, invited } = threadCompanions(settings, team, thread.id);
-      if (!leadId) continue;
-      matches.get(leadId)?.add(thread.id);
-      for (const id of active) matches.get(id)?.add(thread.id);
-      for (const id of invited) matches.get(id)?.add(thread.id);
-    }
-    return [...roster].map(([id, profile]) => ({
-      key: env + ":" + id,
-      environmentId: env,
-      environmentLabel: directory.environmentLabel,
-      author: { id, name: profile.name },
-      threads: matches.get(id)!,
-      projects: directory.canCreate ? available : [],
-    }));
-  });
+  const archivedProjectKeys = new Set(
+    projects
+      .filter((project) => project.archivedAt != null)
+      .map((project) => `${project.environmentId}:${project.id}`),
+  );
+  const entries = directories
+    .flatMap((directory) => {
+      const { environmentId: env, settings, team } = directory;
+      if (environmentId && environmentId !== env) return [];
+      const available = projects.filter(
+        (project) =>
+          project.environmentId === env && project.archivedAt == null && inScope(env, project.id),
+      );
+      if (projectRefs && !available.length) return [];
+      const matches = new Map<string, Set<ThreadId>>();
+      const activeMatches = new Map<string, Set<ThreadId>>();
+      const roster = companionRoster(settings);
+      for (const id of roster.keys()) {
+        matches.set(id, new Set());
+        activeMatches.set(id, new Set());
+      }
+      for (const thread of threads) {
+        if (
+          thread.environmentId !== env ||
+          thread.archivedAt != null ||
+          !inScope(env, thread.projectId)
+        )
+          continue;
+        const { leadId, active, invited } = threadCompanions(settings, team, thread.id);
+        if (!leadId) continue;
+        const ids = new Set([leadId, ...active, ...invited]);
+        for (const id of ids) matches.get(id)?.add(thread.id);
+        if (
+          thread.settledOverride === "settled" ||
+          archivedProjectKeys.has(`${thread.environmentId}:${thread.projectId}`)
+        )
+          continue;
+        for (const id of ids) activeMatches.get(id)?.add(thread.id);
+      }
+      return [...roster].map(([id, profile]) => ({
+        key: env + ":" + id,
+        environmentId: env,
+        environmentLabel: directory.environmentLabel,
+        author: { id, name: profile.name },
+        threads: matches.get(id)!,
+        count: activeMatches.get(id)!.size,
+        projects: directory.canCreate ? available : [],
+      }));
+    })
+    .filter((entry) => entry.count > 0 || entry.key === filter);
   const selected = entries.find((entry) => entry.key === filter);
   return {
     entries,

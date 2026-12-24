@@ -877,7 +877,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
           />
         ) : null}
 
-        {!compactEditor.isExpanded && props.turnMetricsLabel != null ? (
+        {props.turnMetricsLabel != null ? (
           <View className="px-4 pb-1">
             <Text
               className="text-xs text-foreground-muted"
@@ -1166,15 +1166,6 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                   className="min-w-0 shrink flex-row items-center"
                   entering={compactEditor.toolbarControlsEntering}
                 >
-                  {compactEditor.isExpanded && props.turnMetricsLabel != null ? (
-                    <Text
-                      className="shrink px-1 text-xs text-foreground-muted"
-                      numberOfLines={1}
-                      accessibilityLabel={props.turnMetricsLabel}
-                    >
-                      {props.turnMetricsLabel}
-                    </Text>
-                  ) : null}
                   {compactControl}
                   {modelControl}
                 </Animated.View>

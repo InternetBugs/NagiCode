@@ -260,7 +260,7 @@ export function CompanionSidebar({ sidebar }: { sidebar: ReturnType<typeof useCo
     >
       <ScrollViewContent layout={{ flexDirection: "row", gap: 6, padding: 8 }}>
         {sidebar.entries.map(
-          ({ key, environmentId, environmentLabel, author, projects, threads }) => {
+          ({ key, environmentId, environmentLabel, author, projects, count }) => {
             const selected = key === sidebar.selected?.key;
             const menu = async () => {
               if (busy) return;
@@ -339,7 +339,7 @@ export function CompanionSidebar({ sidebar }: { sidebar: ReturnType<typeof useCo
                   )}
                 </View>
                 <Text fontSize={12} color={theme.secondary}>
-                  {String(threads.size)}
+                  {String(count)}
                 </Text>
               </Pressable>
             );

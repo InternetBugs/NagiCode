@@ -35,12 +35,9 @@ function turnMetricsEncoded(thread: Thread | null): string | null {
 }
 
 /**
- * The latest settled turn's prompt cache rate and output speed, by the composer's model chip.
+ * The latest settled turn's prompt cache rate and output speed, above the composer.
  */
-export function TurnMetricsControl(props: {
-  readonly threadRef: ScopedThreadRef;
-  readonly placement?: "above" | "toolbar";
-}) {
+export function TurnMetricsControl(props: { readonly threadRef: ScopedThreadRef }) {
   const theme = useTheme();
   const m = useMessages();
   const locale = useFormattingLocale();
@@ -64,30 +61,17 @@ export function TurnMetricsControl(props: {
     );
   }
   if (labels.length === 0) return null;
-  const isAbove = props.placement === "above";
   return (
     <View
-      layout={
-        isAbove
-          ? {
-              flexDirection: "row",
-              alignItems: "center",
-              paddingLeft: 16,
-              paddingRight: 16,
-              minWidth: 0,
-            }
-          : {
-              flexDirection: "row",
-              alignItems: "center",
-              height: 40,
-              paddingLeft: 6,
-              paddingRight: 6,
-              minWidth: 0,
-              flexShrink: 1,
-            }
-      }
+      layout={{
+        flexDirection: "row",
+        alignItems: "center",
+        paddingLeft: 16,
+        paddingRight: 16,
+        minWidth: 0,
+      }}
     >
-      <Text fontSize={isAbove ? 12 : 13} color={theme.muted} numberOfLines={1} iosRenderer="label">
+      <Text fontSize={12} color={theme.muted} numberOfLines={1} iosRenderer="label">
         {labels.join(" · ")}
       </Text>
     </View>

@@ -4,8 +4,9 @@ import { useGT } from "gt-react-native";
 import { useNavigation } from "@react-navigation/native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useKeyboardState } from "react-native-keyboard-controller";
-import { Animated, Pressable, ScrollView, View } from "react-native";
-import { useEffect, useState } from "react";
+import { Animated, Platform, Pressable, ScrollView, View } from "react-native";
+import { use, useEffect, useId, useLayoutEffect, useState } from "react";
+import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import { NativeStackScreenOptions } from "../../native/StackHeader";
 import { CompactBrandTitle } from "../../components/CompactBrandTitle";
 import { AppText } from "../../components/ui/AppText";
@@ -17,6 +18,7 @@ import {
 } from "../../components/ui/menuActionItems";
 import type { AppBarAction, AppBarMenu, AppBarMenuItem } from "../../components/ui/AppBar.types";
 import * as Dialog from "../../components/ui/Dialog";
+import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
 import { MobileCompanion, ThreadCompanion, useCompanion } from "./MobileCompanion";
 import { useTeamAccess } from "./CompanionTeamPanel";
 import { companionConversation, companionPose } from "./companion-members";
@@ -25,7 +27,14 @@ import { useAtomValue } from "@effect/atom-react";
 import { useEnvironmentQuery } from "../../state/query";
 import { serverEnvironment } from "../../state/server";
 import { useSelectWorkspaceTab } from "../layout/workspace/useSelectWorkspaceTab";
+import { PhoneWorkspaceContext } from "./PhoneWorkspace";
 
+const HEADER_PADDING_TOP = 8;
+const HEADER_PADDING_BOTTOM = 8;
+const HEADER_BUTTON_SIZE = 48;
+const COMPACT_CAST_HEIGHT = 54;
+const FULL_CAST_HEIGHT = 96;
+const DEFAULT_PILL_HEIGHT = 32;
 const round =
   "size-[48px] items-center justify-center rounded-full border border-border bg-card/90";
 function HeaderCast({
@@ -68,8 +77,15 @@ function HeaderCast({
       ? []
       : conversation.authors.filter((author) => author.id !== conversation.leadId);
   return (
-    <View style={{ height: small ? 54 : 96, justifyContent: "center" }}>
+    <View
+      pointerEvents="box-none"
+      style={{
+        height: small ? COMPACT_CAST_HEIGHT : FULL_CAST_HEIGHT,
+        justifyContent: "center",
+      }}
+    >
       <Animated.View
+        pointerEvents="box-none"
         style={{ transform: [{ scale }], flexDirection: "row", alignItems: "flex-end", gap: 4 }}
       >
         <Pressable
@@ -135,7 +151,32 @@ export function PhoneThreadHeader(props: {
   const select = useSelectWorkspaceTab();
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
+  const phone = use(PhoneWorkspaceContext);
+  const { themeVariables: theme } = useAppearancePreferences();
+  const fadeGradientId = `phone-header-fade-${useId().replaceAll(":", "")}`;
   const { profile } = useCompanion(props.environmentId, props.thread?.id);
+  const overlay = !props.draft && phone !== null;
+  const showCast = profile.enabled && props.thread !== undefined;
+  const [pillHeight, setPillHeight] = useState(DEFAULT_PILL_HEIGHT);
+  // Reserve the compact height so scrolling never shifts the list as the portrait shrinks.
+  const overlayHeaderHeight =
+    insets.top +
+    HEADER_PADDING_TOP +
+    Math.max(HEADER_BUTTON_SIZE, (showCast ? COMPACT_CAST_HEIGHT : 0) + pillHeight) +
+    HEADER_PADDING_BOTTOM;
+  const setOverlayHeaderHeight = phone?.setOverlayHeaderHeight;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- shares the floating header's stable clearance with the feed and overlays beneath it
+  useLayoutEffect(() => {
+    if (!setOverlayHeaderHeight) return;
+    if (!overlay) {
+      setOverlayHeaderHeight(0);
+      return;
+    }
+    setOverlayHeaderHeight(overlayHeaderHeight);
+    return () => setOverlayHeaderHeight(0);
+  }, [overlay, overlayHeaderHeight, setOverlayHeaderHeight]);
+  const fadeColor = theme[Platform.OS === "android" ? "--color-thread-canvas" : "--color-screen"];
+  const fadeHeight = insets.top + 18;
   const items: AppBarMenuItem[] = [
     ...props.actions.map((action) => ({
       ...action,
@@ -181,10 +222,35 @@ export function PhoneThreadHeader(props: {
   ];
   return (
     <View
-      className="flex-row items-start justify-between gap-2 bg-screen px-4 pb-2"
-      style={{ paddingTop: insets.top + 8 }}
+      pointerEvents={overlay ? "box-none" : "auto"}
+      className={
+        overlay
+          ? "flex-row items-start justify-between gap-2 px-4 pb-2"
+          : "flex-row items-start justify-between gap-2 bg-screen px-4 pb-2"
+      }
+      style={{
+        paddingTop: insets.top + HEADER_PADDING_TOP,
+        ...(overlay ? { position: "absolute", top: 0, left: 0, right: 0, zIndex: 10 } : {}),
+      }}
     >
       <NativeStackScreenOptions options={{ headerShown: false, gestureEnabled: false }} />
+      {overlay ? (
+        <View
+          pointerEvents="none"
+          style={{ position: "absolute", top: 0, left: 0, right: 0, height: fadeHeight }}
+        >
+          <Svg width="100%" height="100%">
+            <Defs>
+              <LinearGradient id={fadeGradientId} x1="0%" x2="0%" y1="0%" y2="100%">
+                <Stop offset={0} stopColor={fadeColor} stopOpacity={0.9} />
+                <Stop offset={0.65} stopColor={fadeColor} stopOpacity={0.45} />
+                <Stop offset={1} stopColor={fadeColor} stopOpacity={0} />
+              </LinearGradient>
+            </Defs>
+            <Rect width="100%" height="100%" fill={`url(#${fadeGradientId})`} />
+          </Svg>
+        </View>
+      ) : null}
       <Pressable
         className={round}
         accessibilityRole="button"
@@ -198,8 +264,11 @@ export function PhoneThreadHeader(props: {
           <CompactBrandTitle accessibilityLabel="NagiCode" />
         </View>
       ) : (
-        <View className="min-h-[48px] min-w-0 flex-1 items-center justify-center">
-          {profile.enabled && props.thread ? (
+        <View
+          pointerEvents={overlay ? "box-none" : "auto"}
+          className="min-h-[48px] min-w-0 flex-1 items-center justify-center"
+        >
+          {showCast && props.thread ? (
             <HeaderCast
               thread={props.thread}
               reading={props.reading}
@@ -210,6 +279,10 @@ export function PhoneThreadHeader(props: {
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={props.title}
+            onLayout={(event) => {
+              const next = Math.ceil(event.nativeEvent.layout.height);
+              if (next > 0) setPillHeight((current) => (current === next ? current : next));
+            }}
             onPress={() => Dialog.alert(props.title, props.subtitle)}
           >
             <View className="max-w-full flex-row items-center gap-1 rounded-full border border-border bg-card/90 px-3 py-1.5">

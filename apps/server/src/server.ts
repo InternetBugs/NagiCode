@@ -62,6 +62,7 @@ import * as CloudSpeech from "./speech/CloudSpeech.ts";
 import { speechHttpApiLayer } from "./speech/http.ts";
 import * as CompanionHttp from "./companion/http.ts";
 import * as CompanionMemory from "./companion/Memory.ts";
+import * as CompanionPortraits from "./companion/Portraits.ts";
 import * as SelfRelayHttp from "./selfRelay/http.ts";
 import * as SelfRelayService from "./selfRelay/SelfRelayService.ts";
 import * as OpenRouterSignIn from "./speech/OpenRouterSignIn.ts";
@@ -1015,6 +1016,7 @@ const layerMakeRoutes = Layer.mergeAll(
     ServerBrowser.layer.pipe(
       Layer.provide(Layer.merge(DesktopBrowserChannel.layer, PreviewAgentActivity.layer)),
       Layer.provideMerge(BrowserExtension.layer),
+      Layer.provide(Layer.mergeAll(CompanionMemory.layer, CompanionPortraits.layer)),
     ),
   ),
   Layer.provide(PreviewBrowser.layer),

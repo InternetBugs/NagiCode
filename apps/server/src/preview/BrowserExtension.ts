@@ -4,13 +4,19 @@ import * as NodeHttp from "node:http";
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import * as NodeHttpServerRequest from "@effect/platform-node/NodeHttpServerRequest";
 import {
+  activeCompanionId,
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
   BROWSER_EXTENSION_ORIGIN,
   BrowserExtensionEvent,
   type BrowserExtensionCommand,
   type BrowserExtensionTaskStatus,
+  companionRoster,
+  type CompanionTeam,
   type OrchestrationV2ThreadShell,
+  type ServerSettings,
+  threadCompanions,
+  ThreadId,
 } from "@t3tools/contracts";
 import * as LoopbackOwner from "@t3tools/shared/LoopbackOwner";
 import { createCdpRelayConnection } from "@t3tools/shared/previewCdpRelay";
@@ -32,12 +38,10 @@ import type { ConnectOverCDPTransport } from "playwright-core";
 
 import * as EnvironmentAuth from "../auth/EnvironmentAuth.ts";
 import * as SessionStore from "../auth/SessionStore.ts";
+import * as CompanionMemory from "../companion/Memory.ts";
+import * as CompanionPortraits from "../companion/Portraits.ts";
 import * as ServerConfig from "../config.ts";
 import { ServerSettingsService } from "../serverSettings.ts";
-
-const companionNameOf = (current: {
-  readonly companion?: { readonly enabled: boolean; readonly name: string } | null;
-}) => (current.companion?.enabled ? current.companion.name.trim() || "NagiCode" : "NagiCode");
 
 const decode = Schema.decodeUnknownOption(Schema.fromJsonString(BrowserExtensionEvent));
 const decoder = new TextDecoder();
@@ -263,6 +267,8 @@ export class BrowserExtension extends Context.Service<
       | ServerSettingsService
       | EnvironmentAuth.EnvironmentAuth
       | SessionStore.SessionStore
+      | CompanionMemory.Memory
+      | CompanionPortraits.Portraits
     >;
   }
 >()("t3/preview/BrowserExtension") {}
@@ -274,6 +280,71 @@ export const layer = Layer.effect(
     let send: Send | undefined;
     let themeAccent: string | undefined;
     const tabs = new Map<string, ExtensionTab>();
+    let companionSettings: ServerSettings | null | undefined;
+    let companionTeam: CompanionTeam | undefined;
+    const companionPortraits = new Map<string, { preview: string; version: string } | null>();
+    let sentCompanions = new Map<string, string>();
+    let sentCompanionTabs: string | undefined;
+    const portraits = yield* CompanionPortraits.Portraits;
+    const tabChanges = yield* PubSub.unbounded<void>();
+    const leadCompanion = (threadId: string | undefined) => {
+      const current = companionSettings;
+      if (!current?.companion?.enabled) return null;
+      const id =
+        threadId === undefined
+          ? activeCompanionId(current)
+          : threadCompanions(current, companionTeam, ThreadId.make(threadId)).leadId;
+      const character = id ? companionRoster(current).get(id) : undefined;
+      return id && character ? { id, name: character.name } : null;
+    };
+    const loadPortraits = Effect.fn("BrowserExtension.loadPortraits")(function* () {
+      const ids = new Set<string>();
+      const fallback = leadCompanion(undefined);
+      if (fallback) ids.add(fallback.id);
+      for (const tab of tabs.values()) {
+        const lead = leadCompanion(tab.threadId);
+        if (lead) ids.add(lead.id);
+      }
+      yield* Effect.forEach(
+        [...ids].filter((id) => !companionPortraits.has(id)),
+        (id) =>
+          portraits.read(id, "idle").pipe(
+            Effect.match({
+              onFailure: () => companionPortraits.set(id, null),
+              onSuccess: ({ metadata }) =>
+                companionPortraits.set(id, {
+                  preview: metadata.preview,
+                  version: metadata.version,
+                }),
+            }),
+          ),
+        { concurrency: 4, discard: true },
+      );
+    });
+    const syncCompanions = () => {
+      if (!send || companionSettings === undefined) return;
+      const assignments: Array<{ tabId: string; companionId: string | null }> = [];
+      const named = new Map<string, string>();
+      const fallback = leadCompanion(undefined);
+      if (fallback) named.set(fallback.id, fallback.name);
+      for (const [tabId, tab] of tabs) {
+        const lead = leadCompanion(tab.threadId);
+        if (lead) named.set(lead.id, lead.name);
+        assignments.push({ tabId, companionId: lead?.id ?? null });
+      }
+      for (const [id, name] of named) {
+        const portrait = companionPortraits.get(id);
+        const signature = name + "\n" + (portrait?.version ?? "");
+        if (sentCompanions.get(id) === signature) continue;
+        sentCompanions.set(id, signature);
+        send({ type: "companion", id, name, portrait: portrait?.preview ?? null });
+      }
+      const defaultId = fallback?.id ?? null;
+      const snapshot = JSON.stringify([defaultId, assignments]);
+      if (sentCompanionTabs === snapshot) return;
+      sentCompanionTabs = snapshot;
+      send({ type: "companion-tabs", defaultId, tabs: assignments });
+    };
     return BrowserExtension.of({
       connected: () => send !== undefined,
       setThemeAccent(accent) {
@@ -295,8 +366,12 @@ export const layer = Layer.effect(
       openedThreads: PubSub.subscribe(openedThreads),
       open: async (tabId, active, threadId) => {
         if (!send) throw disconnected();
-        const tab = createTab(tabId, threadId, send, () => tabs.delete(tabId));
+        const tab = createTab(tabId, threadId, send, () => {
+          tabs.delete(tabId);
+          syncCompanions();
+        });
         tabs.set(tabId, tab);
+        PubSub.publishUnsafe(tabChanges, undefined);
         try {
           await tab.open(active);
           if (threadId !== undefined) PubSub.publishUnsafe(openedThreads, threadId);
@@ -324,24 +399,46 @@ export const layer = Layer.effect(
           if (!Queue.offerUnsafe(output, message)) Queue.shutdownUnsafe(output);
         };
         send = publish;
-        let lastCompanionName = companionNameOf(currentSettings ?? {});
+        sentCompanions = new Map();
+        sentCompanionTabs = undefined;
+        const memory = yield* CompanionMemory.Memory;
+        const refreshCompanions = Effect.fn("BrowserExtension.refreshCompanions")(function* () {
+          companionSettings = yield* settings.getSettings.pipe(Effect.orElseSucceed(() => null));
+          companionTeam = yield* memory
+            .team({ type: "read" })
+            .pipe(Effect.orElseSucceed(() => undefined));
+          yield* loadPortraits();
+          syncCompanions();
+        });
+        const companionWatcher = Stream.mergeAll(
+          [
+            Stream.make("initial"),
+            changes.pipe(Stream.map(() => "settings")),
+            memory.journalChanges.pipe(Stream.map(() => "team")),
+            Stream.fromPubSub(tabChanges).pipe(Stream.map(() => "tab")),
+            portraits.changes.pipe(
+              Stream.tap((change) =>
+                Effect.sync(() => {
+                  if (change.deleted || change.action === "idle")
+                    companionPortraits.delete(change.companionId);
+                }),
+              ),
+              Stream.map(() => "portrait"),
+            ),
+          ],
+          { concurrency: "unbounded" },
+        ).pipe(Stream.runForEach(() => refreshCompanions()));
         const settingsWatcher = changes.pipe(
-          Stream.tap((current) => {
-            if (!current.enableExternalBrowserAccess) return Effect.void;
-            const nextName = companionNameOf(current);
-            if (nextName === lastCompanionName) return Effect.void;
-            lastCompanionName = nextName;
-            return Effect.sync(() => publish({ type: "companion", name: nextName }));
-          }),
           Stream.filter((current) => !current.enableExternalBrowserAccess),
           Stream.runHead,
           Effect.flatMap((change) => (Option.isSome(change) ? disconnect : Effect.never)),
         );
         if (themeAccent) send({ type: "theme", accent: themeAccent });
-        send({ type: "companion", name: lastCompanionName });
         yield* Effect.addFinalizer(() =>
           Effect.sync(() => {
             send = undefined;
+            sentCompanions = new Map();
+            sentCompanionTabs = undefined;
             for (const tab of tabs.values()) tab.close(false);
           }),
         );
@@ -380,6 +477,7 @@ export const layer = Layer.effect(
         yield* Effect.raceFirst(Effect.forever(incoming), Effect.forever(outgoing)).pipe(
           Effect.raceFirst(panel),
           Effect.raceFirst(settingsWatcher),
+          Effect.raceFirst(companionWatcher),
           Effect.ignoreCause,
         );
       }),

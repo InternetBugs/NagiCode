@@ -112,6 +112,8 @@ export function createNewThreadHandler(router: AnyRouter) {
       envMode?: DraftThreadEnvMode;
       startFromOrigin?: boolean;
       replace?: boolean;
+      /** A fresh thread already bound to a companion before the composer can send. */
+      reservedThreadId?: ThreadId;
       /** Composer text for the draft, set before it shows. A draft with user text keeps it. */
       prompt?: string;
       /**
@@ -298,7 +300,7 @@ export function createNewThreadHandler(router: AnyRouter) {
         ? getDraftThread(currentRouteTarget.threadRef)
         : getDraftSession(currentRouteTarget.draftId)
       : null;
-    if (emptyStoredDraftThread) {
+    if (!options?.reservedThreadId && emptyStoredDraftThread) {
       return (async () => {
         const isDraftAlreadyOpen =
           currentRouteTarget?.kind === "draft" &&
@@ -378,6 +380,7 @@ export function createNewThreadHandler(router: AnyRouter) {
     }
 
     if (
+      !options?.reservedThreadId &&
       latestActiveDraftThread &&
       currentRouteTarget?.kind === "draft" &&
       latestActiveDraftThread.logicalProjectKey === logicalProjectKey &&
@@ -409,7 +412,7 @@ export function createNewThreadHandler(router: AnyRouter) {
     }
 
     const draftId = newDraftId();
-    const threadId = newThreadId();
+    const threadId = options?.reservedThreadId ?? newThreadId();
     const createdAt = new Date().toISOString();
     return (async () => {
       const defaultEnvMode = options?.envMode === undefined ? resolveDefaultEnvMode() : null;

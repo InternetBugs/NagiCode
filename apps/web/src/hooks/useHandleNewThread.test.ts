@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vite-plus/test";
-import type { EnvironmentId, ProjectId, RuntimeMode } from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId, RuntimeMode, ThreadId } from "@t3tools/contracts";
 
 const testState = vi.hoisted(() => {
   type ProjectFile = { readonly defaultThreadEnvMode?: "local" | "worktree" } | null;
@@ -329,6 +329,27 @@ describe.each([
 });
 
 describe("useNewThreadHandler", () => {
+  it("keeps the companion's reserved thread even with an empty project draft open", async () => {
+    testState.reset({
+      draftId: "draft-open",
+      environmentId: "environment-ssh",
+      threadId: "thread-open",
+      promotedTo: null,
+    });
+    testState.openEmptyDraft("draft-open");
+    const reservedThreadId = "thread-with-companion" as ThreadId;
+    const opened = await useNewThreadHandler()(
+      { environmentId: "environment-ssh", projectId: "project-remote" } as never,
+      { reservedThreadId },
+    );
+
+    expect(opened?.draftId).not.toBe("draft-open");
+    expect(opened?.threadId).toBe(reservedThreadId);
+    expect(testState.draftStore.setLogicalProjectDraftThreadId.mock.lastCall?.[3]).toMatchObject({
+      threadId: reservedThreadId,
+    });
+  });
+
   it("seeds the prompt into the empty draft that is already open", async () => {
     testState.reset(null);
     testState.openEmptyDraft("draft-open");

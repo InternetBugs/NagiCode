@@ -247,6 +247,7 @@ const builtInPortraits = {
 type FaceProps = {
   name: string;
   action: Action;
+  identity?: { id: string; key: string };
   size?: number;
   animate?: boolean | "desktop";
   full?: boolean;
@@ -830,8 +831,8 @@ function AnimatedPortrait({
   );
 }
 
-export function Face({ action, name, size, full, frameless, animate }: FaceProps) {
-  const { key, id } = use(PortraitContext);
+export function Face({ action, name, size, full, frameless, animate, identity }: FaceProps) {
+  const { key, id } = identity ?? use(PortraitContext);
   const custom = usePortraits(
     (library) => library.images[key]?.[action] ?? library.images[key]?.idle,
   );

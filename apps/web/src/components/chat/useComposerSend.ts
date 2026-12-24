@@ -1,5 +1,4 @@
 import * as Equal from "effect/Equal";
-import { AsyncResult } from "effect/reactivity";
 import { msg } from "gt-react";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { m } from "~/i18n/messages";
@@ -25,6 +24,7 @@ import { isUsageLimitsCommand } from "@t3tools/shared/usageLimits";
 import { isSkillReloadCommand } from "@t3tools/client-runtime/providerSkills";
 import {
   AuthOrchestrationOperateScope,
+  type CompanionAuthor,
   type ComposerContextRecord,
   DEFAULT_MODEL,
   type EnvironmentId,
@@ -145,7 +145,7 @@ import {
 } from "./composerAttachmentFiles";
 import { useLinkedEnvironments } from "../../state/peerLinks";
 import { readEnvironmentScope, readPreparedConnection } from "../../state/session";
-import { sendTeamCommand, useTeamAccess } from "../companion/Team";
+import { sendTeamCommand } from "../companion/Team";
 import { ensureWorktreeLayoutApproved } from "../../worktreeLayoutApproval";
 import { useOrchestrationCommand } from "../../state/use-orchestration-command";
 import {
@@ -227,6 +227,7 @@ type UsageLimitsPanel = ReturnType<typeof useUsageLimitsPanel>;
 type TimelineFollow = ReturnType<typeof useTimelineFollow>;
 
 interface ComposerSendInput {
+  readonly companionHelpers: readonly CompanionAuthor[];
   readonly workspaceMissing?: boolean;
   readonly environmentId: EnvironmentId;
   readonly routeThreadKey: string;
@@ -409,7 +410,6 @@ export function useComposerSend(input: ComposerSendInput) {
     linkCheckoutPullRequest,
   } = input;
   const linkedEnvironments = useLinkedEnvironments(environmentId);
-  const teamAccess = useTeamAccess(environmentId);
   const handleNewThread = useNewThreadHandler();
   const navigate = useNavigate();
   const clientSettingsHydrated = useClientSettingsHydrated();
@@ -539,7 +539,7 @@ export function useComposerSend(input: ComposerSendInput) {
       return;
     }
     if (
-      teamAccess &&
+      input.companionHelpers.length > 0 &&
       !sendInFlightRef.current &&
       promptAtSend.startsWith("@") &&
       !directAnnotation &&
@@ -548,36 +548,34 @@ export function useComposerSend(input: ComposerSendInput) {
       !draftHasNonPromptContent(composerDraftTarget)
     ) {
       const threadId = activeThread.id;
-      const team = AsyncResult.getOrElse(
-        appAtomRegistry.get(serverEnvironment.companionTeam(environmentId)(threadId)),
-        () => null,
-      );
-      const task = team?.assignments.findLast(
-        (a) => a.status !== "cancelled" && promptAtSend.startsWith("@" + a.helper.name + " "),
-      );
-      if (task) {
-        const text = promptAtSend.slice(task.helper.name.length + 2).trim();
+      const helper = input.companionHelpers
+        .filter(
+          ({ name }) =>
+            promptAtSend.startsWith("@" + name) && /\s/u.test(promptAtSend.charAt(name.length + 1)),
+        )
+        .sort((a, b) => b.name.length - a.name.length)[0];
+      if (helper) {
+        const text = promptAtSend.slice(helper.name.length + 1).trim();
         if (!text) return;
         sendInFlightRef.current = true;
-        try {
-          await sendTeamCommand(environmentId, {
+        const sent = await settlePromise(() =>
+          sendTeamCommand(environmentId, {
             type: "mention",
             threadId,
-            helperId: task.helper.id,
+            helperId: helper.id,
             text,
-          });
-          if (isCurrentRouteThread() && promptRef.current === promptAtSend) {
-            setComposerDraftPrompt(composerDraftTarget, "");
-            promptRef.current = "";
-            composerRef.current?.resetCursorState();
-          }
-        } catch {
+          }),
+        );
+        sendInFlightRef.current = false;
+        if (sent._tag === "Failure") {
           setThreadError(
             threadId,
             m(msg("Could not reach this companion. Check the connection and daily budget.")),
           );
-        } finally {
-          sendInFlightRef.current = false;
+        } else if (isCurrentRouteThread() && promptRef.current === promptAtSend) {
+          setComposerDraftPrompt(composerDraftTarget, "");
+          promptRef.current = "";
+          composerRef.current?.resetCursorState();
         }
         return;
       }

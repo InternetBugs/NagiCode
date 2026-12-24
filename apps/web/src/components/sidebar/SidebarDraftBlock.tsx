@@ -38,6 +38,8 @@ import {
 } from "./SidebarThreadRow";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { resolveSidebarRowLines, type SidebarRowLayout } from "./sidebarRowLayout";
+import { companionDropHandlers } from "./sidebarCompanions";
+import { SidebarThreadCompanions } from "./SidebarThreadCompanions";
 
 /**
  * As tall as a thread card with something for every item on the layout, but never shorter than the
@@ -124,6 +126,8 @@ export function draftTerminalLabel(
 
 const SidebarDraftRow = memo(function SidebarDraftRow(props: {
   draftId: DraftId;
+  environmentId: EnvironmentId;
+  threadId: ThreadId;
   composer: ComposerThreadDraftState | null;
   terminalLabel: string | null;
   project: ProjectFaviconProject | null;
@@ -141,6 +145,7 @@ const SidebarDraftRow = memo(function SidebarDraftRow(props: {
   ) => void;
 }) {
   const { draftId, onContextMenu, onDiscard, onNavigate } = props;
+  const [inviting, setInviting] = useState(false);
   const composer = props.composer ?? EMPTY_COMPOSER_PARTS;
   const gt = useGT();
   const resolve = useMessages();
@@ -218,7 +223,9 @@ const SidebarDraftRow = memo(function SidebarDraftRow(props: {
         aria-label={accessibility.label}
         aria-current={accessibility.current}
         data-testid="sidebar-draft-row"
+        {...companionDropHandlers(props.environmentId, props.threadId, setInviting)}
         className={cn(
+          inviting && "ring-1 ring-inset ring-primary/70",
           "group/sidebar-row relative w-full cursor-pointer overflow-hidden rounded-md text-left text-sidebar-foreground outline-none select-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
           props.isActive
             ? "bg-sidebar-row-active forced-colors:outline-2 forced-colors:outline-solid forced-colors:-outline-offset-2"
@@ -234,6 +241,10 @@ const SidebarDraftRow = memo(function SidebarDraftRow(props: {
         >
           <div className="flex h-5 min-w-0 items-center gap-1.5">
             <SquarePenIcon aria-hidden className={draftPenClassName} />
+            <SidebarThreadCompanions
+              environmentId={props.environmentId}
+              threadId={props.threadId}
+            />
             {props.project ? (
               <ProjectFavicon
                 project={props.project}
@@ -384,6 +395,8 @@ export const SidebarDraftBlock = memo(function SidebarDraftBlock(props: {
           <SidebarDraftRow
             key={draftId}
             draftId={draftId}
+            environmentId={session.environmentId}
+            threadId={session.threadId}
             composer={composer}
             terminalLabel={draftTerminalLabel(session, props.terminalLabels)}
             project={props.projectByKey.get(projectKey) ?? null}

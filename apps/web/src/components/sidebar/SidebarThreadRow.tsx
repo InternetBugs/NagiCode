@@ -133,6 +133,8 @@ import { useThreadShell } from "../../state/entities";
 import { ProjectFavicon, type ProjectFaviconProject } from "../ProjectFavicon";
 import { ThreadSearchMatchExcerpt } from "../ThreadSearchMatch";
 import { makeWorkspaceFileDropHandlers } from "../chat/workspaceFileDrop";
+import { companionDropHandlers } from "./sidebarCompanions";
+import { SidebarThreadCompanions } from "./SidebarThreadCompanions";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
 import { getTriggerDisplayModelName } from "../chat/providerIconUtils";
 import { shouldShowInstanceBadge, type ProviderInstanceEntry } from "../../providerInstances";
@@ -1101,6 +1103,18 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     onStartRename(threadRef, thread.title);
   };
   const [isFileDragOver, setIsFileDragOver] = useState(false);
+  const companionDrop = props.preview
+    ? null
+    : companionDropHandlers(thread.environmentId, thread.id, setIsFileDragOver);
+  const companions =
+    !props.preview && !isRenaming ? (
+      <SidebarThreadCompanions
+        environmentId={thread.environmentId}
+        threadId={thread.id}
+        status={status}
+        unread={isUnread}
+      />
+    ) : null;
   const fileDropHandlers = onFileDropThreads
     ? makeWorkspaceFileDropHandlers({
         setDragActive: (active) => setFileDragActive(setIsFileDragOver, active),
@@ -1648,6 +1662,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       case "title":
         return (
           <>
+            {companions}
             {title}
             {isRegeneratingTitle ? (
               <span role="status" className="sr-only">
@@ -1794,6 +1809,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         data-sidebar-section={props.section}
         {...sortableRootProps}
         {...(fileDropHandlers ?? {})}
+        {...companionDrop}
         className={cn(
           "list-none",
           !outline && skipOffscreenClassName,
@@ -1882,6 +1898,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             )}
             {outline ? projectFavicon : null}
             {draftIndicator}
+            {companions}
             {title}
             {outline ? (
               // The title keeps most of the line: a long machine name truncates first.
@@ -2082,6 +2099,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       data-sidebar-section={props.section}
       {...sortableRootProps}
       {...(fileDropHandlers ?? {})}
+      {...companionDrop}
       // The hints are the rendered heights inside py-0.5. Revealing the open thread measures rows
       // that have not rendered yet, so a hint off by a pixel lands it a pixel short per row above.
       className={cn(
@@ -2375,9 +2393,15 @@ export const SidebarSearchResultRow = memo(function SidebarSearchResultRow(props
     <li
       ref={props.scrollIntoView ? scrollHighlightedResultIntoView : undefined}
       role="presentation"
-      className="list-none"
+      className="flex min-w-0 list-none items-center"
       {...fileDropHandlers}
+      {...companionDropHandlers(thread.environmentId, thread.id, setIsFileDragOver)}
     >
+      <SidebarThreadCompanions
+        environmentId={thread.environmentId}
+        threadId={thread.id}
+        status={resolveThreadListRowStatus(thread)}
+      />
       <ThreadHoverCardTrigger
         card={
           <SidebarThreadTooltip

@@ -10,19 +10,24 @@ import {
 import {
   AuthProvidersManageScope,
   AuthSettingsWriteScope,
+  companionRunAuthor,
   type CompanionNote,
   type CompanionProfile,
   type EnvironmentId,
   type OrchestrationV2RunStatus,
+  type RunId,
+  type ThreadId,
 } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
 import * as Option from "effect/Option";
+import { AsyncResult } from "effect/reactivity";
 import { T, useGT, useMessages } from "gt-react";
 import {
   BookHeartIcon,
   BookOpenIcon,
   BrainIcon,
   CheckIcon,
+  ChevronDownIcon,
   ChevronRightIcon,
   CircleAlertIcon,
   EyeIcon,
@@ -36,6 +41,7 @@ import {
   SearchIcon,
   SettingsIcon,
   TerminalIcon,
+  UsersRoundIcon,
   WifiOffIcon,
   ZapIcon,
 } from "lucide-react";
@@ -45,16 +51,19 @@ import { runEnvironmentRequest } from "~/connection/runEnvironmentRequest";
 import { useOwnerWindow } from "~/lib/ownerWindow";
 import { cn, randomUUID } from "~/lib/utils";
 import { useEnvironment } from "~/state/environments";
+import { useEnvironmentQuerySelector } from "~/state/query";
+import { serverEnvironment } from "~/state/server";
 import { useEnvironmentScope, usePreparedConnection } from "~/state/session";
 import { useChatCanvas } from "../chat/ChatCanvasContext";
 import { forwardWheelToTimeline } from "../chat/timelineMinimapWheel";
-import { Button } from "../ui/button";
+import { Button, InlineButton } from "../ui/button";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { Textarea } from "../ui/textarea";
 import { toastManager } from "../ui/toast";
 import "./companion.css";
-import { CompanionPicker } from "./CompanionPicker";
+import { ThreadCompanionMenu } from "./ThreadCompanionMenu";
+import { TeamFace, type ChatCompanions } from "./Team";
 import { CompanionSpeech } from "./CompanionSpeech";
 import { DesktopCompanion } from "./DesktopCompanion";
 import { Face } from "./Face";
@@ -72,7 +81,9 @@ export type CompanionSettingsTab = "profile" | "appearance" | "journal" | "relat
 
 const CompanionContext = createContext<{
   environmentId: EnvironmentId;
-  profile: CompanionProfile;
+  threadId: ThreadId;
+  canManage: boolean;
+  profile: CompanionProfile | null;
   conversation: Conversation;
 } | null>(null);
 const ActionContext = createContext<Action>("idle");
@@ -170,7 +181,7 @@ function CompanionQuickCard({ onClose }: { onClose: () => void }) {
   const manage = useEnvironmentScope(environmentId, AuthProvidersManageScope);
   const prepared = Option.getOrNull(usePreparedConnection(environmentId));
 
-  if (!context) return null;
+  if (!context?.profile) return null;
 
   const { profile, conversation } = context;
   const { action, showReminder } = resolveDisplayedAction(activity, reminder);
@@ -273,8 +284,20 @@ function CompanionQuickCard({ onClose }: { onClose: () => void }) {
           <Face name={profile.name} action={action} size={40} />
         </div>
         <div className="min-w-0 flex-1">
-          <div className="text-sm">
-            <CompanionPicker environmentId={context.environmentId} />
+          <div className="truncate text-sm font-semibold">
+            {context.canManage ? (
+              <ThreadCompanionMenu
+                environmentId={context.environmentId}
+                threadId={context.threadId}
+              >
+                <InlineButton aria-label={gt`Switch companion`} className="max-w-full">
+                  <span className="truncate">{profile.name}</span>
+                  <ChevronDownIcon className="size-3.5 shrink-0" />
+                </InlineButton>
+              </ThreadCompanionMenu>
+            ) : (
+              profile.name
+            )}
           </div>
           <div className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
             {!online ? (
@@ -421,7 +444,7 @@ export function CompanionScope({
   desktop,
   runStatus,
   environmentId,
-  profile,
+  companions,
   action: activity,
   completedAt,
   threadId,
@@ -431,15 +454,16 @@ export function CompanionScope({
   desktop: boolean;
   runStatus: OrchestrationV2RunStatus | undefined;
   environmentId: EnvironmentId;
-  profile: CompanionProfile | null;
+  companions: ChatCompanions | null;
   action: Action;
   completedAt: string | null;
-  threadId: string;
+  threadId: ThreadId;
   conversation: Conversation;
   children: ReactNode;
 }) {
+  const profile = companions?.profile ?? null;
   const visible = !!profile?.enabled;
-  const portraits = usePortraitLibrary(environmentId, visible);
+  const portraits = usePortraitLibrary(environmentId, visible, companions?.leadId ?? undefined);
   const action = usePortraitAction(activity, completedAt, threadId, visible);
   const manage = useEnvironmentScope(environmentId, AuthProvidersManageScope);
   const write = useEnvironmentScope(environmentId, AuthSettingsWriteScope);
@@ -450,7 +474,13 @@ export function CompanionScope({
     conversation.projectId,
   );
   return (
-    <CompanionContext value={visible ? { environmentId, profile, conversation } : null}>
+    <CompanionContext
+      value={
+        companions
+          ? { environmentId, threadId, canManage: companions.canManage, profile, conversation }
+          : null
+      }
+    >
       <PortraitContext value={portraits}>
         {desktop && visible && (
           <DesktopCompanion
@@ -469,10 +499,57 @@ export function CompanionScope({
   );
 }
 
-export function CompanionAuthor() {
+export function CompanionHeaderButton() {
   const context = use(CompanionContext);
+  const gt = useGT();
+  if (!context?.canManage) return null;
+  return (
+    <ThreadCompanionMenu environmentId={context.environmentId} threadId={context.threadId}>
+      <Button
+        size="icon-sm-pill"
+        variant="ghost-muted"
+        aria-label={gt`Switch companion`}
+        title={gt`Switch companion`}
+      >
+        {context.profile ? (
+          <Face name={context.profile.name} action="idle" size={24} />
+        ) : (
+          <UsersRoundIcon />
+        )}
+      </Button>
+    </ThreadCompanionMenu>
+  );
+}
+
+export function CompanionAuthor({ runId }: { runId: RunId | null }) {
+  const context = use(CompanionContext);
+  const portrait = use(PortraitContext);
   const show = usePortraits((state) => state.display.avatar);
-  if (!context || !show) return <h3 className="sr-only select-none">NagiCode</h3>;
+  const threadId = context?.conversation.threadId;
+  const author = useEnvironmentQuerySelector(
+    context?.canManage && show && threadId && runId
+      ? serverEnvironment.companionTeam(context.environmentId)(threadId)
+      : null,
+    (result) =>
+      threadId && runId
+        ? companionRunAuthor(
+            AsyncResult.getOrElse(result, () => null),
+            threadId,
+            runId,
+          )
+        : undefined,
+  );
+  if (context && author && (author.id !== portrait.id || author.name !== context.profile?.name)) {
+    return (
+      <h3 className="mb-2 flex min-w-0 items-center gap-2 text-sm font-semibold">
+        <TeamFace environmentId={context.environmentId} author={author} />
+        <span className="truncate">{author.name}</span>
+      </h3>
+    );
+  }
+  if (!show || !context?.profile || author === null) {
+    return <h3 className="sr-only select-none">NagiCode</h3>;
+  }
   return (
     <h3 className="mb-2">
       <CompanionPopoverTrigger
@@ -642,7 +719,7 @@ export function useCompanionDraftHeroState() {
   const reminder = use(ReminderContext);
   const activity = use(ActionContext);
   const floating = usePortraits((state) => state.display.floating);
-  if (!context || !floating) return null;
+  if (!context?.profile || !floating) return null;
   const { action, showReminder } = resolveDisplayedAction(activity, reminder);
   return {
     name: context.profile.name,
@@ -749,7 +826,7 @@ function CompanionPortraitSlot({
   const reminder = use(ReminderContext);
   const activity = use(ActionContext);
   const portrait = use(PortraitContext);
-  if (!context) return null;
+  if (!context?.profile) return null;
 
   const { profile } = context;
   const { action, showReminder } = resolveDisplayedAction(activity, reminder);
@@ -856,7 +933,7 @@ export function CompanionPortrait({
   const context = use(CompanionContext);
   const display = usePortraits((state) => state.display);
   const canvas = useChatCanvas();
-  if (!context || !display.floating) return null;
+  if (!context?.profile || !display.floating) return null;
 
   const placement =
     rightPanelOpen || !canvas

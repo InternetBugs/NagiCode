@@ -349,7 +349,7 @@ import {
 } from "../state/entities";
 import { useEnvironmentShellHasSnapshot } from "../state/shell";
 import { ChatComposer, type ChatComposerHandle } from "./chat/ChatComposer";
-import { TeamStage } from "./companion/Team";
+import { TeamStage, useChatCompanions } from "./companion/Team";
 import {
   buildComposerPromptHistoryEntries,
   type ComposerPromptHistory,
@@ -3360,6 +3360,12 @@ export default function ChatView(props: ChatViewProps) {
   // A delegated task is a remote thread's subagent.
   const isSubagentThread =
     activeThread?.lineage.relationshipToParent === "subagent" || delegatedFrom !== null;
+  const companions = useChatCompanions(
+    environmentId,
+    activeThreadId ?? threadId,
+    settings,
+    !embedded && !isSubagentThread,
+  );
   // Side chats do not nest or start from subagents, and older servers would fork a listed thread.
   const sideChatsOffered =
     !embedded &&
@@ -3488,6 +3494,7 @@ export default function ChatView(props: ChatViewProps) {
   });
   const { onSend, captureDetachedSend } = useComposerSend({
     environmentId,
+    companionHelpers: companions?.leadId ? companions.helpers : [],
     workspaceMissing: missingWorkspace !== null,
     routeThreadKey,
     currentRouteThreadKeyRef,
@@ -3990,7 +3997,6 @@ export default function ChatView(props: ChatViewProps) {
     worktreePath: detailsWorktreePath,
   } = activeThread;
   const detailsTaskList = embedded ? null : findLatestTaskList(serverProjection);
-  const companionProfile = isSubagentThread || embedded ? null : settings.companion;
 
   const draftHeroHeadline = isDraftHeroState ? (
     <div
@@ -4012,7 +4018,7 @@ export default function ChatView(props: ChatViewProps) {
   const content = (
     <div
       ref={setWorkspaceLayoutElement}
-      data-companion-chat={companionProfile?.enabled || undefined}
+      data-companion-chat={companions?.profile?.enabled || undefined}
       className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden bg-background"
     >
       {embedded ? null : (
@@ -4303,10 +4309,13 @@ export default function ChatView(props: ChatViewProps) {
                         : undefined
                     }
                   >
-                    {isServerThread && companionProfile?.enabled && (
+                    {companions?.canManage && companions.leadId && companions.profile && (
                       <TeamStage
                         environmentId={activeThread.environmentId}
                         threadId={activeThread.id}
+                        lead={{ id: companions.leadId, name: companions.profile.name }}
+                        invited={companions.invited}
+                        draft={isDraftHeroState}
                       />
                     )}
                     <ChildThreadApprovals threadRef={activeThreadRef} />
@@ -4845,7 +4854,7 @@ export default function ChatView(props: ChatViewProps) {
         desktop={isElectron && !embedded && !poppedOut}
         runStatus={isWorking ? activeActivityRun?.status : activeLatestRun?.status}
         environmentId={activeThread.environmentId}
-        profile={companionProfile}
+        companions={companions}
         threadId={activeThread.id}
         conversation={{
           projectId: activeThread.projectId,

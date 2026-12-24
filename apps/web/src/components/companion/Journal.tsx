@@ -209,6 +209,7 @@ function Options({
     ["diaryHour", gt`Write diary at (0–23)`, 0, 23],
     ["dayStart", gt`Start of day (0–23)`, 0, 23],
     ["intervalMinutes", gt`Break reminder interval (minutes)`, 1, 1440],
+    ["reactionMinutes", gt`Spontaneous remarks (minutes, 0 to turn off)`, 0, 1440],
     ["quietStart", gt`Quiet hours start (0–23)`, 0, 23],
     ["quietEnd", gt`Quiet hours end (0–23)`, 0, 23],
   ] as const;
@@ -366,7 +367,7 @@ function Options({
                 max={max}
                 required
                 disabled={disabled}
-                value={draft[field]}
+                value={draft[field] ?? 1}
                 onChange={(event) => change(field, Number(event.target.value))}
               />
             </div>

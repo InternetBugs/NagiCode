@@ -295,6 +295,14 @@ export const NotificationMode = Schema.Literals([
   "notifications-and-sound",
 ]);
 export type NotificationMode = typeof NotificationMode.Type;
+export const NotificationSound = Schema.Literals([
+  "classic",
+  "chiptune",
+  "sparkle",
+  "kuiin",
+  "magic",
+]);
+export type NotificationSound = typeof NotificationSound.Type;
 
 export const QuitConfirmationMode = Schema.Literals(["direct", "hold", "double-click"]);
 export type QuitConfirmationMode = typeof QuitConfirmationMode.Type;
@@ -435,6 +443,9 @@ export type VoiceTranscriptionDestination = typeof VoiceTranscriptionDestination
 export const ClientSettingsSchema = Schema.Struct({
   notificationMode: NotificationMode.pipe(
     Schema.withDecodingDefault(Effect.succeed("off" as const)),
+  ),
+  notificationSound: NotificationSound.pipe(
+    Schema.withDecodingDefault(Effect.succeed("kuiin" as const)),
   ),
   inAppNotificationsEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   diffColorScheme: DiffColorScheme.pipe(

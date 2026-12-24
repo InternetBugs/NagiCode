@@ -288,6 +288,8 @@ export interface ThreadDetailScreenProps {
   readonly isCompacting: boolean;
   /** Set while the next send compacts the thread first. */
   readonly compactBeforeSend?: ThreadComposerProps["compactBeforeSend"];
+  /** The latest settled turn's prompt cache rate and output speed, or null while unknown. */
+  readonly turnMetricsLabel?: string | null;
   readonly creationState:
     | {
         readonly kind: "preparing";
@@ -2149,6 +2151,7 @@ function ThreadDetailBody(
                         environmentLabel={props.environmentLabel}
                         selectedThread={props.selectedThread}
                         compactBeforeSend={props.compactBeforeSend ?? null}
+                        turnMetricsLabel={props.turnMetricsLabel ?? null}
                         hasCompactableConversation={
                           hasCompactableConversation && !props.isCompacting
                         }

@@ -26,6 +26,8 @@ import {
   type ReactNode,
 } from "react";
 import { useGT, useMessages } from "gt-react-native";
+import { formatPercent } from "@t3tools/shared/usageFormat";
+import { useFormattingLocale } from "../../i18n/formattingLocale";
 import * as Option from "effect/Option";
 import { Atom } from "effect/reactivity";
 import { useAtomValue } from "@effect/atom-react";
@@ -67,6 +69,10 @@ import { useDelayedStatus } from "../../lib/useDelayedStatus";
 import { useStableCallback } from "../../lib/useStableCallback";
 import { connectionRetryLabel } from "./floating-working-status";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import {
+  deriveLatestTurnUsageMetrics,
+  keptProviderTurns,
+} from "@t3tools/client-runtime/state/context-window";
 import { useThreadShell } from "../../state/entities";
 import { NATIVE_LIQUID_GLASS_SUPPORTED } from "../../native/native-glass";
 import { connectionTone } from "../connection/connectionTone";
@@ -81,7 +87,10 @@ import {
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
 import { readEnvironmentScope, useEnvironmentScope } from "../../state/session";
-import { useSelectedThreadDetailState } from "../../state/use-thread-detail";
+import {
+  useSelectedThreadDetailState,
+  useSelectedThreadProjection,
+} from "../../state/use-thread-detail";
 import { useThreadSelection } from "../../state/use-thread-selection";
 import { GitActionProgressOverlay } from "./GitActionProgressOverlay";
 import {
@@ -718,6 +727,7 @@ function ThreadRouteContent(
 ) {
   const gt = useGT();
   const m = useMessages();
+  const locale = useFormattingLocale();
   const { layout, showInspector, toggleAuxiliaryPane } = useAdaptiveWorkspaceLayout();
   const onReconnectEnvironment = useRetryEnvironment();
   const {
@@ -749,6 +759,30 @@ function ThreadRouteContent(
     startSideChat,
     workspaceMissing: missingWorkspace !== null,
   });
+  const selectedThreadProjection = useSelectedThreadProjection();
+  const turnMetricsLabel = ((): string | null => {
+    if (selectedThreadProjection === null) return null;
+    const projection = selectedThreadProjection.projection;
+    const providerThread = projection.providerThreads.find(
+      (candidate) => candidate.id === projection.thread.activeProviderThreadId,
+    );
+    const metrics = deriveLatestTurnUsageMetrics(keptProviderTurns(projection), providerThread);
+    if (metrics === null) return null;
+    const parts: string[] = [];
+    if (metrics.cacheRate !== null) {
+      parts.push(gt`${{ share: formatPercent(metrics.cacheRate, undefined, locale) }} cache`);
+    }
+    if (metrics.outputTps !== null) {
+      parts.push(
+        gt`${{
+          speed: new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(
+            metrics.outputTps,
+          ),
+        }} tok/s`,
+      );
+    }
+    return parts.length === 0 ? null : parts.join(" · ");
+  })();
   const gitState = useSelectedThreadGitState();
   const gitActions = useSelectedThreadGitActions();
   const requests = useSelectedThreadRequests();
@@ -1557,6 +1591,7 @@ function ThreadRouteContent(
         }
         isCompacting={composer.isCompacting}
         compactBeforeSend={composer.compactBeforeSend}
+        turnMetricsLabel={turnMetricsLabel}
         runlessWorkActive={composer.runlessWorkActive}
         extensionStatuses={composer.extensionStatuses}
         providerSubagentStatus={composer.providerSubagentStatus}

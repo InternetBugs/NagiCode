@@ -127,6 +127,7 @@ import {
   openAssistantCitationSheet,
 } from "./AssistantCitationSheet.tsx";
 import { CompactBeforeSendControl, useCompactBeforeSend } from "./CompactBeforeSend.tsx";
+import { TurnMetricsControl } from "./TurnMetricsControl.tsx";
 import { composerChips } from "./composerChips.ts";
 import { nextComposerTextSize } from "./composerTextSize.logic.ts";
 import {
@@ -1240,6 +1241,7 @@ export function Composer(props: {
     );
   const trailingControls = (
     <>
+      {expanded ? <TurnMetricsControl threadRef={props.threadRef} /> : null}
       {compactControl}
       {/* The expanded row spells out the model, as apps/mobile's expanded toolbar does. */}
       <ModelChip threadRef={props.threadRef} compact={!expanded} />
@@ -1426,6 +1428,7 @@ export function Composer(props: {
           {message}
         </Text>
       )}
+      {expanded ? null : <TurnMetricsControl threadRef={props.threadRef} placement="above" />}
       <ComposerSurface radius={pillRadius}>
         {/* One-line drafts carry their attachments in the bar, like apps/mobile. */}
         {(expanded && attachments.length > 0) || keptAttachments.length > 0 ? (

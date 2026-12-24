@@ -18,18 +18,23 @@ const NativePortrait = requireOptionalNativeModule("T3PackedPortrait")
   ? requireNativeView<PackedPortraitProps>("T3PackedPortrait")
   : null;
 
+export function usePortraitActive() {
+  const focused = useIsFocused();
+  const foreground = useAppActive();
+  const tab = use(NativeWorkspaceTabActivityContext);
+  const phone = use(PhoneWorkspaceContext);
+  return focused && foreground && tab?.active !== false && !phone?.drawerVisible;
+}
+
 export function PackedPortrait(props: {
   readonly video: number;
   readonly poster: number;
   readonly label: string;
   readonly height: number;
+  readonly active: boolean;
 }) {
-  const focused = useIsFocused();
-  const foreground = useAppActive();
+  const { active } = props;
   const reduceMotion = useReduceMotionEnabled();
-  const tab = use(NativeWorkspaceTabActivityContext);
-  const phone = use(PhoneWorkspaceContext);
-  const active = focused && foreground && tab?.active !== false && !phone?.drawerVisible;
   const [local, setLocal] = useState<{ video: number; uri: string } | null>(null);
   const video = props.video;
 

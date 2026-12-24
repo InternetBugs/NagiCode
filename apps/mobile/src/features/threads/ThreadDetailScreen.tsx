@@ -1930,7 +1930,7 @@ function ThreadDetailBody(
                       <CompanionTeamPanel
                         key={props.selectedThread.id}
                         environmentId={props.environmentId}
-                        threadId={props.selectedThread.id}
+                        thread={props.selectedThread}
                       />
                     )}
                     <ChildThreadApprovals

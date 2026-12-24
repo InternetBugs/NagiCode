@@ -96,7 +96,6 @@ import {
 import type { ThreadDetailScreenProps } from "./ThreadDetailScreen";
 import { ThreadScreenBinding, ThreadScreenFallback, ThreadScreenHost } from "./ThreadScreenHost";
 import { PhoneWorkspace } from "./PhoneWorkspace";
-import { resolveThreadListV2RowStatus } from "./threadListV2";
 import { draftRouteIdentity } from "./thread-route-state";
 import { NewTaskDraftRouteScreen, type NewTaskDraftRouteParams } from "./NewTaskDraftRouteScreen";
 import { GitOverviewSheet } from "./git/GitOverviewSheet";
@@ -1520,7 +1519,7 @@ function ThreadRouteContent(
         header={
           props.inspectorPresentation ? null : (
             <ThreadRouteHeader
-              status={resolveThreadListV2RowStatus(selectedThread)}
+              thread={selectedThread}
               title={selectedThread.title}
               project={selectedThreadProject}
               statusLabel={threadStatusLabel}

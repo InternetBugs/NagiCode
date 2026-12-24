@@ -1,4 +1,5 @@
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { useGT } from "gt-react-native";
 import { useNavigation } from "@react-navigation/native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -16,45 +17,22 @@ import {
 } from "../../components/ui/menuActionItems";
 import type { AppBarAction, AppBarMenu, AppBarMenuItem } from "../../components/ui/AppBar.types";
 import * as Dialog from "../../components/ui/Dialog";
-import { MobileCompanion, useCompanion } from "./MobileCompanion";
+import { ThreadCompanion, useCompanion } from "./MobileCompanion";
 import { useTeamAccess } from "./CompanionTeamPanel";
 import { useEnvironmentQuery } from "../../state/query";
 import { serverEnvironment } from "../../state/server";
-import type { resolveThreadListV2RowStatus } from "./threadListV2";
 import { useSelectWorkspaceTab } from "../layout/workspace/useSelectWorkspaceTab";
 
 const round =
   "size-[48px] items-center justify-center rounded-full border border-border bg-card/90";
-type Status = ReturnType<typeof resolveThreadListV2RowStatus>;
-function portraitAction(status: Status | undefined) {
-  switch (status) {
-    case "preparing":
-      return "thinking";
-    case "working":
-      return "coding";
-    case "failed":
-      return "failed";
-    case "approval":
-    case "input":
-    case "request":
-    case "waiting":
-    case "limited":
-      return "waiting";
-    default:
-      return "idle";
-  }
-}
 function HeaderPortrait({
-  environmentId,
-  threadId,
+  thread,
   reading,
-  status,
 }: {
-  readonly environmentId: EnvironmentId;
-  readonly threadId: ThreadId;
+  readonly thread: EnvironmentThreadShell;
   readonly reading: boolean;
-  readonly status: Status | undefined;
 }) {
+  const { environmentId, id: threadId } = thread;
   const enabled = useTeamAccess(environmentId);
   const team = useEnvironmentQuery(
     enabled ? serverEnvironment.companionTeam(environmentId)(threadId) : null,
@@ -76,11 +54,7 @@ function HeaderPortrait({
   return (
     <View style={{ height: small ? 54 : 96, justifyContent: "center" }}>
       <Animated.View style={{ transform: [{ scale }] }}>
-        <MobileCompanion
-          height={104}
-          action={portraitAction(status)}
-          environmentId={environmentId}
-        />
+        <ThreadCompanion height={104} thread={thread} />
       </Animated.View>
     </View>
   );
@@ -89,11 +63,10 @@ export function PhoneThreadHeader(props: {
   readonly title: string;
   readonly subtitle: string;
   readonly draft: boolean;
-  readonly threadId?: ThreadId | null;
+  readonly thread?: EnvironmentThreadShell | undefined;
   readonly environmentId: EnvironmentId | null;
   readonly reading: boolean;
   readonly onOpenSidebar: () => void;
-  readonly status: Status | undefined;
   readonly actions: readonly AppBarAction[];
   readonly menus: readonly AppBarMenu[];
 }) {
@@ -170,13 +143,8 @@ export function PhoneThreadHeader(props: {
           accessibilityLabel={props.title}
           onPress={() => Dialog.alert(props.title, props.subtitle)}
         >
-          {profile.enabled && props.environmentId && props.threadId ? (
-            <HeaderPortrait
-              environmentId={props.environmentId}
-              threadId={props.threadId}
-              reading={props.reading}
-              status={props.status}
-            />
+          {profile.enabled && props.thread ? (
+            <HeaderPortrait thread={props.thread} reading={props.reading} />
           ) : null}
           <View className="max-w-full flex-row items-center gap-1 rounded-full border border-border bg-card/90 px-3 py-1.5">
             <AppText numberOfLines={1} className="shrink font-t3-medium text-sm text-foreground">

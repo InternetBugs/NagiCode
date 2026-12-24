@@ -109,7 +109,6 @@ function PhoneHomeContent() {
         environmentId={environmentId}
         reading={false}
         onOpenSidebar={phone.open}
-        status={undefined}
         actions={[]}
         menus={[]}
       />

@@ -2,9 +2,9 @@ import { useGT, useMessages } from "gt-react-native";
 import { use } from "react";
 import { PhoneWorkspaceContext } from "./PhoneWorkspace";
 import { PhoneThreadHeader } from "./PhoneThreadHeader";
-import type { resolveThreadListV2RowStatus } from "./threadListV2";
+import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { useAtomValue } from "@effect/atom-react";
-import { AuthOrchestrationOperateScope, EnvironmentId, ThreadId } from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope, EnvironmentId } from "@t3tools/contracts";
 import * as Cause from "effect/Cause";
 import { AsyncResult } from "effect/reactivity";
 
@@ -29,7 +29,7 @@ import {
 } from "./ThreadGitControls";
 
 export function ThreadHeader(props: {
-  readonly status?: ReturnType<typeof resolveThreadListV2RowStatus>;
+  readonly thread?: EnvironmentThreadShell;
   readonly title: string;
   readonly subtitle: string;
   readonly subtitleAccent?: boolean;
@@ -91,9 +91,8 @@ export function ThreadHeader(props: {
       <PhoneThreadHeader
         title={props.title}
         subtitle={props.subtitle}
-        status={props.status}
+        thread={props.thread}
         draft={props.draft === true}
-        threadId={props.draft ? null : ThreadId.make(String(props.gitControls.threadId))}
         actions={actions}
         menus={menus}
         environmentId={environmentId}

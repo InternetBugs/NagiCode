@@ -1,5 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import { companionApi } from "@t3tools/client-runtime/companion";
+import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { provideAtomRuntime } from "@t3tools/client-runtime/state/runtime";
 import {
   companionDialogue,
@@ -10,7 +11,6 @@ import {
   AuthProvidersManageScope,
   AuthOrchestrationReadScope,
   type EnvironmentId,
-  type ThreadId,
   type CompanionTeamCommand,
   type CompanionTeamLine,
 } from "@t3tools/contracts";
@@ -29,8 +29,8 @@ import { Button } from "../../components/ui/Button";
 import { AppText, AppTextInput } from "../../components/ui/AppText";
 import { SettingsSection } from "../settings/components/SettingsSection";
 import { SettingsSwitchRow } from "../settings/components/SettingsSwitchRow";
-import { MobileCompanion } from "./MobileCompanion";
-type TeamProps = { environmentId: EnvironmentId; threadId: ThreadId | null };
+import { MobileCompanion, ThreadCompanion } from "./MobileCompanion";
+type TeamProps = { environmentId: EnvironmentId; thread: EnvironmentThreadShell | null };
 function MobileTeamBubble({
   line,
   active,
@@ -66,7 +66,8 @@ export function CompanionTeamPanel(props: TeamProps) {
   const enabled = useTeamAccess(props.environmentId);
   return enabled ? <TeamPanel {...props} /> : null;
 }
-function TeamPanel({ environmentId, threadId }: TeamProps) {
+function TeamPanel({ environmentId, thread }: TeamProps) {
+  const threadId = thread?.id ?? null;
   const prepared = useAtomValue(environmentSession.preparedConnectionValueAtom(environmentId));
   const settings = useAtomValue(serverEnvironment.settingsValueAtom(environmentId));
   const team = useAtomValue(serverEnvironment.companionTeam(environmentId)(threadId), (result) =>
@@ -120,7 +121,7 @@ function TeamPanel({ environmentId, threadId }: TeamProps) {
       <T>Could not load or save changes. Try again.</T>
     </AppText>
   ) : null;
-  if (!threadId)
+  if (!thread || !threadId)
     return (
       <SettingsSection title={gt`Relationships`}>
         <SettingsSwitchRow
@@ -207,14 +208,14 @@ function TeamPanel({ environmentId, threadId }: TeamProps) {
           const group = tasks.filter((task) => task.helper.id === author.id);
           const task = group.findLast((task) => task.status === "working") ?? group.at(-1);
           const speech = latest.get(author.id)?.text;
-          const action = isLead
-            ? active
-              ? "success"
-              : "thinking"
-            : task?.status === "working"
+          const last = task?.lines.at(-1);
+          const action =
+            task?.status === "working"
               ? "coding"
               : task?.status === "completed"
-                ? "success"
+                ? last?.kind === "reply"
+                  ? "happy"
+                  : "success"
                 : task?.status === "failed"
                   ? "failed"
                   : "waiting";
@@ -237,14 +238,18 @@ function TeamPanel({ environmentId, threadId }: TeamProps) {
                   speaker && !active ? "opacity-65" : "",
                 ].join(" ")}
               >
-                {!keyboard && (
-                  <MobileCompanion
-                    author={author}
-                    environmentId={environmentId}
-                    height={112}
-                    action={action}
-                  />
-                )}
+                {!keyboard &&
+                  (isLead ? (
+                    <ThreadCompanion thread={thread} author={author} height={112} />
+                  ) : (
+                    <MobileCompanion
+                      author={author}
+                      environmentId={environmentId}
+                      height={112}
+                      action={action}
+                      completedAt={last?.at ?? task?.at ?? null}
+                    />
+                  ))}
                 <AppText className="max-w-28 text-center text-xs font-t3-medium" numberOfLines={1}>
                   {isLead ? author.name : "@" + author.name}
                 </AppText>

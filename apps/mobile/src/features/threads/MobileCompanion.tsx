@@ -1,6 +1,16 @@
 import { useAtomValue } from "@effect/atom-react";
 import { companionApi } from "@t3tools/client-runtime/companion";
 import {
+  companionAction,
+  isRestingAction,
+  reactionRemainingMs,
+  SLEEP_AFTER_MS,
+  SLEEPY_AFTER_MS,
+  WORK_ACTION_DELAY_MS,
+} from "@t3tools/client-runtime/companion-portrait";
+import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
+import { resolveThreadListStatus } from "@t3tools/client-runtime/state/thread-status";
+import {
   activeCompanionId,
   DEFAULT_COMPANION_PROFILE,
   HARE_COMPANION_ID,
@@ -12,13 +22,15 @@ import {
 import { Effect, Option } from "effect";
 import { Atom } from "effect/reactivity";
 import { Image } from "expo-image";
+import { useEffect, useState } from "react";
 import { PixelRatio, View } from "react-native";
 import { connectionAtomRuntime } from "../../connection/runtime";
 import { environmentSession } from "../../state/session";
 import { serverEnvironment } from "../../state/server";
 import { useEnvironmentQuery } from "../../state/query";
 import { AppText } from "../../components/ui/AppText";
-import { PackedPortrait } from "./PackedPortrait";
+import { useQuietThreadStructure } from "../../state/use-thread-detail";
+import { PackedPortrait, usePortraitActive } from "./PackedPortrait";
 
 const loops = {
   idle: {
@@ -45,10 +57,32 @@ const loops = {
     video: require("../../../../web/src/components/companion/iroha/waiting.mp4"),
     poster: require("../../../../web/src/components/companion/iroha/waiting.webp"),
   },
+  happy: {
+    video: require("../../../../web/src/components/companion/iroha/happy.mp4"),
+    poster: require("../../../../web/src/components/companion/iroha/happy.webp"),
+  },
+  sleepy: {
+    video: require("../../../../web/src/components/companion/iroha/sleepy.mp4"),
+    poster: require("../../../../web/src/components/companion/iroha/sleepy.webp"),
+  },
+  sleeping: {
+    video: require("../../../../web/src/components/companion/iroha/sleeping.mp4"),
+    poster: require("../../../../web/src/components/companion/iroha/sleeping.webp"),
+  },
 };
-const largeIdle = {
-  video: require("../../../../web/src/components/companion/iroha/large/idle.mp4"),
-  poster: require("../../../../web/src/components/companion/iroha/large/idle.webp"),
+const largeRest = {
+  idle: {
+    video: require("../../../../web/src/components/companion/iroha/large/idle.mp4"),
+    poster: require("../../../../web/src/components/companion/iroha/large/idle.webp"),
+  },
+  sleepy: {
+    video: require("../../../../web/src/components/companion/iroha/large/sleepy.mp4"),
+    poster: require("../../../../web/src/components/companion/iroha/large/sleepy.webp"),
+  },
+  sleeping: {
+    video: require("../../../../web/src/components/companion/iroha/large/sleeping.mp4"),
+    poster: require("../../../../web/src/components/companion/iroha/large/sleeping.webp"),
+  },
 };
 const hareLoops = {
   idle: {
@@ -75,11 +109,33 @@ const hareLoops = {
     video: require("../../../../web/src/components/companion/hare/waiting.mp4"),
     poster: require("../../../../web/src/components/companion/hare/waiting.webp"),
   },
+  happy: {
+    video: require("../../../../web/src/components/companion/hare/happy.mp4"),
+    poster: require("../../../../web/src/components/companion/hare/happy.webp"),
+  },
+  sleepy: {
+    video: require("../../../../web/src/components/companion/hare/sleepy.mp4"),
+    poster: require("../../../../web/src/components/companion/hare/sleepy.webp"),
+  },
+  sleeping: {
+    video: require("../../../../web/src/components/companion/hare/sleeping.mp4"),
+    poster: require("../../../../web/src/components/companion/hare/sleeping.webp"),
+  },
 } satisfies typeof loops;
-const hareLargeIdle = {
-  video: require("../../../../web/src/components/companion/hare/large/idle.mp4"),
-  poster: require("../../../../web/src/components/companion/hare/large/idle.webp"),
-};
+const hareLargeRest = {
+  idle: {
+    video: require("../../../../web/src/components/companion/hare/large/idle.mp4"),
+    poster: require("../../../../web/src/components/companion/hare/large/idle.webp"),
+  },
+  sleepy: {
+    video: require("../../../../web/src/components/companion/hare/large/sleepy.mp4"),
+    poster: require("../../../../web/src/components/companion/hare/large/sleepy.webp"),
+  },
+  sleeping: {
+    video: require("../../../../web/src/components/companion/hare/large/sleeping.mp4"),
+    poster: require("../../../../web/src/components/companion/hare/large/sleeping.webp"),
+  },
+} satisfies typeof largeRest;
 
 const portraitOwner = Atom.family((environmentId: EnvironmentId) =>
   Atom.map(serverEnvironment.settingsValueAtom(environmentId), (settings) =>
@@ -114,11 +170,86 @@ export function useCompanion(environmentId: EnvironmentId | null) {
   };
 }
 
+export function ThreadCompanion({
+  thread,
+  height,
+  author,
+}: {
+  readonly thread: EnvironmentThreadShell;
+  readonly height: number;
+  readonly author?: CompanionAuthor;
+}) {
+  const { environmentId, id: threadId, latestRun, runtime } = thread;
+  const detail = useQuietThreadStructure({ environmentId, threadId });
+  const items = detail?.projection.visibleTurnItems ?? [];
+  const status = resolveThreadListStatus(thread);
+  const working = status === "preparing" || status === "working";
+  const latestUser =
+    !working && latestRun?.status === "completed"
+      ? items.findLast(({ item }) => item.type === "user_message")?.item
+      : undefined;
+  const action = companionAction({
+    waiting:
+      status === "approval" ||
+      status === "input" ||
+      status === "request" ||
+      status === "waiting" ||
+      status === "limited",
+    working,
+    status: working || status === "failed" ? runtime?.status : latestRun?.status,
+    runId: runtime?.activeRunId ?? latestRun?.runId,
+    items,
+    latestMessage: latestUser?.type === "user_message" ? latestUser.text : undefined,
+  });
+  return (
+    <MobileCompanion
+      key={threadId}
+      environmentId={environmentId}
+      height={height}
+      author={author}
+      action={action}
+      completedAt={latestRun?.completedAt ? Date.parse(latestRun.completedAt) : null}
+    />
+  );
+}
+
+function usePortraitAction(
+  action: CompanionPortraitAction,
+  completedAt: number | null,
+  active: boolean,
+) {
+  const resting = isRestingAction(action);
+  const [pose, setPose] = useState<CompanionPortraitAction>(resting ? "idle" : action);
+  const working = !resting && action !== "waiting";
+  const wasWorking =
+    !isRestingAction(pose) && pose !== "waiting" && pose !== "sleepy" && pose !== "sleeping";
+  const switchingTools = working && wasWorking && pose !== action;
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Only the visible portrait owns reaction, inactivity and tool-switch timers.
+  useEffect(() => {
+    if (!active) return;
+    if (!resting) {
+      const timer = setTimeout(() => setPose(action), switchingTools ? WORK_ACTION_DELAY_MS : 0);
+      return () => clearTimeout(timer);
+    }
+    const remaining = reactionRemainingMs(completedAt, Date.now());
+    const timers = [
+      setTimeout(() => setPose(remaining > 0 ? action : "idle"), 0),
+      setTimeout(() => setPose("sleepy"), SLEEPY_AFTER_MS),
+      setTimeout(() => setPose("sleeping"), SLEEP_AFTER_MS),
+    ];
+    if (remaining > 0) timers.push(setTimeout(() => setPose("idle"), remaining));
+    return () => timers.forEach(clearTimeout);
+  }, [action, completedAt, active, resting, switchingTools]);
+  return pose;
+}
+
 export function MobileCompanion(props: {
   readonly environmentId: EnvironmentId | null;
   readonly height: number;
-  readonly action: keyof typeof loops;
-  readonly author?: CompanionAuthor;
+  readonly action: CompanionPortraitAction;
+  readonly author?: CompanionAuthor | undefined;
+  readonly completedAt?: number | null;
 }) {
   const active = useCompanion(props.environmentId);
   const profile = props.author ? { ...active.profile, name: props.author.name } : active.profile;
@@ -126,21 +257,29 @@ export function MobileCompanion(props: {
   const query = useEnvironmentQuery(
     profile.enabled && props.environmentId ? previews(props.environmentId) : null,
   );
+  const visible = usePortraitActive();
+  const action = usePortraitAction(
+    props.action,
+    props.completedAt ?? null,
+    visible && profile.enabled,
+  );
   if (!profile.enabled) return null;
   const preview = (action: CompanionPortraitAction) =>
     query.data?.find(
       (item) =>
         item.companionId === id && item.action === action && item.preview.startsWith("data:image/"),
     )?.preview;
-  const uri = preview(props.action) ?? preview("idle");
-  const large = props.action === "idle" && PixelRatio.getPixelSizeForLayoutSize(props.height) > 544;
-  if (!uri && id === HARE_COMPANION_ID) {
-    const loop = large ? hareLargeIdle : hareLoops[props.action];
-    return <PackedPortrait {...loop} label={profile.name} height={props.height} />;
-  }
-  if (!uri && id === IROHA_COMPANION_ID) {
-    const loop = large ? largeIdle : loops[props.action];
-    return <PackedPortrait {...loop} label={profile.name} height={props.height} />;
+  const uri = preview(action) ?? preview("idle");
+  if (!uri && (id === HARE_COMPANION_ID || id === IROHA_COMPANION_ID)) {
+    const hare = id === HARE_COMPANION_ID;
+    const pose =
+      action === "reading" || action === "searching" || action === "running" ? "coding" : action;
+    const loop =
+      (pose === "idle" || pose === "sleepy" || pose === "sleeping") &&
+      PixelRatio.getPixelSizeForLayoutSize(props.height) > 544
+        ? (hare ? hareLargeRest : largeRest)[pose]
+        : (hare ? hareLoops : loops)[pose];
+    return <PackedPortrait {...loop} active={visible} label={profile.name} height={props.height} />;
   }
   if (!uri) {
     return (

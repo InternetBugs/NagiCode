@@ -249,7 +249,7 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
                 <CompanionTeamPanel
                   key={"team" + environmentId}
                   environmentId={environmentId}
-                  threadId={null}
+                  thread={null}
                 />
                 <CompanionJournalSection key={environmentId} environmentId={environmentId} />
               </>

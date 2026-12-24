@@ -95,7 +95,12 @@ export type BrowserExtensionCommand =
   | { type: "panel-session"; token: string | null }
   | { type: "pong" }
   | { type: "theme"; accent: string }
-  | { type: "companion"; name: string }
+  | { type: "companion"; id: string; name: string; portrait: string | null }
+  | {
+      type: "companion-tabs";
+      defaultId: string | null;
+      tabs: ReadonlyArray<{ tabId: string; companionId: string | null }>;
+    }
   | { type: "status"; tabId: string; status: BrowserExtensionTaskStatus }
   | { type: "open"; tabId: string; id: number; active: boolean }
   | { type: "close"; tabId: string }

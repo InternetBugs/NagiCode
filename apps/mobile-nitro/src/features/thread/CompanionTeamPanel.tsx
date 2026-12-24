@@ -4,7 +4,10 @@ import { environmentThreadDetails, environmentThreadShells } from "../../state/t
 import { useSubagentStop } from "./useSubagentStop.ts";
 import { companionConversation } from "../../../../mobile/src/features/threads/companion-members.ts";
 import { companionApi } from "@t3tools/client-runtime/companion";
-import { companionNameFields } from "@t3tools/client-runtime/companion-names";
+import {
+  companionNameFields,
+  companionNicknameFields,
+} from "@t3tools/client-runtime/companion-names";
 import { provideAtomRuntime } from "@t3tools/client-runtime/state/runtime";
 import {
   companionDialogue,
@@ -271,82 +274,94 @@ function TeamPanel({ environmentId, threadId, leadStatus = "waiting", draft }: T
   const friend = others.find((id) => id === target) ?? others[0];
   if (!friend) return null;
   const relationship = companionRelationship(team, lead, friend);
-  if (!threadId)
+  if (!threadId) {
+    const renderName = (field: ReturnType<typeof companionNameFields>[number]) => {
+      const title = m(field.title);
+      return (
+        <ChoiceRow
+          key={field.key}
+          title={title}
+          description={field.value || m(msg`Default (${{ name: field.fallback }})`)}
+          selected={false}
+          disabled={busy}
+          onPress={() => {
+            void prompt({
+              title,
+              initialValue: field.value,
+              confirmText: m(msg("Save")),
+            }).then((value) => {
+              if (value !== undefined) run(field.save(value.trim()));
+            });
+          }}
+        />
+      );
+    };
     return (
-      <GroupedSection title={m(msg("Relationships"))}>
-        <ToggleRow
-          title={m(msg("Allow private conversations"))}
-          value={team.privateChat}
-          disabled={busy}
-          onChange={(enabled) => run({ type: "privacy", enabled, revision })}
-        />
-        {others.map((id) => (
-          <ActionRow
-            key={id}
-            title={roster.get(lead)!.name + " ↔ " + roster.get(id)!.name}
-            icon={id === friend ? "checkmark" : "person"}
-            onPress={() => setTarget(id)}
-          />
-        ))}
-        {(
-          [
-            ["friends", m(msg("Friends"))],
-            ["close", m(msg("More than friends"))],
-            ["partners", m(msg("Partners"))],
-          ] as const
-        ).map(([kind, label]) => (
-          <ActionRow
-            key={kind}
-            title={label}
-            disabled={busy}
-            icon={relationship.kind === kind ? "checkmark" : "circle"}
-            onPress={() => run({ type: "save", relationship: { ...relationship, kind }, revision })}
-          />
-        ))}
-        {companionNameFields(team, relationship, roster).map((field) => {
-          const title = m(field.title);
-          return (
-            <ChoiceRow
-              key={field.key}
-              title={title}
-              description={field.value || m(msg`Default (${{ name: field.fallback }})`)}
-              selected={false}
-              disabled={busy}
-              onPress={() => {
-                void prompt({
-                  title,
-                  initialValue: field.value,
-                  confirmText: m(msg("Save")),
-                }).then((value) => {
-                  if (value !== undefined) run(field.save(value.trim()));
-                });
-              }}
-            />
-          );
-        })}
-        <ToggleRow
-          title={m(msg("Natural development"))}
-          value={relationship.natural}
-          disabled={busy}
-          onChange={(natural) =>
-            run({ type: "save", relationship: { ...relationship, natural }, revision })
-          }
-        />
-        {team.privateChat && (
+      <>
+        <GroupedSection title={m(msg("Character profiles"))}>
+          {companionNicknameFields(team, roster).map(renderName)}
+        </GroupedSection>
+        <GroupedSection title={m(msg("Relationships"))}>
           <ToggleRow
-            title={m(msg("Private conversations for this pair"))}
-            value={relationship.privateChat}
+            title={m(msg("Allow private conversations"))}
+            value={team.privateChat}
             disabled={busy}
-            onChange={(privateChat) =>
-              run({ type: "save", relationship: { ...relationship, privateChat }, revision })
+            onChange={(enabled) => run({ type: "privacy", enabled, revision })}
+          />
+          {others.map((id) => (
+            <ActionRow
+              key={id}
+              title={roster.get(lead)!.name + " ↔ " + roster.get(id)!.name}
+              icon={id === friend ? "checkmark" : "person"}
+              onPress={() => setTarget(id)}
+            />
+          ))}
+          {(
+            [
+              ["friends", m(msg("Friends"))],
+              ["close", m(msg("More than friends"))],
+              ["partners", m(msg("Partners"))],
+            ] as const
+          ).map(([kind, label]) => (
+            <ActionRow
+              key={kind}
+              title={label}
+              disabled={busy}
+              icon={relationship.kind === kind ? "checkmark" : "circle"}
+              onPress={() =>
+                run({ type: "save", relationship: { ...relationship, kind }, revision })
+              }
+            />
+          ))}
+          {companionNameFields(team, relationship, roster).map(renderName)}
+          <ToggleRow
+            title={m(msg("Natural development"))}
+            value={relationship.natural}
+            disabled={busy}
+            onChange={(natural) =>
+              run({ type: "save", relationship: { ...relationship, natural }, revision })
             }
           />
-        )}
-        {error && (
-          <TextBlock tone="danger" lines={[m(msg("Could not load or save changes. Try again."))]} />
-        )}
-      </GroupedSection>
+          {team.privateChat && (
+            <ToggleRow
+              title={m(msg("Private conversations for this pair"))}
+              value={relationship.privateChat}
+              disabled={busy}
+              onChange={(privateChat) =>
+                run({ type: "save", relationship: { ...relationship, privateChat }, revision })
+              }
+            />
+          )}
+          {error && (
+            <TextBlock
+              tone="danger"
+              lines={[m(msg("Could not load or save changes. Try again."))]}
+            />
+          )}
+        </GroupedSection>
+      </>
     );
+  }
   if (!conversation?.leadId) {
     const title = m(msg("Turn on companions for this thread"));
     const choices = [...roster];

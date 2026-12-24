@@ -8,16 +8,11 @@ import {
 } from "@t3tools/contracts";
 import { msg } from "gt-i18n";
 
-export function companionNameFields(
+export function companionNicknameFields(
   team: CompanionTeam,
-  relationship: CompanionRelationship,
   roster: ReadonlyMap<string, CompanionCharacter>,
 ) {
-  const { revision } = team;
-  const sides = ["first", "second"] as const;
-  const nicknames = sides.map((side) => {
-    const { id } = relationship[side];
-    const name = roster.get(id)!.name;
+  return [...roster].map(([id, { name }]) => {
     const role = companionRole(team, id);
     return {
       key: id,
@@ -27,11 +22,18 @@ export function companionNameFields(
       save: (nickname: string): CompanionTeamCommand => ({
         type: "role",
         role: { ...role, nickname },
-        revision,
+        revision: team.revision,
       }),
     };
   });
-  const overrides = sides.map((side) => {
+}
+
+export function companionNameFields(
+  team: CompanionTeam,
+  relationship: CompanionRelationship,
+  roster: ReadonlyMap<string, CompanionCharacter>,
+) {
+  return (["first", "second"] as const).map((side) => {
     const view = relationship[side];
     const { id } = side === "first" ? relationship.second : relationship.first;
     const speaker = roster.get(view.id)!.name;
@@ -44,9 +46,8 @@ export function companionNameFields(
       save: (nickname: string): CompanionTeamCommand => ({
         type: "save",
         relationship: { ...relationship, [side]: { ...view, nickname } },
-        revision,
+        revision: team.revision,
       }),
     };
   });
-  return [...nicknames, ...overrides];
 }

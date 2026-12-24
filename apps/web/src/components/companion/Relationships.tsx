@@ -298,7 +298,7 @@ export function Relationships({ environmentId }: { environmentId: EnvironmentId 
           </div>
         </div>
       </SettingsSection>
-      <SettingsSection title={gt`Nicknames, expertise and models`} id="companion-roles">
+      <SettingsSection title={gt`Expertise and models`} id="companion-roles">
         {[first, second].map((id) => {
           const name = roster.get(id)!.name;
           const role = roleDraft?.id === id ? roleDraft : companionRole(team, id);
@@ -339,16 +339,6 @@ export function Relationships({ environmentId }: { environmentId: EnvironmentId 
                   )}
                 </div>
               </div>
-              <label className="grid gap-1 text-xs">
-                {gt`Default nickname for ${{ name }}`}
-                <Input
-                  disabled={disabled}
-                  placeholder={name}
-                  maxLength={60}
-                  value={role.nickname ?? ""}
-                  onChange={(e) => setRole({ ...role, nickname: e.target.value })}
-                />
-              </label>
               <Input
                 disabled={disabled}
                 placeholder={gt`Areas of expertise`}

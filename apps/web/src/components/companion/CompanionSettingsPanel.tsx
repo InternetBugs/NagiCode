@@ -1,6 +1,7 @@
 import { companionApi } from "@t3tools/client-runtime/companion";
 import {
   activeCompanionId,
+  companionRole,
   AuthProvidersManageScope,
   AuthOrchestrationReadScope,
   AuthSettingsWriteScope,
@@ -12,6 +13,7 @@ import {
   type EnvironmentId,
 } from "@t3tools/contracts";
 import * as Option from "effect/Option";
+import { AsyncResult } from "effect/reactivity";
 import { T, useGT, useLocale } from "gt-react";
 import { Link } from "@tanstack/react-router";
 import {
@@ -30,6 +32,8 @@ import { useEnvironmentSettings, useUpdateEnvironmentSettings } from "~/hooks/us
 import { tickTextContent } from "~/lib/tickTextContent";
 import { randomUUID } from "~/lib/utils";
 import { ensureLocalApi } from "~/localApi";
+import { useEnvironmentQuerySelector } from "~/state/query";
+import { serverEnvironment } from "~/state/server";
 import { useEnvironmentScope, usePreparedConnection } from "~/state/session";
 import { SettingsPageContainer, SettingsSection } from "../settings/settingsLayout";
 import { Button } from "../ui/button";
@@ -41,6 +45,7 @@ import { toastManager } from "../ui/toast";
 import { Toggle, ToggleGroup } from "../ui/toggle-group";
 import { AppearanceEditor } from "./AppearanceEditor";
 import { Relationships } from "./Relationships";
+import { sendTeamCommand } from "./Team";
 import type { CompanionSettingsTab } from "./Companion";
 import { CompanionPicker } from "./CompanionPicker";
 import { Face } from "./Face";
@@ -83,6 +88,8 @@ function ProfileFields({
   environmentId,
   draft,
   setDraft,
+  nickname,
+  onNicknameChange,
   canWrite,
   pending,
   canGenerate,
@@ -92,6 +99,8 @@ function ProfileFields({
   environmentId: EnvironmentId;
   draft: CompanionCharacter;
   setDraft: Dispatch<SetStateAction<CompanionCharacter>>;
+  nickname: string | undefined;
+  onNicknameChange: (value: string) => void;
   canWrite: boolean;
   pending: boolean;
   canGenerate: boolean;
@@ -161,7 +170,11 @@ function ProfileFields({
 
   return (
     <>
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div
+        className={
+          nickname === undefined ? "grid gap-4 sm:grid-cols-2" : "grid gap-4 sm:grid-cols-3"
+        }
+      >
         <label className="grid gap-1.5 text-sm font-medium text-foreground">
           <span>
             <T>Name</T>
@@ -174,6 +187,20 @@ function ProfileFields({
             onChange={(event) => setDraft({ ...draft, name: event.target.value })}
           />
         </label>
+        {nickname !== undefined && (
+          <label className="grid gap-1.5 text-sm font-medium text-foreground">
+            <span>
+              <T>Default nickname</T>
+            </span>
+            <Input
+              value={nickname}
+              placeholder={draft.name.trim()}
+              maxLength={60}
+              disabled={pending || generating}
+              onChange={(event) => onNicknameChange(event.target.value)}
+            />
+          </label>
+        )}
         <label className="grid gap-1.5 text-sm font-medium text-foreground">
           <span>
             <T>What should I call you?</T>
@@ -331,12 +358,21 @@ function CompanionEditor({
   const [generationStartedAt, setGenerationStartedAt] = useState<number | null>(null);
   const [creating, setCreating] = useState(false);
   const [draft, setDraft] = useState<CompanionCharacter>(profile);
-  const dirty = creating || isProfileDirty(draft, profile);
+  const [nicknameDraft, setNicknameDraft] = useState<string>();
+  const profileDirty = creating || isProfileDirty(draft, profile);
   const preset = isBuiltInCompanionId(id);
   const busy = pending || generationStartedAt !== null;
   const canViewJournal = canWrite && manage;
   const read = useEnvironmentScope(environmentId, AuthOrchestrationReadScope);
   const canViewTeam = canViewJournal && read;
+  const team = useEnvironmentQuerySelector(
+    canViewTeam && tab === "profile" ? serverEnvironment.companionTeam(environmentId)(null) : null,
+    (result) => AsyncResult.getOrElse(result, () => null),
+  );
+  const savedNickname = team && !creating ? (companionRole(team, id).nickname ?? "") : "";
+  const nickname = nicknameDraft ?? savedNickname;
+  const nicknameDirty = nicknameDraft !== undefined && nickname.trim() !== savedNickname;
+  const dirty = profileDirty || nicknameDirty;
   const activeTab: CompanionSettingsTab =
     (tab === "journal" && !canViewJournal) || (tab === "relationships" && !canViewTeam)
       ? "profile"
@@ -391,16 +427,39 @@ function CompanionEditor({
   };
 
   const saveProfile = () => {
-    if (!dirty || !draft.name.trim()) return;
+    if (!dirty || !draft.name.trim() || busy || !canWrite || (nicknameDirty && !team)) return;
+    const create = creating || (preset && profileDirty);
+    const targetId = create ? randomUUID() : id;
+    const finish = async () => {
+      if (team && (create ? nickname.trim() : nicknameDirty)) {
+        setPending(true);
+        try {
+          await sendTeamCommand(environmentId, {
+            type: "role",
+            role: { ...companionRole(team, targetId), nickname: nickname.trim() },
+            revision: team.revision,
+          });
+          setNicknameDraft(undefined);
+        } catch {
+          toastManager.add({
+            type: "error",
+            title: gt`Could not save the default nickname. Try again.`,
+          });
+          return;
+        } finally {
+          setPending(false);
+        }
+      }
+      toastManager.add({ type: "success", title: gt`Companion profile saved` });
+    };
+    if (!profileDirty) {
+      void finish();
+      return;
+    }
     const { greetings: _previous, ...fields } = draft;
     const greetings = normalizeGreetings(draft.greetings);
     const next = { ...fields, name: draft.name.trim(), ...(greetings ? { greetings } : {}) };
-    save(
-      creating || preset
-        ? { type: "create", id: randomUUID(), profile: next }
-        : { type: "edit", id, profile: next },
-      () => toastManager.add({ type: "success", title: gt`Companion profile saved` }),
-    );
+    save({ type: create ? "create" : "edit", id: targetId, profile: next }, () => void finish());
   };
 
   const saveActions = (
@@ -413,12 +472,13 @@ function CompanionEditor({
         onClick={() => {
           setCreating(false);
           setDraft(profile);
+          setNicknameDraft(undefined);
         }}
       >
         <T>Discard</T>
       </Button>
       <Button type="submit" size="sm" disabled={busy || !draft.name.trim()}>
-        {preset && !creating ? <T>Save as new character</T> : <T>Save</T>}
+        {preset && !creating && profileDirty ? <T>Save as new character</T> : <T>Save</T>}
       </Button>
     </div>
   );
@@ -447,6 +507,7 @@ function CompanionEditor({
         onClick={(event) => {
           event.currentTarget.form?.querySelector<HTMLInputElement>("input[required]")?.focus();
           setCreating(true);
+          setNicknameDraft(undefined);
           setDraft({
             name: "",
             address: profile.address,
@@ -579,6 +640,8 @@ function CompanionEditor({
                   environmentId={environmentId}
                   draft={draft}
                   setDraft={setDraft}
+                  nickname={team ? nickname : undefined}
+                  onNicknameChange={setNicknameDraft}
                   canWrite={canWrite}
                   pending={pending}
                   canGenerate={canViewJournal}

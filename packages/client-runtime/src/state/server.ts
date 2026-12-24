@@ -2009,7 +2009,10 @@ export function createServerEnvironmentAtoms<R, E>(
         .atom((get) => {
           const session = options.preparedConnectionValueAtom?.(environmentId);
           const prepared = session ? Option.getOrNull(get(session)) : null;
-          if (!prepared || !get(settingsValueAtom(environmentId))?.companion?.enabled)
+          if (
+            !prepared ||
+            (threadId !== null && !get(settingsValueAtom(environmentId))?.companion?.enabled)
+          )
             return Effect.succeed(DEFAULT_COMPANION_TEAM);
           const revision = get(companionTeamRevision(environmentId));
           if (revision === undefined || (threadId && revision === 0))

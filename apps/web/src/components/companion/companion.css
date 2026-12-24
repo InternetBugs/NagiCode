@@ -24,6 +24,9 @@ html:has(> [data-desktop-companion]) {
 [data-companion-chat]:has([data-companion-team]) [data-companion-float] ~ * {
   --companion-headroom: 0px;
 }
+[data-chat-canvas]:has([data-companion-team="sides"]) {
+  --thread-task-card-max-height: 33%;
+}
 [data-companion-gutter],
 [data-companion-float] {
   contain: layout style;

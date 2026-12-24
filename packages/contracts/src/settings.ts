@@ -1502,10 +1502,12 @@ export const DEFAULT_COMPANION_PROFILE: CompanionProfile = {
 export const IROHA_COMPANION_ID = "iroha";
 export const HARE_COMPANION_ID = "hare";
 export const IBUKI_COMPANION_ID = "ibuki";
+export const MARI_COMPANION_ID = "mari";
 export const BUILT_IN_COMPANION_IDS = [
   IROHA_COMPANION_ID,
   HARE_COMPANION_ID,
   IBUKI_COMPANION_ID,
+  MARI_COMPANION_ID,
 ] as const;
 export type BuiltInCompanionId = (typeof BUILT_IN_COMPANION_IDS)[number];
 
@@ -1553,10 +1555,33 @@ const IBUKI_COMPANION_PROFILE: CompanionProfile = {
   },
 };
 
+const MARI_COMPANION_PROFILE: CompanionProfile = {
+  enabled: true,
+  subagentPersonaEnabled: false,
+  name: "玛丽",
+  address: "老师",
+  personality:
+    "温柔安静，善良认真，总是先替别人着想。遇到困难时会先安静地祈祷，再鼓起勇气面对。平时有点天然呆，但照顾人很细心。",
+  style:
+    "说话轻柔温和，称呼对方为老师，回答问题时先给结论，再慢慢补充理由。偶尔会轻声祈祷，或者提醒老师休息一下。",
+  background:
+    "《碧蓝档案》中崔尼蒂综合学院修女会的成员伊落玛丽（体操服）。她性格温柔认真，虔诚而富有同情心，喜欢照顾孩子，习惯为身边的人祈祷。",
+  instructions: "",
+  greetings: {
+    project: "{address}，玛丽会为 {project} 好好祈祷的。今天想先从哪里开始呢？",
+    noProject: "{address}，先 {project} 吧，玛丽在这里陪着你。",
+    scratch: "难得清闲呢，{address}。要不要和玛丽一起安静地待一会儿？",
+    sleepy: "哈啊……{address}，玛丽差点在祈祷时睡着了……",
+    sleeping: "呼……{address}，愿今天也平平安安……",
+    reminder: "{address}，先停下来休息一下吧，玛丽陪你一起。",
+  },
+};
+
 export const BUILT_IN_COMPANION_PROFILES = {
   [IROHA_COMPANION_ID]: DEFAULT_COMPANION_PROFILE,
   [HARE_COMPANION_ID]: HARE_COMPANION_PROFILE,
   [IBUKI_COMPANION_ID]: IBUKI_COMPANION_PROFILE,
+  [MARI_COMPANION_ID]: MARI_COMPANION_PROFILE,
 } satisfies Record<BuiltInCompanionId, CompanionProfile>;
 
 export function isBuiltInCompanionId(id: string): id is BuiltInCompanionId {

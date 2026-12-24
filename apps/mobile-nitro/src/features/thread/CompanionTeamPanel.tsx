@@ -15,6 +15,7 @@ import {
   IROHA_COMPANION_ID,
   HARE_COMPANION_ID,
   IBUKI_COMPANION_ID,
+  MARI_COMPANION_ID,
   isBuiltInCompanionId,
   type CompanionAssignment,
   type CompanionTeamLine,
@@ -45,6 +46,7 @@ import ibuki from "../../../../web/src/components/companion/ibuki/idle.webp";
 import ibukiWorking from "../../../../web/src/components/companion/ibuki/board.webp";
 import ibukiSuccess from "../../../../web/src/components/companion/ibuki/success.webp";
 import ibukiFailed from "../../../../web/src/components/companion/ibuki/failed.webp";
+import mari from "../../../../web/src/components/companion/mari/idle.webp";
 import { imageLoaderFor } from "../../ui/RemoteImage.tsx";
 import { connectionAtomRuntime } from "../../connection/runtime.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
@@ -89,6 +91,12 @@ const builtIn = {
     coding: ibukiWorking,
     success: ibukiSuccess,
     failed: ibukiFailed,
+  },
+  [MARI_COMPANION_ID]: {
+    idle: mari,
+    coding: mari,
+    success: mari,
+    failed: mari,
   },
 };
 export function Portrait({

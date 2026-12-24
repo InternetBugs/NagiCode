@@ -18,6 +18,7 @@ import {
   HARE_COMPANION_ID,
   IBUKI_COMPANION_ID,
   IROHA_COMPANION_ID,
+  MARI_COMPANION_ID,
   isBuiltInCompanionId,
   type CompanionPortraitAction,
   type CompanionAuthor,
@@ -194,10 +195,12 @@ const ibukiLargeRest = {
   },
 } satisfies typeof largeRest;
 
+const mariPoster = require("../../../../web/src/components/companion/mari/idle.webp");
 const builtInPortraits = {
   [IROHA_COMPANION_ID]: { loops, largeRest },
   [HARE_COMPANION_ID]: { loops: hareLoops, largeRest: hareLargeRest },
   [IBUKI_COMPANION_ID]: { loops: ibukiLoops, largeRest: ibukiLargeRest },
+  [MARI_COMPANION_ID]: { poster: mariPoster },
 };
 
 const portraitOwner = Atom.family((environmentId: EnvironmentId) =>
@@ -338,10 +341,13 @@ export function CompanionAvatar({
         item.preview.startsWith("data:image/"),
     )?.preview;
   const uri = preview(action) ?? preview("idle");
+  const builtIn = isBuiltInCompanionId(author.id) ? builtInPortraits[author.id] : null;
   const source = uri
     ? { uri }
-    : isBuiltInCompanionId(author.id)
-      ? builtInPortraits[author.id].loops[action].poster
+    : builtIn
+      ? "poster" in builtIn
+        ? builtIn.poster
+        : builtIn.loops[action].poster
       : null;
   return (
     <View className="size-8 items-center overflow-hidden rounded-full border border-border bg-subtle">
@@ -390,6 +396,18 @@ export function MobileCompanion(props: {
   const uri = preview(action) ?? preview("idle");
   if (!uri && isBuiltInCompanionId(id)) {
     const portraits = builtInPortraits[id];
+    if ("poster" in portraits) {
+      return (
+        <Image
+          source={portraits.poster}
+          contentFit="contain"
+          accessibilityLabel={profile.name}
+          cachePolicy="memory"
+          transition={120}
+          style={{ width: (props.height * 360) / 544, height: props.height }}
+        />
+      );
+    }
     const pose =
       action === "reading" || action === "searching" || action === "running" ? "coding" : action;
     const loop =

@@ -2,6 +2,7 @@ import {
   HARE_COMPANION_ID,
   IBUKI_COMPANION_ID,
   IROHA_COMPANION_ID,
+  MARI_COMPANION_ID,
   isBuiltInCompanionId,
 } from "@t3tools/contracts";
 import { use, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
@@ -120,6 +121,46 @@ import ibukiSleepingVideo from "./ibuki/sleeping.mp4";
 import ibukiSleepingPoster from "./ibuki/sleeping.webp";
 import ibukiLargeSleepingVideo from "./ibuki/large/sleeping.mp4";
 import ibukiLargeSleepingPoster from "./ibuki/large/sleeping.webp";
+import mariIdleVideo from "./mari/idle.mp4";
+import mariIdlePoster from "./mari/idle.webp";
+import mariLargeIdleVideo from "./mari/large/idle.mp4";
+import mariLargeIdlePoster from "./mari/large/idle.webp";
+import mariThinkingVideo from "./mari/thinking.mp4";
+import mariThinkingPoster from "./mari/thinking.webp";
+import mariLargeThinkingVideo from "./mari/large/thinking.mp4";
+import mariLargeThinkingPoster from "./mari/large/thinking.webp";
+import mariBookVideo from "./mari/book.mp4";
+import mariBookPoster from "./mari/book.webp";
+import mariLargeBookVideo from "./mari/large/book.mp4";
+import mariLargeBookPoster from "./mari/large/book.webp";
+import mariBoardVideo from "./mari/board.mp4";
+import mariBoardPoster from "./mari/board.webp";
+import mariLargeBoardVideo from "./mari/large/board.mp4";
+import mariLargeBoardPoster from "./mari/large/board.webp";
+import mariWaitingVideo from "./mari/waiting.mp4";
+import mariWaitingPoster from "./mari/waiting.webp";
+import mariLargeWaitingVideo from "./mari/large/waiting.mp4";
+import mariLargeWaitingPoster from "./mari/large/waiting.webp";
+import mariSuccessVideo from "./mari/success.mp4";
+import mariSuccessPoster from "./mari/success.webp";
+import mariLargeSuccessVideo from "./mari/large/success.mp4";
+import mariLargeSuccessPoster from "./mari/large/success.webp";
+import mariFailedVideo from "./mari/failed.mp4";
+import mariFailedPoster from "./mari/failed.webp";
+import mariLargeFailedVideo from "./mari/large/failed.mp4";
+import mariLargeFailedPoster from "./mari/large/failed.webp";
+import mariHappyVideo from "./mari/happy.mp4";
+import mariHappyPoster from "./mari/happy.webp";
+import mariLargeHappyVideo from "./mari/large/happy.mp4";
+import mariLargeHappyPoster from "./mari/large/happy.webp";
+import mariSleepyVideo from "./mari/sleepy.mp4";
+import mariSleepyPoster from "./mari/sleepy.webp";
+import mariLargeSleepyVideo from "./mari/large/sleepy.mp4";
+import mariLargeSleepyPoster from "./mari/large/sleepy.webp";
+import mariSleepingVideo from "./mari/sleeping.mp4";
+import mariSleepingPoster from "./mari/sleeping.webp";
+import mariLargeSleepingVideo from "./mari/large/sleeping.mp4";
+import mariLargeSleepingPoster from "./mari/large/sleeping.webp";
 
 type BuiltInPortrait = { video: string; preview: string; packedAlpha: true };
 
@@ -238,10 +279,52 @@ const defaults = {
   sleeping: builtIn(sleepingVideo, sleepingPoster, sleepingLargeVideo, sleepingLargePoster),
 } satisfies Record<Action, ReturnType<typeof builtIn>>;
 
+const mariBook = builtIn(mariBookVideo, mariBookPoster, mariLargeBookVideo, mariLargeBookPoster);
+const mariBoard = builtIn(
+  mariBoardVideo,
+  mariBoardPoster,
+  mariLargeBoardVideo,
+  mariLargeBoardPoster,
+);
+const mariPortraits = {
+  idle: builtIn(mariIdleVideo, mariIdlePoster, mariLargeIdleVideo, mariLargeIdlePoster),
+  thinking: builtIn(
+    mariThinkingVideo,
+    mariThinkingPoster,
+    mariLargeThinkingVideo,
+    mariLargeThinkingPoster,
+  ),
+  reading: mariBook,
+  coding: mariBoard,
+  searching: mariBook,
+  running: mariBoard,
+  waiting: builtIn(
+    mariWaitingVideo,
+    mariWaitingPoster,
+    mariLargeWaitingVideo,
+    mariLargeWaitingPoster,
+  ),
+  success: builtIn(
+    mariSuccessVideo,
+    mariSuccessPoster,
+    mariLargeSuccessVideo,
+    mariLargeSuccessPoster,
+  ),
+  failed: builtIn(mariFailedVideo, mariFailedPoster, mariLargeFailedVideo, mariLargeFailedPoster),
+  happy: builtIn(mariHappyVideo, mariHappyPoster, mariLargeHappyVideo, mariLargeHappyPoster),
+  sleepy: builtIn(mariSleepyVideo, mariSleepyPoster, mariLargeSleepyVideo, mariLargeSleepyPoster),
+  sleeping: builtIn(
+    mariSleepingVideo,
+    mariSleepingPoster,
+    mariLargeSleepingVideo,
+    mariLargeSleepingPoster,
+  ),
+} satisfies Record<Action, ReturnType<typeof builtIn>>;
 const builtInPortraits = {
   [IROHA_COMPANION_ID]: defaults,
   [HARE_COMPANION_ID]: harePortraits,
   [IBUKI_COMPANION_ID]: ibukiPortraits,
+  [MARI_COMPANION_ID]: mariPortraits,
 };
 
 type FaceProps = {

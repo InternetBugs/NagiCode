@@ -1996,28 +1996,28 @@ export function createServerEnvironmentAtoms<R, E>(
     tag: WS_METHODS.subscribeCompanionJournal,
     idleTtlMs: 0,
   });
-  const companionTeam = Atom.family((environmentId: EnvironmentId) => {
-    const revision = Atom.map(
+  const companionTeamRevision = Atom.family((environmentId: EnvironmentId) =>
+    Atom.map(
       companionJournal({ environmentId, input: {} }),
       (result) => AsyncResult.getOrElse(result, () => null)?.teamRevision,
-    );
-    return Atom.family((threadId: ThreadId | null) =>
+    ),
+  );
+  // Atom.family holds weak references. A nested family can be collected while its thread is mounted.
+  const companionTeamByThread = Atom.family(
+    ([environmentId, threadId]: readonly [EnvironmentId, ThreadId | null]) =>
       runtime
         .atom((get) => {
           const session = options.preparedConnectionValueAtom?.(environmentId);
           const prepared = session ? Option.getOrNull(get(session)) : null;
-          if (
-            !prepared ||
-            !get(settingsValueAtom(environmentId))?.companion?.enabled ||
-            get(revision) === undefined
-          )
+          if (!prepared || !get(settingsValueAtom(environmentId))?.companion?.enabled)
             return Effect.succeed(DEFAULT_COMPANION_TEAM);
-          if (threadId && get(revision) === 0) return Effect.succeed(DEFAULT_COMPANION_TEAM);
+          const revision = get(companionTeamRevision(environmentId));
+          if (revision === undefined || (threadId && revision === 0))
+            return Effect.succeed(DEFAULT_COMPANION_TEAM);
           return companionApi(prepared).team({ type: "read", ...(threadId && { threadId }) });
         })
         .pipe(Atom.setIdleTTL(0)),
-    );
-  });
+  );
   return {
     configValueAtom,
     runStorageCleanup: createEnvironmentRpcCommand(runtime, {
@@ -2038,7 +2038,8 @@ export function createServerEnvironmentAtoms<R, E>(
       concurrency: { mode: "singleFlight", key: ({ environmentId }) => environmentId },
     }),
     companionJournal,
-    companionTeam,
+    companionTeam: (environmentId: EnvironmentId) => (threadId: ThreadId | null) =>
+      companionTeamByThread([environmentId, threadId]),
     storageCleanupReport: createEnvironmentRpcSubscriptionAtomFamily(runtime, {
       label: "environment-data:server:storage-cleanup-report",
       tag: WS_METHODS.serverGetStorageCleanupReport,

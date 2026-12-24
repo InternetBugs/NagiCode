@@ -94,6 +94,54 @@ export function latestProviderTurnTokenUsage(
   );
 }
 
+/** Cache rate and output speed of the newest settled turn, for a thread details display. */
+export interface TurnUsageMetrics {
+  /** Cache reads over the turn's total input (uncached + reads + writes), from 0 to 1. */
+  readonly cacheRate: number | null;
+  /** Output tokens per second of the turn's wall time, tool runs included. */
+  readonly outputTps: number | null;
+  /** Wall time of the turn the metrics describe. */
+  readonly durationMs: number | null;
+  readonly outputTokens: number | null;
+}
+
+export function deriveLatestTurnUsageMetrics(
+  turns: ReadonlyArray<
+    Pick<
+      OrchestrationV2ProviderTurn,
+      "providerThreadId" | "startedAt" | "completedAt" | "turnTokenUsage"
+    >
+  >,
+  providerThread?: Pick<OrchestrationV2ProviderThread, "id"> | null,
+): TurnUsageMetrics | null {
+  let metrics: TurnUsageMetrics | null = null;
+  let endedAtMs = Number.NEGATIVE_INFINITY;
+  for (const turn of turns) {
+    const usage = turn.turnTokenUsage;
+    // A local command's counters describe that result, not model work.
+    if (usage?.usageStatus !== "complete" || usage.localCommand === true) continue;
+    if (providerThread != null && turn.providerThreadId !== providerThread.id) continue;
+    const startedAtMs =
+      turn.startedAt === null ? Number.NaN : DateTime.toEpochMillis(turn.startedAt);
+    const ended = turn.completedAt === null ? Number.NaN : DateTime.toEpochMillis(turn.completedAt);
+    if (!Number.isFinite(startedAtMs) || !Number.isFinite(ended)) continue;
+    // Ties go to the later entry, since live upserts append.
+    if (ended < endedAtMs) continue;
+    endedAtMs = ended;
+    const durationMs = Math.max(0, ended - startedAtMs);
+    metrics = {
+      cacheRate:
+        usage.cachedInputTokens === undefined || usage.inputTokens <= 0
+          ? null
+          : usage.cachedInputTokens / usage.inputTokens,
+      outputTps: durationMs <= 0 ? null : (usage.outputTokens * 1000) / durationMs,
+      durationMs,
+      outputTokens: usage.outputTokens,
+    };
+  }
+  return metrics;
+}
+
 type CompactionItem = Extract<ThreadStructureTurnItem, { readonly type: "compaction" }>;
 
 // A retired provider thread's items say nothing about the active conversation.

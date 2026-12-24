@@ -1,11 +1,13 @@
 import {
   DEFAULT_SERVER_SETTINGS,
+  type OrchestrationV2ProviderTurn,
   ProviderDriverKind,
   ProviderInstanceId,
   ProviderThreadId,
   RunId,
   type ServerProvider,
   type ServerSettings,
+  type TurnTokenUsage,
 } from "@t3tools/contracts";
 import {
   CLAUDE_RESUME_COMPACTION_NEVER_ANSWER,
@@ -14,7 +16,7 @@ import {
 import * as DateTime from "effect/DateTime";
 import { describe, expect, it } from "vite-plus/test";
 
-import { compactBeforeSendTokens } from "./contextWindow.ts";
+import { compactBeforeSendTokens, deriveLatestTurnUsageMetrics } from "./contextWindow.ts";
 import type { ThreadStructure } from "./models.ts";
 import { v2Projection } from "./orchestrationV2TestFixtures.ts";
 
@@ -202,5 +204,120 @@ describe("compactBeforeSendTokens", () => {
     expect(compactBeforeSendTokens(sendInput(overrides as Parameters<typeof sendInput>[0]))).toBe(
       expected ? 293_611 : null,
     );
+  });
+});
+type TurnMetricsTurn = Pick<
+  OrchestrationV2ProviderTurn,
+  "providerThreadId" | "startedAt" | "completedAt" | "turnTokenUsage"
+>;
+
+function turnUsageTurn(
+  overrides: {
+    readonly providerThreadId?: ProviderThreadId;
+    readonly startedAt?: string | null;
+    readonly completedAt?: string | null;
+    readonly usageStatus?: "complete" | "partial" | "unavailable";
+    readonly localCommand?: boolean;
+    readonly inputTokens?: number;
+    readonly cachedInputTokens?: number;
+    readonly outputTokens?: number;
+  } = {},
+): TurnMetricsTurn {
+  const startedAt = overrides.startedAt ?? "2026-12-24T10:00:00.000Z";
+  const completedAt = overrides.completedAt ?? "2026-12-24T10:00:10.000Z";
+  const usageStatus = overrides.usageStatus ?? "complete";
+  const usage: TurnTokenUsage =
+    usageStatus === "complete"
+      ? {
+          usageStatus,
+          usageScope: "main_agent",
+          hasSubagents: false,
+          ...(overrides.localCommand === true ? { localCommand: true } : {}),
+          inputTokens: overrides.inputTokens ?? 1_000,
+          ...(overrides.cachedInputTokens === undefined
+            ? {}
+            : { cachedInputTokens: overrides.cachedInputTokens }),
+          outputTokens: overrides.outputTokens ?? 400,
+        }
+      : {
+          usageStatus,
+          usageScope: "main_agent",
+          hasSubagents: false,
+          ...(overrides.inputTokens === undefined ? {} : { inputTokens: overrides.inputTokens }),
+          ...(overrides.outputTokens === undefined ? {} : { outputTokens: overrides.outputTokens }),
+        };
+  return {
+    providerThreadId:
+      overrides.providerThreadId ?? ProviderThreadId.make("provider-thread-current"),
+    startedAt: startedAt === null ? null : DateTime.makeUnsafe(startedAt),
+    completedAt: completedAt === null ? null : DateTime.makeUnsafe(completedAt),
+    turnTokenUsage: usage,
+  };
+}
+
+describe("deriveLatestTurnUsageMetrics", () => {
+  const thread = ProviderThreadId.make("provider-thread-current");
+
+  it("reads the latest settled turn's cache rate and output speed", () => {
+    expect(
+      deriveLatestTurnUsageMetrics([
+        turnUsageTurn({ inputTokens: 1_000, cachedInputTokens: 800, outputTokens: 400 }),
+        turnUsageTurn({
+          startedAt: "2026-12-24T10:20:00.000Z",
+          completedAt: "2026-12-24T10:20:10.500Z",
+          inputTokens: 2_000,
+          cachedInputTokens: 500,
+          outputTokens: 1_000,
+        }),
+      ]),
+    ).toEqual({
+      cacheRate: 0.25,
+      outputTps: (1_000 * 1_000) / 10_500,
+      durationMs: 10_500,
+      outputTokens: 1_000,
+    });
+  });
+
+  it("skips local command turns and unsettled usage", () => {
+    expect(
+      deriveLatestTurnUsageMetrics([
+        turnUsageTurn({ localCommand: true, completedAt: "2026-12-24T10:30:00.000Z" }),
+        turnUsageTurn({ usageStatus: "partial", completedAt: "2026-12-24T10:25:00.000Z" }),
+        turnUsageTurn({ inputTokens: 1_000, cachedInputTokens: 300, outputTokens: 200 }),
+      ]),
+    ).toEqual({
+      cacheRate: 0.3,
+      outputTps: 20,
+      durationMs: 10_000,
+      outputTokens: 200,
+    });
+  });
+
+  it("ignores other provider threads' turns while one is active", () => {
+    expect(
+      deriveLatestTurnUsageMetrics(
+        [
+          turnUsageTurn({
+            providerThreadId: ProviderThreadId.make("provider-thread-other"),
+            completedAt: "2026-12-24T10:30:00.000Z",
+            cachedInputTokens: 900,
+          }),
+          turnUsageTurn({ cachedInputTokens: 100 }),
+        ],
+        { id: thread },
+      ),
+    ).toEqual({
+      cacheRate: 0.1,
+      outputTps: 40,
+      durationMs: 10_000,
+      outputTokens: 400,
+    });
+  });
+
+  it("returns null without a settled turn", () => {
+    expect(
+      deriveLatestTurnUsageMetrics([turnUsageTurn({ usageStatus: "unavailable" })]),
+    ).toBeNull();
+    expect(deriveLatestTurnUsageMetrics([])).toBeNull();
   });
 });

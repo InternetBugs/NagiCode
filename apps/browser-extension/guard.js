@@ -43,7 +43,8 @@ export function installGuard(copy, portrait, initialAccent) {
     [hidden] { display: none; }
   `);
   root.adoptedStyleSheets = [sheet];
-  photo.src = portrait;
+  photo.hidden = !portrait;
+  if (portrait) photo.src = portrait;
   photo.alt = "";
   bar.type = "button";
   bar.tabIndex = -1;
@@ -77,6 +78,7 @@ export function installGuard(copy, portrait, initialAccent) {
     hintFrame = 0;
     host.remove();
     delete globalThis.t3BrowserControl;
+    delete globalThis.t3BrowserCompanion;
     delete globalThis.t3BrowserInput;
   };
   // Track in-flight CDP input without falsifying event timestamps (negative TimeTicks crash Blink).
@@ -88,6 +90,22 @@ export function installGuard(copy, portrait, initialAccent) {
         dispatching = false;
       }, 10000);
     }
+  };
+  const paint = () => {
+    const manual = owner === "browser";
+    bar.classList.toggle("manual", manual);
+    bar.tabIndex = manual ? 0 : -1;
+    bar.setAttribute("aria-label", manual ? copy.release : copy.name);
+    frame.hidden = manual;
+    label.textContent = copy.name;
+    action.textContent = manual ? copy.mine : owner === "viewer" ? copy.viewer : copy.workingStatus;
+    mount();
+  };
+  globalThis.t3BrowserCompanion = (next) => {
+    copy = next.copy;
+    photo.hidden = !next.portrait;
+    if (next.portrait) photo.src = next.portrait;
+    paint();
   };
   globalThis.t3BrowserControl = (next, accent) => {
     if (next === "off") return dispose();
@@ -107,14 +125,7 @@ export function installGuard(copy, portrait, initialAccent) {
     }
     owner = next;
     setScrollListening(owner !== "browser");
-    const manual = owner === "browser";
-    bar.classList.toggle("manual", manual);
-    bar.tabIndex = manual ? 0 : -1;
-    bar.setAttribute("aria-label", manual ? copy.release : copy.name);
-    frame.hidden = manual;
-    label.textContent = copy.name;
-    action.textContent = manual ? copy.mine : owner === "viewer" ? copy.viewer : copy.workingStatus;
-    mount();
+    paint();
   };
   bar.addEventListener("click", (event) => {
     if (event.isTrusted && owner === "browser") globalThis.t3BrowserRequest("release");

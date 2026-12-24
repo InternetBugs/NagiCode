@@ -1245,7 +1245,7 @@ function ExternalBrowserAccessSetting() {
       serverScoped
       settingKeys={["enableExternalBrowserAccess"]}
       {...searchableSetting("external-browser-access")}
-      description={gt`Let agents open tabs in your signed-in Chrome or Edge profile. Nagi Browser automatically signs you in to read chats and run agents from the side panel on this computer. Turning this off disconnects the extension.`}
+      description={gt`Let agents open tabs in your signed-in Chrome or Edge profile. The side panel lists the tabs agents are controlling on this computer. Turning this off disconnects the extension.`}
       control={
         <ScopedSwitch
           settingKeys={["enableExternalBrowserAccess"]}

@@ -1,5 +1,6 @@
-import { copy } from "./copy.js";
+import { copyFor, defaultName } from "./copy.js";
 import { installGuard } from "./guard.js";
+import { portraitOf } from "./portraits.js";
 
 const world = "t3-browser-control";
 const binding = "t3BrowserRequest";
@@ -33,21 +34,44 @@ const windowGroups = new Map();
 const managedGroups = new Set();
 const groupLocks = new Map();
 let themeAccent;
-let companionName;
-const portrait = fetch(chrome.runtime.getURL("idle.webp"))
-  .then((response) => response.arrayBuffer())
-  .then(
-    (buffer) => "data:image/webp;base64," + btoa(String.fromCharCode(...new Uint8Array(buffer))),
-  );
+let companionRevision = 0;
+let defaultCompanionId;
+const companions = new Map();
+const tabCompanions = new Map();
+
+function companionOf(tabId) {
+  const id = tabCompanions.get(tabId) ?? defaultCompanionId;
+  return (id !== undefined && companions.get(id)) || null;
+}
+
+function companionKey(tabId) {
+  const companion = companionOf(tabId);
+  return companion ? companion.id + "@" + companion.revision : "default";
+}
+
+async function guardCompanion(tabId) {
+  const companion = companionOf(tabId);
+  return { copy: copyFor(companion?.name ?? defaultName), portrait: await portraitOf(companion) };
+}
+
+export function companionState() {
+  return {
+    defaultId: defaultCompanionId ?? null,
+    revision: companionRevision,
+    companions: [...companions.values()],
+  };
+}
 
 export function tabList() {
-  return Array.from(tabs.values(), ({ tabId, title, owner, url, revision }) => ({
-    tabId,
-    title,
-    owner,
-    url,
-    revision,
-  }));
+  return Array.from(tabs.values())
+    .filter((tab) => tab.owner === "agent")
+    .map(({ tabId, title, url, revision }) => ({
+      tabId,
+      title,
+      url,
+      revision,
+      companionId: tabCompanions.get(tabId) ?? defaultCompanionId ?? null,
+    }));
 }
 
 export async function thumbnail(tabId) {
@@ -84,6 +108,8 @@ function debug(tab, method, params = {}, sessionId) {
 async function install(tab, sessionId) {
   await debug(tab, "Page.enable", {}, sessionId);
   await debug(tab, "Runtime.addBinding", { name: binding, executionContextName: world }, sessionId);
+  tab.baked = companionKey(tab.tabId);
+  const companion = await guardCompanion(tab.tabId);
   await debug(
     tab,
     "Page.addScriptToEvaluateOnNewDocument",
@@ -93,9 +119,9 @@ async function install(tab, sessionId) {
         "(" +
         installGuard.toString() +
         ")(" +
-        JSON.stringify(copy) +
+        JSON.stringify(companion.copy) +
         "," +
-        JSON.stringify(await portrait) +
+        JSON.stringify(companion.portrait) +
         "," +
         JSON.stringify(themeAccent) +
         ")",
@@ -103,6 +129,20 @@ async function install(tab, sessionId) {
     },
     sessionId,
   );
+}
+
+function applyCompanion(tab) {
+  if (!tab.contexts.size) return Promise.resolve();
+  return guardCompanion(tab.tabId).then((companion) =>
+    evaluateContexts(tab, "globalThis.t3BrowserCompanion?.(" + JSON.stringify(companion) + ")"),
+  );
+}
+
+export function refreshCompanions() {
+  for (const tab of tabs.values()) {
+    tab.baked = companionKey(tab.tabId);
+    void applyCompanion(tab);
+  }
 }
 
 async function evaluateContexts(tab, expression) {
@@ -180,8 +220,8 @@ function groupColor() {
   return themeAccent ? accentToGroupColor(themeAccent) : "grey";
 }
 
-function groupName() {
-  return companionName ?? copy.name;
+function groupName(tabId) {
+  return companionOf(tabId)?.name ?? defaultName;
 }
 
 function effectiveTabStatus(tab) {
@@ -193,15 +233,17 @@ function effectiveTabStatus(tab) {
 function groupTitleFor(groupId) {
   let best;
   let bestRank = STATUS_PRIORITY.length;
+  let bestTabId;
   for (const tab of tabs.values()) {
     if (tab.groupId !== groupId) continue;
     const rank = STATUS_PRIORITY.indexOf(effectiveTabStatus(tab));
     if (rank !== -1 && rank < bestRank) {
       best = STATUS_PRIORITY[rank];
       bestRank = rank;
+      bestTabId = tab.tabId;
     }
   }
-  const name = groupName();
+  const name = groupName(bestTabId);
   return best ? STATUS_EMOJI[best] + " " + name : name;
 }
 
@@ -301,6 +343,7 @@ async function detach(tab, closePage) {
   if (tabs.get(tab.tabId) !== tab) return;
   const { groupId } = tab;
   tabs.delete(tab.tabId);
+  tabCompanions.delete(tab.tabId);
   byBrowserId.delete(tab.id);
   void refreshGroup(groupId);
   tab.changed();
@@ -313,7 +356,10 @@ async function detach(tab, closePage) {
 export function detachAll() {
   const title = groupName();
   themeAccent = undefined;
-  companionName = undefined;
+  defaultCompanionId = undefined;
+  companions.clear();
+  tabCompanions.clear();
+  companionRevision++;
   const groups = [...managedGroups];
   managedGroups.clear();
   windowGroups.clear();
@@ -332,7 +378,7 @@ export function panelAction({ type, tabId }) {
     return chrome.tabs
       .update(tab.id, { active: true })
       .then((current) => chrome.windows.update(current.windowId, { focused: true }));
-  if (type === "take" || type === "release") send(tab, { type: "control", take: type === "take" });
+  if (type === "take") send(tab, { type: "control", take: true });
 }
 
 async function openTab(message, socket, changed) {
@@ -409,10 +455,36 @@ export async function command(message, socket, changed) {
     return;
   }
   if (message.type === "companion") {
-    const next = typeof message.name === "string" ? message.name.trim() : "";
-    if (!next || companionName === next) return;
-    companionName = next;
+    const id = typeof message.id === "string" ? message.id.trim() : "";
+    const name = typeof message.name === "string" ? message.name.trim() : "";
+    const portrait = typeof message.portrait === "string" ? message.portrait : null;
+    const previous = companions.get(id);
+    if (!id || !name || (previous && previous.name === name && previous.portrait === portrait))
+      return;
+    companions.set(id, { id, name, portrait, revision: ++companionRevision });
     refreshAllGroups();
+    refreshCompanions();
+    changed();
+    return;
+  }
+  if (message.type === "companion-tabs") {
+    const nextDefault = typeof message.defaultId === "string" ? message.defaultId : undefined;
+    let updated = nextDefault !== defaultCompanionId;
+    for (const assignment of Array.isArray(message.tabs) ? message.tabs : []) {
+      const tabId = typeof assignment?.tabId === "string" ? assignment.tabId : "";
+      const companionId =
+        typeof assignment?.companionId === "string" ? assignment.companionId : undefined;
+      if (!tabId || tabCompanions.get(tabId) === companionId) continue;
+      if (companionId === undefined) tabCompanions.delete(tabId);
+      else tabCompanions.set(tabId, companionId);
+      updated = true;
+    }
+    if (!updated) return;
+    defaultCompanionId = nextDefault;
+    companionRevision++;
+    refreshAllGroups();
+    refreshCompanions();
+    changed();
     return;
   }
   if (message.type === "status") {
@@ -439,6 +511,7 @@ chrome.debugger.onEvent.addListener(async ({ tabId, sessionId }, method, params 
         sessionId,
       });
       if (tab.owner !== "agent" || themeAccent) void render(tab);
+      if (companionKey(tab.tabId) !== tab.baked) void applyCompanion(tab);
       if (tab.dispatching > 0) void setInput(tab, true);
     } else if (params.payload === "take" || params.payload === "release") {
       send(tab, { type: "control", take: params.payload === "take" });

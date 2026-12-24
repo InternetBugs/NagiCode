@@ -1,14 +1,11 @@
-import { copy } from "./copy.js";
+import { copyFor, defaultName } from "./copy.js";
+import { portraitOf } from "./portraits.js";
 
+const copy = copyFor(defaultName);
 const get = (selector) => document.querySelector(selector);
 const port = chrome.runtime.connect({ name: "side-panel" });
-const chat = get("#chat");
-const showTabs = get("#show-tabs");
-const tabList = get("#tabs");
-let currentTabs = [];
-let chatTimeout;
-let chatUrl;
-let chatToken;
+let catalog = new Map();
+let defaultCompanionId = null;
 document.documentElement.lang = chrome.i18n.getUILanguage();
 get("#disconnect").textContent = copy.disconnect;
 get("#retry").textContent = copy.retry;
@@ -17,105 +14,52 @@ get("#disconnect").onclick = () => {
   get("#options").hidePopover();
   port.postMessage({ type: "disconnect" });
 };
-get("#retry").onclick = () => {
-  if (chatToken) openChat();
-  else if (chatUrl) {
-    showLoading();
-    port.postMessage({ type: "retry-chat" });
-  } else port.postMessage({ type: "connect" });
-};
-showTabs.textContent = copy.tabs;
-showTabs.onclick = () => {
-  showTabs.setAttribute("aria-expanded", String(tabList.hidden));
-  renderTabs();
-};
+get("#retry").onclick = () => port.postMessage({ type: "connect" });
 
-function showLoading() {
-  clearTimeout(chatTimeout);
-  chat.hidden = true;
-  get("#empty").hidden = false;
-  get("#heading").textContent = copy.loadingChat;
-  get("#help").textContent = "";
-  get("#retry").hidden = true;
-  chatTimeout = setTimeout(showFailure, 30000);
+function companionOf(id) {
+  return (id && catalog.get(id)) || null;
 }
 
-function showFailure() {
-  clearTimeout(chatTimeout);
-  chat.hidden = true;
-  chat.removeAttribute("src");
-  get("#empty").hidden = false;
-  get("#heading").textContent = copy.chatFailed;
-  get("#retry").hidden = false;
+function nameOf(id) {
+  return companionOf(id)?.name ?? defaultName;
 }
 
-function openChat() {
-  showLoading();
-  chat.src = chatUrl;
+function paintPortrait(img, id) {
+  const companion = companionOf(id);
+  const key = companion ? companion.id + "@" + companion.revision : "default";
+  if (img.dataset.companion === key) return;
+  img.dataset.companion = key;
+  void portraitOf(companion).then((src) => {
+    if (img.dataset.companion !== key) return;
+    img.hidden = !src;
+    if (src) img.src = src;
+  });
 }
-
-window.addEventListener("message", (event) => {
-  if (!chatToken || event.source !== chat.contentWindow || event.origin !== chatUrl) return;
-  if (event.data === "nagi-chat-auth") {
-    event.ports[0]?.postMessage(chatToken);
-    return;
-  }
-  if (event.data !== "nagi-chat-ready") return;
-  clearTimeout(chatTimeout);
-  get("#empty").hidden = true;
-  chat.hidden = false;
-});
 
 const cards = new Map();
-function renderTabs() {
-  tabList.hidden =
-    currentTabs.length === 0 ||
-    (!showTabs.hidden && showTabs.getAttribute("aria-expanded") !== "true");
-  if (tabList.hidden) {
-    cards.clear();
-    tabList.replaceChildren();
-    return;
-  }
-  for (const key of cards.keys()) {
-    if (!currentTabs.some((tab) => tab.tabId === key)) cards.delete(key);
-  }
-  tabList.replaceChildren(...currentTabs.map(card));
-}
-
-function card({ tabId, title, url, owner, revision }) {
+function card({ tabId, title, url, revision, companionId }) {
   const item = cards.get(tabId) ?? get("#card").content.firstElementChild.cloneNode(true);
   cards.set(tabId, item);
+  const id = companionId ?? defaultCompanionId;
+  const lead = copyFor(nameOf(id));
+  paintPortrait(item.querySelector(".summary img"), id);
   const preview = item.querySelector(".preview");
-  if (owner !== "agent") {
-    preview.hidden = true;
-    preview.removeAttribute("src");
-    delete preview.dataset.revision;
-  } else if (revision && preview.dataset.revision !== String(revision)) {
+  if (revision && preview.dataset.revision !== String(revision)) {
     preview.dataset.revision = String(revision);
     port.postMessage({ type: "preview", tabId });
   }
   const button = item.querySelector(".control");
   const open = item.querySelector(".open");
-  item.querySelector("strong").textContent = title || url || copy.browser;
-  item.querySelector("p").textContent =
-    owner === "browser" ? copy.mine : owner === "viewer" ? copy.viewer : copy.working;
-  open.textContent = copy.open;
+  item.querySelector("strong").textContent = title || url || lead.browser;
+  item.querySelector("p").textContent = lead.working;
+  open.textContent = lead.open;
   open.onclick = () => port.postMessage({ type: "open", tabId });
-  button.textContent = owner === "browser" ? copy.release : copy.take;
-  button.disabled = owner === "viewer";
-  button.onclick = () =>
-    port.postMessage({ type: owner === "browser" ? "release" : "take", tabId });
+  button.textContent = lead.take;
+  button.onclick = () => port.postMessage({ type: "take", tabId });
   return item;
 }
 
-port.onMessage.addListener(({ type, token, status, tabs, image, tabId, chatPort }) => {
-  if (type === "panel-session") {
-    if (!chatUrl) return;
-    chatToken = token;
-    if (chatToken) openChat();
-    else showFailure();
-    return;
-  }
+port.onMessage.addListener(({ status, tabs, image, tabId, companions }) => {
   if (image) {
     const preview = cards.get(tabId)?.querySelector(".preview");
     if (preview?.dataset.revision) {
@@ -124,35 +68,33 @@ port.onMessage.addListener(({ type, token, status, tabs, image, tabId, chatPort 
     }
     return;
   }
-  currentTabs = tabs;
+  if (companions) {
+    catalog = new Map(companions.companions.map((companion) => [companion.id, companion]));
+    defaultCompanionId = companions.defaultId;
+  }
+  for (const key of cards.keys()) if (!tabs.some((tab) => tab.tabId === key)) cards.delete(key);
   const active = tabs.length > 0;
   const ready = status === "ready";
   const pending = ["starting", "offline", "connecting"].includes(status);
+  const lead = copyFor(nameOf(defaultCompanionId));
+  const ids = [...new Set(tabs.map((tab) => tab.companionId ?? defaultCompanionId))];
   get("#status").textContent = active
-    ? copy.running(tabs.length)
+    ? ids.length === 1
+      ? copyFor(nameOf(ids[0])).running(tabs.length)
+      : lead.runningMany(tabs.length)
     : ready
-      ? copy.ready
+      ? lead.ready
       : pending
-        ? copy.connecting
-        : copy.offline;
+        ? lead.connecting
+        : lead.offline;
+  get("#heading").textContent = ready ? lead.connected : pending ? lead.connecting : lead[status];
   get("#dot").className = active ? "working" : status;
   get("#more").hidden = !ready;
-  showTabs.hidden = !active || !chatPort;
-  if (showTabs.hidden) showTabs.setAttribute("aria-expanded", "false");
-  renderTabs();
-  if (chatPort) {
-    if (!chatUrl) showLoading();
-    chatUrl = "http://127.0.0.1:" + chatPort;
-    return;
-  }
-  chatUrl = undefined;
-  chatToken = undefined;
-  clearTimeout(chatTimeout);
-  chat.hidden = true;
-  chat.removeAttribute("src");
-  get("#heading").textContent = ready ? copy.connected : pending ? copy.connecting : copy[status];
-  get("#help").textContent = ready ? copy.update : status === "waiting" ? copy.help : "";
+  get("#help").textContent = status === "waiting" ? lead.help : "";
+  paintPortrait(get("#empty img"), defaultCompanionId);
   get("#empty").hidden = active;
+  get("#tabs").hidden = !active;
+  get("#tabs").replaceChildren(...tabs.map(card));
   get("#retry").hidden = pending || ready;
 });
 port.onDisconnect.addListener(() => location.reload());

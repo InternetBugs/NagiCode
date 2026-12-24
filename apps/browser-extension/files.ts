@@ -9,8 +9,12 @@ export const browserExtensionFiles = [
   "panel.html",
   "panel.css",
   "panel.js",
+  "portraits.js",
   ...Object.values(manifest.icons),
   "idle.webp",
+  "hare-idle.webp",
+  "ibuki-idle.webp",
+  "mari-idle.webp",
   "NOTICE.md",
   "manifest.json",
 ];

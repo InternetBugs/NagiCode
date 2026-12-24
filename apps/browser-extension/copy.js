@@ -1,10 +1,7 @@
 const chinese = chrome.i18n.getUILanguage().startsWith("zh");
+export const defaultName = chinese ? "伊吕波" : "Iroha";
 export const copy = chinese
   ? {
-      ready: "伊吕波可以使用这个浏览器",
-      connecting: "正在连接伊吕波…",
-      connected: "已连接伊吕波",
-      running: (n) => "伊吕波正在 " + n + " 个标签页中运行",
       offline: "浏览器未连接",
       waiting: "正在等待本机的 NagiCode",
       help: "请在本机 NagiCode 的「设置 → 浏览器」中开启外部浏览器访问，插件会自动重试。",
@@ -13,26 +10,15 @@ export const copy = chinese
       retry: "重新连接",
       busy: "另一个浏览器已连接，请先断开。",
       more: "更多选项",
-      tabs: "标签页",
-      loadingChat: "正在打开对话…",
-      update: "更新并重启本机 NagiCode 后，即可在这里对话。",
-      chatFailed: "无法打开对话，请重新连接。",
       open: "打开标签页",
-      name: "伊吕波",
-      working: "伊吕波工作中…",
       workingStatus: "工作中…",
       mine: "你已接管",
       viewer: "正在通过 NagiCode 操作",
       take: "手动接管",
       takeHint: "点击接管控制权",
-      release: "交还给伊吕波",
       browser: "浏览器",
     }
   : {
-      ready: "Iroha can use this browser",
-      connecting: "Connecting to Iroha…",
-      connected: "Connected to Iroha",
-      running: (n) => "Iroha is working in " + n + (n === 1 ? " tab" : " tabs"),
       offline: "Browser disconnected",
       waiting: "Waiting for NagiCode on this computer",
       help: "Open NagiCode on this computer and turn on external browser access in Settings → Browser. Nagi Browser will retry automatically.",
@@ -41,18 +27,37 @@ export const copy = chinese
       retry: "Reconnect",
       busy: "Disconnect the other browser first.",
       more: "More options",
-      tabs: "Tabs",
-      loadingChat: "Opening chat…",
-      update: "Update and restart NagiCode on this computer to chat here.",
-      chatFailed: "Could not open chat. Reconnect to try again.",
       open: "Open tab",
-      name: "Iroha",
-      working: "Iroha is working…",
       workingStatus: "Working…",
       mine: "You have control",
       viewer: "Controlled from NagiCode",
       take: "Take control",
       takeHint: "Click to take control",
-      release: "Return to Iroha",
       browser: "Browser",
     };
+
+/** Copy naming one companion; everything else is shared with the rest of the extension. */
+export const copyFor = (name) =>
+  chinese
+    ? {
+        ...copy,
+        name,
+        ready: `${name}可以使用这个浏览器`,
+        connecting: `正在连接${name}…`,
+        connected: `已连接${name}`,
+        running: (n) => `${name}正在 ${n} 个标签页中运行`,
+        runningMany: (n) => `${n} 个标签页由多个角色运行`,
+        working: `${name}工作中…`,
+        release: `交还给${name}`,
+      }
+    : {
+        ...copy,
+        name,
+        ready: `${name} can use this browser`,
+        connecting: `Connecting to ${name}…`,
+        connected: `Connected to ${name}`,
+        running: (n) => `${name} is working in ${n} ${n === 1 ? "tab" : "tabs"}`,
+        runningMany: (n) => `${n} ${n === 1 ? "tab" : "tabs"} shared by several companions`,
+        working: `${name} is working…`,
+        release: `Return to ${name}`,
+      };

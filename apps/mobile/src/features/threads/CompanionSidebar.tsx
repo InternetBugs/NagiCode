@@ -244,23 +244,21 @@ export function CompanionSidebar({
     >
       {sidebar.entries.map(({ key, environmentId, environmentLabel, author, projects, count }) => {
         const selected = key === sidebar.selected?.key;
-        const start = async (project: EnvironmentProject) => {
+        const start = (project: EnvironmentProject) => {
           if (busy) return;
           setBusy(true);
           const threadId = ThreadId.make(uuidv4());
-          try {
-            await saveMember(environmentId, {
-              type: "members",
-              threadId,
-              action: "lead",
-              companionId: author.id,
-            });
-            onNewThread(project, threadId);
-          } catch {
-            Dialog.alert(gt`Could not load or save changes. Try again.`);
-          } finally {
-            setBusy(false);
-          }
+          void saveMember(environmentId, {
+            type: "members",
+            threadId,
+            action: "lead",
+            companionId: author.id,
+          })
+            .then(
+              () => onNewThread(project, threadId),
+              () => Dialog.alert(gt`Could not load or save changes. Try again.`),
+            )
+            .finally(() => setBusy(false));
         };
         const newThread = gt`New thread with ${{ name: author.name }}`;
         return (

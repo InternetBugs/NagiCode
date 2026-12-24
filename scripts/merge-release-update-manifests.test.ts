@@ -46,6 +46,31 @@ it.layer(NodeServices.layer)("merge release update manifests", (it) => {
     }),
   );
 
+  it.effect("merges only the requested platform when the other platform has no manifests", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const releaseAssetsDir = yield* fs.makeTempDirectoryScoped({
+        prefix: "merge-release-update-manifests-platform-",
+      });
+      const fixtures = {
+        "latest-win-arm64.yml": manifest("T3-Code-1.2.3-arm64.exe"),
+        "latest-win-x64.yml": manifest("T3-Code-1.2.3-x64.exe"),
+      };
+      yield* Effect.forEach(Object.entries(fixtures), ([fileName, contents]) =>
+        fs.writeFileString(path.join(releaseAssetsDir, fileName), contents),
+      );
+
+      yield* mergeReleaseUpdateManifestFiles(releaseAssetsDir, "win");
+
+      const win = yield* fs.readFileString(path.join(releaseAssetsDir, "latest.yml"));
+      assert.include(win, "T3-Code-1.2.3-arm64.exe");
+      assert.include(win, "T3-Code-1.2.3-x64.exe");
+      assert.isFalse(yield* fs.exists(path.join(releaseAssetsDir, "latest-win-arm64.yml")));
+      assert.isFalse(yield* fs.exists(path.join(releaseAssetsDir, "latest-win-x64.yml")));
+    }),
+  );
+
   it.effect.each([
     {
       platform: "macOS",

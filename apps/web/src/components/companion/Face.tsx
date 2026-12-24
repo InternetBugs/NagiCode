@@ -1,4 +1,9 @@
-import { HARE_COMPANION_ID, isBuiltInCompanionId } from "@t3tools/contracts";
+import {
+  HARE_COMPANION_ID,
+  IBUKI_COMPANION_ID,
+  IROHA_COMPANION_ID,
+  isBuiltInCompanionId,
+} from "@t3tools/contracts";
 import { use, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { useMediaQuery } from "~/hooks/useMediaQuery";
 import { getDocumentActivity, subscribeDocumentActivity } from "~/lib/documentActivity";
@@ -79,6 +84,42 @@ import hareSleepingVideo from "./hare/sleeping.mp4";
 import hareSleepingPoster from "./hare/sleeping.webp";
 import hareLargeSleepingVideo from "./hare/large/sleeping.mp4";
 import hareLargeSleepingPoster from "./hare/large/sleeping.webp";
+import ibukiIdleVideo from "./ibuki/idle.mp4";
+import ibukiIdlePoster from "./ibuki/idle.webp";
+import ibukiLargeIdleVideo from "./ibuki/large/idle.mp4";
+import ibukiLargeIdlePoster from "./ibuki/large/idle.webp";
+import ibukiThinkingVideo from "./ibuki/thinking.mp4";
+import ibukiThinkingPoster from "./ibuki/thinking.webp";
+import ibukiLargeThinkingVideo from "./ibuki/large/thinking.mp4";
+import ibukiLargeThinkingPoster from "./ibuki/large/thinking.webp";
+import ibukiBoardVideo from "./ibuki/board.mp4";
+import ibukiBoardPoster from "./ibuki/board.webp";
+import ibukiLargeBoardVideo from "./ibuki/large/board.mp4";
+import ibukiLargeBoardPoster from "./ibuki/large/board.webp";
+import ibukiSuccessVideo from "./ibuki/success.mp4";
+import ibukiSuccessPoster from "./ibuki/success.webp";
+import ibukiLargeSuccessVideo from "./ibuki/large/success.mp4";
+import ibukiLargeSuccessPoster from "./ibuki/large/success.webp";
+import ibukiFailedVideo from "./ibuki/failed.mp4";
+import ibukiFailedPoster from "./ibuki/failed.webp";
+import ibukiLargeFailedVideo from "./ibuki/large/failed.mp4";
+import ibukiLargeFailedPoster from "./ibuki/large/failed.webp";
+import ibukiHappyVideo from "./ibuki/happy.mp4";
+import ibukiHappyPoster from "./ibuki/happy.webp";
+import ibukiLargeHappyVideo from "./ibuki/large/happy.mp4";
+import ibukiLargeHappyPoster from "./ibuki/large/happy.webp";
+import ibukiWaitingVideo from "./ibuki/waiting.mp4";
+import ibukiWaitingPoster from "./ibuki/waiting.webp";
+import ibukiLargeWaitingVideo from "./ibuki/large/waiting.mp4";
+import ibukiLargeWaitingPoster from "./ibuki/large/waiting.webp";
+import ibukiSleepyVideo from "./ibuki/sleepy.mp4";
+import ibukiSleepyPoster from "./ibuki/sleepy.webp";
+import ibukiLargeSleepyVideo from "./ibuki/large/sleepy.mp4";
+import ibukiLargeSleepyPoster from "./ibuki/large/sleepy.webp";
+import ibukiSleepingVideo from "./ibuki/sleeping.mp4";
+import ibukiSleepingPoster from "./ibuki/sleeping.webp";
+import ibukiLargeSleepingVideo from "./ibuki/large/sleeping.mp4";
+import ibukiLargeSleepingPoster from "./ibuki/large/sleeping.webp";
 
 type BuiltInPortrait = { video: string; preview: string; packedAlpha: true };
 
@@ -130,6 +171,57 @@ const harePortraits = {
   ),
 } satisfies Record<Action, ReturnType<typeof builtIn>>;
 
+const board = builtIn(
+  ibukiBoardVideo,
+  ibukiBoardPoster,
+  ibukiLargeBoardVideo,
+  ibukiLargeBoardPoster,
+);
+const ibukiPortraits = {
+  idle: builtIn(ibukiIdleVideo, ibukiIdlePoster, ibukiLargeIdleVideo, ibukiLargeIdlePoster),
+  thinking: builtIn(
+    ibukiThinkingVideo,
+    ibukiThinkingPoster,
+    ibukiLargeThinkingVideo,
+    ibukiLargeThinkingPoster,
+  ),
+  reading: board,
+  coding: board,
+  searching: board,
+  running: board,
+  success: builtIn(
+    ibukiSuccessVideo,
+    ibukiSuccessPoster,
+    ibukiLargeSuccessVideo,
+    ibukiLargeSuccessPoster,
+  ),
+  failed: builtIn(
+    ibukiFailedVideo,
+    ibukiFailedPoster,
+    ibukiLargeFailedVideo,
+    ibukiLargeFailedPoster,
+  ),
+  happy: builtIn(ibukiHappyVideo, ibukiHappyPoster, ibukiLargeHappyVideo, ibukiLargeHappyPoster),
+  waiting: builtIn(
+    ibukiWaitingVideo,
+    ibukiWaitingPoster,
+    ibukiLargeWaitingVideo,
+    ibukiLargeWaitingPoster,
+  ),
+  sleepy: builtIn(
+    ibukiSleepyVideo,
+    ibukiSleepyPoster,
+    ibukiLargeSleepyVideo,
+    ibukiLargeSleepyPoster,
+  ),
+  sleeping: builtIn(
+    ibukiSleepingVideo,
+    ibukiSleepingPoster,
+    ibukiLargeSleepingVideo,
+    ibukiLargeSleepingPoster,
+  ),
+} satisfies Record<Action, ReturnType<typeof builtIn>>;
+
 const laptop = builtIn(laptopVideo, laptopPoster, laptopLargeVideo, laptopLargePoster);
 const defaults = {
   idle: builtIn(idleVideo, idlePoster, idleLargeVideo, idleLargePoster),
@@ -145,6 +237,12 @@ const defaults = {
   sleepy: builtIn(sleepyVideo, sleepyPoster, sleepyLargeVideo, sleepyLargePoster),
   sleeping: builtIn(sleepingVideo, sleepingPoster, sleepingLargeVideo, sleepingLargePoster),
 } satisfies Record<Action, ReturnType<typeof builtIn>>;
+
+const builtInPortraits = {
+  [IROHA_COMPANION_ID]: defaults,
+  [HARE_COMPANION_ID]: harePortraits,
+  [IBUKI_COMPANION_ID]: ibukiPortraits,
+};
 
 type FaceProps = {
   name: string;
@@ -738,11 +836,16 @@ export function Face({ action, name, size, full, frameless, animate }: FaceProps
     (library) => library.images[key]?.[action] ?? library.images[key]?.idle,
   );
   const placeholder = !custom && !isBuiltInCompanionId(id) && id !== "legacy";
-  const hare = id === HARE_COMPANION_ID;
-  const preset = hare ? harePortraits[action] : defaults[action];
+  const preset = (isBuiltInCompanionId(id) ? builtInPortraits[id] : defaults)[action];
   const portrait = custom ?? (frameless ? preset.figure : preset.compact);
   const wide = preset === laptop || preset === defaults.waiting;
-  const pose = custom ? "custom" : hare ? "hare" : wide ? "wide" : "standard";
+  const pose = custom
+    ? "custom"
+    : id === HARE_COMPANION_ID || id === IBUKI_COMPANION_ID
+      ? id
+      : wide
+        ? "wide"
+        : "standard";
   const resolvedSize = size ?? 28;
   const mode = frameless ? "figure" : resolvedSize <= 32 ? "small" : full ? "full" : "avatar";
   const style = frameless

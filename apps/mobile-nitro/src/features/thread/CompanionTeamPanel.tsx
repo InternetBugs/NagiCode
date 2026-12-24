@@ -6,6 +6,8 @@ import {
   activeCompanionId,
   IROHA_COMPANION_ID,
   HARE_COMPANION_ID,
+  IBUKI_COMPANION_ID,
+  isBuiltInCompanionId,
   type CompanionAssignment,
   type CompanionTeamLine,
   companionRelationship,
@@ -31,6 +33,10 @@ import hare from "../../../../web/src/components/companion/hare/idle.webp";
 import hareWorking from "../../../../web/src/components/companion/hare/tablet.webp";
 import hareSuccess from "../../../../web/src/components/companion/hare/success.webp";
 import hareFailed from "../../../../web/src/components/companion/hare/failed.webp";
+import ibuki from "../../../../web/src/components/companion/ibuki/idle.webp";
+import ibukiWorking from "../../../../web/src/components/companion/ibuki/board.webp";
+import ibukiSuccess from "../../../../web/src/components/companion/ibuki/success.webp";
+import ibukiFailed from "../../../../web/src/components/companion/ibuki/failed.webp";
 import { imageLoaderFor } from "../../ui/RemoteImage.tsx";
 import { connectionAtomRuntime } from "../../connection/runtime.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
@@ -65,6 +71,12 @@ const builtIn = {
     success: hareSuccess,
     failed: hareFailed,
   },
+  [IBUKI_COMPANION_ID]: {
+    idle: ibuki,
+    coding: ibukiWorking,
+    success: ibukiSuccess,
+    failed: ibukiFailed,
+  },
 };
 function Portrait({
   id,
@@ -91,7 +103,7 @@ function Portrait({
     items?.find((item) => item.action === action) ?? items?.find((item) => item.action === "idle");
   const source = custom?.preview.startsWith("data:image/")
     ? imageLoaderFor(custom.preview)
-    : id === IROHA_COMPANION_ID || id === HARE_COMPANION_ID
+    : isBuiltInCompanionId(id)
       ? builtIn[id][action]
       : null;
   return source ? (

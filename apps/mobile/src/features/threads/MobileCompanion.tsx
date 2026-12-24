@@ -14,7 +14,9 @@ import {
   activeCompanionId,
   DEFAULT_COMPANION_PROFILE,
   HARE_COMPANION_ID,
+  IBUKI_COMPANION_ID,
   IROHA_COMPANION_ID,
+  isBuiltInCompanionId,
   type CompanionPortraitAction,
   type CompanionAuthor,
   type EnvironmentId,
@@ -136,6 +138,65 @@ const hareLargeRest = {
     poster: require("../../../../web/src/components/companion/hare/large/sleeping.webp"),
   },
 } satisfies typeof largeRest;
+
+const ibukiLoops = {
+  idle: {
+    video: require("../../../../web/src/components/companion/ibuki/idle.mp4"),
+    poster: require("../../../../web/src/components/companion/ibuki/idle.webp"),
+  },
+  thinking: {
+    video: require("../../../../web/src/components/companion/ibuki/thinking.mp4"),
+    poster: require("../../../../web/src/components/companion/ibuki/thinking.webp"),
+  },
+  coding: {
+    video: require("../../../../web/src/components/companion/ibuki/board.mp4"),
+    poster: require("../../../../web/src/components/companion/ibuki/board.webp"),
+  },
+  success: {
+    video: require("../../../../web/src/components/companion/ibuki/success.mp4"),
+    poster: require("../../../../web/src/components/companion/ibuki/success.webp"),
+  },
+  failed: {
+    video: require("../../../../web/src/components/companion/ibuki/failed.mp4"),
+    poster: require("../../../../web/src/components/companion/ibuki/failed.webp"),
+  },
+  happy: {
+    video: require("../../../../web/src/components/companion/ibuki/happy.mp4"),
+    poster: require("../../../../web/src/components/companion/ibuki/happy.webp"),
+  },
+  waiting: {
+    video: require("../../../../web/src/components/companion/ibuki/waiting.mp4"),
+    poster: require("../../../../web/src/components/companion/ibuki/waiting.webp"),
+  },
+  sleepy: {
+    video: require("../../../../web/src/components/companion/ibuki/sleepy.mp4"),
+    poster: require("../../../../web/src/components/companion/ibuki/sleepy.webp"),
+  },
+  sleeping: {
+    video: require("../../../../web/src/components/companion/ibuki/sleeping.mp4"),
+    poster: require("../../../../web/src/components/companion/ibuki/sleeping.webp"),
+  },
+} satisfies typeof loops;
+const ibukiLargeRest = {
+  idle: {
+    video: require("../../../../web/src/components/companion/ibuki/large/idle.mp4"),
+    poster: require("../../../../web/src/components/companion/ibuki/large/idle.webp"),
+  },
+  sleepy: {
+    video: require("../../../../web/src/components/companion/ibuki/large/sleepy.mp4"),
+    poster: require("../../../../web/src/components/companion/ibuki/large/sleepy.webp"),
+  },
+  sleeping: {
+    video: require("../../../../web/src/components/companion/ibuki/large/sleeping.mp4"),
+    poster: require("../../../../web/src/components/companion/ibuki/large/sleeping.webp"),
+  },
+} satisfies typeof largeRest;
+
+const builtInPortraits = {
+  [IROHA_COMPANION_ID]: { loops, largeRest },
+  [HARE_COMPANION_ID]: { loops: hareLoops, largeRest: hareLargeRest },
+  [IBUKI_COMPANION_ID]: { loops: ibukiLoops, largeRest: ibukiLargeRest },
+};
 
 const portraitOwner = Atom.family((environmentId: EnvironmentId) =>
   Atom.map(serverEnvironment.settingsValueAtom(environmentId), (settings) =>
@@ -270,15 +331,15 @@ export function MobileCompanion(props: {
         item.companionId === id && item.action === action && item.preview.startsWith("data:image/"),
     )?.preview;
   const uri = preview(action) ?? preview("idle");
-  if (!uri && (id === HARE_COMPANION_ID || id === IROHA_COMPANION_ID)) {
-    const hare = id === HARE_COMPANION_ID;
+  if (!uri && isBuiltInCompanionId(id)) {
+    const portraits = builtInPortraits[id];
     const pose =
       action === "reading" || action === "searching" || action === "running" ? "coding" : action;
     const loop =
       (pose === "idle" || pose === "sleepy" || pose === "sleeping") &&
       PixelRatio.getPixelSizeForLayoutSize(props.height) > 544
-        ? (hare ? hareLargeRest : largeRest)[pose]
-        : (hare ? hareLoops : loops)[pose];
+        ? portraits.largeRest[pose]
+        : portraits.loops[pose];
     return <PackedPortrait {...loop} active={visible} label={profile.name} height={props.height} />;
   }
   if (!uri) {

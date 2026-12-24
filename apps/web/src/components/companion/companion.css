@@ -132,6 +132,14 @@ html:has(> [data-desktop-companion]) {
   width: 260%;
   translate: -69% -25%;
 }
+[data-companion-portrait="avatar"][data-pose="ibuki"] :is(img, canvas) {
+  width: 185%;
+  translate: -45% -29%;
+}
+[data-companion-portrait="small"][data-pose="ibuki"] :is(img, canvas) {
+  width: 250%;
+  translate: -45% -30%;
+}
 [data-companion-portrait="figure"] {
   width: auto;
   height: var(--companion-figure-height, 200px);

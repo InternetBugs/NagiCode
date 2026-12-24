@@ -15,12 +15,12 @@ on:
       mobile_version:
         description: "Mobile versionName / CFBundleShortVersionString"
         required: false
-        default: "2.5.2"
+        default: "2.5.3"
         type: string
       mobile_version_code:
         description: "Mobile Android versionCode / iOS CFBundleVersion"
         required: false
-        default: "4"
+        default: "5"
         type: string
       android_abis:
         description: "Comma-separated Android ABIs (e.g. arm64-v8a)"
@@ -110,13 +110,13 @@ jobs:
             exit 1
           fi
 
-          mobile_version="${INPUT_MOBILE_VERSION:-2.5.2}"
+          mobile_version="${INPUT_MOBILE_VERSION:-2.5.3}"
           if [[ ! "$mobile_version" =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?$ ]]; then
             echo "::error::Invalid mobile_version '$mobile_version'."
             exit 1
           fi
 
-          mobile_version_code="${INPUT_MOBILE_VERSION_CODE:-4}"
+          mobile_version_code="${INPUT_MOBILE_VERSION_CODE:-5}"
           if [[ ! "$mobile_version_code" =~ ^[1-9][0-9]*$ ]]; then
             echo "::error::Invalid mobile_version_code '$mobile_version_code'."
             exit 1

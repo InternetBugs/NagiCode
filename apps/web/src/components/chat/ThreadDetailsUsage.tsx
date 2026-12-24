@@ -15,6 +15,7 @@ import {
   remainingPercent,
   usageLimitDisplayPercent,
 } from "@t3tools/shared/usageLimits";
+import { formatDuration as formatTurnDuration } from "@t3tools/shared/orchestrationTimingCopy";
 import { formatDuration, limitsNotice } from "@t3tools/shared/usageLimitsCopy";
 import { Link } from "@tanstack/react-router";
 import { msg, useGT, useMessages } from "gt-react";
@@ -23,7 +24,10 @@ import { useId, useState, type ReactNode } from "react";
 import { useClientSettings, usePrimarySettings } from "../../hooks/useSettings";
 import { useNowMinute } from "../../hooks/useNowMinute";
 import { useEnvironmentScope } from "../../state/session";
-import type { ContextWindowSnapshot } from "@t3tools/client-runtime/state/context-window";
+import type {
+  ContextWindowSnapshot,
+  TurnUsageMetrics,
+} from "@t3tools/client-runtime/state/context-window";
 import { useFormattingLocale } from "../../i18n/I18nProvider";
 import { formatContextWindowTokens } from "../../lib/contextWindow";
 import { cn } from "../../lib/utils";
@@ -53,6 +57,8 @@ export interface ThreadDetailsUsageInput {
   readonly providers: readonly ServerProvider[];
   readonly sources: UsageLimitSourceSnapshots;
   readonly contextWindow: ContextWindowSnapshot | null;
+  /** Cache rate and output speed of the thread's newest settled turn. */
+  readonly turnMetrics: TurnUsageMetrics | null;
 }
 
 export type UsageTone = "error" | "warning" | null;
@@ -183,7 +189,13 @@ function UsageAccessRow({
 }
 
 /** The thread's context window. The bar fills as context is used; the tick marks auto-compaction. */
-export function ThreadDetailsContext({ usage }: { readonly usage: ContextWindowSnapshot }) {
+export function ThreadDetailsContext({
+  usage,
+  turnMetrics,
+}: {
+  readonly usage: ContextWindowSnapshot;
+  readonly turnMetrics: TurnUsageMetrics | null;
+}) {
   const maxTokens = usage.maxTokens != null && usage.maxTokens > 0 ? usage.maxTokens : null;
   const used =
     maxTokens !== null && usage.usedPercentage !== null
@@ -191,6 +203,8 @@ export function ThreadDetailsContext({ usage }: { readonly usage: ContextWindowS
       : null;
   const threshold = usage.autoCompactThreshold ?? null;
   const { inputTokens = null, cachedInputTokens = null, outputTokens = null } = usage;
+  const cacheRatePercent =
+    turnMetrics?.cacheRate != null ? Math.round(turnMetrics.cacheRate * 1000) / 10 : null;
   const tick =
     maxTokens !== null && threshold !== null && threshold > 0 && threshold < maxTokens
       ? (threshold / maxTokens) * 100
@@ -198,6 +212,10 @@ export function ThreadDetailsContext({ usage }: { readonly usage: ContextWindowS
   const gt = useGT();
   const m = useMessages();
   const locale = useFormattingLocale();
+  const tps =
+    turnMetrics?.outputTps != null
+      ? new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(turnMetrics.outputTps)
+      : null;
   const usedTokens = formatContextWindowTokens(usage.usedTokens, locale);
   return (
     <ThreadDetailsSection
@@ -251,6 +269,50 @@ export function ThreadDetailsContext({ usage }: { readonly usage: ContextWindowS
             </>
           }
         />
+        {cacheRatePercent !== null ? (
+          <UsageRow
+            label={gt({ context: "prompt cache row label" })`Cache`}
+            fill={cacheRatePercent}
+            tone={null}
+            muted
+            value={`${cacheRatePercent}%`}
+            ariaValue={gt`${{ percent: cacheRatePercent }}% cached`}
+            tooltip={
+              <>
+                <span className="text-foreground">
+                  {gt`Cache: ${{ percent: cacheRatePercent }}% of the latest turn's input`}
+                </span>
+                <span className="text-muted-foreground">
+                  {gt`Prompt cache reads over the turn's total input`}
+                </span>
+              </>
+            }
+          />
+        ) : null}
+        {tps !== null ? (
+          <UsageRow
+            label={gt({ context: "generation speed row label" })`TPS`}
+            fill={null}
+            tone={null}
+            value={gt`${{ speed: tps }} tok/s`}
+            ariaValue={gt`${{ speed: tps }} tokens per second`}
+            tooltip={
+              <>
+                <span className="text-foreground">
+                  {gt`TPS: ${{ speed: tps }} output tokens per second`}
+                </span>
+                {turnMetrics?.durationMs != null ? (
+                  <span className="text-muted-foreground">
+                    {turnMetrics.outputTokens != null
+                      ? gt`Latest turn: ${{ tokens: turnMetrics.outputTokens.toLocaleString(locale) }} output tokens in ${{ duration: formatTurnDuration(turnMetrics.durationMs, m) }}`
+                      : gt`Latest turn took ${{ duration: formatTurnDuration(turnMetrics.durationMs, m) }}`}
+                  </span>
+                ) : null}
+                <span className="text-muted-foreground">{gt`Wall time, tool runs included`}</span>
+              </>
+            }
+          />
+        ) : null}
       </div>
     </ThreadDetailsSection>
   );

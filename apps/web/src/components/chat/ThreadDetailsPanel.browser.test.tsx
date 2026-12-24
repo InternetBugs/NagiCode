@@ -12,6 +12,7 @@ import {
 } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
+import type { ComponentProps } from "react";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
@@ -176,6 +177,8 @@ vi.mock(import("~/state/vcs"), async (importOriginal) => {
 });
 
 import { render } from "../../../test/render";
+import { __setClientSettingsForTests } from "../../hooks/useSettings";
+import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
 import { DraftId, useComposerDraftStore } from "../../composerDraftStore";
 import { useRightPanelStore } from "../../rightPanelStore";
 import { PopoverCreateHandle } from "../ui/popover";
@@ -271,6 +274,7 @@ function Panel({
   forceNewWorktree = false,
   onMachines = false,
   withScripts = false,
+  usage,
 }: {
   fixture: ReturnType<typeof setup>;
   draftId?: DraftId;
@@ -282,6 +286,7 @@ function Panel({
   forceNewWorktree?: boolean;
   onMachines?: boolean;
   withScripts?: boolean;
+  usage?: ComponentProps<typeof ThreadDetailsPanel>["usage"];
 }) {
   const noop = () => {};
   const scriptResult = async () => ({ ok: true }) as never;
@@ -338,7 +343,7 @@ function Panel({
         onAddProjectScript={scriptResult}
         onUpdateProjectScript={scriptResult}
         onDeleteProjectScript={scriptResult}
-        usage={{} as never}
+        usage={usage ?? ({} as never)}
         taskList={null}
       />
     </ChatCanvasContext>
@@ -413,6 +418,90 @@ it("names the Changes row's line counts in words for screen readers", async () =
 
   const changes = page.getByRole("button", { name: /^Changes/ });
   await expect.element(changes).toHaveAccessibleName(/84 additions, 2 deletions/);
+});
+
+it("shows the newest turn's cache rate and output speed when usage is reported", async () => {
+  using fixture = setup({ workspaceRoot: "/work/repo", folder: "/work/repo" });
+  __setClientSettingsForTests({
+    ...DEFAULT_CLIENT_SETTINGS,
+    threadDetailsItems: { ...DEFAULT_CLIENT_SETTINGS.threadDetailsItems, context: true },
+  });
+  try {
+    await using _screen = await render(
+      <Panel
+        fixture={fixture}
+        usage={{
+          providerInstanceId: null,
+          model: null,
+          providers: [],
+          sources: [],
+          contextWindow: {
+            usedTokens: 12_000,
+            maxTokens: 200_000,
+            usedPercentage: 6,
+            remainingTokens: 188_000,
+            remainingPercentage: 94,
+            updatedAt: "2026-12-24T19:00:00.000Z",
+            inputTokens: 9_000,
+            cachedInputTokens: 7_470,
+            outputTokens: 510,
+          },
+          turnMetrics: {
+            cacheRate: 0.83,
+            outputTps: 42.5,
+            durationMs: 12_000,
+            outputTokens: 510,
+          },
+        }}
+      />,
+    );
+
+    await expect.element(page.getByText("Cache", { exact: true })).toBeInTheDocument();
+    await expect.element(page.getByText("83%")).toBeInTheDocument();
+    await expect.element(page.getByText("TPS", { exact: true })).toBeInTheDocument();
+    await expect.element(page.getByText("42.5 tok/s")).toBeInTheDocument();
+  } finally {
+    __setClientSettingsForTests(DEFAULT_CLIENT_SETTINGS);
+  }
+});
+
+it("hides the cache and speed rows when the latest turn reports no usage", async () => {
+  using fixture = setup({ workspaceRoot: "/work/repo", folder: "/work/repo" });
+
+  __setClientSettingsForTests({
+    ...DEFAULT_CLIENT_SETTINGS,
+    threadDetailsItems: { ...DEFAULT_CLIENT_SETTINGS.threadDetailsItems, context: true },
+  });
+  try {
+    await using _screen = await render(
+      <Panel
+        fixture={fixture}
+        usage={{
+          providerInstanceId: null,
+          model: null,
+          providers: [],
+          sources: [],
+          contextWindow: {
+            usedTokens: 12_000,
+            maxTokens: 200_000,
+            usedPercentage: 6,
+            remainingTokens: 188_000,
+            remainingPercentage: 94,
+            updatedAt: "2026-12-24T19:00:00.000Z",
+            inputTokens: null,
+            cachedInputTokens: null,
+            outputTokens: null,
+          },
+          turnMetrics: null,
+        }}
+      />,
+    );
+
+    expect(page.getByText("Cache", { exact: true }).elements()).toHaveLength(0);
+    expect(page.getByText("TPS", { exact: true }).elements()).toHaveLength(0);
+  } finally {
+    __setClientSettingsForTests(DEFAULT_CLIENT_SETTINGS);
+  }
 });
 
 it("lists a linked issue when the project root is not a repository", async () => {

@@ -4,6 +4,7 @@ import { environmentThreadDetails, environmentThreadShells } from "../../state/t
 import { useSubagentStop } from "./useSubagentStop";
 import { companionConversation } from "./companion-members";
 import { companionApi } from "@t3tools/client-runtime/companion";
+import { companionNameFields } from "@t3tools/client-runtime/companion-names";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { provideAtomRuntime } from "@t3tools/client-runtime/state/runtime";
 import {
@@ -34,6 +35,8 @@ import { serverEnvironment } from "../../state/server";
 import { Button } from "../../components/ui/Button";
 import { Menu } from "../../components/ui/Menu";
 import { AppText, AppTextInput } from "../../components/ui/AppText";
+import { prompt } from "../../components/ui/Dialog";
+import { SettingsRow } from "../settings/components/SettingsRow";
 import { SettingsSection } from "../settings/components/SettingsSection";
 import { SettingsSwitchRow } from "../settings/components/SettingsSwitchRow";
 import { MobileCompanion, ThreadCompanion } from "./MobileCompanion";
@@ -123,6 +126,7 @@ function TeamPanel({ environmentId, thread }: TeamProps) {
   const dialogue = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const followDialogue = useRef(true);
   const phone = use(PhoneWorkspaceContext);
+  const m = useMessages();
   const gt = useGT();
   const keyboard = useKeyboardState((state) => state.isVisible);
   const [question, setQuestion] = useState("");
@@ -207,6 +211,27 @@ function TeamPanel({ environmentId, thread }: TeamProps) {
           <AppText>{relationship.description}</AppText>
           {warning}
         </View>
+        {companionNameFields(team, relationship, roster).map((field) => {
+          const label = m(field.title);
+          return (
+            <SettingsRow
+              key={field.key}
+              icon="square.and.pencil"
+              label={label}
+              value={field.value || gt`Default (${{ name: field.fallback }})`}
+              disabled={busy}
+              onPress={() =>
+                prompt({
+                  title: label,
+                  placeholder: field.fallback,
+                  initialValue: field.value,
+                  confirmText: gt`Save`,
+                  onConfirm: (value) => run(field.save(value.trim())),
+                })
+              }
+            />
+          );
+        })}
         <SettingsSwitchRow
           icon="pin"
           label={gt`Natural development`}

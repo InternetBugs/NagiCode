@@ -1,7 +1,9 @@
 import { useAtomValue } from "@effect/atom-react";
 import {
   activeCompanionId,
+  companionAddress,
   companionRelationship,
+  companionRole,
   companionRoster,
   sameCompanionPair,
   type CompanionRole,
@@ -204,28 +206,33 @@ export function Relationships({ environmentId }: { environmentId: EnvironmentId 
               onCheckedChange={(privateChat) => patch({ privateChat })}
             />
           </div>
+          <p className="text-xs text-muted-foreground">
+            <T>Leave a name blank to use the other companion’s default nickname or full name.</T>
+          </p>
           <div className="grid gap-5 sm:grid-cols-2">
             {(["first", "second"] as const).map((side) => {
               const person = relationship[side];
               const id = person.id;
               const other = side === "first" ? second : first;
+              const speaker = roster.get(id)!.name;
+              const peer = roster.get(other)!.name;
               const edit = (changes: Partial<typeof person>) =>
                 patch({ [side]: { ...person, ...changes } });
               return (
                 <div className="min-w-0 space-y-3" key={id}>
-                  <h4 className="flex items-center gap-2 font-medium">
-                    <TeamFace
-                      environmentId={environmentId}
-                      author={{ id, name: roster.get(id)!.name }}
+                  <label className="grid gap-2">
+                    <span className="flex items-center gap-2 font-medium wrap-anywhere">
+                      <TeamFace environmentId={environmentId} author={{ id, name: speaker }} />
+                      {gt`What ${{ speaker }} calls ${{ peer }}`}
+                    </span>
+                    <Input
+                      placeholder={companionAddress(team, { id: other, name: peer })}
+                      maxLength={60}
+                      disabled={busy}
+                      value={person.nickname}
+                      onChange={(e) => edit({ nickname: e.target.value })}
                     />
-                    {roster.get(id)?.name} → {roster.get(other)?.name}
-                  </h4>
-                  <Input
-                    placeholder={gt`Nickname`}
-                    maxLength={60}
-                    value={person.nickname}
-                    onChange={(e) => edit({ nickname: e.target.value })}
-                  />
+                  </label>
                   <Textarea
                     placeholder={gt`Private impression`}
                     maxLength={500}
@@ -291,19 +298,17 @@ export function Relationships({ environmentId }: { environmentId: EnvironmentId 
           </div>
         </div>
       </SettingsSection>
-      <SettingsSection title={gt`Expertise and models`} id="companion-roles">
+      <SettingsSection title={gt`Nicknames, expertise and models`} id="companion-roles">
         {[first, second].map((id) => {
-          const role =
-            roleDraft?.id === id
-              ? roleDraft
-              : (team.roles.find((r) => r.id === id) ?? { id, expertise: "", model: null });
+          const name = roster.get(id)!.name;
+          const role = roleDraft?.id === id ? roleDraft : companionRole(team, id);
           const selection =
             role.model ?? settings.defaultModelSelection ?? settings.textGenerationModelSelection;
           const disabled = busy || (!!roleDraft && roleDraft.id !== id);
           return (
             <div key={id} className="space-y-2 border-b border-border/50 p-4 last:border-0">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <strong>{roster.get(id)?.name}</strong>
+                <strong>{name}</strong>
                 <div className="flex items-center gap-2">
                   <ProviderModelPicker
                     environmentId={environmentId}
@@ -334,6 +339,16 @@ export function Relationships({ environmentId }: { environmentId: EnvironmentId 
                   )}
                 </div>
               </div>
+              <label className="grid gap-1 text-xs">
+                {gt`Default nickname for ${{ name }}`}
+                <Input
+                  disabled={disabled}
+                  placeholder={name}
+                  maxLength={60}
+                  value={role.nickname ?? ""}
+                  onChange={(e) => setRole({ ...role, nickname: e.target.value })}
+                />
+              </label>
               <Input
                 disabled={disabled}
                 placeholder={gt`Areas of expertise`}

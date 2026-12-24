@@ -4,6 +4,7 @@ import { environmentThreadDetails, environmentThreadShells } from "../../state/t
 import { useSubagentStop } from "./useSubagentStop.ts";
 import { companionConversation } from "../../../../mobile/src/features/threads/companion-members.ts";
 import { companionApi } from "@t3tools/client-runtime/companion";
+import { companionNameFields } from "@t3tools/client-runtime/companion-names";
 import { provideAtomRuntime } from "@t3tools/client-runtime/state/runtime";
 import {
   companionDialogue,
@@ -50,7 +51,7 @@ import { GroupedSection } from "../../ui/Grouped.tsx";
 import { chooseOption, prompt } from "../../ui/uikit.ts";
 import { Pressable } from "../../ui/Pressable.tsx";
 import { useTheme } from "../../ui/theme.ts";
-import { ActionRow, ToggleRow, TextBlock } from "../settings/controls.tsx";
+import { ActionRow, ChoiceRow, ToggleRow, TextBlock } from "../settings/controls.tsx";
 type TeamProps = {
   environmentId: EnvironmentId;
   threadId: ThreadId | null;
@@ -302,6 +303,27 @@ function TeamPanel({ environmentId, threadId, leadStatus = "waiting", draft }: T
             onPress={() => run({ type: "save", relationship: { ...relationship, kind }, revision })}
           />
         ))}
+        {companionNameFields(team, relationship, roster).map((field) => {
+          const title = m(field.title);
+          return (
+            <ChoiceRow
+              key={field.key}
+              title={title}
+              description={field.value || m(msg`Default (${{ name: field.fallback }})`)}
+              selected={false}
+              disabled={busy}
+              onPress={() => {
+                void prompt({
+                  title,
+                  initialValue: field.value,
+                  confirmText: m(msg("Save")),
+                }).then((value) => {
+                  if (value !== undefined) run(field.save(value.trim()));
+                });
+              }}
+            />
+          );
+        })}
         <ToggleRow
           title={m(msg("Natural development"))}
           value={relationship.natural}

@@ -7,6 +7,7 @@
     "./read-aloud": "./src/readAloud.ts",
     "./welcome-motion": "./src/welcomeMotion.ts",
     "./companion-portrait": "./src/companionPortrait.ts",
+    "./companion-names": "./src/companionNames.ts",
     "./navigation-entries": {
       "types": "./src/navigationEntries.ts",
       "default": "./src/navigationEntries.ts"

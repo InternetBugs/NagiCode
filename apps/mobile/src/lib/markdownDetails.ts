@@ -4,7 +4,12 @@ import remarkParse from "remark-parse";
 import { msg } from "gt-react-native";
 import { m, type MessageResolver } from "../i18n/messages";
 
-import { decodeHtmlEntities, markdownHtmlTags, splitLeadingBom } from "./markdownDocument";
+import {
+  decodeHtmlEntities,
+  isOversizedNativeMarkdown,
+  markdownHtmlTags,
+  splitLeadingBom,
+} from "./markdownDocument";
 
 export type MarkdownDetailsSegment =
   | { readonly kind: "markdown"; readonly markdown: string; readonly sourceOffset: number }
@@ -35,7 +40,8 @@ export function splitMarkdownDetails(
   markdown: string,
   resolve: MessageResolver = m,
 ): ReadonlyArray<MarkdownDetailsSegment> {
-  if (!/<details\b/i.test(markdown)) return [{ kind: "markdown", markdown, sourceOffset: 0 }];
+  if (isOversizedNativeMarkdown(markdown) || !/<details\b/i.test(markdown))
+    return [{ kind: "markdown", markdown, sourceOffset: 0 }];
 
   const [bom] = splitLeadingBom(markdown);
   const folds: Array<OpenFold & { end: number; closeTagLength: number }> = [];

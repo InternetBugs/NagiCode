@@ -19,6 +19,23 @@ import { hasRightToLeftLetter, textDirection } from "@t3tools/shared/textDirecti
 const parser = unified().use(remarkParse).use(remarkGfm).use(remarkKeepWindowsProsePaths);
 export type MarkdownNode = Root | RootContent;
 
+export const NATIVE_MARKDOWN_MAX_LENGTH = 60_000;
+export const NATIVE_MARKDOWN_MAX_LINE_LENGTH = 16_000;
+
+// remark-gfm and Android text layout stall on huge messages or giant single lines (e.g. raw API dumps).
+export function isOversizedNativeMarkdown(markdown: string): boolean {
+  if (markdown.length > NATIVE_MARKDOWN_MAX_LENGTH) return true;
+  let start = 0;
+  while (start < markdown.length) {
+    const newline = markdown.indexOf("\n", start);
+    const end = newline === -1 ? markdown.length : newline;
+    if (end - start > NATIVE_MARKDOWN_MAX_LINE_LENGTH) return true;
+    if (newline === -1) break;
+    start = newline + 1;
+  }
+  return false;
+}
+
 // A message usually reaches native unchanged by the HTML pass, so the file link pass after it
 // would parse the same text again (~20 ms for a long reply on Android). These passes only read
 // the tree; parseMarkdownDocument hands its tree out, so it parses its own.
@@ -338,7 +355,7 @@ export function markdownWithHtml(markdown: string): string {
 
 /** Reference definitions as authored, one line each, so a Windows destination keeps its backslashes. */
 export function markdownReferenceDefinitions(markdown: string): string[] {
-  if (!markdown.includes("]:")) return [];
+  if (!markdown.includes("]:") || isOversizedNativeMarkdown(markdown)) return [];
   // Flattened as the renderer does it: a raw HTML block hides the definitions inside it.
   const flattened = markdownWithHtml(markdown);
   const [, source] = splitLeadingBom(flattened);

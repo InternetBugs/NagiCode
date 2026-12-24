@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import { ENRICHED_INLINE_FILE_LINK_REGEX } from "./enrichedLinkPresentation";
-import { markdownForNativeRendering } from "./markdownDocument";
+import {
+  NATIVE_MARKDOWN_MAX_LENGTH,
+  NATIVE_MARKDOWN_MAX_LINE_LENGTH,
+  isOversizedNativeMarkdown,
+  markdownForNativeRendering,
+  markdownReferenceDefinitions,
+} from "./markdownDocument";
 const render = (markdown: string) =>
   markdownForNativeRendering(markdown, ENRICHED_INLINE_FILE_LINK_REGEX);
 
@@ -25,4 +31,15 @@ describe("bare URLs next to CJK text", () => {
       expect(render(markdown)).toBe(markdown);
     },
   );
+});
+
+describe("isOversizedNativeMarkdown", () => {
+  it("flags oversized messages and giant single lines without scanning reference definitions", () => {
+    expect(isOversizedNativeMarkdown("short line\nanother line")).toBe(false);
+    const longTotal = `${"a".repeat(1000)}\n`.repeat(Math.ceil(NATIVE_MARKDOWN_MAX_LENGTH / 1000));
+    expect(isOversizedNativeMarkdown(longTotal)).toBe(true);
+    const longLine = `${"x".repeat(NATIVE_MARKDOWN_MAX_LINE_LENGTH + 1)} [ref]: https://example.com`;
+    expect(isOversizedNativeMarkdown(longLine)).toBe(true);
+    expect(markdownReferenceDefinitions(longLine)).toEqual([]);
+  });
 });

@@ -1,5 +1,6 @@
 import { decodeComposerContextFragment } from "@t3tools/shared/composerContextClipboard";
 import {
+  isOversizedNativeMarkdown,
   markdownForNativeRendering,
   markdownWithFileEmbeds,
   markdownForNativeParsing,
@@ -9,7 +10,15 @@ import {
 } from "../lib/markdownDocument";
 import { useGT } from "gt-react-native";
 import { isValidElement, useMemo, useState, type ReactElement, type ReactNode } from "react";
-import { Platform, Share, StyleSheet, useWindowDimensions, View } from "react-native";
+import {
+  Platform,
+  Pressable,
+  Share,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from "react-native";
 import {
   EnrichedMarkdownText,
   type AccessibilityLabels,
@@ -270,7 +279,11 @@ export function MobileEnrichedMarkdownText(props: SelectableMarkdownTextProps) {
     }),
     [gt],
   );
+  const oversized = isOversizedNativeMarkdown(props.markdown);
   const { markdown, fileHrefs } = useMemo(() => {
+    if (oversized) {
+      return { markdown: "", fileHrefs: new Set<string>() };
+    }
     if (!fileEmbedLabel) {
       return {
         markdown: markdownWithTextDirection(
@@ -289,7 +302,7 @@ export function MobileEnrichedMarkdownText(props: SelectableMarkdownTextProps) {
       ...files,
       markdown: markdownWithTextDirection(markdownWithTableBreaks(files.markdown), mathEnabled),
     };
-  }, [props.markdown, fileEmbedLabel, mathEnabled]);
+  }, [oversized, props.markdown, fileEmbedLabel, mathEnabled]);
   const [parsedLinkUrls, setParsedLinkUrls] = useState<ReadonlyArray<string>>([]);
   const onLinksChange = (links: MarkdownLinkOccurrence[]) => {
     const urls = [...new Set(links.map((link) => link.url))];
@@ -307,10 +320,10 @@ export function MobileEnrichedMarkdownText(props: SelectableMarkdownTextProps) {
   // onLinksChange never reports them. Joined so a streaming tick keeps the value.
   const textLinkKey = useMemo(
     () =>
-      textLinkRegex
+      !oversized && textLinkRegex
         ? [...new Set(markdown.match(new RegExp(textLinkRegex.source, "gu")) ?? [])].join("\n")
         : "",
-    [markdown, textLinkRegex],
+    [oversized, markdown, textLinkRegex],
   );
   const linkUrls = textLinkKey
     ? [...new Set([...parsedLinkUrls, ...textLinkKey.split("\n")])]
@@ -529,6 +542,17 @@ export function MobileEnrichedMarkdownText(props: SelectableMarkdownTextProps) {
     );
   };
 
+  if (oversized) {
+    return (
+      <OversizedMarkdownFallback
+        markdown={props.markdown}
+        textStyle={props.textStyle}
+        marginTop={props.marginTop}
+        marginBottom={props.marginBottom}
+      />
+    );
+  }
+
   return Platform.OS === "android" && props.fileContextMenu ? (
     <Menu
       shouldOpenOnLongPress
@@ -557,4 +581,106 @@ function MarkdownMenuAnchor(props: {
   readonly onLongPress?: () => void;
 }) {
   return props.renderMarkdown(props.onLongPress);
+}
+
+const OVERSIZED_CHUNK_LENGTH = 4_000;
+
+function splitSafeChunks(
+  text: string,
+  limit: number,
+): ReadonlyArray<{ readonly offset: number; readonly text: string }> {
+  const chunks: Array<{ offset: number; text: string }> = [];
+  let cursor = 0;
+  const maxEnd = Math.min(text.length, limit);
+  while (cursor < maxEnd) {
+    const rawEnd = Math.min(cursor + OVERSIZED_CHUNK_LENGTH, maxEnd);
+    let end = rawEnd;
+    const lastCode = end < text.length ? text.charCodeAt(end - 1) : 0;
+    if (lastCode >= 0xd800 && lastCode <= 0xdbff) end -= 1;
+    if (end <= cursor) {
+      chunks.push({ offset: cursor, text: text.slice(cursor, Math.min(cursor + 2, text.length)) });
+      break;
+    }
+    chunks.push({ offset: cursor, text: text.slice(cursor, end) });
+    cursor = end;
+    if (rawEnd === maxEnd && end < maxEnd) break;
+  }
+  return chunks;
+}
+
+function OversizedMarkdownFallback(props: {
+  readonly markdown: string;
+  readonly textStyle: SelectableMarkdownTextProps["textStyle"];
+  readonly marginTop?: number | undefined;
+  readonly marginBottom?: number | undefined;
+}) {
+  const gt = useGT();
+  const [visibleLength, setVisibleLength] = useState(OVERSIZED_CHUNK_LENGTH);
+  const chunks = useMemo(
+    () => splitSafeChunks(props.markdown, visibleLength),
+    [props.markdown, visibleLength],
+  );
+  const hasMore = visibleLength < props.markdown.length;
+  const expanded = visibleLength > OVERSIZED_CHUNK_LENGTH;
+  const textProps = {
+    color: props.textStyle.color,
+    fontFamily: props.textStyle.monoFontFamily,
+    fontSize: props.textStyle.fontSize * 0.9,
+    lineHeight: props.textStyle.lineHeight,
+  };
+  return (
+    <View
+      style={{
+        flexShrink: 1,
+        minWidth: 0,
+        marginTop: props.marginTop,
+        marginBottom: props.marginBottom,
+        gap: 8,
+      }}
+    >
+      {chunks.map((chunk) => (
+        <Text
+          key={chunk.offset}
+          selectable
+          selectionColor={props.textStyle.selectionColor}
+          style={textProps}
+        >
+          {chunk.text}
+        </Text>
+      ))}
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 16 }}>
+        {hasMore ? (
+          <Pressable
+            accessibilityRole="button"
+            hitSlop={8}
+            onPress={() => setVisibleLength((current) => current + OVERSIZED_CHUNK_LENGTH)}
+          >
+            <Text style={{ color: props.textStyle.linkColor, fontSize: props.textStyle.fontSize }}>
+              {gt`Show more`}
+            </Text>
+          </Pressable>
+        ) : null}
+        {expanded ? (
+          <Pressable
+            accessibilityRole="button"
+            hitSlop={8}
+            onPress={() => setVisibleLength(OVERSIZED_CHUNK_LENGTH)}
+          >
+            <Text style={{ color: props.textStyle.linkColor, fontSize: props.textStyle.fontSize }}>
+              {gt`Show less`}
+            </Text>
+          </Pressable>
+        ) : null}
+        <Pressable
+          accessibilityRole="button"
+          hitSlop={8}
+          onPress={() => copyTextWithHaptic(props.markdown)}
+        >
+          <Text style={{ color: props.textStyle.linkColor, fontSize: props.textStyle.fontSize }}>
+            {gt({ context: "verb" })`Copy`}
+          </Text>
+        </Pressable>
+      </View>
+    </View>
+  );
 }

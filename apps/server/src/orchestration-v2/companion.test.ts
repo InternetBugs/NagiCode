@@ -35,6 +35,7 @@ import * as Layer from "effect/Layer";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 import * as Memory from "../companion/Memory.ts";
+import { consecutiveSetbacks } from "../companion/Memory.ts";
 import * as ServerConfig from "../config.ts";
 import * as Sqlite from "../persistence/Sqlite.ts";
 import * as ServerSettings from "../serverSettings.ts";
@@ -52,6 +53,18 @@ import {
   threadTeam,
 } from "../companion/team.ts";
 import { localTime, mergeNotes, recall } from "../companion/recall.ts";
+
+it("counts trailing failed attempts for the care remark", () => {
+  const run = (status: string) => ({ status });
+  assert.equal(consecutiveSetbacks([]), 0);
+  assert.equal(consecutiveSetbacks([run("completed"), run("failed")]), 1);
+  assert.equal(consecutiveSetbacks([run("failed"), run("failed"), run("completed")]), 0);
+  assert.equal(
+    consecutiveSetbacks([run("completed"), run("failed"), run("cancelled"), run("failed")]),
+    2,
+  );
+  assert.equal(consecutiveSetbacks([run("failed"), run("waiting"), run("failed")]), 1);
+});
 
 it("keeps persona details out of delegated, automatic and command input", () => {
   const profile = {

@@ -233,6 +233,17 @@ const reactionExcerpt = (text: string) => {
     .trim();
   return prose.length <= 480 ? prose : prose.slice(0, 240) + "…" + prose.slice(-239);
 };
+/** Trailing failed attempts, oldest first runs; rolled back and cancelled runs never produced an outcome. */
+export const consecutiveSetbacks = (runs: ReadonlyArray<{ readonly status: string }>) => {
+  let count = 0;
+  for (let index = runs.length - 1; index >= 0; index -= 1) {
+    const status = runs[index]?.status;
+    if (status === "rolled_back" || status === "cancelled") continue;
+    if (status !== "failed") break;
+    count += 1;
+  }
+  return count;
+};
 const make = Effect.gen(function* () {
   const secrets = yield* Secrets.ServerSecretStore;
   const projections = yield* ProjectionStore.ProjectionStoreV2;
@@ -1719,6 +1730,17 @@ const make = Effect.gen(function* () {
         (input.projectId && state.preferences.excludedProjects.includes(input.projectId))
       )
         return yield* new ReactionEmptyError();
+      const setbacks =
+        input.mood === "failed" && input.threadId
+          ? consecutiveSetbacks(
+              yield* projections
+                .getThreadRecords(input.threadId, ["runs"], { latestRunLimit: 8 })
+                .pipe(
+                  Effect.map((records) => records.runs),
+                  Effect.orElseSucceed(() => []),
+                ),
+            )
+          : 0;
       const id = selected?.leadId ?? activeCompanionId(settings);
       const { day } = localTime(now, state.preferences);
       const myDiaries = state.diaries.filter(
@@ -1785,7 +1807,10 @@ const make = Effect.gen(function* () {
         working:
           "The task is taking a while. You can grumble about tricky work if it fits your personality.",
         success: "The task just finished. Let a little pride or relief show in your own way.",
-        failed: "The task hit a setback. React in character without blaming the user.",
+        failed:
+          setbacks > 1
+            ? `The task failed ${setbacks} times in a row. React in character to the rough stretch without blaming the user.`
+            : "The task hit a setback. React in character without blaming the user.",
         happy: "The user just praised you. Respond to the compliment in character.",
         idle: "The chat has been quiet for a while. Let your mind wander to a personal interest.",
       }[input.mood];

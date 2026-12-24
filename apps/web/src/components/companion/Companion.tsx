@@ -1,6 +1,13 @@
 import type { LegendListRef } from "@legendapp/list/react";
 import { companionApi } from "@t3tools/client-runtime/companion";
 import {
+  isRestingAction,
+  reactionRemainingMs,
+  SLEEP_AFTER_MS,
+  SLEEPY_AFTER_MS,
+  WORK_ACTION_DELAY_MS,
+} from "@t3tools/client-runtime/companion-portrait";
+import {
   AuthProvidersManageScope,
   AuthSettingsWriteScope,
   type CompanionNote,
@@ -86,8 +93,6 @@ export const statusIcons = {
   sleeping: MoonIcon,
 };
 
-const WORK_ACTION_DELAY_MS = 1_500;
-
 function usePortraitAction(
   action: Action,
   completedAt: string | null,
@@ -100,8 +105,7 @@ function usePortraitAction(
     completedAt: string | null;
     action: Action;
   }>();
-  const resting =
-    action === "idle" || action === "success" || action === "failed" || action === "happy";
+  const resting = isRestingAction(action);
   const workingThread = enabled && !resting && action !== "waiting" ? threadId : null;
   const [work, setWork] = useState({ threadId: workingThread, action });
   if (work.threadId !== workingThread) setWork({ threadId: workingThread, action });
@@ -119,15 +123,13 @@ function usePortraitAction(
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Short reactions and inactivity timers belong only to the visible conversation.
   useEffect(() => {
     if (!enabled || !resting) return;
-    const remaining = completedAt
-      ? Math.min(8_000, Date.parse(completedAt) + 8_000 - Date.now())
-      : 0;
+    const remaining = reactionRemainingMs(completedAt ? Date.parse(completedAt) : null, Date.now());
     const schedule = (next: Action, delay: number) =>
       view.setTimeout(() => setRest({ threadId, completedAt, action: next }), delay);
     const timers = [
-      schedule("idle", Math.max(0, remaining)),
-      schedule("sleepy", 5 * 60_000),
-      schedule("sleeping", 15 * 60_000),
+      schedule("idle", remaining),
+      schedule("sleepy", SLEEPY_AFTER_MS),
+      schedule("sleeping", SLEEP_AFTER_MS),
     ];
     if (remaining > 0) timers.push(schedule(action, 0));
     return () => timers.forEach((timer) => view.clearTimeout(timer));

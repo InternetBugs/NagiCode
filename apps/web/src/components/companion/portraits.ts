@@ -7,10 +7,8 @@ import {
   type CompanionPortraitContentType,
   type CompanionPortraitMetadata,
   type EnvironmentId,
-  type RunId,
 } from "@t3tools/contracts";
 import { companionApi } from "@t3tools/client-runtime/companion";
-import type { ThreadStructureVisibleTurnItem } from "@t3tools/client-runtime/state/shell";
 import { msg, useGT } from "gt-react";
 import { createContext, useEffect } from "react";
 import { create } from "zustand";
@@ -35,49 +33,6 @@ export const actions = {
 };
 
 export type Action = keyof typeof actions;
-
-export function currentAction(input: {
-  waiting: boolean;
-  working: boolean;
-  status?: string | undefined;
-  runId: RunId | undefined;
-  items: readonly ThreadStructureVisibleTurnItem[];
-  latestMessage?: string | undefined;
-}): Action {
-  if (input.waiting || input.status === "waiting") return "waiting";
-  if (!input.working) {
-    if (input.status === "failed") return "failed";
-    if (
-      input.status === "completed" &&
-      /^(?:谢谢|辛苦了|好耶|太棒了|太好了|thank you|thanks|great job)/iu.test(
-        input.latestMessage?.trimStart() ?? "",
-      )
-    )
-      return "happy";
-    return input.status === "completed" ? "success" : "idle";
-  }
-  // Progress updates between tools don't signal a new reasoning step.
-  const activity = input.items.findLast(
-    ({ item }) =>
-      item.type !== "todo_list" &&
-      item.type !== "checkpoint" &&
-      item.type !== "notification" &&
-      item.type !== "system_notice",
-  )?.item;
-  if (!activity || activity.runId !== input.runId) return "thinking";
-  switch (activity.type) {
-    case "command_execution":
-      return "running";
-    case "web_search":
-      return "searching";
-    case "file_search":
-      return "reading";
-    case "file_change":
-      return "coding";
-    default:
-      return "thinking";
-  }
-}
 
 export const portraitSizes = [280, 380, 480] as const;
 

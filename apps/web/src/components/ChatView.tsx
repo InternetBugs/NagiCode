@@ -8,7 +8,7 @@ import {
   CompanionPortrait,
   CompanionScope,
 } from "./companion/Companion";
-import { currentAction } from "./companion/portraits";
+import { companionAction } from "@t3tools/client-runtime/companion-portrait";
 import {
   draftRuntimeModeLimitsInstance,
   draftSupportedRuntimeModes,
@@ -4852,7 +4852,7 @@ export default function ChatView(props: ChatViewProps) {
           threadId: isServerThread ? activeThread.id : null,
         }}
         completedAt={activeLatestRun?.completedAt ?? null}
-        action={currentAction({
+        action={companionAction({
           latestMessage:
             latestServerUserItem?.type === "user_message" ? latestServerUserItem.text : undefined,
           waiting: activePendingApproval !== null || activePendingUserInput !== null,

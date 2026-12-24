@@ -864,6 +864,11 @@ function UsageOverview({
             loading={loadingPartial}
             label={gt`Cached input`}
             value={formatTokens(merged.cachedInputTokens, locale)}
+            detail={
+              merged.uncachedInputTokens + merged.cachedInputTokens > 0
+                ? gt`${{ share: formatPercent(merged.cachedInputTokens / (merged.uncachedInputTokens + merged.cachedInputTokens), undefined, locale) }} of observed input`
+                : null
+            }
           />
           <Metric
             loading={loadingPartial}
@@ -1142,10 +1147,12 @@ function Metric({
   label,
   value,
   loading,
+  detail,
 }: {
   readonly label: string;
   readonly value: string;
   readonly loading: boolean;
+  readonly detail?: string | null;
 }) {
   return (
     <div className="flex min-w-0 flex-col gap-0.5">
@@ -1155,6 +1162,9 @@ function Metric({
       >
         {value}
       </dd>
+      {detail !== undefined ? (
+        <dd className={cn("text-xs text-muted-foreground", figureClass(loading))}>{detail}</dd>
+      ) : null}
     </div>
   );
 }

@@ -1,4 +1,6 @@
 import {
+  companionAddress,
+  companionRole,
   companionRoster,
   threadCompanions,
   companionRelationship,
@@ -119,12 +121,15 @@ export function changeTeam(
   if (team.revision !== command.revision) return;
   const roster = companionRoster(settings);
   switch (command.type) {
-    case "role":
+    case "role": {
       if (!roster.has(command.role.id)) return;
+      const role = { ...companionRole(team, command.role.id), ...command.role };
+      if (role.nickname !== undefined) role.nickname = role.nickname.trim();
       return {
         ...team,
-        roles: [...team.roles.filter((role) => role.id !== command.role.id), command.role],
+        roles: [...team.roles.filter((item) => item.id !== role.id), role],
       };
+    }
     case "privacy":
       return { ...team, privateChat: command.enabled };
     case "forget":
@@ -138,7 +143,16 @@ export function changeTeam(
     case "save": {
       const { first, second } = command.relationship;
       if (first.id === second.id || !roster.has(first.id) || !roster.has(second.id)) return;
-      return saveRelationship(team, command.relationship, now, "manual");
+      return saveRelationship(
+        team,
+        {
+          ...command.relationship,
+          first: { ...first, nickname: first.nickname.trim() },
+          second: { ...second, nickname: second.nickname.trim() },
+        },
+        now,
+        "manual",
+      );
     }
     case "reset": {
       const { firstId, secondId } = command;
@@ -217,9 +231,8 @@ export function teamPerspective(team: CompanionTeam, self: string, peer: string)
   };
 }
 
-export function teammateProfile(profile: CompanionCharacter, peerName: string, nickname: string) {
+export function teammateProfile(profile: CompanionCharacter, address: string) {
   const { greetings: _greetings, ...identity } = profile;
-  const address = nickname.trim() || peerName;
   // Built-in and custom profiles can repeat the user's form of address in their style.
   const forPeer = (text: string) =>
     profile.address.trim() ? text.replaceAll(profile.address, () => address) : text;
@@ -231,8 +244,13 @@ export function teammateProfile(profile: CompanionCharacter, peerName: string, n
   };
 }
 
-export function addressTeammate(text: string, speaker: CompanionCharacter, address: string) {
-  for (const name of [speaker.address.trim(), speaker.name]) {
+export function addressTeammate(
+  text: string,
+  speaker: CompanionCharacter,
+  address: string,
+  peerName: string,
+) {
+  for (const name of [speaker.address.trim(), speaker.name, peerName]) {
     if (!name || name === address || !text.startsWith(name)) continue;
     const rest = text.slice(name.length);
     if (/^[,，、:：!！]/u.test(rest)) return address + rest;
@@ -272,14 +290,21 @@ export function invitationInstructions(
   const requester = roster.get(self);
   if (!requester) return "";
   for (const [id, profile] of helperRoster(settings, team, self, threadId)) {
-    const role = team.roles.find((item) => item.id === id);
+    const role = companionRole(team, id);
     const perspective = teamPerspective(team, self, id);
+    const reportTo = companionAddress(
+      team,
+      { id: self, name: requester.name },
+      companionRelationship(team, id, self).first.nickname,
+    );
     choices.push({
       id,
       name: profile.name,
-      expertise: role?.expertise || profile.background.slice(0, 150),
-      style: teammateProfile(profile, requester.name, "").style.slice(0, 160),
-      model: role?.model,
+      address: companionAddress(team, { id, name: profile.name }, perspective.view.nickname),
+      reportTo,
+      expertise: role.expertise || profile.background.slice(0, 150),
+      style: teammateProfile(profile, reportTo).style.slice(0, 160),
+      model: role.model,
       ...perspective,
     });
   }

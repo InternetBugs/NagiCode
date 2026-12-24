@@ -4,6 +4,7 @@ import {
   DEFAULT_COMPANION_PREFERENCES,
   DEFAULT_COMPANION_TEAM,
   DEFAULT_SERVER_SETTINGS,
+  companionAddress,
   companionRelationship,
   companionRunAuthor,
   threadCompanions,
@@ -45,6 +46,7 @@ import {
   changeTeam,
   chooseHelper,
   evolveRelationship,
+  invitationInstructions,
   taskExcerpt,
   teamPerspective,
   threadTeam,
@@ -104,8 +106,12 @@ it("keeps persona details out of delegated, automatic and command input", () => 
 
 it("corrects a misdirected greeting while preserving references to the user", () => {
   const profile = DEFAULT_SERVER_SETTINGS.companion!;
-  assert.equal(addressTeammate("老师，辛苦了！", profile, "晴"), "晴，辛苦了！");
-  assert.equal(addressTeammate("老师说的入口找到了。", profile, "晴"), "老师说的入口找到了。");
+  assert.equal(addressTeammate("老师，辛苦了！", profile, "小晴", "晴"), "小晴，辛苦了！");
+  assert.equal(addressTeammate("晴，辛苦了！", profile, "小晴", "晴"), "小晴，辛苦了！");
+  assert.equal(
+    addressTeammate("老师说的入口找到了。", profile, "小晴", "晴"),
+    "老师说的入口找到了。",
+  );
 });
 
 it("keeps the file label in a companion report without the absolute path", () => {
@@ -143,6 +149,28 @@ it("keeps a fixed pair's private impressions and scores intact in both direction
   assert.strictEqual(evolveRelationship(state, task, 2, "new view", "another view"), state);
   assert.equal(companionRelationship(state, "hare", "iroha").second.impression, "private view");
   assert.notInclude(JSON.stringify(teamPerspective(state, "hare", "iroha")), "private view");
+  const nicknamed = changeTeam(
+    state,
+    {
+      type: "role",
+      role: { id: "hare", nickname: " Sunny ", expertise: "", model: null },
+      revision: 0,
+    },
+    DEFAULT_SERVER_SETTINGS,
+    2,
+  )!;
+  const custom = {
+    ...nicknamed,
+    relationships: [{ ...fixed, first: { ...fixed.first, nickname: "Ace" } }],
+  };
+  const invite = (self: string) =>
+    invitationInstructions(DEFAULT_SERVER_SETTINGS, custom, self, task.threadId);
+  assert.include(invite("iroha"), '"address":"Ace"');
+  assert.include(invite("hare"), '"reportTo":"Ace"');
+  assert.notInclude(invite("hare"), '"impression":"private view"');
+  assert.include(invite("ibuki"), '"address":"Sunny"');
+  assert.equal(companionAddress(nicknamed, task.helper, " "), "Sunny");
+  assert.equal(companionAddress(nicknamed, task.lead), task.lead.name);
   assert.deepEqual(
     threadTeam({ ...state, assignments: [task] }, task.threadId).assignments[0]?.lines,
     [],

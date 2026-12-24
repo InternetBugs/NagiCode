@@ -5,17 +5,19 @@ import { CompanionAuthor } from "./companion.ts";
 import { activeCompanionId, companionRoster, type ServerSettings } from "./settings.ts";
 
 const Id = CompanionAuthor.fields.id;
+const Nickname = Schema.String.check(Schema.isMaxLength(60));
 const ShortText = Schema.String.check(Schema.isMaxLength(500));
 const Score = Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 100 }));
 export const CompanionRole = Schema.Struct({
   id: Id,
+  nickname: Schema.optionalKey(Nickname),
   expertise: ShortText,
   model: Schema.NullOr(ModelSelection),
 });
 export type CompanionRole = typeof CompanionRole.Type;
 export const CompanionPerspective = Schema.Struct({
   id: Id,
-  nickname: Schema.String.check(Schema.isMaxLength(60)),
+  nickname: Nickname,
   impression: ShortText,
   affection: Score,
   trust: Score,
@@ -195,6 +197,14 @@ export function companionRunAuthor(
 
 export function sameCompanionPair(a: string, b: string, first: string, second: string) {
   return (a === first && b === second) || (a === second && b === first);
+}
+
+export function companionRole(team: CompanionTeam, id: string): CompanionRole {
+  return team.roles.find((role) => role.id === id) ?? { id, expertise: "", model: null };
+}
+
+export function companionAddress(team: CompanionTeam, peer: CompanionAuthor, override?: string) {
+  return override?.trim() || companionRole(team, peer.id).nickname?.trim() || peer.name;
 }
 
 export function companionRelationship(

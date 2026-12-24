@@ -926,12 +926,18 @@ const layerMakeRoutes = Layer.mergeAll(
     Effect.gen(function* () {
       const engine = yield* OrchestratorV2.OrchestratorV2;
       const memory = yield* CompanionMemory.Memory;
+      yield* memory.ensureLoaded.pipe(Effect.ignore);
       yield* ServerActivation.forkParked(
-        Stream.runForEach(engine.streamDomainEvents, (event) =>
-          event.type === "subagent.updated"
+        Stream.runForEach(engine.streamDomainEvents, (event) => {
+          if (event.type === "thread.created" || event.type === "thread.deleted") {
+            return memory
+              .observeThread(event.threadId, event.type === "thread.deleted")
+              .pipe(Effect.ignore);
+          }
+          return event.type === "subagent.updated"
             ? memory.observeTask(event.payload).pipe(Effect.ignore)
-            : Effect.void,
-        ),
+            : Effect.void;
+        }),
       );
     }),
   ).pipe(Layer.provide(CompanionMemory.layer)),

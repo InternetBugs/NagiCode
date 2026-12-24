@@ -1779,17 +1779,27 @@ export const layer: Layer.Layer<
               userText = [skill, promptText].join("\n\n");
             }
           } else if (directInput && settings?.companion?.enabled) {
-            const profile = settings.companion;
-            const history = memory
+            const participant = memory
               ? yield* memory
-                  .context(providerMessage, projection.thread.projectId, run.id, {
-                    id: activeCompanionId(settings),
-                    name: profile.name,
-                  })
+                  .beginTurn(settings, projection.thread.id, run.id)
                   .pipe(Effect.orElseSucceed(() => null))
-              : null;
+              : {
+                  profile: settings.companion,
+                  author: { id: activeCompanionId(settings), name: settings.companion.name },
+                };
+            const history =
+              memory && participant
+                ? yield* memory
+                    .context(
+                      providerMessage,
+                      projection.thread.projectId,
+                      run.id,
+                      participant.author,
+                    )
+                    .pipe(Effect.orElseSucceed(() => null))
+                : null;
             userText = companionPrompt(
-              profile,
+              participant?.profile ?? null,
               projection.thread,
               providerMessage,
               promptText,
@@ -1804,7 +1814,7 @@ export const layer: Layer.Layer<
             (directInput || projection.thread.lineage.relationshipToParent === "subagent")
           ) {
             const instructions = yield* memory
-              .delegation(settings, projection.thread)
+              .delegation(settings, projection.thread, run.id)
               .pipe(Effect.orElseSucceed(() => ""));
             if (
               instructions &&

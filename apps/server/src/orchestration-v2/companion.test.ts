@@ -5,6 +5,8 @@ import {
   DEFAULT_COMPANION_TEAM,
   DEFAULT_SERVER_SETTINGS,
   companionRelationship,
+  companionRunAuthor,
+  threadCompanions,
   type CompanionAssignment,
   companionForgetImpact,
   EnvironmentId,
@@ -480,6 +482,44 @@ it.effect(
           id: ThreadId.make("elsewhere"),
         }),
         "What happened?",
+      );
+      const members = { type: "members", threadId, companionId: "hare" } as const;
+      yield* memory.team({ ...members, action: "lead" });
+      const nextRun = RunId.make("run:next");
+      const next = yield* memory.beginTurn(DEFAULT_SERVER_SETTINGS, threadId, nextRun);
+      assert.equal(next?.author.id, "hare");
+      yield* memory.team({ ...members, action: "invite", companionId: "ibuki" });
+      const directory = (yield* memory.team({ type: "directory" }))!;
+      assert.isEmpty(directory.assignments);
+      assert.isUndefined(directory.authors);
+      assert.equal(
+        chooseHelper(
+          DEFAULT_SERVER_SETTINGS,
+          directory,
+          "hare",
+          "[companion:iroha] test",
+          threadId,
+        ),
+        "ibuki",
+      );
+      const answer = yield* memory.team({
+        type: "mention",
+        threadId,
+        helperId: "ibuki",
+        text: "Hello",
+      });
+      assert.equal(answer?.assignments.at(-1)?.lines.at(-1)?.author?.id, "ibuki");
+      const disabled = yield* memory.team({ ...members, action: "disable" });
+      assert.isNull(threadCompanions(DEFAULT_SERVER_SETTINGS, disabled, threadId).profile);
+      assert.isNull(yield* memory.beginTurn(DEFAULT_SERVER_SETTINGS, threadId, RunId.make("off")));
+      assert.equal(companionRunAuthor(disabled, threadId, nextRun)?.id, "hare");
+      const again = yield* memory.beginTurn(DEFAULT_SERVER_SETTINGS, threadId, nextRun);
+      assert.deepEqual(again, next);
+      yield* memory.team({ ...members, action: "lead" });
+      const cleared = yield* memory.team({ ...members, action: "remove", companionId: "ibuki" });
+      assert.equal(
+        chooseHelper(DEFAULT_SERVER_SETTINGS, cleared!, "hare", "[companion:iroha] test", threadId),
+        "iroha",
       );
     }).pipe(
       Effect.provide(

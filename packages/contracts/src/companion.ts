@@ -108,6 +108,9 @@ export const DEFAULT_COMPANION_DAILY_TOKENS = 40_000;
 export const CompanionPreferences = Schema.Struct({
   automatic: Schema.Boolean,
   reactionContext: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
+  reactionMinutes: Schema.optionalKey(
+    Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 1440 })),
+  ),
   reminders: Schema.Boolean,
   quietStart: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 23 })),
   quietEnd: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 23 })),

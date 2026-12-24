@@ -1,5 +1,6 @@
 import {
   companionRoster,
+  threadCompanions,
   companionRelationship,
   sameCompanionPair,
   DEFAULT_COMPANION_TEAM,
@@ -21,10 +22,71 @@ export function threadTeam(team: CompanionTeam, threadId: ThreadId): CompanionTe
   return {
     ...DEFAULT_COMPANION_TEAM,
     revision: team.revision,
+    members: team.members?.[threadId] ? { [threadId]: team.members[threadId] } : {},
+    authors: team.authors?.[threadId] ? { [threadId]: team.authors[threadId] } : {},
     assignments: team.assignments
       .filter((task) => task.threadId === threadId)
       .map((task) => ({ ...task, lines: task.lines.filter((line) => line.kind !== "private") })),
   };
+}
+
+export function companionDirectory(team: CompanionTeam): CompanionTeam {
+  return {
+    ...DEFAULT_COMPANION_TEAM,
+    revision: team.revision,
+    members: team.members ?? {},
+    assignments: team.assignments
+      .filter((task) => !task.settled && (task.status === "working" || task.status === "waiting"))
+      .map((task) => ({ ...task, title: "", progress: "", lines: [] })),
+  };
+}
+
+export function changeMembers(
+  team: CompanionTeam,
+  command: Extract<CompanionTeamCommand, { type: "members" }>,
+  settings: ServerSettings,
+) {
+  const { threadId, action, companionId } = command;
+  if (!settings.companion?.enabled) return;
+  if (action !== "disable" && !companionRoster(settings).has(companionId)) return;
+  const current = threadCompanions(settings, team, threadId);
+  let leadId = current.leadId;
+  const invited = new Set(current.invited);
+  switch (action) {
+    case "lead":
+      leadId = companionId;
+      invited.delete(companionId);
+      break;
+    case "invite":
+      if (!leadId || leadId === companionId) return;
+      invited.add(companionId);
+      break;
+    case "remove":
+      invited.delete(companionId);
+      break;
+    case "disable":
+      leadId = null;
+      break;
+  }
+  const members = { ...team.members, [threadId]: { leadId, invited: [...invited] } };
+  return { ...team, members };
+}
+
+function helperRoster(
+  settings: ServerSettings,
+  team: CompanionTeam,
+  leadId: string,
+  threadId?: ThreadId,
+) {
+  const roster = companionRoster(settings);
+  roster.delete(leadId);
+  const members = threadId && team.members?.[threadId];
+  if (members && members.leadId === null) roster.clear();
+  const invited = members ? members.invited.filter((id) => roster.has(id)) : [];
+  if (invited.length) {
+    for (const id of roster.keys()) if (!invited.includes(id)) roster.delete(id);
+  }
+  return roster;
 }
 
 function saveRelationship(
@@ -209,8 +271,7 @@ export function invitationInstructions(
   const roster = companionRoster(settings);
   const requester = roster.get(self);
   if (!requester) return "";
-  for (const [id, profile] of roster) {
-    if (id === self) continue;
+  for (const [id, profile] of helperRoster(settings, team, self, threadId)) {
     const role = team.roles.find((item) => item.id === id);
     const perspective = teamPerspective(team, self, id);
     choices.push({
@@ -248,9 +309,9 @@ export function chooseHelper(
   team: CompanionTeam,
   leadId: string,
   prompt: string,
+  threadId?: ThreadId,
 ) {
-  const roster = companionRoster(settings);
-  roster.delete(leadId);
+  const roster = helperRoster(settings, team, leadId, threadId);
   const selected = prompt.match(/^\s*\[companion:([\w-]+)\]/u)?.[1];
   if (selected && roster.has(selected)) return selected;
   const text = prompt.toLowerCase();
@@ -305,7 +366,7 @@ export function assignTask(
   const owner = previous?.lead ?? lead;
   let author = previous?.helper;
   if (!author) {
-    const helperId = chooseHelper(settings, team, owner.id, task.prompt);
+    const helperId = chooseHelper(settings, team, owner.id, task.prompt, task.threadId);
     const helper = helperId && companionRoster(settings).get(helperId);
     if (!helper || !helperId || !owner.name || owner.id === helperId) return;
     author = { id: helperId, name: helper.name };

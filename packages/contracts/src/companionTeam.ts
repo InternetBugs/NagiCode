@@ -2,6 +2,7 @@ import * as Schema from "effect/Schema";
 import { ProjectId, ThreadId, RunId } from "./baseSchemas.ts";
 import { ModelSelection } from "./modelSelection.ts";
 import { CompanionAuthor } from "./companion.ts";
+import { activeCompanionId, companionRoster, type ServerSettings } from "./settings.ts";
 
 const Id = CompanionAuthor.fields.id;
 const ShortText = Schema.String.check(Schema.isMaxLength(500));
@@ -89,6 +90,18 @@ export const CompanionRelationshipEvent = Schema.Struct({
 });
 export const CompanionTeam = Schema.Struct({
   revision: Schema.Int,
+  members: Schema.optionalKey(
+    Schema.Record(
+      ThreadId,
+      Schema.Struct({
+        leadId: Schema.NullOr(Id),
+        invited: Schema.Array(Id),
+      }),
+    ),
+  ),
+  authors: Schema.optionalKey(
+    Schema.Record(ThreadId, Schema.Record(RunId, Schema.NullOr(CompanionAuthor))),
+  ),
   privateChat: Schema.Boolean,
   roles: Schema.Array(CompanionRole),
   relationships: Schema.Array(CompanionRelationship),
@@ -106,6 +119,13 @@ export const DEFAULT_COMPANION_TEAM: CompanionTeam = {
 };
 export const CompanionTeamCommand = Schema.Union([
   Schema.Struct({ type: Schema.Literal("read"), threadId: Schema.optionalKey(ThreadId) }),
+  Schema.Struct({ type: Schema.Literal("directory") }),
+  Schema.Struct({
+    type: Schema.Literal("members"),
+    threadId: ThreadId,
+    action: Schema.Literals(["lead", "invite", "remove", "disable"]),
+    companionId: Schema.String.check(Schema.isMaxLength(160)),
+  }),
   Schema.Struct({
     type: Schema.Literal("save"),
     relationship: CompanionRelationship,
@@ -128,6 +148,50 @@ export const CompanionTeamCommand = Schema.Union([
   }),
 ]);
 export type CompanionTeamCommand = typeof CompanionTeamCommand.Type;
+
+export function threadCompanions(
+  settings: Pick<ServerSettings, "companion" | "companionLibrary">,
+  team: CompanionTeam | null | undefined,
+  threadId: ThreadId,
+) {
+  const roster = companionRoster(settings);
+  const saved = team?.members?.[threadId];
+  const id = saved ? saved.leadId : activeCompanionId(settings);
+  const character = id && settings.companion?.enabled ? roster.get(id) : null;
+  const leadId = character ? id : null;
+  const profile =
+    character && settings.companion
+      ? {
+          ...character,
+          enabled: true,
+          subagentPersonaEnabled: settings.companion.subagentPersonaEnabled,
+        }
+      : null;
+  const invited = (saved?.invited ?? []).filter(
+    (helper) => helper !== leadId && roster.has(helper),
+  );
+  const active = new Set<string>();
+  for (const task of team?.assignments ?? []) {
+    if (
+      task.threadId === threadId &&
+      task.helper.id !== leadId &&
+      !task.settled &&
+      (task.status === "working" || task.status === "waiting") &&
+      roster.has(task.helper.id)
+    ) {
+      active.add(task.helper.id);
+    }
+  }
+  return { leadId, profile, invited, active: [...active] };
+}
+
+export function companionRunAuthor(
+  team: CompanionTeam | null | undefined,
+  threadId: ThreadId,
+  runId: RunId,
+) {
+  return team?.authors?.[threadId]?.[runId];
+}
 
 export function sameCompanionPair(a: string, b: string, first: string, second: string) {
   return (a === first && b === second) || (a === second && b === first);

@@ -2004,7 +2004,7 @@ export function createServerEnvironmentAtoms<R, E>(
   );
   // Atom.family holds weak references. A nested family can be collected while its thread is mounted.
   const companionTeamByThread = Atom.family(
-    ([environmentId, threadId]: readonly [EnvironmentId, ThreadId | null]) =>
+    ([environmentId, threadId]: readonly [EnvironmentId, ThreadId | null | undefined]) =>
       runtime
         .atom((get) => {
           const session = options.preparedConnectionValueAtom?.(environmentId);
@@ -2014,7 +2014,11 @@ export function createServerEnvironmentAtoms<R, E>(
           const revision = get(companionTeamRevision(environmentId));
           if (revision === undefined || (threadId && revision === 0))
             return Effect.succeed(DEFAULT_COMPANION_TEAM);
-          return companionApi(prepared).team({ type: "read", ...(threadId && { threadId }) });
+          return companionApi(prepared).team(
+            threadId === undefined
+              ? { type: "directory" }
+              : { type: "read", ...(threadId && { threadId }) },
+          );
         })
         .pipe(Atom.setIdleTTL(0)),
   );
@@ -2038,6 +2042,8 @@ export function createServerEnvironmentAtoms<R, E>(
       concurrency: { mode: "singleFlight", key: ({ environmentId }) => environmentId },
     }),
     companionJournal,
+    companionDirectory: (environmentId: EnvironmentId) =>
+      companionTeamByThread([environmentId, undefined]),
     companionTeam: (environmentId: EnvironmentId) => (threadId: ThreadId | null) =>
       companionTeamByThread([environmentId, threadId]),
     storageCleanupReport: createEnvironmentRpcSubscriptionAtomFamily(runtime, {

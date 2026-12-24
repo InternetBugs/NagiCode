@@ -18,11 +18,13 @@ import {
   DEFAULT_COMPANION_PREFERENCES,
   builtInCompanionProfile,
   activeCompanionId,
+  companionRunAuthor,
+  threadCompanions,
   companionForgetImpact,
   companionSourceKey,
   type CompanionAuthor,
   type CompanionDiary,
-  type ProjectId,
+  ProjectId,
   type ServerSettings as ServerSettingsData,
   type CompanionJournalStatus,
   type CompanionGreetings,
@@ -59,6 +61,8 @@ import {
   addressTeammate,
   assignTask,
   changeTeam,
+  changeMembers,
+  companionDirectory,
   chooseHelper,
   evolveRelationship,
   invitationInstructions,
@@ -253,7 +257,16 @@ const make = Effect.gen(function* () {
       : yield* decode(new TextDecoder().decode(bytes.value));
     const now = yield* Clock.currentTimeMillis;
     yield* Effect.try({ try: () => localTime(now, store.preferences), catch: failure });
-    current = store;
+    if (!store.team.members) {
+      const leadId = activeCompanionId(yield* serverSettings.getSettings);
+      const ids = yield* projections.listThreadIds();
+      const members = Object.fromEntries(ids.map((id) => [id, { leadId, invited: [] }]));
+      const migrated = { ...store, team: { ...store.team, members } };
+      yield* secrets.set(key, new TextEncoder().encode(yield* encode(migrated)));
+      current = migrated;
+    } else {
+      current = store;
+    }
     loaded = true;
   }).pipe(Effect.mapError(failure));
   const ensureLoaded = Effect.suspend(() => (loaded ? Effect.void : writing.withPermits(1)(load)));
@@ -386,6 +399,62 @@ const make = Effect.gen(function* () {
   );
   const scope = yield* Effect.scope;
   const speechLock = yield* KeyedLock.make<string>();
+  const observeThread = Effect.fn("CompanionMemory.observeThread")(function* (
+    threadId: ThreadId,
+    deleted: boolean,
+  ) {
+    const leadId = activeCompanionId(yield* serverSettings.getSettings);
+    yield* update((state) => {
+      const team = state.team;
+      if (deleted) {
+        const members = { ...team.members };
+        const authors = { ...team.authors };
+        delete members[threadId];
+        delete authors[threadId];
+        return {
+          ...state,
+          team: {
+            ...team,
+            members,
+            authors,
+            assignments: team.assignments.filter((task) => task.threadId !== threadId),
+          },
+        };
+      }
+      if (team.members?.[threadId]) return state;
+      const members = { ...team.members, [threadId]: { leadId, invited: [] } };
+      return { ...state, team: { ...team, members } };
+    });
+  });
+  const beginTurn = Effect.fn("CompanionMemory.beginTurn")(function* (
+    settings: ServerSettingsData,
+    threadId: ThreadId,
+    runId: RunId,
+  ) {
+    const saved = yield* update((state) => {
+      const team = state.team;
+      if (companionRunAuthor(team, threadId, runId) !== undefined) return state;
+      const { leadId, profile } = threadCompanions(settings, team, threadId);
+      const author = leadId && profile ? { id: leadId, name: profile.name } : null;
+      const authors = {
+        ...team.authors,
+        [threadId]: { ...team.authors?.[threadId], [runId]: author },
+      };
+      return { ...state, team: { ...team, authors } };
+    });
+    const author = companionRunAuthor(saved.team, threadId, runId);
+    const profile = author && character(settings, author.id);
+    if (!profile || !author || !settings.companion?.enabled) return null;
+    return {
+      author,
+      profile: {
+        ...profile,
+        name: author.name,
+        enabled: true,
+        subagentPersonaEnabled: settings.companion.subagentPersonaEnabled,
+      },
+    };
+  });
   const actorForThread = Effect.fn("CompanionMemory.actorForThread")(function* (
     settings: ServerSettingsData,
     threadId: ThreadId,
@@ -410,11 +479,15 @@ const make = Effect.gen(function* () {
       !allowed(current.preferences, { projectId: thread.projectId, threadId })
     )
       return;
-    return { id: activeCompanionId(settings), name: settings.companion.name };
+    const recorded = companionRunAuthor(current.team, threadId, runId);
+    if (recorded !== undefined) return recorded ?? undefined;
+    const { leadId, profile } = threadCompanions(settings, current.team, threadId);
+    return leadId && profile ? { id: leadId, name: profile.name } : undefined;
   });
   const delegation = Effect.fn("CompanionMemory.delegation")(function* (
     settings: ServerSettingsData,
     thread: Pick<OrchestrationV2AppThread, "id" | "projectId" | "lineage">,
+    runId?: RunId,
   ) {
     yield* ensureLoaded;
     if (
@@ -425,8 +498,14 @@ const make = Effect.gen(function* () {
       return "";
     const parent =
       thread.lineage.relationshipToParent === "subagent" ? thread.lineage.parentThreadId : null;
-    if (!parent)
-      return invitationInstructions(settings, current.team, activeCompanionId(settings), thread.id);
+    if (!parent) {
+      const recorded = runId && companionRunAuthor(current.team, thread.id, runId);
+      const lead =
+        recorded === undefined
+          ? threadCompanions(settings, current.team, thread.id).leadId
+          : recorded?.id;
+      return lead ? invitationInstructions(settings, current.team, lead, thread.id) : "";
+    }
     if (!allowed(current.preferences, { projectId: thread.projectId, threadId: parent })) return "";
     let assigned = current.team.assignments.findLast((task) => task.childThreadId === thread.id);
     if (!assigned) {
@@ -472,8 +551,49 @@ const make = Effect.gen(function* () {
     if (!settings.companion?.enabled) return;
     const lead = yield* actorForThread(settings, threadId, runId);
     if (!lead) return;
-    const id = chooseHelper(settings, current.team, lead.id, prompt);
+    const id = chooseHelper(settings, current.team, lead.id, prompt, threadId);
     return current.team.roles.find((role) => role.id === id)?.model;
+  });
+  const conversation = Effect.fn("CompanionMemory.conversation")(function* (
+    threadId: ThreadId,
+    helperId: string,
+  ) {
+    const settings = yield* serverSettings.getSettings;
+    const thread = yield* projections.findThread(threadId);
+    const projectId = thread?.projectId ?? ProjectId.make("draft:" + threadId);
+    const at = yield* Clock.currentTimeMillis;
+    let task: CompanionAssignment | undefined;
+    yield* update((state) => {
+      const { leadId, invited, profile } = threadCompanions(settings, state.team, threadId);
+      if (!leadId || !profile || !allowed(state.preferences, { projectId, threadId })) return state;
+      task = state.team.assignments.findLast(
+        (item) =>
+          item.threadId === threadId &&
+          item.helper.id === helperId &&
+          item.lead.id === leadId &&
+          item.status !== "cancelled",
+      );
+      if (task || !invited.includes(helperId)) return state;
+      const helper = character(settings, helperId);
+      if (!helper) return state;
+      task = {
+        id: "chat:" + leadId + ":" + helperId,
+        threadId,
+        projectId,
+        runId: null,
+        childThreadId: null,
+        lead: { id: leadId, name: profile.name },
+        helper: { id: helperId, name: helper.name },
+        title: "",
+        status: "completed",
+        settled: true,
+        at,
+        progress: "",
+        lines: [],
+      };
+      return { ...state, team: { ...state.team, assignments: [...state.team.assignments, task] } };
+    });
+    return task;
   });
   const speak = Effect.fn("CompanionMemory.speak")(
     function* (
@@ -488,6 +608,7 @@ const make = Effect.gen(function* () {
       const state = current;
       const peer = task.lead.id === author.id ? task.helper : task.lead;
       const visible = (store: Store) =>
+        store.team.members?.[task.threadId]?.leadId !== null &&
         allowed(store.preferences, task) &&
         (question || store.preferences.automatic) &&
         store.team.assignments.some(
@@ -496,7 +617,11 @@ const make = Effect.gen(function* () {
             a.threadId === task.threadId &&
             a.runId === task.runId &&
             a.status !== "cancelled" &&
-            (question || (!a.settled && a.status === task.status)),
+            (question ||
+              (kind === "reply" &&
+                task.settled &&
+                store.team.members?.[task.threadId]?.invited.includes(author.id)) ||
+              (!a.settled && a.status === task.status)),
         ) &&
         (kind !== "private" ||
           (store.team.privateChat &&
@@ -514,6 +639,7 @@ const make = Effect.gen(function* () {
           a.helper.id === task.helper.id &&
           a.status !== "cancelled" &&
           (question ||
+            task.settled ||
             (finishing
               ? a.runId === task.runId &&
                 a.lead.id === task.lead.id &&
@@ -593,14 +719,22 @@ const make = Effect.gen(function* () {
     yield* ensureLoaded;
     if (command.type === "read")
       return command.threadId ? threadTeam(current.team, command.threadId) : current.team;
+    if (command.type === "directory") return companionDirectory(current.team);
+    if (command.type === "members") {
+      const settings = yield* serverSettings.getSettings;
+      let accepted = false;
+      const saved = yield* update((state) => {
+        const next = changeMembers(state.team, command, settings);
+        if (!next) return state;
+        accepted = true;
+        return { ...state, team: next };
+      });
+      return accepted ? threadTeam(saved.team, command.threadId) : undefined;
+    }
     if (command.type === "mention") {
-      const task = current.team.assignments.findLast(
-        (a) =>
-          a.threadId === command.threadId &&
-          a.helper.id === command.helperId &&
-          a.status !== "cancelled",
-      );
-      if (!task || !command.text.trim() || privateText(command.text)) return;
+      if (!command.text.trim() || privateText(command.text)) return;
+      const task = yield* conversation(command.threadId, command.helperId);
+      if (!task) return;
       const sent = yield* speak(
         task,
         task.helper,
@@ -1545,6 +1679,7 @@ const make = Effect.gen(function* () {
     });
   });
   let lastRecall = 0;
+  const lastRemark = new Map<ThreadId, number>();
   const welcomed = new Set<string>();
   const lastNotified = new Map<string, string>();
   const anniversaries = new Map<string, string>();
@@ -1553,11 +1688,20 @@ const make = Effect.gen(function* () {
       const settings = yield* serverSettings.getSettings.pipe(
         Effect.mapError((cause) => new ReactionGenerationError({ cause })),
       );
-      const profile = settings.companion;
-      if (!profile?.enabled) return yield* new ReactionEmptyError();
       yield* ensureLoaded.pipe(Effect.mapError((cause) => new ReactionGenerationError({ cause })));
       const state = current;
+      const selected = input.threadId
+        ? threadCompanions(settings, state.team, input.threadId)
+        : null;
+      const profile = selected ? selected.profile : settings.companion;
+      if (!profile?.enabled) return yield* new ReactionEmptyError();
       const now = yield* Clock.currentTimeMillis;
+      const interval = state.preferences.reactionMinutes ?? 1;
+      if (
+        interval === 0 ||
+        (input.threadId && now - (lastRemark.get(input.threadId) ?? -Infinity) < interval * 60000)
+      )
+        return yield* new ReactionEmptyError();
       const thread = input.threadId
         ? yield* projections.getThread(input.threadId).pipe(Effect.orElseSucceed(() => null))
         : null;
@@ -1571,7 +1715,7 @@ const make = Effect.gen(function* () {
         (input.projectId && state.preferences.excludedProjects.includes(input.projectId))
       )
         return yield* new ReactionEmptyError();
-      const id = activeCompanionId(settings);
+      const id = selected?.leadId ?? activeCompanionId(settings);
       const { day } = localTime(now, state.preferences);
       const myDiaries = state.diaries.filter(
         (d) => d.author.id === id && !d.sources.some((s) => !allowed(state.preferences, s)),
@@ -1603,7 +1747,7 @@ const make = Effect.gen(function* () {
       const occasion = event();
       if (state.preferences.muted.includes(occasion) || localTime(now, state.preferences).quiet)
         return yield* new ReactionEmptyError();
-      const conversation =
+      const excerpts =
         state.preferences.reactionContext && input.threadId
           ? yield* recentConversation(input.threadId).pipe(Effect.orElseSucceed(() => []))
           : [];
@@ -1624,14 +1768,14 @@ const make = Effect.gen(function* () {
           now - lastRecall > 30 * 60000 && state.preferences.reactionContext
             ? recall(
                 state.notes,
-                conversation.map((c) => c.user).join(" "),
-                { id: activeCompanionId(settings), name: profile.name },
+                excerpts.map((c) => c.user).join(" "),
+                { id, name: profile.name },
                 now,
                 new Map(),
                 state.preferences,
               ).memories.slice(0, 3)
             : [],
-        conversation,
+        conversation: excerpts,
       }).pipe(Effect.mapError((cause) => new ReactionGenerationError({ cause })));
       const situation = {
         working:
@@ -1678,20 +1822,50 @@ const make = Effect.gen(function* () {
         })
         .pipe(Effect.mapError((cause) => new ReactionGenerationError({ cause })));
       const text = sanitizeCompanionLine(result.text);
+      const latestSettings = yield* serverSettings.getSettings.pipe(
+        Effect.mapError((cause) => new ReactionGenerationError({ cause })),
+      );
+      const latestId = input.threadId
+        ? threadCompanions(latestSettings, current.team, input.threadId).leadId
+        : activeCompanionId(latestSettings);
       if (
         !text ||
         text === input.previous ||
         current.preferences !== state.preferences ||
-        activeCompanionId(
-          yield* serverSettings.getSettings.pipe(
-            Effect.mapError((cause) => new ReactionGenerationError({ cause })),
-          ),
-        ) !== id
+        latestId !== id
       )
         return yield* new ReactionEmptyError();
       if (occasion === "diary" && fresh) lastNotified.set(id, fresh.date);
       if (occasion === "anniversary") anniversaries.set(id, day);
       if (input.mood === "idle") welcomed.add(id);
+      if (input.threadId) {
+        lastRemark.set(input.threadId, now);
+        const helperId = selected?.invited.find((helper) => !selected.active.includes(helper));
+        if (
+          helperId &&
+          state.preferences.automatic &&
+          (input.mood === "success" || input.mood === "failed")
+        ) {
+          const threadId = input.threadId;
+          yield* conversation(threadId, helperId).pipe(
+            Effect.flatMap((task) =>
+              task?.settled
+                ? speak(
+                    task,
+                    task.helper,
+                    "reply",
+                    "React briefly to your teammate's remark about the " +
+                      input.mood +
+                      " outcome: " +
+                      text,
+                  )
+                : Effect.void,
+            ),
+            Effect.ignore,
+            Effect.forkIn(scope),
+          );
+        }
+      }
       return { text };
     },
     Effect.scoped,
@@ -1705,6 +1879,9 @@ const make = Effect.gen(function* () {
   );
 
   return {
+    ensureLoaded,
+    observeThread,
+    beginTurn,
     context,
     delegation,
     preferredModel,

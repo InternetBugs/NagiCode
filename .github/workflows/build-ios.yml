@@ -12,6 +12,14 @@ on:
         required: false
         default: "6"
         type: string
+      release_tag:
+        description: "Pre-release tag to upload to (defaults to the latest pre-release)"
+        required: false
+        type: string
+      publish_from_run_id:
+        description: "Optional existing Build iOS run ID to publish without rebuilding"
+        required: false
+        type: string
 
 concurrency:
   group: build-ios-${{ github.ref }}
@@ -31,6 +39,7 @@ jobs:
     outputs:
       mobile_version: ${{ steps.meta.outputs.mobile_version }}
       mobile_version_code: ${{ steps.meta.outputs.mobile_version_code }}
+      release_tag: ${{ steps.meta.outputs.release_tag }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
@@ -38,8 +47,10 @@ jobs:
       - id: meta
         name: Resolve iOS build metadata
         env:
+          GH_TOKEN: ${{ github.token }}
           INPUT_MOBILE_VERSION: ${{ inputs.mobile_version }}
           INPUT_MOBILE_VERSION_CODE: ${{ inputs.mobile_version_code }}
+          INPUT_RELEASE_TAG: ${{ inputs.release_tag }}
         run: |
           set -euo pipefail
           mobile_version="${INPUT_MOBILE_VERSION:-$(sed -nE 's/.*T3CODE_MOBILE_VERSION \?\? "([^"]+)".*/\1/p' apps/mobile/app.config.ts | head -n 1)}"
@@ -54,19 +65,38 @@ jobs:
             exit 1
           fi
 
+          release_tag="$INPUT_RELEASE_TAG"
+          if [[ -z "$release_tag" ]]; then
+            release_tag="$(gh release list --limit 20 --json tagName,isPrerelease -q '[.[] | select(.isPrerelease == true)][0].tagName // empty')"
+          fi
+          if [[ -z "$release_tag" ]]; then
+            echo "::error::Could not determine a target pre-release tag; pass release_tag explicitly."
+            exit 1
+          fi
+          if gh release view "$release_tag" --json isPrerelease >/dev/null 2>&1; then
+            is_prerelease="$(gh release view "$release_tag" --json isPrerelease -q .isPrerelease)"
+            if [[ "$is_prerelease" != "true" ]]; then
+              echo "::error::Release $release_tag is a stable release; refusing to upload pre-release assets."
+              exit 1
+            fi
+          fi
+
           {
             echo "mobile_version=$mobile_version"
             echo "mobile_version_code=$mobile_version_code"
+            echo "release_tag=$release_tag"
           } >> "$GITHUB_OUTPUT"
 
           {
             echo "### iOS build metadata"
             echo "- Version: \`$mobile_version\` (build \`$mobile_version_code\`)"
+            echo "- Release tag: \`$release_tag\`"
           } >> "$GITHUB_STEP_SUMMARY"
 
   mobile_ios_unsigned:
     name: Mobile iOS Unsigned IPA
     needs: [prepare]
+    if: inputs.publish_from_run_id == ''
     runs-on: macos-15
     timeout-minutes: 60
     steps:
@@ -172,3 +202,71 @@ jobs:
           if-no-files-found: error
           compression-level: 0
           retention-days: 14
+
+  publish_release:
+    name: Publish iOS to Pre-release
+    needs: [prepare, mobile_ios_unsigned]
+    if: ${{ !cancelled() && (needs.mobile_ios_unsigned.result == 'success' || (inputs.publish_from_run_id != '' && needs.prepare.result == 'success')) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Download built iOS artifact
+        if: inputs.publish_from_run_id == ''
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: mobile-ios-unsigned-ipa
+          path: release-assets
+
+      - name: Download existing iOS artifact
+        if: inputs.publish_from_run_id != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.publish_from_run_id }}
+        run: |
+          set -euo pipefail
+          mkdir -p release-assets
+          gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" --name mobile-ios-unsigned-ipa --dir release-assets
+
+      - name: Upload iOS asset & update SHA256SUMS
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.prepare.outputs.release_tag }}
+        run: |
+          set -euo pipefail
+          cd release-assets
+          shopt -s nullglob
+          assets=(*.ipa)
+          test "${#assets[@]}" -gt 0
+
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            is_prerelease="$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isPrerelease -q .isPrerelease)"
+            if [[ "$is_prerelease" != "true" ]]; then
+              echo "::error::Release $TAG is a stable release; refusing to overwrite it."
+              exit 1
+            fi
+          else
+            gh release create "$TAG" "${assets[@]}" \
+              --repo "$GITHUB_REPOSITORY" \
+              --title "NagiCode $TAG (Pre-release)" \
+              --generate-notes \
+              --prerelease \
+              --target "${{ github.sha }}"
+          fi
+
+          gh release upload "$TAG" "${assets[@]}" --repo "$GITHUB_REPOSITORY" --clobber
+
+          tmp_sums="$RUNNER_TEMP/SHA256SUMS"
+          : > "$tmp_sums"
+          if gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern SHA256SUMS --output "$tmp_sums" --clobber >/dev/null 2>&1; then
+            for f in "${assets[@]}"; do
+              grep -vE "  ${f//./\\.}$" "$tmp_sums" > "$tmp_sums.next" || true
+              mv "$tmp_sums.next" "$tmp_sums"
+            done
+          fi
+          sha256sum "${assets[@]}" >> "$tmp_sums"
+          sort -k2 "$tmp_sums" -o SHA256SUMS
+          gh release upload "$TAG" SHA256SUMS --repo "$GITHUB_REPOSITORY" --clobber
+          cat SHA256SUMS

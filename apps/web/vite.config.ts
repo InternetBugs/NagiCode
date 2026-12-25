@@ -327,6 +327,25 @@ function dropUnreferencedAssetsPlugin(): Plugin {
   };
 }
 
+// Word always boots the superset `docx-edit` WASM via `createYrsSession()`, which `docx-parse`,
+// `docx-query`, and `ooxml-opc` delegate to; Excel always boots full `xlsx_wasm_bg.wasm`.
+const UNUSED_OFFICE_WASM_URL =
+  /new URL\(\s*["']\.\/generated\/(?:xlsx_wasm_lean_bg|(?:parse\/docx_parse|query\/docx_query|opc\/ooxml_opc)_bg)\.wasm["']\s*,\s*import\.meta\.url\s*\)/g;
+function unusedOfficeWasmPlugin(): Plugin {
+  return {
+    name: "t3code:unused-office-wasm",
+    transform(code, id) {
+      if (!/[/\\]@betteroffice[/\\](?:docx|xlsx)[/\\]dist[/\\].+\.m?js$/.test(id)) return;
+      const stripped = code.replace(
+        UNUSED_OFFICE_WASM_URL,
+        '(()=>{throw new Error("Unused @betteroffice fallback WASM is not bundled");})()',
+      );
+      if (stripped === code) return;
+      return { code: stripped, map: null };
+    },
+  };
+}
+
 // @betteroffice/fonts-cjk lists each CJK face twice: whole (`<Face>.otf.zst`) and as progressive
 // slices (`<Face>/...`), 27 MB each. Our Office previews hand the engines whole faces through
 // `loadBundledFontBytes` and never a sliced provider, so only the whole files are ever fetched.
@@ -406,6 +425,7 @@ export default defineConfig(({ command, mode }) => {
       desktopFrontendPlugin(),
       chunkCycleGuardPlugin(),
       dropUnreferencedAssetsPlugin(),
+      unusedOfficeWasmPlugin(),
       wholeCjkFontsOnlyPlugin(),
       builtDev
         ? undefined
@@ -524,7 +544,14 @@ export default defineConfig(({ command, mode }) => {
         },
       },
     },
-    worker: { format: "es", plugins: () => [wholeCjkFontsOnlyPlugin()] },
+    worker: {
+      format: "es",
+      plugins: () => [
+        wholeCjkFontsOnlyPlugin(),
+        unusedOfficeWasmPlugin(),
+        dropUnreferencedAssetsPlugin(),
+      ],
+    },
     test: {
       projects: [
         ...(namesUnitTest === false ? [] : [defineProject(unitTestProject)]),

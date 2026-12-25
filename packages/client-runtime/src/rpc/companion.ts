@@ -3,6 +3,8 @@ import type {
   CompanionReactionRequest,
   CompanionGreetingsRequest,
   CompanionJournalCommand,
+  CompanionPackSourceUpdate,
+  CompanionPackTier,
   CompanionPortraitAction,
   CompanionPortraitUpload,
 } from "@t3tools/contracts";
@@ -27,9 +29,13 @@ export function companionApi(prepared: PreparedConnection) {
     url: (urls: Urls) => string,
   ) {
     const method =
-      name === "preferences" || name === "portraits" || name === "portrait"
+      name === "preferences" ||
+      name === "portraits" ||
+      name === "portrait" ||
+      name === "packs" ||
+      name === "packFile"
         ? "GET"
-        : name === "deletePortrait" || name === "deletePortraits"
+        : name === "deletePortrait" || name === "deletePortraits" || name === "deletePack"
           ? "DELETE"
           : "POST";
     return yield* executeAuthenticatedEnvironmentHttpRequest({
@@ -106,6 +112,42 @@ export function companionApi(prepared: PreparedConnection) {
         "deletePortraits",
         (client, headers) => client.deletePortraits({ headers, params: { companionId } }),
         (urls) => urls.deletePortraits({ params: { companionId } }),
+      ),
+    packs: () =>
+      request(
+        "packs",
+        (client, headers) => client.packs({ headers }),
+        (urls) => urls.packs(),
+      ),
+    installPack: (companionId: string, tier: CompanionPackTier) =>
+      request(
+        "installPack",
+        (client, headers) => client.installPack({ headers, params: { companionId, tier } }),
+        (urls) => urls.installPack({ params: { companionId, tier } }),
+      ),
+    importPack: (payload: Uint8Array) =>
+      request(
+        "importPack",
+        (client, headers) => client.importPack({ headers, payload }),
+        (urls) => urls.importPack(),
+      ),
+    updatePackSource: (payload: CompanionPackSourceUpdate) =>
+      request(
+        "updatePackSource",
+        (client, headers) => client.updatePackSource({ headers, payload }),
+        (urls) => urls.updatePackSource(),
+      ),
+    deletePack: (companionId: string, tier: CompanionPackTier) =>
+      request(
+        "deletePack",
+        (client, headers) => client.deletePack({ headers, params: { companionId, tier } }),
+        (urls) => urls.deletePack({ params: { companionId, tier } }),
+      ),
+    packFile: (companionId: string, tier: CompanionPackTier, file: string) =>
+      request(
+        "packFile",
+        (client, headers) => client.packFile({ headers, params: { companionId, tier, file } }),
+        (urls) => urls.packFile({ params: { companionId, tier, file } }),
       ),
   };
 }

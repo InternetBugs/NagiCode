@@ -326,3 +326,68 @@ export const CompanionPortraitParams = Schema.Struct({
 export const CompanionPortraitCompanionParams = Schema.Struct({
   companionId: CompanionPortraitId,
 });
+
+export const COMPANION_PACK_TIERS = ["standard", "hd"] as const;
+export const CompanionPackTier = Schema.Literals(COMPANION_PACK_TIERS);
+export type CompanionPackTier = typeof CompanionPackTier.Type;
+
+export const CompanionPackStatus = Schema.Literals([
+  "bundled",
+  "not_installed",
+  "downloading",
+  "installed",
+  "error",
+]);
+export type CompanionPackStatus = typeof CompanionPackStatus.Type;
+
+export const CompanionPackFileName = Schema.String.check(
+  Schema.isPattern(/^[a-z0-9_-]{1,64}\.mp4$/),
+);
+export type CompanionPackFileName = typeof CompanionPackFileName.Type;
+
+export const CompanionPackActions = Schema.Record(CompanionPortraitAction, CompanionPackFileName);
+export type CompanionPackActions = typeof CompanionPackActions.Type;
+
+export const CompanionPackEntry = Schema.Struct({
+  companionId: CompanionPortraitId,
+  tier: CompanionPackTier,
+  version: Schema.String.check(Schema.isMaxLength(32)),
+  fileName: Schema.String.check(Schema.isMaxLength(128)),
+  size: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
+  sha256: Schema.String.check(Schema.isMaxLength(64)),
+  status: CompanionPackStatus,
+  installedVersion: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(32))),
+  installedSize: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))),
+  downloadedBytes: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))),
+  error: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(300))),
+  actions: CompanionPackActions,
+});
+export type CompanionPackEntry = typeof CompanionPackEntry.Type;
+
+export const CompanionPackCatalog = Schema.Struct({
+  packs: Schema.Array(CompanionPackEntry),
+  totalInstalledBytes: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
+  defaultBaseUrl: Schema.String.check(Schema.isMaxLength(512)),
+  customBaseUrl: Schema.NullOr(Schema.String.check(Schema.isMaxLength(512))),
+  effectiveBaseUrl: Schema.String.check(Schema.isMaxLength(512)),
+  envBaseUrlSet: Schema.Boolean,
+});
+export type CompanionPackCatalog = typeof CompanionPackCatalog.Type;
+
+export const CompanionPackParams = Schema.Struct({
+  companionId: CompanionPortraitId,
+  tier: CompanionPackTier,
+});
+export type CompanionPackParams = typeof CompanionPackParams.Type;
+
+export const CompanionPackFileParams = Schema.Struct({
+  companionId: CompanionPortraitId,
+  tier: CompanionPackTier,
+  file: CompanionPackFileName,
+});
+export type CompanionPackFileParams = typeof CompanionPackFileParams.Type;
+
+export const CompanionPackSourceUpdate = Schema.Struct({
+  baseUrl: Schema.NullOr(Schema.String.check(Schema.isMaxLength(512))),
+});
+export type CompanionPackSourceUpdate = typeof CompanionPackSourceUpdate.Type;

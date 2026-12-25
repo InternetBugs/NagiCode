@@ -2,6 +2,7 @@ import {
   AuthOrchestrationReadScope,
   AuthProvidersManageScope,
   AuthSettingsWriteScope,
+  EnvironmentCompanionPackBodyLimit,
   EnvironmentHttpApi,
   EnvironmentPortraitBodyLimit,
 } from "@t3tools/contracts";
@@ -18,6 +19,7 @@ import {
   requireEnvironmentScope,
 } from "../auth/http.ts";
 import * as Memory from "./Memory.ts";
+import * as PackStore from "./PackStore.ts";
 import * as Portraits from "./Portraits.ts";
 
 const MAX_PORTRAIT_BODY_BYTES = 32 * 1024 * 1024;
@@ -28,6 +30,20 @@ const portraitBodyLimit = Layer.succeed(EnvironmentPortraitBodyLimit, (effect) =
       return yield* failEnvironmentInvalidRequest("invalid_command");
     return yield* effect.pipe(
       Effect.provideService(HttpServerRequest.MaxBodySize, ByteSize.bytes(MAX_PORTRAIT_BODY_BYTES)),
+    );
+  }),
+);
+
+const packBodyLimit = Layer.succeed(EnvironmentCompanionPackBodyLimit, (effect) =>
+  Effect.gen(function* () {
+    const request = yield* HttpServerRequest.HttpServerRequest;
+    if (Number(request.headers["content-length"]) > PackStore.MAX_COMPANION_PACK_BYTES)
+      return yield* failEnvironmentInvalidRequest("invalid_command");
+    return yield* effect.pipe(
+      Effect.provideService(
+        HttpServerRequest.MaxBodySize,
+        ByteSize.bytes(PackStore.MAX_COMPANION_PACK_BYTES),
+      ),
     );
   }),
 );
@@ -44,6 +60,7 @@ export const layer = HttpApiBuilder.group(
   Effect.fnUntraced(function* (handlers) {
     const memory = yield* Memory.Memory;
     const portraits = yield* Portraits.Portraits;
+    const packs = yield* PackStore.PackStore;
     return handlers
       .handle(
         "team",
@@ -173,6 +190,93 @@ export const layer = HttpApiBuilder.group(
             }),
           );
         }),
+      )
+      .handle(
+        "packs",
+        Effect.fn("environment.companion.packs")(function* ({ endpoint }) {
+          yield* annotateEnvironmentRequest(endpoint.identifier);
+          yield* requireEnvironmentScope(AuthOrchestrationReadScope);
+          return yield* packs
+            .list()
+            .pipe(Effect.catch((cause) => failEnvironmentInternal("internal_error", cause)));
+        }),
+      )
+      .handle(
+        "installPack",
+        Effect.fn("environment.companion.installPack")(function* ({ endpoint, params }) {
+          yield* guard(endpoint.identifier);
+          return yield* packs.install(params.companionId, params.tier).pipe(
+            Effect.catchTags({
+              CompanionPackNotFoundError: () => failEnvironmentNotFound("pack_not_found"),
+              CompanionPackInvalidError: () => failEnvironmentInvalidRequest("invalid_command"),
+              CompanionPackStorageError: (cause) =>
+                failEnvironmentInternal("internal_error", cause),
+            }),
+          );
+        }),
+      )
+      .handle(
+        "importPack",
+        Effect.fn("environment.companion.importPack")(function* ({ endpoint, payload }) {
+          yield* guard(endpoint.identifier);
+          return yield* packs.importZip(payload).pipe(
+            Effect.catchTags({
+              CompanionPackInvalidError: () => failEnvironmentInvalidRequest("invalid_command"),
+              CompanionPackStorageError: (cause) =>
+                failEnvironmentInternal("internal_error", cause),
+            }),
+          );
+        }),
+      )
+      .handle(
+        "updatePackSource",
+        Effect.fn("environment.companion.updatePackSource")(function* ({ endpoint, payload }) {
+          yield* guard(endpoint.identifier);
+          return yield* packs.updateSource(payload.baseUrl).pipe(
+            Effect.catchTags({
+              CompanionPackInvalidError: () => failEnvironmentInvalidRequest("invalid_command"),
+              CompanionPackStorageError: (cause) =>
+                failEnvironmentInternal("internal_error", cause),
+            }),
+          );
+        }),
+      )
+      .handle(
+        "deletePack",
+        Effect.fn("environment.companion.deletePack")(function* ({ endpoint, params }) {
+          yield* guard(endpoint.identifier);
+          return yield* packs.remove(params.companionId, params.tier).pipe(
+            Effect.catchTags({
+              CompanionPackInvalidError: () => failEnvironmentInvalidRequest("invalid_command"),
+              CompanionPackStorageError: (cause) =>
+                failEnvironmentInternal("internal_error", cause),
+            }),
+          );
+        }),
+      )
+      .handle(
+        "packFile",
+        Effect.fn("environment.companion.packFile")(function* ({ endpoint, params }) {
+          yield* annotateEnvironmentRequest(endpoint.identifier);
+          yield* requireEnvironmentScope(AuthOrchestrationReadScope);
+          return yield* packs.readFile(params.companionId, params.tier, params.file).pipe(
+            Effect.catchTags({
+              CompanionPackNotFoundError: () => failEnvironmentNotFound("pack_not_found"),
+              CompanionPackStorageError: (cause) =>
+                failEnvironmentInternal("internal_error", cause),
+            }),
+          );
+        }),
       );
   }),
-).pipe(Layer.provide(Layer.mergeAll(Memory.layer, Portraits.layer, portraitBodyLimit)));
+).pipe(
+  Layer.provide(
+    Layer.mergeAll(
+      Memory.layer,
+      Portraits.layer,
+      PackStore.layer,
+      portraitBodyLimit,
+      packBodyLimit,
+    ),
+  ),
+);

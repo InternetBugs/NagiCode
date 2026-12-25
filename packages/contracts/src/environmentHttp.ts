@@ -24,6 +24,11 @@ import {
   CompanionPortraitMetadata,
   CompanionPortraitParams,
   CompanionPortraitUpload,
+  CompanionPackCatalog,
+  CompanionPackEntry,
+  CompanionPackFileParams,
+  CompanionPackParams,
+  CompanionPackSourceUpdate,
   CompanionPreferences,
 } from "./companion.ts";
 import { CompanionTeam, CompanionTeamCommand } from "./companionTeam.ts";
@@ -297,6 +302,7 @@ export class EnvironmentInternalError extends Schema.TaggedError<EnvironmentInte
 export const EnvironmentResourceNotFoundReason = Schema.Literals([
   "thread_not_found",
   "portrait_not_found",
+  "pack_not_found",
 ]);
 export type EnvironmentResourceNotFoundReason = typeof EnvironmentResourceNotFoundReason.Type;
 
@@ -756,6 +762,11 @@ export class EnvironmentPortraitBodyLimit extends HttpApiMiddleware.Service<Envi
   { error: EnvironmentRequestInvalidError },
 ) {}
 
+export class EnvironmentCompanionPackBodyLimit extends HttpApiMiddleware.Service<EnvironmentCompanionPackBodyLimit>()(
+  "EnvironmentCompanionPackBodyLimit",
+  { error: EnvironmentRequestInvalidError },
+) {}
+
 export class EnvironmentVoiceHttpApi extends HttpApiGroup.make("voice")
   .add(
     HttpApiEndpoint.get("synthesisModels", "/api/voice/synthesis/:provider/models", {
@@ -1126,6 +1137,59 @@ class EnvironmentCompanionHttpApi extends HttpApiGroup.make("companion")
       params: CompanionPortraitCompanionParams,
       success: HttpApiSchema.NoContent,
       error: [...EnvironmentScopedOperationErrors, EnvironmentRequestInvalidError],
+    }).middleware(EnvironmentAuthenticatedAuth),
+  )
+  .add(
+    HttpApiEndpoint.get("packs", "/api/companion/packs", {
+      headers: OptionalBearerHeaders,
+      success: CompanionPackCatalog,
+      error: EnvironmentScopedOperationErrors,
+    }).middleware(EnvironmentAuthenticatedAuth),
+  )
+  .add(
+    HttpApiEndpoint.post("installPack", "/api/companion/packs/:companionId/:tier/install", {
+      headers: OptionalBearerHeaders,
+      params: CompanionPackParams,
+      success: CompanionPackCatalog,
+      error: [
+        ...EnvironmentScopedOperationErrors,
+        EnvironmentRequestInvalidError,
+        EnvironmentResourceNotFoundError,
+      ],
+    }).middleware(EnvironmentAuthenticatedAuth),
+  )
+  .add(
+    HttpApiEndpoint.post("importPack", "/api/companion/packs/import", {
+      headers: OptionalBearerHeaders,
+      payload: Schema.Uint8Array.pipe(HttpApiSchema.asUint8Array()),
+      success: CompanionPackEntry,
+      error: [...EnvironmentScopedOperationErrors, EnvironmentRequestInvalidError],
+    })
+      .middleware(EnvironmentAuthenticatedAuth)
+      .middleware(EnvironmentCompanionPackBodyLimit),
+  )
+  .add(
+    HttpApiEndpoint.post("updatePackSource", "/api/companion/packs/source", {
+      headers: OptionalBearerHeaders,
+      payload: CompanionPackSourceUpdate,
+      success: CompanionPackCatalog,
+      error: [...EnvironmentScopedOperationErrors, EnvironmentRequestInvalidError],
+    }).middleware(EnvironmentAuthenticatedAuth),
+  )
+  .add(
+    HttpApiEndpoint.delete("deletePack", "/api/companion/packs/:companionId/:tier", {
+      headers: OptionalBearerHeaders,
+      params: CompanionPackParams,
+      success: CompanionPackCatalog,
+      error: [...EnvironmentScopedOperationErrors, EnvironmentRequestInvalidError],
+    }).middleware(EnvironmentAuthenticatedAuth),
+  )
+  .add(
+    HttpApiEndpoint.get("packFile", "/api/companion/packs/:companionId/:tier/:file", {
+      headers: OptionalBearerHeaders,
+      params: CompanionPackFileParams,
+      success: Schema.Uint8Array.pipe(HttpApiSchema.asUint8Array()),
+      error: [...EnvironmentScopedOperationErrors, EnvironmentResourceNotFoundError],
     }).middleware(EnvironmentAuthenticatedAuth),
   ) {}
 

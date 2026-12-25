@@ -1,4 +1,5 @@
 import { CompanionJournalSection } from "./CompanionJournalSection";
+import { CompanionPacksSection } from "./CompanionPacksSection";
 import { CompanionTeamPanel } from "../threads/CompanionTeamPanel";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { serverUpdateFailureText } from "@t3tools/client-runtime/state/server";
@@ -250,6 +251,10 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
                   key={"team" + environmentId}
                   environmentId={environmentId}
                   thread={null}
+                />
+                <CompanionPacksSection
+                  key={"packs" + environmentId}
+                  environmentId={environmentId}
                 />
                 <CompanionJournalSection key={environmentId} environmentId={environmentId} />
               </>

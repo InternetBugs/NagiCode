@@ -27,7 +27,7 @@ export function usePortraitActive() {
 }
 
 export function PackedPortrait(props: {
-  readonly video: number;
+  readonly video: number | string;
   readonly poster: number;
   readonly label: string;
   readonly height: number;
@@ -40,7 +40,15 @@ export function PackedPortrait(props: {
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- resolve bundled resources and Metro URLs to a local file before native playback
   useEffect(() => {
-    if (!NativePortrait || reduceMotion || !active || local?.video === video) return;
+    if (
+      typeof video !== "number" ||
+      !NativePortrait ||
+      reduceMotion ||
+      !active ||
+      local?.video === video
+    ) {
+      return;
+    }
     let cancelled = false;
     void Asset.fromModule(video)
       .downloadAsync()
@@ -57,7 +65,9 @@ export function PackedPortrait(props: {
     };
   }, [active, reduceMotion, video, local?.video]);
 
-  const uri = !reduceMotion ? local?.uri : undefined;
+  const resolvedUri =
+    typeof video === "string" ? video : local?.video === video ? local.uri : undefined;
+  const uri = !reduceMotion ? resolvedUri : undefined;
   return (
     <View
       accessible
@@ -67,7 +77,7 @@ export function PackedPortrait(props: {
       style={{ height: props.height, width: (props.height * 360) / 544 }}
     >
       {NativePortrait && uri ? (
-        <Loop uri={uri} active={active && local?.video === video} poster={props.poster} />
+        <Loop uri={uri} active={active} poster={props.poster} />
       ) : (
         <Poster source={props.poster} />
       )}

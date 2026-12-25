@@ -35,9 +35,20 @@ import { serverEnvironment } from "../../state/server";
 import { useEnvironmentQuery } from "../../state/query";
 import { AppText } from "../../components/ui/AppText";
 import { useQuietThreadStructure } from "../../state/use-thread-detail";
+import {
+  resolveMobilePackTarget,
+  useMobilePackCatalog,
+  useMobilePackVideoUri,
+} from "./companionPacks";
 import { PackedPortrait, usePortraitActive } from "./PackedPortrait";
 
-const loops = {
+type MobileBuiltInPose = { readonly poster: number; readonly video?: number };
+
+const irohaLaptop: MobileBuiltInPose = {
+  video: require("../../../../web/src/components/companion/iroha/laptop.mp4"),
+  poster: require("../../../../web/src/components/companion/iroha/laptop.webp"),
+};
+const irohaPoses: Record<CompanionPortraitAction, MobileBuiltInPose> = {
   idle: {
     video: require("../../../../web/src/components/companion/iroha/idle.mp4"),
     poster: require("../../../../web/src/components/companion/iroha/idle.webp"),
@@ -46,10 +57,10 @@ const loops = {
     video: require("../../../../web/src/components/companion/iroha/thinking.mp4"),
     poster: require("../../../../web/src/components/companion/iroha/thinking.webp"),
   },
-  coding: {
-    video: require("../../../../web/src/components/companion/iroha/laptop.mp4"),
-    poster: require("../../../../web/src/components/companion/iroha/laptop.webp"),
-  },
+  reading: irohaLaptop,
+  coding: irohaLaptop,
+  searching: irohaLaptop,
+  running: irohaLaptop,
   success: {
     video: require("../../../../web/src/components/companion/iroha/success.mp4"),
     poster: require("../../../../web/src/components/companion/iroha/success.webp"),
@@ -75,132 +86,69 @@ const loops = {
     poster: require("../../../../web/src/components/companion/iroha/sleeping.webp"),
   },
 };
-const largeRest = {
-  idle: {
-    video: require("../../../../web/src/components/companion/iroha/large/idle.mp4"),
-    poster: require("../../../../web/src/components/companion/iroha/large/idle.webp"),
-  },
-  sleepy: {
-    video: require("../../../../web/src/components/companion/iroha/large/sleepy.mp4"),
-    poster: require("../../../../web/src/components/companion/iroha/large/sleepy.webp"),
-  },
-  sleeping: {
-    video: require("../../../../web/src/components/companion/iroha/large/sleeping.mp4"),
-    poster: require("../../../../web/src/components/companion/iroha/large/sleeping.webp"),
-  },
+
+const hareTablet: MobileBuiltInPose = {
+  poster: require("../../../../web/src/components/companion/hare/tablet.webp"),
 };
-const hareLoops = {
-  idle: {
-    video: require("../../../../web/src/components/companion/hare/idle.mp4"),
-    poster: require("../../../../web/src/components/companion/hare/idle.webp"),
-  },
-  thinking: {
-    video: require("../../../../web/src/components/companion/hare/thinking.mp4"),
-    poster: require("../../../../web/src/components/companion/hare/thinking.webp"),
-  },
-  coding: {
-    video: require("../../../../web/src/components/companion/hare/tablet.mp4"),
-    poster: require("../../../../web/src/components/companion/hare/tablet.webp"),
-  },
-  success: {
-    video: require("../../../../web/src/components/companion/hare/success.mp4"),
-    poster: require("../../../../web/src/components/companion/hare/success.webp"),
-  },
-  failed: {
-    video: require("../../../../web/src/components/companion/hare/failed.mp4"),
-    poster: require("../../../../web/src/components/companion/hare/failed.webp"),
-  },
-  waiting: {
-    video: require("../../../../web/src/components/companion/hare/waiting.mp4"),
-    poster: require("../../../../web/src/components/companion/hare/waiting.webp"),
-  },
-  happy: {
-    video: require("../../../../web/src/components/companion/hare/happy.mp4"),
-    poster: require("../../../../web/src/components/companion/hare/happy.webp"),
-  },
-  sleepy: {
-    video: require("../../../../web/src/components/companion/hare/sleepy.mp4"),
-    poster: require("../../../../web/src/components/companion/hare/sleepy.webp"),
-  },
-  sleeping: {
-    video: require("../../../../web/src/components/companion/hare/sleeping.mp4"),
-    poster: require("../../../../web/src/components/companion/hare/sleeping.webp"),
-  },
-} satisfies typeof loops;
-const hareLargeRest = {
-  idle: {
-    video: require("../../../../web/src/components/companion/hare/large/idle.mp4"),
-    poster: require("../../../../web/src/components/companion/hare/large/idle.webp"),
-  },
-  sleepy: {
-    video: require("../../../../web/src/components/companion/hare/large/sleepy.mp4"),
-    poster: require("../../../../web/src/components/companion/hare/large/sleepy.webp"),
-  },
-  sleeping: {
-    video: require("../../../../web/src/components/companion/hare/large/sleeping.mp4"),
-    poster: require("../../../../web/src/components/companion/hare/large/sleeping.webp"),
-  },
-} satisfies typeof largeRest;
+const harePoses: Record<CompanionPortraitAction, MobileBuiltInPose> = {
+  idle: { poster: require("../../../../web/src/components/companion/hare/idle.webp") },
+  thinking: { poster: require("../../../../web/src/components/companion/hare/thinking.webp") },
+  reading: hareTablet,
+  coding: hareTablet,
+  searching: hareTablet,
+  running: hareTablet,
+  success: { poster: require("../../../../web/src/components/companion/hare/success.webp") },
+  failed: { poster: require("../../../../web/src/components/companion/hare/failed.webp") },
+  waiting: { poster: require("../../../../web/src/components/companion/hare/waiting.webp") },
+  happy: { poster: require("../../../../web/src/components/companion/hare/happy.webp") },
+  sleepy: { poster: require("../../../../web/src/components/companion/hare/sleepy.webp") },
+  sleeping: { poster: require("../../../../web/src/components/companion/hare/sleeping.webp") },
+};
 
-const ibukiLoops = {
-  idle: {
-    video: require("../../../../web/src/components/companion/ibuki/idle.mp4"),
-    poster: require("../../../../web/src/components/companion/ibuki/idle.webp"),
-  },
-  thinking: {
-    video: require("../../../../web/src/components/companion/ibuki/thinking.mp4"),
-    poster: require("../../../../web/src/components/companion/ibuki/thinking.webp"),
-  },
-  coding: {
-    video: require("../../../../web/src/components/companion/ibuki/board.mp4"),
-    poster: require("../../../../web/src/components/companion/ibuki/board.webp"),
-  },
-  success: {
-    video: require("../../../../web/src/components/companion/ibuki/success.mp4"),
-    poster: require("../../../../web/src/components/companion/ibuki/success.webp"),
-  },
-  failed: {
-    video: require("../../../../web/src/components/companion/ibuki/failed.mp4"),
-    poster: require("../../../../web/src/components/companion/ibuki/failed.webp"),
-  },
-  happy: {
-    video: require("../../../../web/src/components/companion/ibuki/happy.mp4"),
-    poster: require("../../../../web/src/components/companion/ibuki/happy.webp"),
-  },
-  waiting: {
-    video: require("../../../../web/src/components/companion/ibuki/waiting.mp4"),
-    poster: require("../../../../web/src/components/companion/ibuki/waiting.webp"),
-  },
-  sleepy: {
-    video: require("../../../../web/src/components/companion/ibuki/sleepy.mp4"),
-    poster: require("../../../../web/src/components/companion/ibuki/sleepy.webp"),
-  },
-  sleeping: {
-    video: require("../../../../web/src/components/companion/ibuki/sleeping.mp4"),
-    poster: require("../../../../web/src/components/companion/ibuki/sleeping.webp"),
-  },
-} satisfies typeof loops;
-const ibukiLargeRest = {
-  idle: {
-    video: require("../../../../web/src/components/companion/ibuki/large/idle.mp4"),
-    poster: require("../../../../web/src/components/companion/ibuki/large/idle.webp"),
-  },
-  sleepy: {
-    video: require("../../../../web/src/components/companion/ibuki/large/sleepy.mp4"),
-    poster: require("../../../../web/src/components/companion/ibuki/large/sleepy.webp"),
-  },
-  sleeping: {
-    video: require("../../../../web/src/components/companion/ibuki/large/sleeping.mp4"),
-    poster: require("../../../../web/src/components/companion/ibuki/large/sleeping.webp"),
-  },
-} satisfies typeof largeRest;
+const ibukiBoard: MobileBuiltInPose = {
+  poster: require("../../../../web/src/components/companion/ibuki/board.webp"),
+};
+const ibukiPoses: Record<CompanionPortraitAction, MobileBuiltInPose> = {
+  idle: { poster: require("../../../../web/src/components/companion/ibuki/idle.webp") },
+  thinking: { poster: require("../../../../web/src/components/companion/ibuki/thinking.webp") },
+  reading: ibukiBoard,
+  coding: ibukiBoard,
+  searching: ibukiBoard,
+  running: ibukiBoard,
+  success: { poster: require("../../../../web/src/components/companion/ibuki/success.webp") },
+  failed: { poster: require("../../../../web/src/components/companion/ibuki/failed.webp") },
+  happy: { poster: require("../../../../web/src/components/companion/ibuki/happy.webp") },
+  waiting: { poster: require("../../../../web/src/components/companion/ibuki/waiting.webp") },
+  sleepy: { poster: require("../../../../web/src/components/companion/ibuki/sleepy.webp") },
+  sleeping: { poster: require("../../../../web/src/components/companion/ibuki/sleeping.webp") },
+};
 
-const mariPoster = require("../../../../web/src/components/companion/mari/idle.webp");
+const mariBook: MobileBuiltInPose = {
+  poster: require("../../../../web/src/components/companion/mari/book.webp"),
+};
+const mariBoard: MobileBuiltInPose = {
+  poster: require("../../../../web/src/components/companion/mari/board.webp"),
+};
+const mariPoses: Record<CompanionPortraitAction, MobileBuiltInPose> = {
+  idle: { poster: require("../../../../web/src/components/companion/mari/idle.webp") },
+  thinking: { poster: require("../../../../web/src/components/companion/mari/thinking.webp") },
+  reading: mariBook,
+  coding: mariBoard,
+  searching: mariBook,
+  running: mariBoard,
+  waiting: { poster: require("../../../../web/src/components/companion/mari/waiting.webp") },
+  success: { poster: require("../../../../web/src/components/companion/mari/success.webp") },
+  failed: { poster: require("../../../../web/src/components/companion/mari/failed.webp") },
+  happy: { poster: require("../../../../web/src/components/companion/mari/happy.webp") },
+  sleepy: { poster: require("../../../../web/src/components/companion/mari/sleepy.webp") },
+  sleeping: { poster: require("../../../../web/src/components/companion/mari/sleeping.webp") },
+};
+
 const builtInPortraits = {
-  [IROHA_COMPANION_ID]: { loops, largeRest },
-  [HARE_COMPANION_ID]: { loops: hareLoops, largeRest: hareLargeRest },
-  [IBUKI_COMPANION_ID]: { loops: ibukiLoops, largeRest: ibukiLargeRest },
-  [MARI_COMPANION_ID]: { poster: mariPoster },
+  [IROHA_COMPANION_ID]: irohaPoses,
+  [HARE_COMPANION_ID]: harePoses,
+  [IBUKI_COMPANION_ID]: ibukiPoses,
+  [MARI_COMPANION_ID]: mariPoses,
 };
 
 const portraitOwner = Atom.family((environmentId: EnvironmentId) =>
@@ -342,13 +290,7 @@ export function CompanionAvatar({
     )?.preview;
   const uri = preview(action) ?? preview("idle");
   const builtIn = isBuiltInCompanionId(author.id) ? builtInPortraits[author.id] : null;
-  const source = uri
-    ? { uri }
-    : builtIn
-      ? "poster" in builtIn
-        ? builtIn.poster
-        : builtIn.loops[action].poster
-      : null;
+  const source = uri ? { uri } : builtIn ? builtIn[action].poster : null;
   return (
     <View className="size-8 items-center overflow-hidden rounded-full border border-border bg-subtle">
       {source ? (
@@ -367,6 +309,8 @@ export function CompanionAvatar({
   );
 }
 
+const noPrepared = Atom.make(Option.none());
+
 export function MobileCompanion(props: {
   readonly threadId?: ThreadId;
   readonly environmentId: EnvironmentId | null;
@@ -381,41 +325,59 @@ export function MobileCompanion(props: {
   const query = useEnvironmentQuery(
     profile.enabled && props.environmentId ? previews(props.environmentId) : null,
   );
+  const prepared = Option.getOrNull(
+    useAtomValue(
+      props.environmentId
+        ? environmentSession.preparedConnectionValueAtom(props.environmentId)
+        : noPrepared,
+    ),
+  );
   const visible = usePortraitActive();
   const action = usePortraitAction(
     props.action,
     props.completedAt ?? null,
     visible && profile.enabled,
   );
+  const builtIn = isBuiltInCompanionId(id);
+  const catalog = useMobilePackCatalog(props.environmentId, prepared, profile.enabled && builtIn);
+  const preferHd =
+    (action === "idle" || action === "sleepy" || action === "sleeping") &&
+    PixelRatio.getPixelSizeForLayoutSize(props.height) > 544;
+  const packTarget =
+    profile.enabled && builtIn ? resolveMobilePackTarget(catalog, id, action, preferHd) : null;
+  const packVideoUri = useMobilePackVideoUri(prepared, packTarget, profile.enabled && visible);
+
   if (!profile.enabled) return null;
-  const preview = (action: CompanionPortraitAction) =>
+  const preview = (pose: CompanionPortraitAction) =>
     query.data?.find(
       (item) =>
-        item.companionId === id && item.action === action && item.preview.startsWith("data:image/"),
+        item.companionId === id && item.action === pose && item.preview.startsWith("data:image/"),
     )?.preview;
   const uri = preview(action) ?? preview("idle");
-  if (!uri && isBuiltInCompanionId(id)) {
-    const portraits = builtInPortraits[id];
-    if ("poster" in portraits) {
+  if (!uri && builtIn) {
+    const pose = builtInPortraits[id][action];
+    const video = packVideoUri ?? pose.video;
+    if (video !== undefined) {
       return (
-        <Image
-          source={portraits.poster}
-          contentFit="contain"
-          accessibilityLabel={profile.name}
-          cachePolicy="memory"
-          transition={120}
-          style={{ width: (props.height * 360) / 544, height: props.height }}
+        <PackedPortrait
+          video={video}
+          poster={pose.poster}
+          active={visible}
+          label={profile.name}
+          height={props.height}
         />
       );
     }
-    const pose =
-      action === "reading" || action === "searching" || action === "running" ? "coding" : action;
-    const loop =
-      (pose === "idle" || pose === "sleepy" || pose === "sleeping") &&
-      PixelRatio.getPixelSizeForLayoutSize(props.height) > 544
-        ? portraits.largeRest[pose]
-        : portraits.loops[pose];
-    return <PackedPortrait {...loop} active={visible} label={profile.name} height={props.height} />;
+    return (
+      <Image
+        source={pose.poster}
+        contentFit="contain"
+        accessibilityLabel={profile.name}
+        cachePolicy="memory"
+        transition={120}
+        style={{ width: (props.height * 360) / 544, height: props.height }}
+      />
+    );
   }
   if (!uri) {
     return (

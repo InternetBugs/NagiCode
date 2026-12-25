@@ -21,8 +21,10 @@ import {
 import * as LoopbackOwner from "@t3tools/shared/LoopbackOwner";
 import { createCdpRelayConnection } from "@t3tools/shared/previewCdpRelay";
 import * as Context from "effect/Context";
+import * as Deferred from "effect/Deferred";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as PubSub from "effect/PubSub";
@@ -53,6 +55,10 @@ const disconnected = () =>
   );
 
 type Send = (command: BrowserExtensionCommand) => void;
+type ActiveConnection = {
+  readonly send: Send;
+  readonly replace: () => void;
+};
 type Owner = Extract<BrowserExtensionCommand, { type: "control" }>["owner"];
 
 function createTab(tabId: string, threadId: string | undefined, send: Send, remove: () => void) {
@@ -277,7 +283,7 @@ export const layer = Layer.effect(
   BrowserExtension,
   Effect.gen(function* () {
     const openedThreads = yield* PubSub.unbounded<string>();
-    let send: Send | undefined;
+    let activeConnection: ActiveConnection | undefined;
     let themeAccent: string | undefined;
     const tabs = new Map<string, ExtensionTab>();
     let companionSettings: ServerSettings | null | undefined;
@@ -322,7 +328,8 @@ export const layer = Layer.effect(
       );
     });
     const syncCompanions = () => {
-      if (!send || companionSettings === undefined) return;
+      const current = activeConnection;
+      if (!current || companionSettings === undefined) return;
       const assignments: Array<{ tabId: string; companionId: string | null }> = [];
       const named = new Map<string, string>();
       const fallback = leadCompanion(undefined);
@@ -337,20 +344,20 @@ export const layer = Layer.effect(
         const signature = name + "\n" + (portrait?.version ?? "");
         if (sentCompanions.get(id) === signature) continue;
         sentCompanions.set(id, signature);
-        send({ type: "companion", id, name, portrait: portrait?.preview ?? null });
+        current.send({ type: "companion", id, name, portrait: portrait?.preview ?? null });
       }
       const defaultId = fallback?.id ?? null;
       const snapshot = JSON.stringify([defaultId, assignments]);
       if (sentCompanionTabs === snapshot) return;
       sentCompanionTabs = snapshot;
-      send({ type: "companion-tabs", defaultId, tabs: assignments });
+      current.send({ type: "companion-tabs", defaultId, tabs: assignments });
     };
     return BrowserExtension.of({
-      connected: () => send !== undefined,
+      connected: () => activeConnection !== undefined,
       setThemeAccent(accent) {
         if (themeAccent === accent) return;
         themeAccent = accent;
-        send?.({ type: "theme", accent });
+        activeConnection?.send({ type: "theme", accent });
       },
       hasThread(threadId) {
         for (const tab of tabs.values()) {
@@ -365,8 +372,9 @@ export const layer = Layer.effect(
       },
       openedThreads: PubSub.subscribe(openedThreads),
       open: async (tabId, active, threadId) => {
-        if (!send) throw disconnected();
-        const tab = createTab(tabId, threadId, send, () => {
+        const connection = activeConnection;
+        if (!connection) throw disconnected();
+        const tab = createTab(tabId, threadId, connection.send, () => {
           tabs.delete(tabId);
           syncCompanions();
         });
@@ -393,14 +401,27 @@ export const layer = Layer.effect(
         );
         if (!enabled) return yield* disconnect;
         const output = yield* Queue.dropping<BrowserExtensionCommand>(512);
-        if (send)
-          return yield* writer.write(new Socket.CloseEvent(4409, "Another browser is connected"));
+        const replaced = yield* Deferred.make<void>();
         const publish: Send = (message) => {
           if (!Queue.offerUnsafe(output, message)) Queue.shutdownUnsafe(output);
         };
-        send = publish;
+        const current: ActiveConnection = {
+          send: publish,
+          replace: () => {
+            Deferred.doneUnsafe(replaced, Exit.void);
+          },
+        };
+        const previous = activeConnection;
+        activeConnection = undefined;
+        if (previous) {
+          for (const tab of tabs.values()) tab.close(false);
+          tabs.clear();
+        }
+        activeConnection = current;
         sentCompanions = new Map();
         sentCompanionTabs = undefined;
+        // Let the new socket take over stale or previous browser sessions cleanly.
+        if (previous) previous.replace();
         const memory = yield* CompanionMemory.Memory;
         const refreshCompanions = Effect.fn("BrowserExtension.refreshCompanions")(function* () {
           companionSettings = yield* settings.getSettings.pipe(Effect.orElseSucceed(() => null));
@@ -408,6 +429,7 @@ export const layer = Layer.effect(
             .team({ type: "read" })
             .pipe(Effect.orElseSucceed(() => undefined));
           yield* loadPortraits();
+          if (activeConnection !== current) return;
           syncCompanions();
         });
         const companionWatcher = Stream.mergeAll(
@@ -433,13 +455,22 @@ export const layer = Layer.effect(
           Stream.runHead,
           Effect.flatMap((change) => (Option.isSome(change) ? disconnect : Effect.never)),
         );
-        if (themeAccent) send({ type: "theme", accent: themeAccent });
+        const replacedWatcher = Deferred.await(replaced).pipe(
+          Effect.flatMap(() =>
+            writer
+              .write(new Socket.CloseEvent(4409, "Replaced by another browser"))
+              .pipe(Effect.timeoutOption("1 second")),
+          ),
+        );
+        if (themeAccent) publish({ type: "theme", accent: themeAccent });
         yield* Effect.addFinalizer(() =>
           Effect.sync(() => {
-            send = undefined;
+            if (activeConnection !== current) return;
+            activeConnection = undefined;
             sentCompanions = new Map();
             sentCompanionTabs = undefined;
             for (const tab of tabs.values()) tab.close(false);
+            tabs.clear();
           }),
         );
         yield* writer.write(
@@ -464,7 +495,8 @@ export const layer = Layer.effect(
               const message = decode(typeof chunk === "string" ? chunk : decoder.decode(chunk));
               if (Option.isNone(message)) continue;
               const event = message.value;
-              if (event.type === "ping") send?.({ type: "pong" });
+              if (event.type === "ping") publish({ type: "pong" });
+              else if (activeConnection !== current) continue;
               else if (event.type === "panel") {
                 if (!Queue.offerUnsafe(panels, event.open)) Queue.shutdownUnsafe(output);
               } else tabs.get(event.tabId)?.receive(event);
@@ -478,6 +510,7 @@ export const layer = Layer.effect(
           Effect.raceFirst(panel),
           Effect.raceFirst(settingsWatcher),
           Effect.raceFirst(companionWatcher),
+          Effect.raceFirst(replacedWatcher),
           Effect.ignoreCause,
         );
       }),

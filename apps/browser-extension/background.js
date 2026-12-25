@@ -39,7 +39,14 @@ function retry(reason) {
 }
 
 async function connect() {
-  if (connection || discovering || status === "paused" || status === "starting") return;
+  if (
+    connection ||
+    discovering ||
+    status === "paused" ||
+    status === "busy" ||
+    status === "starting"
+  )
+    return;
   clearTimeout(retryTimer);
   if (status === "offline") publish("connecting");
   discovering = true;
@@ -111,13 +118,20 @@ function openSocket(path) {
     if (connection !== socket) return;
     connection = undefined;
     if (ready) detachAll();
-    retry(code === 4409 ? "busy" : "waiting");
+    if (code === 4409) {
+      // Avoid auto-reconnect ping-pong after another browser takes over.
+      clearTimeout(retryTimer);
+      void chrome.storage.session.set({ busy: true });
+      return publish("busy");
+    }
+    retry("waiting");
   };
 }
 
 function setPaused(paused) {
   if (!paused && connection) return;
   void chrome.storage.local.set({ paused });
+  void chrome.storage.session.remove("busy");
   retryDelay = 1000;
   if (!paused) {
     publish("offline");
@@ -157,8 +171,10 @@ chrome.alarms.onAlarm.addListener(({ name }) => {
 });
 chrome.alarms.create("retry", { periodInMinutes: 0.5 });
 void chrome.storage.local.remove("account");
-void chrome.storage.local.get("paused").then(({ paused }) => {
-  if (status !== "starting") return;
-  publish(paused ? "paused" : "offline");
-  connect();
-});
+void Promise.all([chrome.storage.local.get("paused"), chrome.storage.session.get("busy")]).then(
+  ([{ paused }, { busy }]) => {
+    if (status !== "starting") return;
+    publish(paused ? "paused" : busy ? "busy" : "offline");
+    connect();
+  },
+);

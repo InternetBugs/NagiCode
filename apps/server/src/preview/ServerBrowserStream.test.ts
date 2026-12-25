@@ -4,6 +4,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as NodeWS from "@effect/platform-node/NodeWS";
 import { expect, it } from "@effect/vitest";
 import {
+  activeCompanionId,
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
   AuthPreviewOperateScope,
@@ -29,6 +30,8 @@ import { ChildProcessSpawner } from "effect/process";
 
 import * as EnvironmentAuth from "../auth/EnvironmentAuth.ts";
 import * as SessionStore from "../auth/SessionStore.ts";
+import * as CompanionMemory from "../companion/Memory.ts";
+import * as CompanionPortraits from "../companion/Portraits.ts";
 import { ServerSettingsService } from "../serverSettings.ts";
 import * as BrowserExtension from "./BrowserExtension.ts";
 import * as PreviewBrowserHost from "./PreviewBrowserHost.ts";
@@ -108,9 +111,19 @@ it.effect.each([
           Stream.fromEffect(Deferred.await(revoked).pipe(Effect.as(DEFAULT_SERVER_SETTINGS))),
         ),
       });
+      const portraits = Layer.mock(CompanionPortraits.Portraits, {
+        read: () => Effect.fail({ _tag: "NotFound" } as never),
+        changes: Stream.empty,
+      });
+      const memory = Layer.mock(CompanionMemory.Memory, {
+        team: () => Effect.succeed(undefined as never),
+        journalChanges: Stream.empty,
+      });
       const services = yield* Layer.build(
         HttpRouter.serve(BrowserExtension.localRoutes(3773), { disableListenLog: true }).pipe(
-          Layer.provide(BrowserExtension.layer),
+          Layer.provide(BrowserExtension.layer.pipe(Layer.provide(portraits))),
+          Layer.provide(portraits),
+          Layer.provide(memory),
           Layer.provide(auth),
           Layer.provide(makeAuth([]).layer),
           Layer.provide(Layer.succeed(HostProcess.Platform, "win32")),
@@ -156,10 +169,20 @@ it.effect.each([
             panelAuth: true,
           }),
         );
+        const companionId = activeCompanionId(DEFAULT_SERVER_SETTINGS);
         expect(yield* Queue.take(messages)).toBe(
           JSON.stringify({
             type: "companion",
+            id: companionId,
             name: DEFAULT_SERVER_SETTINGS.companion!.name,
+            portrait: null,
+          }),
+        );
+        expect(yield* Queue.take(messages)).toBe(
+          JSON.stringify({
+            type: "companion-tabs",
+            defaultId: companionId,
+            tabs: [],
           }),
         );
         expect(grants).toEqual([]);
@@ -183,6 +206,102 @@ it.effect.each([
       expect(grants).toEqual(enabled && owned ? [scopes, scopes] : []);
       expect(yield* Queue.size(messages)).toBe(0);
     }),
+);
+
+it.effect("new browser socket replaces the previous connection and revokes its panel session", () =>
+  Effect.gen(function* () {
+    let nextId = 0;
+    const released = yield* Queue.unbounded<AuthSessionId>();
+    const auth = Layer.mock(EnvironmentAuth.EnvironmentAuth, {
+      issueSession: (input) => {
+        const sessionId = AuthSessionId.make(`panel-${++nextId}`);
+        return Effect.succeed({
+          sessionId,
+          subject: input?.subject ?? "",
+          method: "bearer-access-token",
+          client: { deviceType: "bot" },
+          token: `token-${nextId}`,
+          scopes: input?.scopes ?? [],
+          expiresAt: DateTime.makeUnsafe(0),
+        });
+      },
+      revokeSession: (id) => Queue.offer(released, id),
+    });
+    const settings = Layer.mock(ServerSettingsService, {
+      getSettings: Effect.succeed({
+        ...DEFAULT_SERVER_SETTINGS,
+        enableExternalBrowserAccess: true,
+      }),
+      subscribeChanges: Effect.succeed(Stream.never),
+    });
+    const portraits = Layer.mock(CompanionPortraits.Portraits, {
+      read: () => Effect.fail({ _tag: "NotFound" } as never),
+      changes: Stream.empty,
+    });
+    const memory = Layer.mock(CompanionMemory.Memory, {
+      team: () => Effect.succeed(undefined as never),
+      journalChanges: Stream.empty,
+    });
+    const services = yield* Layer.build(
+      HttpRouter.serve(BrowserExtension.localRoutes(3773), { disableListenLog: true }).pipe(
+        Layer.provide(BrowserExtension.layer.pipe(Layer.provide(portraits))),
+        Layer.provide(portraits),
+        Layer.provide(memory),
+        Layer.provide(auth),
+        Layer.provide(makeAuth([]).layer),
+        Layer.provide(Layer.succeed(HostProcess.Platform, "win32")),
+        Layer.provide(
+          Layer.mock(ChildProcessSpawner.ChildProcessSpawner, {
+            string: () => Effect.succeed("owned"),
+          }),
+        ),
+        Layer.provide(settings),
+        Layer.provideMerge(NodeHttpServer.layerTest),
+      ),
+    );
+    const server = Context.get(services, HttpServer.HttpServer);
+    const origin = HttpServer.formatAddress(server.address).replace(/^http/, "ws");
+    const openSocket = () =>
+      Effect.acquireRelease(
+        Effect.sync(
+          () =>
+            new NodeWS.WebSocket(origin + "/api/browser-extension/ws", "nagi-browser-v1", {
+              origin: extensionOrigin,
+            }),
+        ),
+        (socket) => Effect.sync(() => socket.close()),
+      );
+    const first = yield* openSocket();
+    const firstClosed = Promise.withResolvers<number>();
+    const firstMessages = yield* Queue.unbounded<string>();
+    first.onmessage = (event) => Queue.offerUnsafe(firstMessages, String(event.data));
+    first.onclose = (event) => firstClosed.resolve(event.code);
+    expect(JSON.parse(yield* Queue.take(firstMessages))).toMatchObject({ type: "ready" });
+    first.send(JSON.stringify({ type: "panel", open: true }));
+    expect(
+      yield* Queue.take(firstMessages).pipe(
+        Stream.fromEffect,
+        Stream.concat(Stream.fromQueue(firstMessages)),
+        Stream.filter((raw) => raw.includes("panel-session")),
+        Stream.runHead,
+      ),
+    ).toEqual(Option.some(JSON.stringify({ type: "panel-session", token: "token-1" })));
+
+    const second = yield* openSocket();
+    const secondMessages = yield* Queue.unbounded<string>();
+    second.onmessage = (event) => Queue.offerUnsafe(secondMessages, String(event.data));
+    expect(JSON.parse(yield* Queue.take(secondMessages))).toMatchObject({ type: "ready" });
+    expect(yield* Effect.promise(() => firstClosed.promise)).toBe(4409);
+    expect(yield* Queue.take(released)).toBe(AuthSessionId.make("panel-1"));
+
+    second.send(JSON.stringify({ type: "ping" }));
+    expect(
+      yield* Stream.fromQueue(secondMessages).pipe(
+        Stream.filter((raw) => raw.includes("pong")),
+        Stream.runHead,
+      ),
+    ).toEqual(Option.some(JSON.stringify({ type: "pong" })));
+  }),
 );
 
 const mutations = [

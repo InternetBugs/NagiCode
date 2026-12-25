@@ -90,11 +90,13 @@ port.onMessage.addListener(({ status, tabs, image, tabId, companions }) => {
   get("#heading").textContent = ready ? lead.connected : pending ? lead.connecting : lead[status];
   get("#dot").className = active ? "working" : status;
   get("#more").hidden = !ready;
-  get("#help").textContent = status === "waiting" ? lead.help : "";
+  get("#help").textContent =
+    status === "waiting" ? lead.help : status === "busy" ? lead.busyHelp : "";
   paintPortrait(get("#empty img"), defaultCompanionId);
   get("#empty").hidden = active;
   get("#tabs").hidden = !active;
   get("#tabs").replaceChildren(...tabs.map(card));
+  get("#retry").textContent = status === "busy" ? lead.takeover : lead.retry;
   get("#retry").hidden = pending || ready;
 });
 port.onDisconnect.addListener(() => location.reload());

@@ -497,6 +497,73 @@ describe("DesktopBackendConfiguration", () => {
     );
   });
 
+  it.effect(
+    "resolveWsl downloads the WSL runtime on demand when no bundled archive is packaged",
+    () =>
+      Effect.gen(function* () {
+        const fileSystem = yield* FileSystem.FileSystem;
+        const baseDir = yield* fileSystem.makeTempDirectoryScoped({
+          prefix: "t3-desktop-backend-config-download-",
+        });
+        const downloadedRuntimeId = `sha256-${"c".repeat(64)}`;
+        const linuxAppRoot = `/home/test/.t3/wsl-runtime/${downloadedRuntimeId}`;
+        let legacyCleanupCount = 0;
+
+        const config = yield* Effect.gen(function* () {
+          const configuration = yield* DesktopBackendConfiguration.DesktopBackendConfiguration;
+          return yield* configuration.resolveWsl({ port: 5000, distro: "Ubuntu" });
+        }).pipe(
+          Effect.provide(
+            layerBackendConfiguration().pipe(
+              Layer.provideMerge(layerServerExposure),
+              Layer.provideMerge(DesktopAppSettings.layerTest()),
+              Layer.provideMerge(
+                Layer.succeed(
+                  DesktopWslServerTree.DesktopWslServerTree,
+                  DesktopWslServerTree.DesktopWslServerTree.of({
+                    ensure: Effect.die("Downloaded WSL runtime must not fall back to server tree"),
+                    cleanupLegacy: Effect.sync(() => {
+                      legacyCleanupCount += 1;
+                    }),
+                  }),
+                ),
+              ),
+              Layer.provideMerge(
+                DesktopWslEnvironment.layerTest({
+                  isAvailable: true,
+                  distros: [{ name: "Ubuntu", isDefault: true, version: 2 }],
+                  getDistroIp: () => Option.some("172.27.0.99"),
+                  probeRuntime: () => ({
+                    ok: true,
+                    resolvedPath: "/usr/bin:/bin",
+                    t3Home: "/home/test/.t3",
+                  }),
+                  prepareDownloadedRuntime: () =>
+                    Option.some({
+                      ok: true,
+                      linuxAppRoot,
+                      runtimeId: downloadedRuntimeId,
+                    }),
+                }),
+              ),
+              Layer.provideMerge(
+                layerEnvironment(baseDir, {
+                  appPath: baseDir,
+                  platform: "win32",
+                  resourcesPath: baseDir,
+                }),
+              ),
+            ),
+          ),
+        );
+
+        assert.equal(config.wslRuntimeId, downloadedRuntimeId);
+        assert.include(config.args, `${linuxAppRoot}/t3`);
+        assert.equal(legacyCleanupCount, 1);
+        assert.isTrue(Option.isNone(config.preflightFailure));
+      }).pipe(Effect.scoped, Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
+  );
+
   it.effect("resolvePrimary and resolveWsl share one token under concurrent resolution", () =>
     withHarness(
       Effect.gen(function* () {

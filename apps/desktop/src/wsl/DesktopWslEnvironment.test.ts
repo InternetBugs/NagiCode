@@ -10,11 +10,14 @@ import * as Stream from "effect/Stream";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { afterAll, expect } from "vite-plus/test";
 import * as NodeChildProcess from "node:child_process";
+import * as NodeCrypto from "node:crypto";
+import * as NodeServices from "@effect/platform-node/NodeServices";
 
 import { ManagedPolicyFileError } from "@t3tools/shared/managedPolicyFile";
 import * as DesktopManagedPolicy from "../app/DesktopManagedPolicy.ts";
 import {
   buildWslRuntimeInstallScript,
+  buildWslRuntimeReadyCheckScript,
   makeIsAvailable,
   buildWslRuntimePruneScript,
   buildWslRuntimeProbeScript,
@@ -22,6 +25,7 @@ import {
   parseWslRuntimeRoot,
   windowsToWslPathImpl,
 } from "./DesktopWslEnvironment.ts";
+import { prepareDownloadedWslRuntime } from "./DesktopWslRuntimeDownload.ts";
 
 // The install script only fails the way this file cares about when a real shell
 // runs it, so find one that has the tools it needs: bash directly on Linux, and
@@ -376,4 +380,144 @@ describe("windowsToWslPathImpl", () => {
       ]);
     }),
   );
+});
+
+describe("prepareDownloadedWslRuntime", () => {
+  it.effect(
+    "downloads, verifies, installs, cleans up the temp archive, and reuses the offline receipt",
+    () =>
+      Effect.scoped(
+        Effect.gen(function* () {
+          const fs = yield* FileSystem.FileSystem;
+          const path = yield* Path.Path;
+          const stateDir = yield* fs.makeTempDirectoryScoped({
+            prefix: "t3-wsl-download-test-",
+          });
+          const archiveBytes = new TextEncoder().encode("fake-wsl-runtime-tarball-payload");
+          const archiveSha = NodeCrypto.createHash("sha256").update(archiveBytes).digest("hex");
+          const expectedRuntimeId = `sha256-${archiveSha}`;
+          const archiveName = "t3-1.2.3-linux-x64.tar.gz";
+          const requestedUrls: string[] = [];
+          let installedTempPath: string | null = null;
+          let ready = false;
+
+          const first = yield* prepareDownloadedWslRuntime({
+            distro: "Ubuntu",
+            appVersion: "1.2.3",
+            processArch: "x64",
+            stateDir,
+            releaseBaseUrl: "https://mirror.example/releases",
+            checkReady: (runtimeId) =>
+              Effect.succeed(
+                ready && runtimeId === expectedRuntimeId
+                  ? Option.some(`/home/user/.t3/wsl-runtime/${runtimeId}`)
+                  : Option.none(),
+              ),
+            installArchive: (archive) =>
+              Effect.gen(function* () {
+                installedTempPath = archive.windowsPath;
+                assert.equal(archive.runtimeId, expectedRuntimeId);
+                assert.equal(archive.sha256, archiveSha);
+                assert.isTrue(yield* fs.exists(archive.windowsPath).pipe(Effect.orDie));
+                ready = true;
+                return {
+                  ok: true as const,
+                  linuxAppRoot: `/home/user/.t3/wsl-runtime/${archive.runtimeId}`,
+                };
+              }),
+            fetchImpl: async (url) => {
+              requestedUrls.push(url);
+              if (url === "https://mirror.example/releases/v1.2.3/SHA256SUMS") {
+                return new Response(`${archiveSha}  ${archiveName}\n`, { status: 200 });
+              }
+              if (url === `https://mirror.example/releases/v1.2.3/${archiveName}`) {
+                return new Response(archiveBytes, { status: 200 });
+              }
+              return new Response("not found", { status: 404 });
+            },
+          });
+
+          assert.deepStrictEqual(first, {
+            ok: true,
+            linuxAppRoot: `/home/user/.t3/wsl-runtime/${expectedRuntimeId}`,
+            runtimeId: expectedRuntimeId,
+          });
+          assert.deepStrictEqual(requestedUrls, [
+            "https://mirror.example/releases/v1.2.3/SHA256SUMS",
+            `https://mirror.example/releases/v1.2.3/${archiveName}`,
+          ]);
+          assert.isNotNull(installedTempPath);
+          assert.isFalse(yield* fs.exists(installedTempPath!));
+          assert.equal(
+            (yield* fs.readFileString(
+              path.join(stateDir, "wsl-runtime-cache", `${archiveName}.sha256`),
+            )).trim(),
+            archiveSha,
+          );
+
+          // Second run must use the local receipt and never touch the network.
+          const second = yield* prepareDownloadedWslRuntime({
+            distro: "Ubuntu",
+            appVersion: "1.2.3",
+            processArch: "x64",
+            stateDir,
+            releaseBaseUrl: "https://mirror.example/releases",
+            checkReady: (runtimeId) =>
+              Effect.succeed(
+                runtimeId === expectedRuntimeId
+                  ? Option.some(`/home/user/.t3/wsl-runtime/${runtimeId}`)
+                  : Option.none(),
+              ),
+            installArchive: () => Effect.die("must not reinstall when runtime is already ready"),
+            fetchImpl: () => Promise.reject(new Error("offline launch must not fetch")),
+          });
+          assert.deepStrictEqual(second, first);
+        }),
+      ).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect(
+    "rejects checksum mismatches without invoking WSL installation and cleans up temp files",
+    () =>
+      Effect.scoped(
+        Effect.gen(function* () {
+          const fs = yield* FileSystem.FileSystem;
+          const path = yield* Path.Path;
+          const stateDir = yield* fs.makeTempDirectoryScoped({
+            prefix: "t3-wsl-download-mismatch-",
+          });
+          const expectedSha = "a".repeat(64);
+          const archiveName = "t3-1.2.3-linux-x64.tar.gz";
+
+          const result = yield* prepareDownloadedWslRuntime({
+            distro: "Ubuntu",
+            appVersion: "1.2.3",
+            processArch: "x64",
+            stateDir,
+            releaseBaseUrl: "https://mirror.example/releases",
+            checkReady: () => Effect.succeedNone,
+            installArchive: () => Effect.die("must not install mismatched archive"),
+            fetchImpl: async (url) => {
+              if (url.endsWith("/SHA256SUMS")) {
+                return new Response(`${expectedSha}  ${archiveName}\n`, { status: 200 });
+              }
+              return new Response("corrupted-bytes", { status: 200 });
+            },
+          });
+
+          assert.isFalse(result.ok);
+          if (!result.ok) {
+            assert.include(result.reason, "failed SHA-256 verification");
+          }
+          const remaining = yield* fs.readDirectory(path.join(stateDir, "wsl-runtime-cache"));
+          assert.deepStrictEqual(remaining, []);
+        }),
+      ).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  it("buildWslRuntimeReadyCheckScript checks readiness without creating temp staging directories", () => {
+    const script = buildWslRuntimeReadyCheckScript("sha256-abc", null);
+    assert.include(script, "if runtime_is_ready; then");
+    assert.notInclude(script, "mktemp");
+  });
 });

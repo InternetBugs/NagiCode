@@ -323,9 +323,14 @@ type FailedNodePtyResult = Extract<
   { readonly ok: false }
 >;
 
+type WslRuntimeSource =
+  | { readonly _tag: "None" }
+  | { readonly _tag: "Bundled"; readonly archive: DesktopWslEnvironment.WslRuntimeArchive }
+  | { readonly _tag: "Download" };
+
 const runWslPreflight = Effect.fn("desktop.backendConfiguration.wslPreflight")(function* (input: {
   readonly distro: string | null;
-  readonly runtimeArchive: DesktopWslEnvironment.WslRuntimeArchive | null;
+  readonly runtimeSource: WslRuntimeSource;
   readonly allowBuild: boolean;
 }): Effect.fn.Return<
   WslPreflightSuccess | WslPreflightFailure,
@@ -425,33 +430,56 @@ const runWslPreflight = Effect.fn("desktop.backendConfiguration.wslPreflight")(f
       fatal: true,
     }) as const;
 
-  if (input.runtimeArchive !== null) {
+  if (input.runtimeSource._tag !== "None") {
     // Staged runtimes bundle Node and node-pty; provider PATH discovery must not require them.
     // Probe first: the runtime cache lives under the login shell's T3CODE_HOME.
     const stagedProbe = yield* wslEnv.probeRuntime(runningDistro);
     if (stagedProbe.ok) {
-      const runtime = yield* wslEnv.prepareRuntime(
-        runningDistro,
-        input.runtimeArchive,
-        stagedProbe.t3Home,
-      );
-      if (runtime.ok) {
-        yield* wslServerTree.cleanupLegacy;
-        return {
-          _tag: "Ready",
+      if (input.runtimeSource._tag === "Bundled") {
+        const archive = input.runtimeSource.archive;
+        const runtime = yield* wslEnv.prepareRuntime(runningDistro, archive, stagedProbe.t3Home);
+        if (runtime.ok) {
+          yield* wslServerTree.cleanupLegacy;
+          return {
+            _tag: "Ready",
+            runningDistro,
+            windowsEntryPath: environment.backendEntryPath,
+            runtime: { kind: "executable", entryPath: `${runtime.linuxAppRoot}/t3` },
+            resolvedPath: stagedProbe.resolvedPath,
+            t3Home: stagedProbe.t3Home,
+            runtimeId: archive.runtimeId,
+          } as const;
+        }
+        stagedFailure = { reason: runtime.reason };
+        yield* Effect.logWarning(
+          "Could not stage the WSL runtime; launching from the mounted server tree instead.",
+          { reason: runtime.reason },
+        );
+      } else {
+        const downloaded = yield* wslEnv.prepareDownloadedRuntime(
           runningDistro,
-          windowsEntryPath: environment.backendEntryPath,
-          runtime: { kind: "executable", entryPath: `${runtime.linuxAppRoot}/t3` },
-          resolvedPath: stagedProbe.resolvedPath,
-          t3Home: stagedProbe.t3Home,
-          runtimeId: input.runtimeArchive.runtimeId,
-        } as const;
+          stagedProbe.t3Home,
+        );
+        if (Option.isSome(downloaded)) {
+          if (downloaded.value.ok) {
+            yield* wslServerTree.cleanupLegacy;
+            return {
+              _tag: "Ready",
+              runningDistro,
+              windowsEntryPath: environment.backendEntryPath,
+              runtime: { kind: "executable", entryPath: `${downloaded.value.linuxAppRoot}/t3` },
+              resolvedPath: stagedProbe.resolvedPath,
+              t3Home: stagedProbe.t3Home,
+              runtimeId: downloaded.value.runtimeId,
+            } as const;
+          }
+          stagedFailure = { reason: downloaded.value.reason };
+          yield* Effect.logWarning(
+            "Could not download or stage the WSL runtime; launching from the mounted server tree instead.",
+            { reason: downloaded.value.reason },
+          );
+        }
       }
-      stagedFailure = { reason: runtime.reason };
-      yield* Effect.logWarning(
-        "Could not stage the WSL runtime; launching from the mounted server tree instead.",
-        { reason: runtime.reason },
-      );
     } else {
       yield* Effect.logWarning(
         "The staged WSL runtime probe failed; retrying from the mounted server tree.",
@@ -654,16 +682,23 @@ const resolveWslStartConfig = Effect.fn("desktop.backendConfiguration.resolveWsl
     );
   }
 
-  const preflight = yield* runWslPreflight({
-    distro: input.distro,
-    runtimeArchive:
-      archiveHash === null
-        ? null
-        : {
+  const runtimeSource: WslRuntimeSource =
+    archiveHash !== null
+      ? {
+          _tag: "Bundled",
+          archive: {
             windowsPath: archivePath,
             runtimeId: `sha256-${archiveHash}`,
             sha256: archiveHash,
           },
+        }
+      : environment.isPackaged && !hasArchive && environment.platform === "win32"
+        ? { _tag: "Download" }
+        : { _tag: "None" };
+
+  const preflight = yield* runWslPreflight({
+    distro: input.distro,
+    runtimeSource,
     allowBuild: !environment.isPackaged,
   });
 

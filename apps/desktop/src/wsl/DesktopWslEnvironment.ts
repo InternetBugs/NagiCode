@@ -8,15 +8,18 @@ import * as Path from "effect/Path";
 import type * as PlatformError from "effect/PlatformError";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
+import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
+import { CLI_RELEASE_BASE_URL_ENV } from "@t3tools/shared/cliRelease";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { buildRemoteNodeEnvScript } from "@t3tools/ssh/tunnel";
 import { satisfiesSemverRange } from "@t3tools/shared/semver";
 
 import * as DesktopEnvironment from "../app/DesktopEnvironment.ts";
 import * as DesktopManagedPolicy from "../app/DesktopManagedPolicy.ts";
+import { prepareDownloadedWslRuntime } from "./DesktopWslRuntimeDownload.ts";
 import { parseWslDistroList, type WslDistro } from "./wslPathParsing.ts";
 
 const PROCESS_TERMINATE_GRACE = Duration.seconds(1);
@@ -49,6 +52,17 @@ export type PrepareWslRuntimeResult =
   | {
       readonly ok: true;
       readonly linuxAppRoot: string;
+    }
+  | {
+      readonly ok: false;
+      readonly reason: string;
+    };
+
+export type PrepareDownloadedWslRuntimeResult =
+  | {
+      readonly ok: true;
+      readonly linuxAppRoot: string;
+      readonly runtimeId: string;
     }
   | {
       readonly ok: false;
@@ -112,6 +126,10 @@ export class DesktopWslEnvironment extends Context.Service<
       archive: WslRuntimeArchive,
       t3Home: string | null,
     ) => Effect.Effect<PrepareWslRuntimeResult>;
+    readonly prepareDownloadedRuntime: (
+      distro: string | null,
+      t3Home: string | null,
+    ) => Effect.Effect<Option.Option<PrepareDownloadedWslRuntimeResult>>;
     readonly pruneRuntimes: (
       distro: string | null,
       runtimeId: string,
@@ -276,15 +294,12 @@ const runtimeParentAssignment = (t3Home: string | null): string =>
     ? 'runtime_parent="$HOME/.t3/wsl-runtime"'
     : `runtime_parent=${shellQuote(`${t3Home}/wsl-runtime`)}`;
 
-// A null archive path asks for a staging directory to copy the archive into, unless the cache is ready.
-export const buildWslRuntimeInstallScript = (
-  linuxArchivePath: string | null,
+const buildWslRuntimeReadyCheckLines = (
   runtimeId: string,
-  archiveSha256: string,
   t3Home: string | null,
-): string => {
+): ReadonlyArray<string> => {
   const safeRuntimeId = sanitizeWslRuntimeId(runtimeId);
-  const readyCheck = [
+  return [
     "set -eu",
     runtimeParentAssignment(t3Home),
     `runtime_root="$runtime_parent/${safeRuntimeId}"`,
@@ -314,6 +329,20 @@ export const buildWslRuntimeInstallScript = (
     "  exit 0",
     "fi",
   ];
+};
+
+export const buildWslRuntimeReadyCheckScript = (runtimeId: string, t3Home: string | null): string =>
+  buildWslRuntimeReadyCheckLines(runtimeId, t3Home).join("\n");
+
+// A null archive path asks for a staging directory to copy the archive into, unless the cache is ready.
+export const buildWslRuntimeInstallScript = (
+  linuxArchivePath: string | null,
+  runtimeId: string,
+  archiveSha256: string,
+  t3Home: string | null,
+): string => {
+  const safeRuntimeId = sanitizeWslRuntimeId(runtimeId);
+  const readyCheck = buildWslRuntimeReadyCheckLines(runtimeId, t3Home);
   if (linuxArchivePath === null) {
     return [
       ...readyCheck,
@@ -902,6 +931,24 @@ const installWslRuntimeFromHostCopy = Effect.fn("desktop.wsl.installRuntimeFromH
   },
 );
 
+const checkWslRuntimeReadyImpl = Effect.fn("desktop.wsl.checkRuntimeReadyImpl")(function* (
+  distro: string | null,
+  runtimeId: string,
+  t3Home: string | null,
+): Effect.fn.Return<Option.Option<string>, never, ChildProcessSpawner.ChildProcessSpawner> {
+  const check = yield* runWslShell(
+    distro,
+    buildWslRuntimeReadyCheckScript(runtimeId, t3Home),
+    PROBE_TIMEOUT,
+    { resolveNode: false },
+  );
+  if (check.transportFailure !== null || check.exitCode !== 0) {
+    return Option.none<string>();
+  }
+  const linuxAppRoot = parseWslRuntimeRoot(check.stdout);
+  return linuxAppRoot === null ? Option.none<string>() : Option.some(linuxAppRoot);
+});
+
 const prepareWslRuntimeImpl = Effect.fn("desktop.wsl.prepareRuntimeImpl")(function* (
   distro: string | null,
   archive: WslRuntimeArchive,
@@ -1197,6 +1244,10 @@ export interface DesktopWslEnvironmentTestStub {
     archive: WslRuntimeArchive,
     t3Home: string | null,
   ) => PrepareWslRuntimeResult;
+  readonly prepareDownloadedRuntime?: (
+    distro: string | null,
+    t3Home: string | null,
+  ) => Option.Option<PrepareDownloadedWslRuntimeResult>;
   readonly pruneRuntimes?: (
     distro: string | null,
     runtimeId: string,
@@ -1243,6 +1294,11 @@ export const layerTest = (stub: DesktopWslEnvironmentTestStub = {}) => {
           );
         },
       ),
+      prepareDownloadedRuntime: Effect.fn("DesktopWslEnvironment.prepareDownloadedRuntime")(
+        function (distro, t3Home) {
+          return Effect.succeed(stub.prepareDownloadedRuntime?.(distro, t3Home) ?? Option.none());
+        },
+      ),
       pruneRuntimes: Effect.fn("DesktopWslEnvironment.pruneRuntimes")(
         function (distro, runtimeId, t3Home) {
           return stub.pruneRuntimes?.(distro, runtimeId, t3Home) ?? Effect.void;
@@ -1278,8 +1334,10 @@ export const layer = Layer.effect(
     const environment = yield* DesktopEnvironment.DesktopEnvironment;
     const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
     const fileSystem = yield* FileSystem.FileSystem;
+    const hostEnv = yield* HostProcess.Environment;
     // Not Config: Windows variable names are case-insensitive only on the live process.env.
-    const windir = (yield* HostProcess.Environment).WINDIR ?? "C:\\Windows";
+    const windir = hostEnv.WINDIR ?? "C:\\Windows";
+    const downloadSemaphore = yield* Semaphore.make(1);
 
     const provideSpawner = <A, E>(
       effect: Effect.Effect<A, E, ChildProcessSpawner.ChildProcessSpawner>,
@@ -1341,6 +1399,31 @@ export const layer = Layer.effect(
           ),
         );
       }),
+      prepareDownloadedRuntime: Effect.fn("desktop.wsl.prepareDownloadedRuntime")(
+        function (distro, t3Home) {
+          return downloadSemaphore.withPermits(1)(
+            prepareDownloadedWslRuntime({
+              distro,
+              appVersion: environment.appVersion,
+              processArch: environment.processArch,
+              stateDir: environment.stateDir,
+              releaseBaseUrl: hostEnv[CLI_RELEASE_BASE_URL_ENV],
+              checkReady: (runtimeId) =>
+                provideSpawner(checkWslRuntimeReadyImpl(distro, runtimeId, t3Home)),
+              installArchive: (archive) =>
+                provideSpawner(
+                  prepareWslRuntimeImpl(distro, archive, t3Home, windowsToWslPath).pipe(
+                    Effect.provideService(FileSystem.FileSystem, fileSystem),
+                  ),
+                ),
+            }).pipe(
+              Effect.asSome,
+              Effect.provideService(FileSystem.FileSystem, fileSystem),
+              Effect.provideService(Path.Path, environment.path),
+            ),
+          );
+        },
+      ),
       pruneRuntimes: Effect.fn("desktop.wsl.pruneRuntimes")(function (distro, runtimeId, t3Home) {
         return provideSpawner(pruneWslRuntimesImpl(distro, runtimeId, t3Home));
       }),

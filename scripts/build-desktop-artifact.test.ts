@@ -23,6 +23,8 @@ import {
   createBuildConfig,
   DESKTOP_FILE_EXCLUSIONS,
   packWindowsServerAsar,
+  pruneOnnxBindings,
+  prunePackagedNodeModules,
   renderMacPasskeyEntitlements,
   resolveMacFileExclusions,
   resolveMacWebAuthnEntitlements,
@@ -443,10 +445,11 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
           "@opencode-ai/sdk": "^1.3.15",
           "@pierre/diffs": "1.3.0",
           "node-pty": "1.1.0",
+          "playwright-core": "1.60.0",
         },
         desktopDependencies: {
           "@napi-rs/keyring": "1.3.0",
-          "playwright-core": "1.60.0",
+          "ffi-rs": "1.3.2",
         },
         arch: "arm64",
         fffNodeVersion: "0.9.4",
@@ -455,8 +458,9 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
         "@cursor/sdk": "1.0.22",
         "@ff-labs/fff-node": "0.9.4",
         "node-pty": "1.1.0",
-        "@napi-rs/keyring": "1.3.0",
         "playwright-core": "1.60.0",
+        "@napi-rs/keyring": "1.3.0",
+        "ffi-rs": "1.3.2",
         "@ff-labs/fff-bin-darwin-arm64": "0.9.4",
       },
     );
@@ -1040,6 +1044,127 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
         assert.deepStrictEqual(staged, source);
         const hash = yield* fs.readFileString(hashPath);
         assert.equal(hash, `${NodeCrypto.createHash("sha256").update(source).digest("hex")}\n`);
+      }),
+    ),
+  );
+
+  it.effect("prunes unused ONNX binaries and redundant runtime package files", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const root = yield* fs.makeTempDirectoryScoped({ prefix: "t3-prune-stage-" });
+        const write = (rel: string, content = "x") =>
+          Effect.gen(function* () {
+            const full = path.join(root, rel);
+            yield* fs.makeDirectory(path.dirname(full), { recursive: true });
+            yield* fs.writeFileString(full, content);
+          });
+
+        for (const file of [
+          "node_modules/onnxruntime-node/bin/napi-v6/win32/x64/onnxruntime.dll",
+          "node_modules/onnxruntime-node/bin/napi-v6/win32/x64/DirectML.dll",
+          "node_modules/onnxruntime-node/bin/napi-v6/win32/x64/dxcompiler.dll",
+          "node_modules/onnxruntime-node/bin/napi-v6/darwin/arm64/libonnxruntime.1.dylib",
+          "node_modules/onnxruntime-node/bin/napi-v6/darwin/arm64/libonnxruntime.1.31.1.dylib",
+          "node_modules/@cursor/sdk/dist/cjs/index.js",
+          "node_modules/@cursor/sdk/dist/cjs/index.d.ts",
+          "node_modules/@cursor/sdk/dist/esm/index.js",
+          "node_modules/@cursor/sdk/dist/bundled/index.js",
+          "node_modules/playwright-core/lib/index.js",
+          "node_modules/playwright-core/lib/vite/traceViewer/index.html",
+          "node_modules/playwright-core/types/types.d.ts",
+          "node_modules/speech-rule-engine/lib/sre.js",
+          "node_modules/speech-rule-engine/js/index.js",
+          "node_modules/speech-rule-engine/mjs/index.js",
+          "node_modules/node-pty/prebuilds/win32-x64/conpty.node",
+          "node_modules/node-pty/prebuilds/win32-x64/conpty.pdb",
+          "node_modules/node-pty/third_party/conpty/win10-x64/conpty.dll",
+        ]) {
+          yield* write(file);
+        }
+
+        yield* pruneOnnxBindings(root, "win", "x64");
+        yield* prunePackagedNodeModules(root, "win");
+
+        assert.isTrue(
+          yield* fs.exists(
+            path.join(root, "node_modules/onnxruntime-node/bin/napi-v6/win32/x64/onnxruntime.dll"),
+          ),
+        );
+        assert.isFalse(
+          yield* fs.exists(
+            path.join(root, "node_modules/onnxruntime-node/bin/napi-v6/win32/x64/DirectML.dll"),
+          ),
+        );
+        assert.isFalse(
+          yield* fs.exists(
+            path.join(root, "node_modules/onnxruntime-node/bin/napi-v6/win32/x64/dxcompiler.dll"),
+          ),
+        );
+        assert.isFalse(
+          yield* fs.exists(path.join(root, "node_modules/onnxruntime-node/bin/napi-v6/darwin")),
+        );
+        assert.isTrue(
+          yield* fs.exists(path.join(root, "node_modules/@cursor/sdk/dist/cjs/index.js")),
+        );
+        assert.isFalse(
+          yield* fs.exists(path.join(root, "node_modules/@cursor/sdk/dist/cjs/index.d.ts")),
+        );
+        assert.isFalse(yield* fs.exists(path.join(root, "node_modules/@cursor/sdk/dist/esm")));
+        assert.isFalse(yield* fs.exists(path.join(root, "node_modules/@cursor/sdk/dist/bundled")));
+        assert.isTrue(
+          yield* fs.exists(path.join(root, "node_modules/playwright-core/lib/index.js")),
+        );
+        assert.isFalse(yield* fs.exists(path.join(root, "node_modules/playwright-core/lib/vite")));
+        assert.isFalse(yield* fs.exists(path.join(root, "node_modules/playwright-core/types")));
+        assert.isTrue(
+          yield* fs.exists(path.join(root, "node_modules/speech-rule-engine/lib/sre.js")),
+        );
+        assert.isFalse(yield* fs.exists(path.join(root, "node_modules/speech-rule-engine/js")));
+        assert.isFalse(yield* fs.exists(path.join(root, "node_modules/speech-rule-engine/mjs")));
+        assert.isTrue(
+          yield* fs.exists(
+            path.join(root, "node_modules/node-pty/prebuilds/win32-x64/conpty.node"),
+          ),
+        );
+        assert.isFalse(
+          yield* fs.exists(path.join(root, "node_modules/node-pty/prebuilds/win32-x64/conpty.pdb")),
+        );
+        assert.isTrue(
+          yield* fs.exists(
+            path.join(root, "node_modules/node-pty/third_party/conpty/win10-x64/conpty.dll"),
+          ),
+        );
+
+        // macOS prunes the duplicate versioned dylib and Windows-only conpty files.
+        yield* write(
+          "node_modules/onnxruntime-node/bin/napi-v6/darwin/arm64/libonnxruntime.1.dylib",
+        );
+        yield* write(
+          "node_modules/onnxruntime-node/bin/napi-v6/darwin/arm64/libonnxruntime.1.31.1.dylib",
+        );
+        yield* pruneOnnxBindings(root, "mac", "arm64");
+        yield* prunePackagedNodeModules(root, "mac");
+        assert.isTrue(
+          yield* fs.exists(
+            path.join(
+              root,
+              "node_modules/onnxruntime-node/bin/napi-v6/darwin/arm64/libonnxruntime.1.dylib",
+            ),
+          ),
+        );
+        assert.isFalse(
+          yield* fs.exists(
+            path.join(
+              root,
+              "node_modules/onnxruntime-node/bin/napi-v6/darwin/arm64/libonnxruntime.1.31.1.dylib",
+            ),
+          ),
+        );
+        assert.isFalse(
+          yield* fs.exists(path.join(root, "node_modules/node-pty/third_party/conpty")),
+        );
       }),
     ),
   );

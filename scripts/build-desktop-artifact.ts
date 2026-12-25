@@ -978,6 +978,9 @@ export const DESKTOP_FILE_EXCLUSIONS = [
   "!**/node_modules/@anthropic-ai/claude-agent-sdk-*/**/*",
   "!**/*.map",
   "!**/*.d.cts",
+  "!**/*.pdb",
+  "!patches",
+  "!patches/**/*",
   "!apps/desktop/resources/browser-secret",
   "!apps/desktop/resources/browser-secret/**/*",
   "!apps/desktop/prod-resources/browser-secret",
@@ -1032,7 +1035,10 @@ export const WINDOWS_SERVER_ASAR_IGNORE_GLOBS = [
   "**/node_modules/@anthropic-ai/claude-agent-sdk-*/**",
   "**/node_modules/.bin",
   "**/node_modules/.bin/**",
+  "patches",
+  "patches/**",
   "**/*.map",
+  "**/*.pdb",
 ] as const;
 
 export function resolveWindowsServerAsarIgnoreGlobs(arch: typeof BuildArch.Type) {
@@ -1393,6 +1399,7 @@ export const pruneOnnxBindings = Effect.fn("pruneOnnxBindings")(function* (
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const bin = path.join(stageDir, "node_modules/onnxruntime-node/bin/napi-v6");
+  if (!(yield* fs.exists(bin))) return;
   const { os, cpu } = createStageWorkspaceConfig({ platform, arch }).supportedArchitectures;
   for (const system of yield* fs.readDirectory(bin)) {
     const dir = path.join(bin, system);
@@ -1401,7 +1408,102 @@ export const pruneOnnxBindings = Effect.fn("pruneOnnxBindings")(function* (
       continue;
     }
     for (const machine of yield* fs.readDirectory(dir)) {
-      if (!cpu.includes(machine)) yield* fs.remove(path.join(dir, machine), { recursive: true });
+      const archDir = path.join(dir, machine);
+      if (!cpu.includes(machine)) {
+        yield* fs.remove(archDir, { recursive: true });
+        continue;
+      }
+      if (system === "win32") {
+        // Callers run CPU EP only; onnxruntime.dll delay-loads DirectML and never imports dxcompiler.
+        for (const unused of ["DirectML.dll", "dxcompiler.dll"]) {
+          yield* fs.remove(path.join(archDir, unused), { force: true });
+        }
+      } else if (system === "darwin") {
+        // npm extracts libonnxruntime.1.dylib and libonnxruntime.1.<ver>.dylib as identical 43 MB copies;
+        // onnxruntime_binding.node links only @rpath/libonnxruntime.1.dylib.
+        const primary = path.join(archDir, "libonnxruntime.1.dylib");
+        if (yield* fs.exists(primary)) {
+          const linkTarget = yield* fs.readLink(primary).pipe(Effect.option);
+          for (const entry of yield* fs.readDirectory(archDir)) {
+            if (!/^libonnxruntime\.1\..+\.dylib$/.test(entry)) continue;
+            const duplicate = path.join(archDir, entry);
+            if (
+              Option.isSome(linkTarget) &&
+              path.resolve(archDir, linkTarget.value) === duplicate
+            ) {
+              yield* fs.remove(primary, { force: true });
+              yield* fs.rename(duplicate, primary);
+            } else {
+              yield* fs.remove(duplicate, { force: true });
+            }
+          }
+        }
+      }
+    }
+  }
+});
+
+const removeMatchingFiles = Effect.fn("removeMatchingFiles")(function* (
+  dir: string,
+  predicate: (entry: string) => boolean,
+) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  if (!(yield* fs.exists(dir))) return;
+  const entries = yield* fs.readDirectory(dir, { recursive: true });
+  for (const entry of entries) {
+    if (predicate(entry)) {
+      yield* fs.remove(path.join(dir, entry), { force: true });
+    }
+  }
+});
+
+// Strip build artifacts, debug symbols, and unused module formats from staged runtime externals.
+export const prunePackagedNodeModules = Effect.fn("prunePackagedNodeModules")(function* (
+  stageDir: string,
+  platform: typeof BuildPlatform.Type,
+) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const resolvePkg = (pkg: string) =>
+    fs.realPath(path.join(stageDir, "node_modules", pkg)).pipe(Effect.option);
+
+  const cursorSdkDir = yield* resolvePkg("@cursor/sdk");
+  if (Option.isSome(cursorSdkDir)) {
+    // provider-cursor loads @cursor/sdk exclusively via createRequire (dist/cjs).
+    for (const unused of ["dist/bundled", "dist/esm"]) {
+      yield* fs.remove(path.join(cursorSdkDir.value, unused), { recursive: true, force: true });
+    }
+    yield* removeMatchingFiles(path.join(cursorSdkDir.value, "dist/cjs"), (entry) =>
+      entry.endsWith(".d.ts"),
+    );
+  }
+
+  const playwrightDir = yield* resolvePkg("playwright-core");
+  if (Option.isSome(playwrightDir)) {
+    // Server browser automation never serves Playwright's Trace Viewer, HTML Report, or Recorder UIs.
+    for (const unused of ["types", "lib/vite"]) {
+      yield* fs.remove(path.join(playwrightDir.value, unused), { recursive: true, force: true });
+    }
+  }
+
+  const sreDir = yield* resolvePkg("speech-rule-engine");
+  if (Option.isSome(sreDir)) {
+    // MathSpeech only requires lib/sre.js and lib/mathmaps/.
+    for (const unused of ["js", "mjs"]) {
+      yield* fs.remove(path.join(sreDir.value, unused), { recursive: true, force: true });
+    }
+  }
+
+  const nodePtyDir = yield* resolvePkg("node-pty");
+  if (Option.isSome(nodePtyDir)) {
+    yield* removeMatchingFiles(path.join(nodePtyDir.value, "prebuilds"), (entry) =>
+      entry.endsWith(".pdb"),
+    );
+    if (platform !== "win") {
+      for (const unused of ["third_party/conpty", "build/Release/conpty"]) {
+        yield* fs.remove(path.join(nodePtyDir.value, unused), { recursive: true, force: true });
+      }
     }
   }
 });
@@ -2625,6 +2727,7 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
     appId: DESKTOP_APP_ID,
     productName: resolveDesktopProductName(version),
     artifactName: "T3-Code-${version}-${arch}.${ext}",
+    compression: "maximum",
     electronLanguages: [...DESKTOP_ELECTRON_LANGUAGES],
     // runAsNode stays on: the app starts its server, helpers and the `t3` shim by running this
     // binary as Node, and that mode still accepts inspector flags.
@@ -3027,7 +3130,9 @@ export const stageWindowsServerSidecar = Effect.fn("stageWindowsServerSidecar")(
     { label: "vp install --prod (server sidecar)", verbose: input.verbose },
   );
 
+  yield* fs.remove(path.join(serverStageDir, "patches"), { recursive: true, force: true });
   yield* pruneOnnxBindings(serverStageDir, "win", input.arch);
+  yield* prunePackagedNodeModules(serverStageDir, "win");
   yield* Effect.log("[desktop-artifact] Packing server.asar...");
   yield* fs.makeDirectory(path.dirname(input.asarPath), { recursive: true });
   yield* packWindowsServerAsar({
@@ -3955,9 +4060,12 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
     }),
     { label: "vp install --prod", verbose: options.verbose },
   );
+  yield* fs.remove(path.join(stageAppDir, "patches"), { recursive: true, force: true });
   yield* stageKeyringNativeBinaries(stageAppDir, options.platform, options.arch);
-  if (options.platform !== "win")
+  if (options.platform !== "win") {
     yield* pruneOnnxBindings(stageAppDir, options.platform, options.arch);
+    yield* prunePackagedNodeModules(stageAppDir, options.platform);
+  }
 
   if (options.platform === "win" && windowsServerAsarPath) {
     yield* stageWindowsServerSidecar({

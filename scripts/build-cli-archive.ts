@@ -25,6 +25,7 @@ import {
   createStagePatchedDependencies,
   createStageWorkspaceConfig,
   pruneOnnxBindings,
+  prunePackagedNodeModules,
   resolveFffNativeDependencies,
   STAGE_INSTALL_ARGS,
 } from "./build-desktop-artifact.ts";
@@ -206,6 +207,7 @@ const stageRuntimeExternals = Effect.fn("stageRuntimeExternals")(function* (inpu
   );
 
   yield* pruneOnnxBindings(input.stageDir, input.platform, input.arch);
+  yield* prunePackagedNodeModules(input.stageDir, input.platform);
   const platformKey = cliArchivePlatformKey(input.platform, input.arch);
   const prebuildsDir = path.join(input.stageDir, "node_modules/node-pty/prebuilds");
   const foreignPrebuilds = (yield* fs

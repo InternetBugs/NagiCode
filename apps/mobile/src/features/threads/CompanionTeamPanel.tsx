@@ -43,7 +43,7 @@ import { prompt } from "../../components/ui/Dialog";
 import { SettingsRow } from "../settings/components/SettingsRow";
 import { SettingsSection } from "../settings/components/SettingsSection";
 import { SettingsSwitchRow } from "../settings/components/SettingsSwitchRow";
-import { MobileCompanion, ThreadCompanion } from "./MobileCompanion";
+import { MobileCompanion, MobileCompanionPackButton, ThreadCompanion } from "./MobileCompanion";
 type TeamProps = { environmentId: EnvironmentId; thread: EnvironmentThreadShell | null };
 function MobileTeamBubble({
   line,
@@ -292,6 +292,12 @@ function TeamPanel({ environmentId, thread }: TeamProps) {
       <View className="flex-row items-center gap-2 px-3">
         <ThreadCompanion thread={thread} author={cast[0]!} height={72} />
         <AppText className="font-t3-medium text-sm text-foreground-muted">{cast[0]!.name}</AppText>
+        <MobileCompanionPackButton
+          environmentId={environmentId}
+          threadId={threadId}
+          companionId={cast[0]!.id}
+          compact
+        />
       </View>
     );
   }

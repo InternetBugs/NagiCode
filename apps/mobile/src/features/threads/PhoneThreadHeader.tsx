@@ -19,7 +19,12 @@ import {
 import type { AppBarAction, AppBarMenu, AppBarMenuItem } from "../../components/ui/AppBar.types";
 import * as Dialog from "../../components/ui/Dialog";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
-import { MobileCompanion, ThreadCompanion, useCompanion } from "./MobileCompanion";
+import {
+  MobileCompanion,
+  MobileCompanionPackButton,
+  ThreadCompanion,
+  useCompanion,
+} from "./MobileCompanion";
 import { useTeamAccess } from "./CompanionTeamPanel";
 import { companionConversation, companionPose } from "./companion-members";
 import { useTeamTarget } from "./companion-target";
@@ -296,6 +301,15 @@ export function PhoneThreadHeader(props: {
               />
             </View>
           </Pressable>
+          {showCast && props.thread && !props.reading ? (
+            <View className="mt-1">
+              <MobileCompanionPackButton
+                environmentId={props.thread.environmentId}
+                threadId={props.thread.id}
+                compact
+              />
+            </View>
+          ) : null}
         </View>
       )}
       <Menu

@@ -8,6 +8,7 @@ import {
   type CompanionPackTier,
   type EnvironmentId,
 } from "@t3tools/contracts";
+import { findCompanionPackSpec, isBundledCompanionPack } from "@t3tools/shared/companionPacks";
 import { formatBytes } from "@t3tools/shared/formatBytes";
 import * as Option from "effect/Option";
 import { T, useGT } from "gt-react-native";
@@ -17,32 +18,44 @@ import { AppText } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
 import { environmentSession, useEnvironmentScope } from "../../state/session";
 import {
-  clearMobilePackCache,
-  deleteMobileHostPack,
-  installMobilePack,
+  deleteAllMobileLocalPacks,
+  deleteMobileLocalPack,
+  downloadMobilePack,
+  mobilePackKey,
+  totalMobileLocalPackBytes,
   useMobilePackCatalog,
+  useMobilePacksState,
+  type MobileInstalledPack,
+  type MobilePackTransferState,
 } from "../threads/companionPacks";
 import { SettingsSection } from "./components/SettingsSection";
 
 function PackActionButton({
-  entry,
+  companionId,
+  tier,
   tierLabel,
-  canManage,
-  busy,
-  onInstall,
+  hostEntry,
+  localPack,
+  transfer,
+  canManageHost,
+  deleting,
+  onDownload,
   onDelete,
 }: {
-  readonly entry: CompanionPackEntry;
+  readonly companionId: string;
+  readonly tier: CompanionPackTier;
   readonly tierLabel: string;
-  readonly canManage: boolean;
-  readonly busy: boolean;
-  readonly onInstall: (companionId: string, tier: CompanionPackTier) => void;
+  readonly hostEntry: CompanionPackEntry | undefined;
+  readonly localPack: MobileInstalledPack | undefined;
+  readonly transfer: MobilePackTransferState | undefined;
+  readonly canManageHost: boolean;
+  readonly deleting: boolean;
+  readonly onDownload: (companionId: string, tier: CompanionPackTier) => void;
   readonly onDelete: (companionId: string, tier: CompanionPackTier) => void;
 }) {
   const gt = useGT();
-  const size = formatBytes(entry.installedSize ?? entry.size);
 
-  if (entry.status === "bundled") {
+  if (isBundledCompanionPack(companionId, tier)) {
     return (
       <AppText className="text-xs text-foreground-muted">
         {gt`${{ tier: tierLabel }} · Built-in`}
@@ -50,19 +63,18 @@ function PackActionButton({
     );
   }
 
-  if (entry.status === "downloading") {
-    const percent =
-      entry.size > 0 && entry.downloadedBytes !== undefined
-        ? Math.min(99, Math.round((entry.downloadedBytes / entry.size) * 100))
-        : null;
+  const spec = findCompanionPackSpec(companionId, tier);
+  if (!spec && !hostEntry && !localPack) return null;
+
+  if (transfer?.status === "downloading") {
     return (
       <Button
         size="compact"
         loading
         disabled
         label={
-          percent !== null
-            ? gt`${{ tier: tierLabel }} · ${{ percent }}%`
+          transfer.progress !== null
+            ? gt`${{ tier: tierLabel }} · ${{ percent: transfer.progress }}%`
             : gt`Downloading ${{ tier: tierLabel }}…`
         }
         onPress={() => undefined}
@@ -70,30 +82,38 @@ function PackActionButton({
     );
   }
 
-  if (entry.status === "installed") {
+  if (localPack) {
+    const size = formatBytes(localPack.size);
     return (
       <Button
         size="compact"
-        disabled={!canManage || busy}
-        loading={busy}
-        label={gt`Remove ${{ tier: tierLabel }} (${{ size }})`}
-        onPress={() => onDelete(entry.companionId, entry.tier)}
+        tone="secondary"
+        icon="trash"
+        disabled={deleting}
+        loading={deleting}
+        label={gt`Delete ${{ tier: tierLabel }} (${{ size }})`}
+        onPress={() => onDelete(companionId, tier)}
       />
     );
   }
 
+  const hostReady = hostEntry?.status === "installed";
+  const canDownload = hostReady || canManageHost;
+  const size = formatBytes(hostEntry?.size ?? spec?.size ?? 0);
+  const failed = transfer?.status === "error";
+
   return (
     <Button
       size="compact"
-      tone={entry.status === "error" ? "danger" : "secondary"}
-      disabled={!canManage || busy}
-      loading={busy}
+      tone={failed ? "danger" : "secondary"}
+      icon="arrow.down.circle"
+      disabled={!canDownload}
       label={
-        entry.status === "error"
+        failed
           ? gt`Retry ${{ tier: tierLabel }} (${{ size }})`
           : gt`Download ${{ tier: tierLabel }} (${{ size }})`
       }
-      onPress={() => onInstall(entry.companionId, entry.tier)}
+      onPress={() => onDownload(companionId, tier)}
     />
   );
 }
@@ -109,49 +129,47 @@ export function CompanionPacksSection({
   );
   const canWrite = useEnvironmentScope(environmentId, AuthSettingsWriteScope);
   const canManageProviders = useEnvironmentScope(environmentId, AuthProvidersManageScope);
-  const canManage = Boolean(prepared && canWrite && canManageProviders);
+  const canManageHost = Boolean(prepared && canWrite && canManageProviders);
+  const packs = useMobilePacksState();
   const catalog = useMobilePackCatalog(environmentId, prepared, prepared !== null);
-  const [busyKey, setBusyKey] = useState<string | null>(null);
-  const [clearingCache, setClearingCache] = useState(false);
+  const [deletingKey, setDeletingKey] = useState<string | null>(null);
+  const [deletingAll, setDeletingAll] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   if (!prepared) return null;
 
   const standardLabel = gt`Standard`;
   const hdLabel = gt`HD`;
+  const localBytes = totalMobileLocalPackBytes(packs.installed);
 
-  const handleInstall = (companionId: string, tier: CompanionPackTier) => {
-    setBusyKey(`${companionId}:${tier}`);
+  const handleDownload = (companionId: string, tier: CompanionPackTier) => {
     setErrorMessage(null);
-    void installMobilePack(environmentId, prepared, companionId, tier).then(
-      () => setBusyKey(null),
-      () => {
-        setBusyKey(null);
-        setErrorMessage(gt`Could not start animation pack download.`);
-      },
-    );
+    void downloadMobilePack(environmentId, prepared, companionId, tier).catch(() => {
+      setErrorMessage(gt`Could not download animation pack. Try again.`);
+    });
   };
 
   const handleDelete = (companionId: string, tier: CompanionPackTier) => {
-    setBusyKey(`${companionId}:${tier}`);
+    const key = mobilePackKey(companionId, tier);
+    setDeletingKey(key);
     setErrorMessage(null);
-    void deleteMobileHostPack(environmentId, prepared, companionId, tier).then(
-      () => setBusyKey(null),
+    void deleteMobileLocalPack(companionId, tier).then(
+      () => setDeletingKey(null),
       () => {
-        setBusyKey(null);
-        setErrorMessage(gt`Could not remove animation pack.`);
+        setDeletingKey(null);
+        setErrorMessage(gt`Could not delete animation pack.`);
       },
     );
   };
 
-  const handleClearCache = () => {
-    setClearingCache(true);
+  const handleDeleteAll = () => {
+    setDeletingAll(true);
     setErrorMessage(null);
-    void clearMobilePackCache().then(
-      () => setClearingCache(false),
+    void deleteAllMobileLocalPacks().then(
+      () => setDeletingAll(false),
       () => {
-        setClearingCache(false);
-        setErrorMessage(gt`Could not clear local animation cache.`);
+        setDeletingAll(false);
+        setErrorMessage(gt`Could not delete downloaded animation packs.`);
       },
     );
   };
@@ -160,11 +178,11 @@ export function CompanionPacksSection({
     <SettingsSection title={gt`Animation packs`}>
       <View className="gap-3 p-4">
         <AppText className="text-xs text-foreground-muted">
-          {catalog && catalog.totalInstalledBytes > 0 ? (
-            gt`Downloaded on your host and cached on this device. Host storage used: ${{ size: formatBytes(catalog.totalInstalledBytes) }}.`
+          {localBytes > 0 ? (
+            gt`Downloaded animation packs use ${{ size: formatBytes(localBytes) }} on this device. Delete any pack anytime to switch back to static portraits.`
           ) : (
             <T>
-              Download built-in character animations on demand on your host. Static portraits stay
+              Download built-in character animations to this device on demand. Static portraits stay
               available offline.
             </T>
           )}
@@ -176,51 +194,59 @@ export function CompanionPacksSection({
 
         {BUILT_IN_COMPANION_IDS.map((companionId) => {
           const profile = BUILT_IN_COMPANION_PROFILES[companionId];
-          const standard = catalog?.packs.find(
+          const stdKey = mobilePackKey(companionId, "standard");
+          const hdKey = mobilePackKey(companionId, "hd");
+          const standardHost = catalog?.packs.find(
             (entry) => entry.companionId === companionId && entry.tier === "standard",
           );
-          const hd = catalog?.packs.find(
+          const hdHost = catalog?.packs.find(
             (entry) => entry.companionId === companionId && entry.tier === "hd",
           );
           return (
             <View key={companionId} className="gap-2 border-t border-border pt-3">
               <AppText className="font-t3-medium text-sm text-foreground">{profile.name}</AppText>
               <View className="flex-row flex-wrap items-center gap-2">
-                {standard && (
-                  <PackActionButton
-                    entry={standard}
-                    tierLabel={standardLabel}
-                    canManage={canManage}
-                    busy={busyKey === `${companionId}:standard`}
-                    onInstall={handleInstall}
-                    onDelete={handleDelete}
-                  />
-                )}
-                {hd && (
-                  <PackActionButton
-                    entry={hd}
-                    tierLabel={hdLabel}
-                    canManage={canManage}
-                    busy={busyKey === `${companionId}:hd`}
-                    onInstall={handleInstall}
-                    onDelete={handleDelete}
-                  />
-                )}
+                <PackActionButton
+                  companionId={companionId}
+                  tier="standard"
+                  tierLabel={standardLabel}
+                  hostEntry={standardHost}
+                  localPack={packs.installed[stdKey]}
+                  transfer={packs.transfers[stdKey]}
+                  canManageHost={canManageHost}
+                  deleting={deletingKey === stdKey}
+                  onDownload={handleDownload}
+                  onDelete={handleDelete}
+                />
+                <PackActionButton
+                  companionId={companionId}
+                  tier="hd"
+                  tierLabel={hdLabel}
+                  hostEntry={hdHost}
+                  localPack={packs.installed[hdKey]}
+                  transfer={packs.transfers[hdKey]}
+                  canManageHost={canManageHost}
+                  deleting={deletingKey === hdKey}
+                  onDownload={handleDownload}
+                  onDelete={handleDelete}
+                />
               </View>
             </View>
           );
         })}
 
-        <View className="border-t border-border pt-3">
-          <Button
-            size="compact"
-            tone="text"
-            loading={clearingCache}
-            disabled={clearingCache}
-            label={gt`Clear local animation cache`}
-            onPress={handleClearCache}
-          />
-        </View>
+        {localBytes > 0 && (
+          <View className="border-t border-border pt-3">
+            <Button
+              size="compact"
+              tone="text"
+              loading={deletingAll}
+              disabled={deletingAll}
+              label={gt`Delete all downloaded animations (${{ size: formatBytes(localBytes) }})`}
+              onPress={handleDeleteAll}
+            />
+          </View>
+        )}
       </View>
     </SettingsSection>
   );

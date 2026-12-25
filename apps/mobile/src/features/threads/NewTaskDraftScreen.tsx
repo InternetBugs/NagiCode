@@ -1,7 +1,7 @@
 import { T, useGT, useMessages, Var } from "gt-react-native";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { DraftEnvironmentControl } from "./DraftEnvironmentControl";
-import { MobileCompanion, useCompanion } from "./MobileCompanion";
+import { MobileCompanion, MobileCompanionPackButton, useCompanion } from "./MobileCompanion";
 import { availableScratchWorkspaceRoot } from "@t3tools/client-runtime/operations/projects";
 import { NativeScrollEdgeEffectsContext } from "../../native/NativeScrollViewMarker";
 import { DraftThreadHeader } from "./DraftThreadHeader";
@@ -828,6 +828,12 @@ export function NewTaskDraftScreen(props: {
         height={Math.min(430, Math.max(108, height - 168))}
         action="idle"
       />
+      <View className="mt-2">
+        <MobileCompanionPackButton
+          environmentId={selectedProject.environmentId}
+          threadId={draftThreadId}
+        />
+      </View>
       {profile.enabled ? <View className="mt-3 -mb-2 size-3 rotate-45 bg-subtle" /> : null}
       <Pressable
         accessibilityHint={gt`Opens the project picker`}

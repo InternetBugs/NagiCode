@@ -12,6 +12,8 @@ import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell
 import { resolveThreadListStatus } from "@t3tools/client-runtime/state/thread-status";
 import {
   activeCompanionId,
+  AuthProvidersManageScope,
+  AuthSettingsWriteScope,
   threadCompanions,
   type ThreadId,
   DEFAULT_COMPANION_PROFILE,
@@ -24,21 +26,29 @@ import {
   type CompanionAuthor,
   type EnvironmentId,
 } from "@t3tools/contracts";
+import { isBundledCompanionPack } from "@t3tools/shared/companionPacks";
+import { formatBytes } from "@t3tools/shared/formatBytes";
 import { Effect, Option } from "effect";
 import { Atom } from "effect/reactivity";
 import { Image } from "expo-image";
+import { useGT } from "gt-react-native";
 import { useEffect, useState } from "react";
 import { PixelRatio, View } from "react-native";
 import { connectionAtomRuntime } from "../../connection/runtime";
-import { environmentSession } from "../../state/session";
+import { environmentSession, useEnvironmentScope } from "../../state/session";
 import { serverEnvironment } from "../../state/server";
 import { useEnvironmentQuery } from "../../state/query";
 import { AppText } from "../../components/ui/AppText";
+import { Button } from "../../components/ui/Button";
+import * as Dialog from "../../components/ui/Dialog";
 import { useQuietThreadStructure } from "../../state/use-thread-detail";
 import {
-  resolveMobilePackTarget,
+  downloadMobilePack,
+  mobilePackKey,
+  mobileStandardPackSize,
+  resolveLocalMobilePackUri,
   useMobilePackCatalog,
-  useMobilePackVideoUri,
+  useMobilePacksState,
 } from "./companionPacks";
 import { PackedPortrait, usePortraitActive } from "./PackedPortrait";
 
@@ -311,6 +321,92 @@ export function CompanionAvatar({
 
 const noPrepared = Atom.make(Option.none());
 
+export function MobileCompanionPackButton(props: {
+  readonly environmentId: EnvironmentId | null;
+  readonly threadId?: ThreadId;
+  readonly companionId?: string;
+  readonly compact?: boolean;
+}) {
+  const gt = useGT();
+  const active = useCompanion(props.environmentId, props.threadId);
+  const id = props.companionId ?? active.id;
+  const builtIn = isBuiltInCompanionId(id);
+  const bundled = isBundledCompanionPack(id, "standard") !== undefined;
+  const prepared = Option.getOrNull(
+    useAtomValue(
+      props.environmentId
+        ? environmentSession.preparedConnectionValueAtom(props.environmentId)
+        : noPrepared,
+    ),
+  );
+  const canWrite = useEnvironmentScope(props.environmentId, AuthSettingsWriteScope);
+  const canManage = useEnvironmentScope(props.environmentId, AuthProvidersManageScope);
+  const packs = useMobilePacksState();
+  const catalog = useMobilePackCatalog(
+    props.environmentId,
+    prepared,
+    active.profile.enabled && builtIn && !bundled,
+  );
+
+  if (!active.profile.enabled || !props.environmentId || !prepared || !builtIn || bundled) {
+    return null;
+  }
+
+  const standardKey = mobilePackKey(id, "standard");
+  const hdKey = mobilePackKey(id, "hd");
+  if (packs.installed[standardKey] || packs.installed[hdKey]) {
+    return null;
+  }
+
+  const hostInstalled =
+    catalog?.packs.some(
+      (entry) =>
+        entry.companionId === id && entry.tier === "standard" && entry.status === "installed",
+    ) ?? false;
+  if (!hostInstalled && !(canWrite && canManage)) {
+    return null;
+  }
+
+  const transfer = packs.transfers[standardKey];
+  const sizeBytes = mobileStandardPackSize(catalog, id);
+  const sizeLabel = sizeBytes ? formatBytes(sizeBytes) : null;
+  const downloading = transfer?.status === "downloading";
+  const failed = transfer?.status === "error";
+
+  const label = downloading
+    ? transfer.progress !== null
+      ? gt`Downloading… ${{ percent: transfer.progress }}%`
+      : gt`Downloading…`
+    : failed
+      ? sizeLabel
+        ? gt`Retry (${{ size: sizeLabel }})`
+        : gt`Retry download`
+      : props.compact
+        ? sizeLabel
+          ? gt`Download (${{ size: sizeLabel }})`
+          : gt`Download`
+        : sizeLabel
+          ? gt`Download animation (${{ size: sizeLabel }})`
+          : gt`Download animation`;
+
+  const environmentId = props.environmentId;
+  return (
+    <Button
+      size="compact"
+      tone={failed ? "danger" : "secondary"}
+      icon={downloading ? undefined : "arrow.down.circle"}
+      loading={downloading}
+      disabled={downloading}
+      label={label}
+      onPress={() => {
+        void downloadMobilePack(environmentId, prepared, id, "standard").catch(() => {
+          Dialog.alert(gt`Could not download animation pack. Try again.`);
+        });
+      }}
+    />
+  );
+}
+
 export function MobileCompanion(props: {
   readonly threadId?: ThreadId;
   readonly environmentId: EnvironmentId | null;
@@ -325,13 +421,6 @@ export function MobileCompanion(props: {
   const query = useEnvironmentQuery(
     profile.enabled && props.environmentId ? previews(props.environmentId) : null,
   );
-  const prepared = Option.getOrNull(
-    useAtomValue(
-      props.environmentId
-        ? environmentSession.preparedConnectionValueAtom(props.environmentId)
-        : noPrepared,
-    ),
-  );
   const visible = usePortraitActive();
   const action = usePortraitAction(
     props.action,
@@ -339,13 +428,14 @@ export function MobileCompanion(props: {
     visible && profile.enabled,
   );
   const builtIn = isBuiltInCompanionId(id);
-  const catalog = useMobilePackCatalog(props.environmentId, prepared, profile.enabled && builtIn);
+  const packs = useMobilePacksState();
   const preferHd =
     (action === "idle" || action === "sleepy" || action === "sleeping") &&
     PixelRatio.getPixelSizeForLayoutSize(props.height) > 544;
-  const packTarget =
-    profile.enabled && builtIn ? resolveMobilePackTarget(catalog, id, action, preferHd) : null;
-  const packVideoUri = useMobilePackVideoUri(prepared, packTarget, profile.enabled && visible);
+  const localVideoUri =
+    profile.enabled && builtIn
+      ? resolveLocalMobilePackUri(packs.installed, id, action, preferHd)
+      : undefined;
 
   if (!profile.enabled) return null;
   const preview = (pose: CompanionPortraitAction) =>
@@ -356,7 +446,7 @@ export function MobileCompanion(props: {
   const uri = preview(action) ?? preview("idle");
   if (!uri && builtIn) {
     const pose = builtInPortraits[id][action];
-    const video = packVideoUri ?? pose.video;
+    const video = localVideoUri ?? pose.video;
     if (video !== undefined) {
       return (
         <PackedPortrait

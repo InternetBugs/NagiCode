@@ -12,10 +12,13 @@ import {
   AuthOrchestrationReadScope,
   AuthOrchestrationOperateScope,
   companionRunAuthor,
+  isBuiltInCompanionId,
   ThreadId,
   type EnvironmentId,
   type RunId,
 } from "@t3tools/contracts";
+import { isBundledCompanionPack } from "@t3tools/shared/companionPacks";
+import { formatBytes } from "@t3tools/shared/formatBytes";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { Effect, Option } from "effect";
 import { useState, useMemo } from "react";
@@ -39,6 +42,13 @@ import {
   type MemberCommand,
 } from "./companion-members";
 import { CompanionAvatar } from "./MobileCompanion";
+import {
+  deleteMobileLocalPack,
+  downloadMobilePack,
+  mobilePackKey,
+  mobileStandardPackSize,
+  useMobilePacksState,
+} from "./companionPacks";
 
 const directory = Atom.family((environmentId: EnvironmentId) =>
   Atom.make((get) => {
@@ -160,8 +170,12 @@ export function CompanionStack({ thread }: { thread: EnvironmentThreadShell }) {
   const gt = useGT();
   const { environmentId, id: threadId } = thread;
   const data = useAtomValue(directory(environmentId));
+  const prepared = Option.getOrNull(
+    useAtomValue(environmentSession.preparedConnectionValueAtom(environmentId)),
+  );
+  const packs = useMobilePacksState();
   if (!data) return null;
-  const { authors, active, leadId } = companionMembers(data.settings, data.team, threadId);
+  const { authors, active, leadId, roster } = companionMembers(data.settings, data.team, threadId);
   const status = resolveThreadListStatus(thread);
   const actions = memberCommands(data.settings, data.team, threadId);
 
@@ -177,12 +191,60 @@ export function CompanionStack({ thread }: { thread: EnvironmentThreadShell }) {
         return gt`Turn off companions for this thread`;
     }
   });
+
+  const leadName = leadId ? roster.get(leadId)?.name : undefined;
+  const packEligible =
+    typeof leadId === "string" &&
+    leadName !== undefined &&
+    isBuiltInCompanionId(leadId) &&
+    !isBundledCompanionPack(leadId, "standard");
+  const leadStdPack = packEligible ? packs.installed[mobilePackKey(leadId, "standard")] : undefined;
+  const leadHdPack = packEligible ? packs.installed[mobilePackKey(leadId, "hd")] : undefined;
+  const leadLocalInstalled = Boolean(leadStdPack || leadHdPack);
+  const leadDownloading =
+    packEligible && packs.transfers[mobilePackKey(leadId, "standard")]?.status === "downloading";
+
+  const menuActions: Array<{ id: string; title: string }> = titles.map((title, index) => ({
+    id: String(index),
+    title,
+  }));
+  if (packEligible && leadName && prepared) {
+    if (leadLocalInstalled) {
+      menuActions.push({
+        id: "pack-delete",
+        title: gt`Delete ${{ name: leadName }} animation from this device`,
+      });
+    } else if (!leadDownloading) {
+      const sizeBytes = mobileStandardPackSize(packs.catalogs[environmentId], leadId);
+      const size = sizeBytes ? formatBytes(sizeBytes) : null;
+      menuActions.push({
+        id: "pack-download",
+        title: size
+          ? gt`Download ${{ name: leadName }} animation (${{ size }})`
+          : gt`Download ${{ name: leadName }} animation`,
+      });
+    }
+  }
+
   return (
     <Menu
       accessibilityRole="button"
       accessibilityLabel={leadId ? gt`Manage companions` : gt`Turn on companions for this thread`}
-      actions={titles.map((title, index) => ({ id: String(index), title }))}
+      actions={menuActions}
       onPressAction={({ nativeEvent }) => {
+        if (nativeEvent.event === "pack-download" && leadId && prepared) {
+          void downloadMobilePack(environmentId, prepared, leadId, "standard").catch(() =>
+            Dialog.alert(gt`Could not download animation pack. Try again.`),
+          );
+          return;
+        }
+        if (nativeEvent.event === "pack-delete" && leadId) {
+          void Promise.all([
+            deleteMobileLocalPack(leadId, "standard"),
+            deleteMobileLocalPack(leadId, "hd"),
+          ]).catch(() => Dialog.alert(gt`Could not delete animation pack.`));
+          return;
+        }
         const item = actions[Number(nativeEvent.event)];
         if (item)
           void saveMember(environmentId, item.command).catch(() =>

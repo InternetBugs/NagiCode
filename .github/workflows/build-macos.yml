@@ -231,7 +231,7 @@ jobs:
         run: |
           node scripts/build-desktop-artifact.ts \
             --platform mac \
-            --target dmg \
+            --target zip \
             --arch "${{ matrix.arch }}" \
             --build-version "${{ needs.prepare.outputs.version }}" \
             --skip-build \
@@ -242,7 +242,7 @@ jobs:
           set -euo pipefail
           mkdir -p release-publish
           shopt -s nullglob
-          for file in release/*.dmg release/*.zip release/*.blockmap release/*.yml; do
+          for file in release/*.zip release/*.blockmap release/*.yml; do
             [[ "$file" == */builder-debug.yml ]] && continue
             cp "$file" release-publish/
           done

@@ -33,6 +33,7 @@ import * as Option from "effect/Option";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { useState } from "react";
 import { msg } from "gt-i18n";
+import { type StackNavigationProp, useNavigation } from "nitro-ui-navigation";
 import { Image, ScrollView, ScrollViewContent, Text, View } from "nitro-ui-renderer";
 import iroha from "../../../../web/src/components/companion/iroha/idle.webp";
 import irohaWorking from "../../../../web/src/components/companion/iroha/laptop.webp";
@@ -53,7 +54,8 @@ import { appAtomRegistry } from "../../state/registry.ts";
 import { environmentSession, useEnvironmentScope, serverEnvironment } from "../../state/server.ts";
 import { useMessages } from "../../i18n/messages.ts";
 import { GroupedSection } from "../../ui/Grouped.tsx";
-import { chooseOption, prompt } from "../../ui/uikit.ts";
+import type { DetailRoutes } from "../../routes.ts";
+import { prompt } from "../../ui/uikit.ts";
 import { Pressable } from "../../ui/Pressable.tsx";
 import { useTheme } from "../../ui/theme.ts";
 import { ActionRow, ChoiceRow, ToggleRow, TextBlock } from "../settings/controls.tsx";
@@ -253,6 +255,7 @@ function TeamPanel({ environmentId, threadId, leadStatus = "waiting", draft }: T
   const [expanded, setExpanded] = useState(false);
   const m = useMessages();
   const theme = useTheme();
+  const navigation = useNavigation<StackNavigationProp<DetailRoutes>>();
   if (!team || !settings?.companion?.enabled || Option.isNone(prepared)) return null;
   const run = (command: CompanionTeamCommand) => {
     if (busy) return;
@@ -372,24 +375,24 @@ function TeamPanel({ environmentId, threadId, leadStatus = "waiting", draft }: T
   }
   if (!conversation?.leadId) {
     const title = m(msg("Turn on companions for this thread"));
-    const choices = [...roster];
     return (
-      <View layout={{ paddingLeft: 10 }}>
+      <View layout={{ paddingLeft: 10, alignItems: "flex-start" }}>
         <Pressable
-          layout={{ minHeight: 40, justifyContent: "center" }}
-          onPress={() => {
-            if (busy) return;
-            void chooseOption(
-              title,
-              choices.map(([, profile]) => ({ title: profile.name, selected: false })),
-            ).then((index) => {
-              const choice = choices[index];
-              if (choice)
-                run({ type: "members", action: "lead", threadId, companionId: choice[0] });
-            });
+          layout={{
+            minHeight: 38,
+            justifyContent: "center",
+            paddingLeft: 12,
+            paddingRight: 12,
+            borderWidth: 1,
           }}
+          style={{
+            cornerRadius: 19,
+            background: theme.groupedCard,
+            borderColor: theme.borderSubtle,
+          }}
+          onPress={() => navigation.push("ThreadCompanions", { environmentId, threadId })}
         >
-          <Text fontSize={14} color={theme.secondary}>
+          <Text fontSize={13} color={theme.secondary}>
             {title}
           </Text>
         </Pressable>
@@ -403,7 +406,11 @@ function TeamPanel({ environmentId, threadId, leadStatus = "waiting", draft }: T
   if (!helper) {
     const author = cast[0]!;
     return (
-      <View layout={{ flexDirection: "row", alignItems: "center", gap: 6, paddingLeft: 10 }}>
+      <Pressable
+        onPress={() => navigation.push("ThreadCompanions", { environmentId, threadId })}
+        onLongPress={() => navigation.push("ThreadCompanions", { environmentId, threadId })}
+        layout={{ flexDirection: "row", alignItems: "center", gap: 6, paddingLeft: 10 }}
+      >
         <Portrait
           environmentId={environmentId}
           id={author.id}
@@ -414,7 +421,7 @@ function TeamPanel({ environmentId, threadId, leadStatus = "waiting", draft }: T
         <Text fontSize={13} color={theme.secondary}>
           {author.name}
         </Text>
-      </View>
+      </Pressable>
     );
   }
   const { latest, speaker } = companionDialogue(current);

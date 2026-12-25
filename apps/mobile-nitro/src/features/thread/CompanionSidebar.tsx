@@ -12,35 +12,33 @@ import {
   AuthOrchestrationReadScope,
   AuthOrchestrationOperateScope,
   companionRunAuthor,
-  ThreadId,
   type EnvironmentId,
   type RunId,
+  type ThreadId,
 } from "@t3tools/contracts";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { Effect, Option } from "effect";
 import { useState, useMemo } from "react";
 import { msg } from "gt-i18n";
+import { type StackNavigationProp, useNavigation } from "nitro-ui-navigation";
 import { ScrollView, ScrollViewContent, Text, View } from "nitro-ui-renderer";
 import { useMessages } from "../../i18n/messages.ts";
 import { connectionAtomRuntime } from "../../connection/runtime.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
 import { environmentSession, serverEnvironment, sessionHasScope } from "../../state/server.ts";
 import { workspaceConnections } from "../../state/threadList.ts";
-import { beginNewChat, selectNewChatProject } from "../../state/newChat.ts";
-import { openAppLink, openNewChatWithDraft } from "../../navigation/rootNavigation.ts";
-import { randomUUID } from "../../platform/native.ts";
+import type { DetailRoutes } from "../../routes.ts";
 import { Pressable } from "../../ui/Pressable.tsx";
 import { useTheme } from "../../ui/theme.ts";
-import { chooseOption, showAlert } from "../../ui/uikit.ts";
+import { impactHaptic, showAlert } from "../../ui/uikit.ts";
 import {
   companionMembers,
-  memberCommands,
   companionSidebar,
   type MemberCommand,
 } from "../../../../mobile/src/features/threads/companion-members.ts";
 import { Portrait } from "./CompanionTeamPanel.tsx";
 
-const directory = Atom.family((environmentId: EnvironmentId) =>
+export const companionDirectoryAtom = Atom.family((environmentId: EnvironmentId) =>
   Atom.make((get) => {
     const settings = get(serverEnvironment.settingsValueAtom(environmentId));
     if (!settings?.companion?.enabled) return null;
@@ -64,7 +62,8 @@ const directory = Atom.family((environmentId: EnvironmentId) =>
 const directories = Atom.make((get) =>
   get(workspaceConnections.environmentsAtom).flatMap(
     ({ environmentId, environmentLabel, connectionState }) => {
-      const data = connectionState === "connected" ? get(directory(environmentId)) : null;
+      const data =
+        connectionState === "connected" ? get(companionDirectoryAtom(environmentId)) : null;
       return data ? [{ ...data, environmentId, environmentLabel }] : [];
     },
   ),
@@ -85,7 +84,7 @@ export function useCompanionSidebar(
   return { ...sidebar, toggle: (key: string) => setFilter(key === filter ? null : key) };
 }
 
-function saveMember(environmentId: EnvironmentId, command: MemberCommand) {
+export function saveCompanionMember(environmentId: EnvironmentId, command: MemberCommand) {
   const prepared = appAtomRegistry.get(
     environmentSession.preparedConnectionValueAtom(environmentId),
   );
@@ -108,7 +107,7 @@ export function AgentCompanion({
 }) {
   const m = useMessages();
   const theme = useTheme();
-  const data = useAtomValue(directory(environmentId));
+  const data = useAtomValue(companionDirectoryAtom(environmentId));
   const helper = useAtomValue(
     serverEnvironment.companionTeam(environmentId)(threadId),
     (result) =>
@@ -121,7 +120,7 @@ export function AgentCompanion({
   const name = roster.get(helper.id)?.name;
   const canKeep = name && leadId && leadId !== helper.id && !invited.includes(helper.id);
   const keep = () =>
-    void saveMember(environmentId, {
+    void saveCompanionMember(environmentId, {
       type: "members",
       action: "invite",
       threadId,
@@ -165,41 +164,25 @@ export function CompanionMessageName(props: {
 }
 
 export function CompanionStack({ thread }: { thread: EnvironmentThreadShell }) {
-  const m = useMessages();
   const theme = useTheme();
+  const navigation = useNavigation<StackNavigationProp<DetailRoutes>>();
   const { environmentId, id: threadId } = thread;
-  const data = useAtomValue(directory(environmentId));
+  const data = useAtomValue(companionDirectoryAtom(environmentId));
   if (!data) return null;
   const { authors, active, leadId } = companionMembers(data.settings, data.team, threadId);
   const status = resolveThreadListStatus(thread);
-  const actions = memberCommands(data.settings, data.team, threadId);
 
-  const manage = async () => {
-    const titles = actions.map(({ command, name, working }) => {
-      switch (command.action) {
-        case "lead":
-          return m(msg`Make ${{ name }} the lead`);
-        case "invite":
-          return working ? m(msg`Keep ${{ name }} in this thread`) : m(msg`Invite ${{ name }}`);
-        case "remove":
-          return working ? m(msg`Remove ${{ name }} after this task`) : m(msg`Remove ${{ name }}`);
-        case "disable":
-          return m(msg`Turn off companions for this thread`);
-      }
-    });
-    const index = await chooseOption(
-      leadId ? m(msg("Manage companions")) : m(msg("Turn on companions for this thread")),
-      titles.map((title) => ({ title, selected: false })),
-    );
-    const item = actions[index];
-    if (item)
-      await saveMember(environmentId, item.command).catch(() =>
-        showAlert(m(msg("Could not load or save changes. Try again.")), ""),
-      );
+  const openLineup = () => {
+    navigation.push("ThreadCompanions", { environmentId, threadId });
   };
+
   return (
     <Pressable
-      onPress={() => void manage()}
+      onPress={openLineup}
+      onLongPress={() => {
+        impactHaptic();
+        openLineup();
+      }}
       layout={{ flexDirection: "row", alignItems: "center", minHeight: 32, minWidth: 24 }}
     >
       {authors.length === 0 && (
@@ -248,9 +231,8 @@ export function leadStatus(status: ReturnType<typeof resolveThreadListStatus>) {
 }
 
 export function CompanionSidebar({ sidebar }: { sidebar: ReturnType<typeof useCompanionSidebar> }) {
-  const m = useMessages();
   const theme = useTheme();
-  const [busy, setBusy] = useState(false);
+  const navigation = useNavigation<StackNavigationProp<DetailRoutes>>();
   if (!sidebar.entries.length) return null;
   const multiple = new Set(sidebar.entries.map((entry) => entry.environmentId)).size > 1;
   return (
@@ -262,50 +244,17 @@ export function CompanionSidebar({ sidebar }: { sidebar: ReturnType<typeof useCo
         {sidebar.entries.map(
           ({ key, environmentId, environmentLabel, author, projects, count }) => {
             const selected = key === sidebar.selected?.key;
-            const menu = async () => {
-              if (busy) return;
-              const choice = await chooseOption(author.name, [
-                ...(projects.length
-                  ? [{ title: m(msg`New thread with ${{ name: author.name }}`), selected: false }]
-                  : []),
-                { title: m(msg("Manage companions")), selected: false },
-              ]);
-              if (choice < 0) return;
-              if (!projects.length || choice === 1) {
-                openAppLink({ kind: "settings", screen: { name: "Environment", environmentId } });
-                return;
-              }
-              const index =
-                projects.length === 1
-                  ? 0
-                  : await chooseOption(
-                      m(msg("Choose project")),
-                      projects.map((project) => ({ title: project.title, selected: false })),
-                    );
-              const project = projects[index];
-              if (!project) return;
-              setBusy(true);
-              const threadId = ThreadId.make(randomUUID());
-              try {
-                await saveMember(environmentId, {
-                  type: "members",
-                  threadId,
-                  action: "lead",
-                  companionId: author.id,
-                });
-                beginNewChat(threadId);
-                selectNewChatProject(environmentId, project.id);
-                openNewChatWithDraft();
-              } catch {
-                void showAlert(m(msg("Could not load or save changes. Try again.")), "");
-              } finally {
-                setBusy(false);
-              }
-            };
             return (
               <Pressable
                 key={key}
-                onLongPress={() => void menu()}
+                onLongPress={() => {
+                  impactHaptic();
+                  navigation.push("CompanionActions", {
+                    environmentId,
+                    companionId: author.id,
+                    projectIds: projects.map((project) => project.id),
+                  });
+                }}
                 onPress={() => sidebar.toggle(key)}
                 layout={{
                   flexDirection: "row",

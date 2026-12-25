@@ -1,0 +1,174 @@
+name: Build iOS
+
+on:
+  workflow_dispatch:
+    inputs:
+      mobile_version:
+        description: "iOS CFBundleShortVersionString (defaults to apps/mobile/app.config.ts)"
+        required: false
+        type: string
+      mobile_version_code:
+        description: "iOS CFBundleVersion build number"
+        required: false
+        default: "6"
+        type: string
+
+concurrency:
+  group: build-ios-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  NODE_OPTIONS: --max-old-space-size=4096
+
+jobs:
+  prepare:
+    name: Prepare iOS build metadata
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      mobile_version: ${{ steps.meta.outputs.mobile_version }}
+      mobile_version_code: ${{ steps.meta.outputs.mobile_version_code }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+
+      - id: meta
+        name: Resolve iOS build metadata
+        env:
+          INPUT_MOBILE_VERSION: ${{ inputs.mobile_version }}
+          INPUT_MOBILE_VERSION_CODE: ${{ inputs.mobile_version_code }}
+        run: |
+          set -euo pipefail
+          mobile_version="${INPUT_MOBILE_VERSION:-$(sed -nE 's/.*T3CODE_MOBILE_VERSION \?\? "([^"]+)".*/\1/p' apps/mobile/app.config.ts | head -n 1)}"
+          if [[ ! "$mobile_version" =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?$ ]]; then
+            echo "::error::Invalid mobile_version '$mobile_version'."
+            exit 1
+          fi
+
+          mobile_version_code="${INPUT_MOBILE_VERSION_CODE:-6}"
+          if [[ ! "$mobile_version_code" =~ ^[1-9][0-9]*$ ]]; then
+            echo "::error::Invalid mobile_version_code '$mobile_version_code'."
+            exit 1
+          fi
+
+          {
+            echo "mobile_version=$mobile_version"
+            echo "mobile_version_code=$mobile_version_code"
+          } >> "$GITHUB_OUTPUT"
+
+          {
+            echo "### iOS build metadata"
+            echo "- Version: \`$mobile_version\` (build \`$mobile_version_code\`)"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  mobile_ios_unsigned:
+    name: Mobile iOS Unsigned IPA
+    needs: [prepare]
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+
+      - name: Select latest available Xcode
+        run: |
+          set -euo pipefail
+          ls -d /Applications/Xcode*.app
+          xcode="$(ls -d /Applications/Xcode*.app | grep -v beta | sort -V | tail -n 1 || true)"
+          if [[ -z "$xcode" ]]; then
+            xcode="$(ls -d /Applications/Xcode*.app | sort -V | tail -n 1)"
+          fi
+          sudo xcode-select -s "$xcode/Contents/Developer"
+          xcodebuild -version
+          echo "- iOS Xcode: \`$(basename "$xcode")\`" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Setup Vite+ & mobile dependencies
+        uses: ./.github/actions/setup-ci-deps
+        with:
+          install-args: --filter=@t3tools/mobile...
+
+      - name: Ensure CocoaPods is installed
+        run: |
+          command -v pod || sudo gem install cocoapods --no-document
+          pod --version
+
+      - name: Prebuild iOS project (production)
+        working-directory: apps/mobile
+        env:
+          EXPO_NO_GIT_STATUS: "1"
+          APP_VARIANT: production
+          T3CODE_MOBILE_VERSION: ${{ needs.prepare.outputs.mobile_version }}
+          T3CODE_MOBILE_IOS_BUILD_NUMBER: ${{ needs.prepare.outputs.mobile_version_code }}
+          T3CODE_MOBILE_UPDATES_ENABLED: "0"
+        run: ./node_modules/.bin/expo prebuild --clean --platform ios
+
+      - name: Install CocoaPods (if needed)
+        working-directory: apps/mobile/ios
+        run: |
+          if [[ ! -d Pods ]]; then
+            pod install
+          fi
+
+      - name: Build unsigned iOS app
+        working-directory: apps/mobile/ios
+        run: |
+          set -euo pipefail
+          workspace="$(find . -maxdepth 1 -name '*.xcworkspace' | head -n 1)"
+          test -n "$workspace"
+          expected_scheme="$(basename "$workspace" .xcworkspace)"
+          scheme="$(xcodebuild -workspace "$workspace" -list -json | jq -r --arg name "$expected_scheme" '(.workspace.schemes // []) | if index($name) then $name else .[0] end')"
+          test -n "$scheme" && test "$scheme" != "null"
+          echo "Building Xcode scheme: $scheme"
+          # Use a real workspace path instead of /var symlink, which breaks expo-widgets.
+          derived="$GITHUB_WORKSPACE/.ios-derived"
+          rm -rf "$derived"
+          xcodebuild \
+            -workspace "$workspace" \
+            -scheme "$scheme" \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath "$derived" \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            DEVELOPMENT_TEAM="" \
+            build
+
+      - name: Package & verify unsigned IPA
+        env:
+          MOBILE_VERSION: ${{ needs.prepare.outputs.mobile_version }}
+        run: |
+          set -euo pipefail
+          app_path="$(find "$GITHUB_WORKSPACE/.ios-derived/Build/Products/Release-iphoneos" -maxdepth 1 -name '*.app' | head -n 1)"
+          test -n "$app_path"
+          stage="$RUNNER_TEMP/ipa-stage"
+          rm -rf "$stage"
+          mkdir -p "$stage/Payload"
+          ditto "$app_path" "$stage/Payload/$(basename "$app_path")"
+          mkdir -p release-mobile
+          ipa_out="$PWD/release-mobile/NagiCode-${MOBILE_VERSION}-unsigned.ipa"
+          (cd "$stage" && zip -r -y -q "$ipa_out" Payload)
+
+          plist="$app_path/Info.plist"
+          bundle_id="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$plist")"
+          short_ver="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$plist")"
+          build_ver="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$plist")"
+          {
+            echo "### iOS unsigned IPA"
+            echo "- File: \`$(basename "$ipa_out")\`"
+            echo "- Bundle ID: \`$bundle_id\`"
+            echo "- Version: \`$short_ver\` (\`$build_ver\`)"
+            echo "- Size: \`$(stat -f%z "$ipa_out")\` bytes"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload iOS unsigned IPA
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mobile-ios-unsigned-ipa
+          path: release-mobile/*.ipa
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14

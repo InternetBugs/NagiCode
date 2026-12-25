@@ -27,6 +27,7 @@ import {
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import { AsyncResult } from "effect/reactivity";
+import { useNavigation } from "@react-navigation/native";
 import { useKeyboardState } from "react-native-keyboard-controller";
 import { use, useRef, useState } from "react";
 import { PhoneWorkspaceContext } from "./PhoneWorkspace";
@@ -37,7 +38,7 @@ import { appAtomRegistry } from "../../state/atom-registry";
 import { environmentSession, useEnvironmentScope } from "../../state/session";
 import { serverEnvironment } from "../../state/server";
 import { Button } from "../../components/ui/Button";
-import { Menu } from "../../components/ui/Menu";
+import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText, AppTextInput } from "../../components/ui/AppText";
 import { prompt } from "../../components/ui/Dialog";
 import { SettingsRow } from "../settings/components/SettingsRow";
@@ -131,6 +132,7 @@ function TeamPanel({ environmentId, thread }: TeamProps) {
   const dialogue = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const followDialogue = useRef(true);
   const phone = use(PhoneWorkspaceContext);
+  const navigation = useNavigation();
   const m = useMessages();
   const gt = useGT();
   const keyboard = useKeyboardState((state) => state.isVisible);
@@ -267,20 +269,21 @@ function TeamPanel({ environmentId, thread }: TeamProps) {
   if (!conversation?.leadId) {
     return (
       <View className="items-start px-2">
-        <Menu
+        <Pressable
           accessibilityRole="button"
           accessibilityLabel={gt`Turn on companions for this thread`}
-          actions={[...roster].map(([id, profile]) => ({ id, title: profile.name }))}
-          onPressAction={({ nativeEvent }) =>
-            run({ type: "members", action: "lead", threadId, companionId: nativeEvent.event })
-          }
+          onPress={() => navigation.navigate("ThreadCompanions", { environmentId, threadId })}
+          className="min-h-10 flex-row items-center gap-1.5 rounded-full border border-border bg-card px-3 active:opacity-70"
         >
-          <View className="min-h-10 justify-center px-2">
-            <AppText className="font-t3-medium text-sm text-foreground-muted">
-              <T>Turn on companions for this thread</T>
-            </AppText>
-          </View>
-        </Menu>
+          <SymbolView
+            name="person.badge.plus"
+            size={15}
+            tintColorClassName="accent-foreground-muted"
+          />
+          <AppText className="font-t3-medium text-xs text-foreground-muted">
+            <T>Turn on companions for this thread</T>
+          </AppText>
+        </Pressable>
         {warning}
       </View>
     );
@@ -290,8 +293,17 @@ function TeamPanel({ environmentId, thread }: TeamProps) {
     if (phone || keyboard) return null;
     return (
       <View className="flex-row items-center gap-2 px-3">
-        <ThreadCompanion thread={thread} author={cast[0]!} height={72} />
-        <AppText className="font-t3-medium text-sm text-foreground-muted">{cast[0]!.name}</AppText>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={gt`Manage companions`}
+          onPress={() => navigation.navigate("ThreadCompanions", { environmentId, threadId })}
+          className="flex-row items-center gap-2 active:opacity-70"
+        >
+          <ThreadCompanion thread={thread} author={cast[0]!} height={72} />
+          <AppText className="font-t3-medium text-sm text-foreground-muted">
+            {cast[0]!.name}
+          </AppText>
+        </Pressable>
         <MobileCompanionPackButton
           environmentId={environmentId}
           threadId={threadId}

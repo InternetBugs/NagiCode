@@ -12,45 +12,29 @@ import {
   AuthOrchestrationReadScope,
   AuthOrchestrationOperateScope,
   companionRunAuthor,
-  isBuiltInCompanionId,
-  ThreadId,
   type EnvironmentId,
   type RunId,
+  type ThreadId,
 } from "@t3tools/contracts";
-import { isBundledCompanionPack } from "@t3tools/shared/companionPacks";
-import { formatBytes } from "@t3tools/shared/formatBytes";
+import * as Haptics from "expo-haptics";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { Effect, Option } from "effect";
 import { useState, useMemo } from "react";
 import { useGT } from "gt-react-native";
 import { Pressable, ScrollView, View } from "react-native";
 import { useNavigation } from "@react-navigation/native";
-import { Menu } from "../../components/ui/Menu";
 import * as Dialog from "../../components/ui/Dialog";
 import { AppText } from "../../components/ui/AppText";
 import { SymbolView } from "../../components/ui/AppSymbol";
-import { uuidv4 } from "../../lib/uuid";
 import { connectionAtomRuntime } from "../../connection/runtime";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { environmentSession, sessionHasScope } from "../../state/session";
 import { serverEnvironment } from "../../state/server";
 import { workspaceConnections } from "../../state/workspace";
-import {
-  companionMembers,
-  memberCommands,
-  companionSidebar,
-  type MemberCommand,
-} from "./companion-members";
+import { companionMembers, companionSidebar, type MemberCommand } from "./companion-members";
 import { CompanionAvatar } from "./MobileCompanion";
-import {
-  deleteMobileLocalPack,
-  downloadMobilePack,
-  mobilePackKey,
-  mobileStandardPackSize,
-  useMobilePacksState,
-} from "./companionPacks";
 
-const directory = Atom.family((environmentId: EnvironmentId) =>
+export const companionDirectoryAtom = Atom.family((environmentId: EnvironmentId) =>
   Atom.make((get) => {
     const settings = get(serverEnvironment.settingsValueAtom(environmentId));
     if (!settings?.companion?.enabled) return null;
@@ -71,10 +55,20 @@ const directory = Atom.family((environmentId: EnvironmentId) =>
   }),
 );
 
+const noCompanionDirectory = Atom.make(null);
+
+export function useHasCompanionDirectory(environmentId: EnvironmentId | null) {
+  return useAtomValue(
+    environmentId ? companionDirectoryAtom(environmentId) : noCompanionDirectory,
+    (value) => value !== null,
+  );
+}
+
 const directories = Atom.make((get) =>
   get(workspaceConnections.environmentsAtom).flatMap(
     ({ environmentId, environmentLabel, connectionState }) => {
-      const data = connectionState === "connected" ? get(directory(environmentId)) : null;
+      const data =
+        connectionState === "connected" ? get(companionDirectoryAtom(environmentId)) : null;
       return data ? [{ ...data, environmentId, environmentLabel }] : [];
     },
   ),
@@ -95,7 +89,7 @@ export function useCompanionSidebar(
   return { ...sidebar, toggle: (key: string) => setFilter(key === filter ? null : key) };
 }
 
-function saveMember(environmentId: EnvironmentId, command: MemberCommand) {
+export function saveCompanionMember(environmentId: EnvironmentId, command: MemberCommand) {
   const prepared = appAtomRegistry.get(
     environmentSession.preparedConnectionValueAtom(environmentId),
   );
@@ -117,7 +111,7 @@ export function AgentCompanion({
   childThreadId: ThreadId;
 }) {
   const gt = useGT();
-  const data = useAtomValue(directory(environmentId));
+  const data = useAtomValue(companionDirectoryAtom(environmentId));
   const helper = useAtomValue(
     serverEnvironment.companionTeam(environmentId)(threadId),
     (result) =>
@@ -130,7 +124,7 @@ export function AgentCompanion({
   const name = roster.get(helper.id)?.name;
   const canKeep = name && leadId && leadId !== helper.id && !invited.includes(helper.id);
   const keep = () =>
-    void saveMember(environmentId, {
+    void saveCompanionMember(environmentId, {
       type: "members",
       action: "invite",
       threadId,
@@ -168,133 +162,65 @@ export function CompanionMessageName(props: {
 
 export function CompanionStack({ thread }: { thread: EnvironmentThreadShell }) {
   const gt = useGT();
+  const navigation = useNavigation();
   const { environmentId, id: threadId } = thread;
-  const data = useAtomValue(directory(environmentId));
-  const prepared = Option.getOrNull(
-    useAtomValue(environmentSession.preparedConnectionValueAtom(environmentId)),
-  );
-  const packs = useMobilePacksState();
+  const data = useAtomValue(companionDirectoryAtom(environmentId));
   if (!data) return null;
-  const { authors, active, leadId, roster } = companionMembers(data.settings, data.team, threadId);
+  const { authors, active, leadId } = companionMembers(data.settings, data.team, threadId);
   const status = resolveThreadListStatus(thread);
-  const actions = memberCommands(data.settings, data.team, threadId);
 
-  const titles = actions.map(({ command, name, working }) => {
-    switch (command.action) {
-      case "lead":
-        return gt`Make ${{ name }} the lead`;
-      case "invite":
-        return working ? gt`Keep ${{ name }} in this thread` : gt`Invite ${{ name }}`;
-      case "remove":
-        return working ? gt`Remove ${{ name }} after this task` : gt`Remove ${{ name }}`;
-      case "disable":
-        return gt`Turn off companions for this thread`;
-    }
-  });
-
-  const leadName = leadId ? roster.get(leadId)?.name : undefined;
-  const packEligible =
-    typeof leadId === "string" &&
-    leadName !== undefined &&
-    isBuiltInCompanionId(leadId) &&
-    !isBundledCompanionPack(leadId, "standard");
-  const leadStdPack = packEligible ? packs.installed[mobilePackKey(leadId, "standard")] : undefined;
-  const leadHdPack = packEligible ? packs.installed[mobilePackKey(leadId, "hd")] : undefined;
-  const leadLocalInstalled = Boolean(leadStdPack || leadHdPack);
-  const leadDownloading =
-    packEligible && packs.transfers[mobilePackKey(leadId, "standard")]?.status === "downloading";
-
-  const menuActions: Array<{ id: string; title: string }> = titles.map((title, index) => ({
-    id: String(index),
-    title,
-  }));
-  if (packEligible && leadName && prepared) {
-    if (leadLocalInstalled) {
-      menuActions.push({
-        id: "pack-delete",
-        title: gt`Delete ${{ name: leadName }} animation from this device`,
-      });
-    } else if (!leadDownloading) {
-      const sizeBytes = mobileStandardPackSize(packs.catalogs[environmentId], leadId);
-      const size = sizeBytes ? formatBytes(sizeBytes) : null;
-      menuActions.push({
-        id: "pack-download",
-        title: size
-          ? gt`Download ${{ name: leadName }} animation (${{ size }})`
-          : gt`Download ${{ name: leadName }} animation`,
-      });
-    }
-  }
+  const openLineup = () => {
+    navigation.navigate("ThreadCompanions", { environmentId, threadId });
+  };
 
   return (
-    <Menu
+    <Pressable
       accessibilityRole="button"
       accessibilityLabel={leadId ? gt`Manage companions` : gt`Turn on companions for this thread`}
-      actions={menuActions}
-      onPressAction={({ nativeEvent }) => {
-        if (nativeEvent.event === "pack-download" && leadId && prepared) {
-          void downloadMobilePack(environmentId, prepared, leadId, "standard").catch(() =>
-            Dialog.alert(gt`Could not download animation pack. Try again.`),
-          );
-          return;
-        }
-        if (nativeEvent.event === "pack-delete" && leadId) {
-          void Promise.all([
-            deleteMobileLocalPack(leadId, "standard"),
-            deleteMobileLocalPack(leadId, "hd"),
-          ]).catch(() => Dialog.alert(gt`Could not delete animation pack.`));
-          return;
-        }
-        const item = actions[Number(nativeEvent.event)];
-        if (item)
-          void saveMember(environmentId, item.command).catch(() =>
-            Dialog.alert(gt`Could not load or save changes. Try again.`),
-          );
+      onPress={openLineup}
+      onLongPress={() => {
+        void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+        openLineup();
       }}
+      className="min-h-9 min-w-8 flex-row items-center justify-center active:opacity-70"
     >
-      <View className="min-h-9 min-w-8 flex-row items-center justify-center">
-        {authors.length === 0 && (
-          <SymbolView
-            name="person.badge.plus"
-            size={19}
-            tintColorClassName="accent-foreground-muted"
+      {authors.length === 0 && (
+        <SymbolView
+          name="person.badge.plus"
+          size={19}
+          tintColorClassName="accent-foreground-muted"
+        />
+      )}
+      {authors.slice(0, 3).map((author, index) => (
+        <View key={author.id} style={{ marginLeft: index ? -12 : 0 }}>
+          <CompanionAvatar
+            environmentId={environmentId}
+            author={author}
+            action={
+              active.includes(author.id)
+                ? "coding"
+                : author.id === leadId
+                  ? leadAction(status)
+                  : "idle"
+            }
           />
-        )}
-        {authors.slice(0, 3).map((author, index) => (
-          <View key={author.id} style={{ marginLeft: index ? -12 : 0 }}>
-            <CompanionAvatar
-              environmentId={environmentId}
-              author={author}
-              action={
-                active.includes(author.id)
-                  ? "coding"
-                  : author.id === leadId
-                    ? leadAction(status)
-                    : "idle"
-              }
-            />
-          </View>
-        ))}
-        {authors.length > 3 && (
-          <AppText className="text-xs text-foreground-muted">+{authors.length - 3}</AppText>
-        )}
-      </View>
-    </Menu>
+        </View>
+      ))}
+      {authors.length > 3 && (
+        <AppText className="text-xs text-foreground-muted">+{authors.length - 3}</AppText>
+      )}
+    </Pressable>
   );
 }
 
 export function CompanionSidebar({
   sidebar,
-  onNewThread,
-  onManage,
 }: {
   sidebar: ReturnType<typeof useCompanionSidebar>;
-  onNewThread: (project: EnvironmentProject, companionThreadId: string) => void;
+  onNewThread?: (project: EnvironmentProject, companionThreadId: string) => void;
   onManage?: (environmentId: EnvironmentId) => void;
 }) {
-  const gt = useGT();
   const navigation = useNavigation();
-  const [busy, setBusy] = useState(false);
   if (!sidebar.entries.length) return null;
   const multiple = new Set(sidebar.entries.map((entry) => entry.environmentId)).size > 1;
   return (
@@ -306,77 +232,38 @@ export function CompanionSidebar({
     >
       {sidebar.entries.map(({ key, environmentId, environmentLabel, author, projects, count }) => {
         const selected = key === sidebar.selected?.key;
-        const start = (project: EnvironmentProject) => {
-          if (busy) return;
-          setBusy(true);
-          const threadId = ThreadId.make(uuidv4());
-          void saveMember(environmentId, {
-            type: "members",
-            threadId,
-            action: "lead",
-            companionId: author.id,
-          })
-            .then(
-              () => onNewThread(project, threadId),
-              () => Dialog.alert(gt`Could not load or save changes. Try again.`),
-            )
-            .finally(() => setBusy(false));
-        };
-        const newThread = gt`New thread with ${{ name: author.name }}`;
         return (
-          <Menu
+          <Pressable
             key={key}
-            shouldOpenOnLongPress
-            actions={[
-              ...(projects.length === 0
-                ? []
-                : projects.length === 1
-                  ? [{ id: "0", title: newThread }]
-                  : [
-                      {
-                        id: "projects",
-                        title: newThread,
-                        subactions: projects.map((project, index) => ({
-                          id: String(index),
-                          title: project.title,
-                        })),
-                      },
-                    ]),
-              { id: "manage", title: gt`Manage companions` },
-            ]}
-            onPressAction={({ nativeEvent }) => {
-              if (nativeEvent.event === "manage") {
-                if (onManage) onManage(environmentId);
-                else navigation.navigate("SettingsEnvironmentDetail", { environmentId });
-                return;
-              }
-              const project = projects[Number(nativeEvent.event)];
-              if (project) void start(project);
+            accessibilityRole="button"
+            accessibilityState={{ selected }}
+            onPress={() => sidebar.toggle(key)}
+            onLongPress={() => {
+              void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+              navigation.navigate("CompanionActions", {
+                environmentId,
+                companionId: author.id,
+                projectIds: projects.map((project) => project.id),
+              });
             }}
+            className={
+              "flex-row items-center gap-1.5 rounded-full border p-1 pr-3 active:opacity-75 " +
+              (selected ? "bg-primary/10 border-primary" : "bg-card border-border")
+            }
           >
-            <Pressable
-              accessibilityRole="button"
-              accessibilityState={{ selected }}
-              onPress={() => sidebar.toggle(key)}
-              className={
-                "flex-row items-center gap-1.5 rounded-full border p-1 pr-3 " +
-                (selected ? "bg-primary/10 border-primary" : "bg-card border-border")
-              }
-            >
-              <CompanionAvatar environmentId={environmentId} author={author} action="idle" />
-              <View>
-                <AppText className="max-w-28 text-sm text-foreground" numberOfLines={1}>
-                  {author.name}
+            <CompanionAvatar environmentId={environmentId} author={author} action="idle" />
+            <View>
+              <AppText className="max-w-28 text-sm text-foreground" numberOfLines={1}>
+                {author.name}
+              </AppText>
+              {multiple && (
+                <AppText className="max-w-24 text-2xs text-foreground-muted" numberOfLines={1}>
+                  {environmentLabel}
                 </AppText>
-                {multiple && (
-                  <AppText className="max-w-24 text-2xs text-foreground-muted" numberOfLines={1}>
-                    {environmentLabel}
-                  </AppText>
-                )}
-              </View>
-              <AppText className="text-xs text-foreground-muted">{count}</AppText>
-            </Pressable>
-          </Menu>
+              )}
+            </View>
+            <AppText className="text-xs text-foreground-muted">{count}</AppText>
+          </Pressable>
         );
       })}
     </ScrollView>

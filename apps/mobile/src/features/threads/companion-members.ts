@@ -32,6 +32,34 @@ export function companionMembers(settings: Settings, team: CompanionTeam, thread
   return { leadId, invited, active, authors, roster };
 }
 
+export type CompanionLineupEntry = {
+  readonly id: string;
+  readonly name: string;
+  readonly isLead: boolean;
+  readonly invited: boolean;
+  readonly working: boolean;
+  readonly helperAction: "invite" | "remove" | null;
+};
+
+export function companionLineup(settings: Settings, team: CompanionTeam, threadId: ThreadId) {
+  const { leadId, invited, active, roster } = companionMembers(settings, team, threadId);
+  const entries: CompanionLineupEntry[] = [];
+  for (const [id, { name }] of roster) {
+    const isLead = leadId === id;
+    const isInvited = invited.includes(id);
+    const working = active.includes(id);
+    const helperAction: CompanionLineupEntry["helperAction"] = isLead
+      ? null
+      : isInvited
+        ? "remove"
+        : leadId
+          ? "invite"
+          : null;
+    entries.push({ id, name, isLead, invited: isInvited, working, helperAction });
+  }
+  return { leadId, entries, roster };
+}
+
 export function memberCommands(settings: Settings, team: CompanionTeam, threadId: ThreadId) {
   const { leadId, invited, active, roster } = companionMembers(settings, team, threadId);
   const entries: { command: MemberCommand; name: string; working: boolean }[] = [];

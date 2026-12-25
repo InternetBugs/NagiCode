@@ -1,7 +1,9 @@
+import * as Haptics from "expo-haptics";
 import { T, useGT, useMessages, Var } from "gt-react-native";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { DraftEnvironmentControl } from "./DraftEnvironmentControl";
 import { MobileCompanion, MobileCompanionPackButton, useCompanion } from "./MobileCompanion";
+import { useHasCompanionDirectory } from "./CompanionSidebar";
 import { availableScratchWorkspaceRoot } from "@t3tools/client-runtime/operations/projects";
 import { NativeScrollEdgeEffectsContext } from "../../native/NativeScrollViewMarker";
 import { DraftThreadHeader } from "./DraftThreadHeader";
@@ -250,6 +252,7 @@ export function NewTaskDraftScreen(props: {
   const openScratch = useAtomCommand(projectEnvironment.openScratch);
   const openingScratch = useRef(false);
   const { profile } = useCompanion(selectedProject?.environmentId ?? null, draftThreadId);
+  const canManageCompanions = useHasCompanionDirectory(selectedProject?.environmentId ?? null);
   const removeClonedProject = async () => {
     if (!selectedProject) return;
     const removed = selectedProject;
@@ -820,14 +823,58 @@ export function NewTaskDraftScreen(props: {
     });
     if (AsyncResult.isSuccess(result) && navigation.isFocused()) setProject(result.value);
   };
+  const openDraftCompanions = () => {
+    navigation.navigate("ThreadCompanions", {
+      environmentId: selectedProject.environmentId,
+      threadId: draftThreadId,
+    });
+  };
   const hero = (height: number) => (
     <View className="w-full items-center px-4" testID="new-task-hero">
-      <MobileCompanion
-        threadId={draftThreadId}
-        environmentId={selectedProject.environmentId}
-        height={Math.min(430, Math.max(108, height - 168))}
-        action="idle"
-      />
+      {profile.enabled ? (
+        canManageCompanions ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={gt`Manage companions`}
+            onPress={openDraftCompanions}
+            onLongPress={() => {
+              void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              openDraftCompanions();
+            }}
+            className="active:opacity-80"
+          >
+            <MobileCompanion
+              threadId={draftThreadId}
+              environmentId={selectedProject.environmentId}
+              height={Math.min(430, Math.max(108, height - 168))}
+              action="idle"
+            />
+          </Pressable>
+        ) : (
+          <MobileCompanion
+            threadId={draftThreadId}
+            environmentId={selectedProject.environmentId}
+            height={Math.min(430, Math.max(108, height - 168))}
+            action="idle"
+          />
+        )
+      ) : canManageCompanions ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={gt`Turn on companions for this thread`}
+          onPress={openDraftCompanions}
+          className="mb-3 min-h-9 flex-row items-center gap-1.5 rounded-full border border-border bg-card px-3.5 py-1.5 active:opacity-70"
+        >
+          <SymbolView
+            name="person.badge.plus"
+            size={15}
+            tintColorClassName="accent-foreground-muted"
+          />
+          <Text className="font-t3-medium text-xs text-foreground-muted">
+            <T>Turn on companions for this thread</T>
+          </Text>
+        </Pressable>
+      ) : null}
       <View className="mt-2">
         <MobileCompanionPackButton
           environmentId={selectedProject.environmentId}

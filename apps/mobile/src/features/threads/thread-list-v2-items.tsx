@@ -1,5 +1,5 @@
 import { formatModelSlugName } from "@t3tools/shared/model";
-import { CompanionStack } from "./CompanionSidebar";
+import { CompanionStack, useHasCompanionDirectory } from "./CompanionSidebar";
 import type { ThreadGroupRow } from "@t3tools/client-runtime/state/thread-groups";
 import { useAtomValue } from "@effect/atom-react";
 import * as Dialog from "../../components/ui/Dialog";
@@ -1574,6 +1574,7 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
   const handleDelete = useCallback(() => onDeleteThread(thread), [onDeleteThread, thread]);
   const handleRename = useCallback(() => onRenameThread(thread), [onRenameThread, thread]);
   const { canOperateThread, triageOnly, canShareWithGuest } = props;
+  const canManageCompanions = useHasCompanionDirectory(thread.environmentId);
   const canContinueElsewhere = props.canMoveThreads && threadCanStartHandoff(thread.handoff);
   const canMoveWorkspace =
     useCanMoveThreadWorkspace(thread.environmentId) &&
@@ -1808,6 +1809,15 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
         title: gt({ context: "verb, thread action" })`Rename`,
         image: "square.and.pencil",
       },
+      ...(canManageCompanions
+        ? [
+            {
+              id: "companions",
+              title: gt`Companions`,
+              image: "person.2",
+            },
+          ]
+        : []),
     ];
     // iOS MenuView encodes only three menu levels, so More > Organize > group
     // submenu would lose its children there.
@@ -1937,6 +1947,7 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
     );
   }, [
     autoSettleMenuItems,
+    canManageCompanions,
     canShareWithGuest,
     canContinueElsewhere,
     canMoveWorkspace,
@@ -2006,6 +2017,12 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
       }
       if (nativeEvent.event === "share-guest") {
         navigation.navigate("ThreadGuestShare", {
+          environmentId: thread.environmentId,
+          threadId: thread.id,
+        });
+      }
+      if (nativeEvent.event === "companions") {
+        navigation.navigate("ThreadCompanions", {
           environmentId: thread.environmentId,
           threadId: thread.id,
         });

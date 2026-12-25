@@ -19,6 +19,14 @@ import {
 import { WorkspaceThreadSidebar } from "../layout/workspace/WorkspaceThreadSidebar";
 import { useSavedEnvironmentLabels } from "../../state/use-remote-environment-registry";
 
+const activeDrawerClosers = new Set<() => void>();
+
+export function closePhoneDrawer() {
+  for (const close of activeDrawerClosers) {
+    close();
+  }
+}
+
 export const PhoneWorkspaceContext = createContext<{
   readonly open: () => void;
   readonly drawerVisible: boolean;
@@ -140,11 +148,15 @@ export function PhoneWorkspace({ children }: { readonly children: ReactNode }) {
   useFocusEffect(
     useCallback(() => {
       if (!visible) return;
+      activeDrawerClosers.add(close);
       const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
         close();
         return true;
       });
-      return () => subscription.remove();
+      return () => {
+        activeDrawerClosers.delete(close);
+        subscription.remove();
+      };
     }, [visible, close]),
   );
   const origin = useRef({ x: 0, y: 0 });

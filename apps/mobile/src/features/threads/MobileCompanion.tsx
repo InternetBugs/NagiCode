@@ -30,17 +30,20 @@ import { isBundledCompanionPack } from "@t3tools/shared/companionPacks";
 import { formatBytes } from "@t3tools/shared/formatBytes";
 import { Effect, Option } from "effect";
 import { Atom } from "effect/reactivity";
+import * as Haptics from "expo-haptics";
 import { Image } from "expo-image";
 import { useGT } from "gt-react-native";
 import { useEffect, useState } from "react";
-import { PixelRatio, View } from "react-native";
+import { PixelRatio, Pressable, View } from "react-native";
 import { connectionAtomRuntime } from "../../connection/runtime";
 import { environmentSession, useEnvironmentScope } from "../../state/session";
 import { serverEnvironment } from "../../state/server";
 import { useEnvironmentQuery } from "../../state/query";
+import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
+import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText } from "../../components/ui/AppText";
-import { Button } from "../../components/ui/Button";
 import * as Dialog from "../../components/ui/Dialog";
+import { cn } from "../../lib/cn";
 import { useQuietThreadStructure } from "../../state/use-thread-detail";
 import {
   downloadMobilePack,
@@ -281,6 +284,56 @@ function usePortraitAction(
   return pose;
 }
 
+export function CompanionPortraitPreview({
+  environmentId,
+  author,
+  action = "idle",
+  height = 96,
+  dimmed = false,
+}: {
+  readonly environmentId: EnvironmentId;
+  readonly author: CompanionAuthor;
+  readonly action?: "idle" | "coding" | "waiting" | "success" | "failed";
+  readonly height?: number;
+  readonly dimmed?: boolean;
+}) {
+  const { data } = useEnvironmentQuery(previews(environmentId));
+  const preview = (pose: string) =>
+    data?.find(
+      (item) =>
+        item.companionId === author.id &&
+        item.action === pose &&
+        item.preview.startsWith("data:image/"),
+    )?.preview;
+  const uri = preview(action) ?? preview("idle");
+  const builtIn = isBuiltInCompanionId(author.id) ? builtInPortraits[author.id] : null;
+  const source = uri ? { uri } : builtIn ? builtIn[action].poster : null;
+  const imageHeight = Math.round(height * 1.54);
+  const imageWidth = Math.round((imageHeight * 360) / 544);
+  return (
+    <View
+      style={{ height, opacity: dimmed ? 0.55 : 1 }}
+      className="w-full items-center overflow-hidden"
+    >
+      {source ? (
+        <Image
+          source={source}
+          style={{ width: imageWidth, height: imageHeight }}
+          contentFit="contain"
+          cachePolicy="memory"
+          accessibilityLabel={author.name}
+        />
+      ) : (
+        <View className="flex-1 items-center justify-center">
+          <AppText className="text-2xl font-t3-semibold text-foreground-muted">
+            {Array.from(author.name)[0]}
+          </AppText>
+        </View>
+      )}
+    </View>
+  );
+}
+
 export function CompanionAvatar({
   environmentId,
   author,
@@ -326,6 +379,7 @@ export function MobileCompanionPackButton(props: {
   readonly threadId?: ThreadId;
   readonly companionId?: string;
   readonly compact?: boolean;
+  readonly variant?: "pill" | "badge";
 }) {
   const gt = useGT();
   const active = useCompanion(props.environmentId, props.threadId);
@@ -372,6 +426,14 @@ export function MobileCompanionPackButton(props: {
   const sizeLabel = sizeBytes ? formatBytes(sizeBytes) : null;
   const downloading = transfer?.status === "downloading";
   const failed = transfer?.status === "error";
+  const environmentId = props.environmentId;
+
+  const startDownload = () => {
+    void Haptics.selectionAsync();
+    void downloadMobilePack(environmentId, prepared, id, "standard").catch(() => {
+      Dialog.alert(gt`Could not download animation pack. Try again.`);
+    });
+  };
 
   const label = downloading
     ? transfer.progress !== null
@@ -389,21 +451,94 @@ export function MobileCompanionPackButton(props: {
           ? gt`Download animation (${{ size: sizeLabel }})`
           : gt`Download animation`;
 
-  const environmentId = props.environmentId;
+  if (props.variant === "badge") {
+    return (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        accessibilityState={{ disabled: downloading, busy: downloading }}
+        disabled={downloading}
+        onPress={startDownload}
+        className={cn(
+          "min-h-7 min-w-7 flex-row items-center justify-center gap-1 rounded-full border bg-card/95 px-1.5 active:opacity-70",
+          failed ? "border-danger-border/60" : "border-border",
+        )}
+      >
+        {downloading ? (
+          <>
+            <AppActivityIndicator colorClassName="accent-primary" />
+            {transfer.progress !== null ? (
+              <AppText
+                style={{ fontVariant: ["tabular-nums"] }}
+                className="text-2xs font-t3-semibold text-primary"
+              >
+                {`${transfer.progress}%`}
+              </AppText>
+            ) : null}
+          </>
+        ) : (
+          <SymbolView
+            name={failed ? "exclamationmark.circle" : "arrow.down.circle"}
+            size={15}
+            tintColorClassName={failed ? "accent-danger-foreground" : "accent-primary"}
+          />
+        )}
+      </Pressable>
+    );
+  }
+
+  const fillPercent =
+    downloading && transfer.progress !== null
+      ? Math.max(6, Math.min(100, transfer.progress))
+      : downloading
+        ? 35
+        : 0;
+
   return (
-    <Button
-      size="compact"
-      tone={failed ? "danger" : "secondary"}
-      icon={downloading ? undefined : "arrow.down.circle"}
-      loading={downloading}
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled: downloading, busy: downloading }}
       disabled={downloading}
-      label={label}
-      onPress={() => {
-        void downloadMobilePack(environmentId, prepared, id, "standard").catch(() => {
-          Dialog.alert(gt`Could not download animation pack. Try again.`);
-        });
-      }}
-    />
+      onPress={startDownload}
+      className={cn(
+        "relative overflow-hidden rounded-full border px-3.5 py-1.5 active:opacity-70",
+        failed
+          ? "border-danger-border/60 bg-danger/10"
+          : downloading
+            ? "border-primary/40 bg-card"
+            : "border-border bg-card/90",
+      )}
+    >
+      {downloading ? (
+        <View
+          pointerEvents="none"
+          className="absolute bottom-0 left-0 top-0 bg-primary/15"
+          style={{ width: `${fillPercent}%` }}
+        />
+      ) : null}
+      <View className="flex-row items-center justify-center gap-1.5">
+        {downloading ? (
+          <AppActivityIndicator colorClassName="accent-primary" />
+        ) : (
+          <SymbolView
+            name={failed ? "exclamationmark.circle" : "arrow.down.circle"}
+            size={15}
+            tintColorClassName={failed ? "accent-danger-foreground" : "accent-primary"}
+          />
+        )}
+        <AppText
+          numberOfLines={1}
+          style={downloading ? { fontVariant: ["tabular-nums"] } : undefined}
+          className={cn(
+            "text-xs font-t3-medium",
+            failed ? "text-danger-foreground" : downloading ? "text-primary" : "text-foreground",
+          )}
+        >
+          {label}
+        </AppText>
+      </View>
+    </Pressable>
   );
 }
 

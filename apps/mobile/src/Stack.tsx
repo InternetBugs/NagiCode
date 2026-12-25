@@ -71,6 +71,11 @@ import { ThreadPullRequestsSheet } from "./features/threads/ThreadPullRequestsSh
 import { ThreadAgentsSheet } from "./features/threads/ThreadAgentsSheet";
 import { LinkedThreadSheet } from "./features/threads/LinkedThreadSheet";
 import { ThreadGuestShareSheet } from "./features/threads/ThreadGuestShareSheet";
+import {
+  CompanionActionsSheet,
+  ThreadCompanionsSheet,
+} from "./features/threads/ThreadCompanionsSheet";
+import { CompanionPacksSheet } from "./features/threads/CompanionPacksGrid";
 import { ThreadWorkspaceSheet } from "./features/threads/ThreadWorkspaceSheet";
 import { ThreadHandoffSheet } from "./features/threads/ThreadHandoffSheet";
 import { ThreadBackgroundWorkSheet } from "./features/threads/ThreadBackgroundWorkSheet";
@@ -220,6 +225,9 @@ const ROUTE_TITLES: Readonly<Record<string, string | Msg>> = {
   NewTaskRepositories: msg("Repositories"),
   AddProject: msg("Add project"),
   ThreadFiles: msg("Files"),
+  ThreadCompanions: msg("Companions"),
+  CompanionActions: msg("Companions"),
+  CompanionPacks: msg("Animation packs"),
   WorkflowRun: msg({ context: "noun, page title for one workflow run" })`Run`,
   SettingsLegal: msg("Legal"),
   Connections: msg("Environments"),
@@ -818,6 +826,18 @@ const RootStackConfig = createWorkspaceStackNavigator({
     ThreadGuestShare: createNativeStackScreen({
       screen: ThreadGuestShareSheet,
       options: sheetRoute({ detent: 0.5 }),
+    }),
+    ThreadCompanions: createNativeStackScreen({
+      screen: ThreadCompanionsSheet,
+      options: sheetRoute({ detent: 0.55, maxDetent: 0.85, androidFit: true }),
+    }),
+    CompanionActions: createNativeStackScreen({
+      screen: CompanionActionsSheet,
+      options: sheetRoute({ detent: 0.5, maxDetent: 0.8, androidFit: true }),
+    }),
+    CompanionPacks: createNativeStackScreen({
+      screen: CompanionPacksSheet,
+      options: sheetRoute({ detent: 0.65, maxDetent: 0.9, androidFit: true }),
     }),
     ThreadWorkspaceFolder: createNativeStackScreen({
       screen: ThreadWorkspaceFolderRoute,

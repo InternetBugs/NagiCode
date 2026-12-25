@@ -1,12 +1,13 @@
 import type { EnvironmentId } from "@t3tools/contracts";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
+import * as Haptics from "expo-haptics";
 import { useGT } from "gt-react-native";
 import { useNavigation } from "@react-navigation/native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useKeyboardState } from "react-native-keyboard-controller";
 import { Animated, Platform, Pressable, ScrollView, View } from "react-native";
 import { use, useEffect, useId, useLayoutEffect, useState } from "react";
-import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
+import Svg, { Defs, LinearGradient, RadialGradient, Rect, Stop } from "react-native-svg";
 import { NativeStackScreenOptions } from "../../native/StackHeader";
 import { CompactBrandTitle } from "../../components/CompactBrandTitle";
 import { AppText } from "../../components/ui/AppText";
@@ -26,6 +27,7 @@ import {
   useCompanion,
 } from "./MobileCompanion";
 import { useTeamAccess } from "./CompanionTeamPanel";
+import { useHasCompanionDirectory } from "./CompanionSidebar";
 import { companionConversation, companionPose } from "./companion-members";
 import { useTeamTarget } from "./companion-target";
 import { useAtomValue } from "@effect/atom-react";
@@ -39,21 +41,28 @@ const HEADER_PADDING_BOTTOM = 8;
 const HEADER_BUTTON_SIZE = 48;
 const COMPACT_CAST_HEIGHT = 54;
 const FULL_CAST_HEIGHT = 96;
+const CAST_GLOW_INSET_X = 36;
+const CAST_GLOW_INSET_TOP = 12;
+const CAST_GLOW_INSET_BOTTOM = 14;
 const DEFAULT_PILL_HEIGHT = 32;
 const round =
-  "size-[48px] items-center justify-center rounded-full border border-border bg-card/90";
+  "z-10 size-[48px] items-center justify-center rounded-full border border-border bg-card/90";
 function HeaderCast({
   thread,
   reading,
   title,
   subtitle,
+  glow,
 }: {
   readonly thread: EnvironmentThreadShell;
   readonly reading: boolean;
   readonly title: string;
   readonly subtitle: string;
+  readonly glow: { readonly core: string; readonly edge: string } | null;
 }) {
   const gt = useGT();
+  const navigation = useNavigation();
+  const glowGradientId = `phone-cast-glow-${useId().replaceAll(":", "")}`;
   const { environmentId, id: threadId } = thread;
   const enabled = useTeamAccess(environmentId);
   const team = useEnvironmentQuery(
@@ -93,13 +102,70 @@ function HeaderCast({
         pointerEvents="box-none"
         style={{ transform: [{ scale }], flexDirection: "row", alignItems: "flex-end", gap: 4 }}
       >
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={title}
-          onPress={() => Dialog.alert(title, subtitle)}
-        >
-          <ThreadCompanion height={104} thread={thread} />
-        </Pressable>
+        {glow ? (
+          <View
+            pointerEvents="none"
+            style={{
+              position: "absolute",
+              top: -CAST_GLOW_INSET_TOP,
+              bottom: -CAST_GLOW_INSET_BOTTOM,
+              left: -CAST_GLOW_INSET_X,
+              right: -CAST_GLOW_INSET_X,
+            }}
+          >
+            <Svg accessibilityElementsHidden width="100%" height="100%">
+              <Defs>
+                <RadialGradient
+                  id={glowGradientId}
+                  cx="50%"
+                  cy="52%"
+                  fx="50%"
+                  fy="52%"
+                  rx="50%"
+                  ry="50%"
+                >
+                  <Stop offset={0} stopColor={glow.core} stopOpacity={0.98} />
+                  <Stop offset={0.48} stopColor={glow.core} stopOpacity={0.93} />
+                  <Stop offset={0.72} stopColor={glow.edge} stopOpacity={0.56} />
+                  <Stop offset={1} stopColor={glow.edge} stopOpacity={0} />
+                </RadialGradient>
+              </Defs>
+              <Rect width="100%" height="100%" fill={`url(#${glowGradientId})`} />
+            </Svg>
+          </View>
+        ) : null}
+        <View className="relative">
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={enabled ? gt`Manage companions` : title}
+            onPress={() => {
+              if (enabled) {
+                navigation.navigate("ThreadCompanions", { environmentId, threadId });
+              } else {
+                Dialog.alert(title, subtitle);
+              }
+            }}
+            onLongPress={
+              enabled
+                ? () => {
+                    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                    navigation.navigate("ThreadCompanions", { environmentId, threadId });
+                  }
+                : undefined
+            }
+          >
+            <ThreadCompanion height={104} thread={thread} />
+          </Pressable>
+          {!small ? (
+            <View className="absolute -right-2 bottom-1">
+              <MobileCompanionPackButton
+                environmentId={environmentId}
+                threadId={threadId}
+                variant="badge"
+              />
+            </View>
+          ) : null}
+        </View>
         {helpers.length > 0 && (
           <ScrollView
             horizontal
@@ -157,9 +223,10 @@ export function PhoneThreadHeader(props: {
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
   const phone = use(PhoneWorkspaceContext);
-  const { themeVariables: theme } = useAppearancePreferences();
+  const { themeAppearance, themeVariables: theme } = useAppearancePreferences();
   const fadeGradientId = `phone-header-fade-${useId().replaceAll(":", "")}`;
   const { profile } = useCompanion(props.environmentId, props.thread?.id);
+  const canManageCompanions = useHasCompanionDirectory(props.thread?.environmentId ?? null);
   const overlay = !props.draft && phone !== null;
   const showCast = profile.enabled && props.thread !== undefined;
   const [pillHeight, setPillHeight] = useState(DEFAULT_PILL_HEIGHT);
@@ -181,6 +248,12 @@ export function PhoneThreadHeader(props: {
     return () => setOverlayHeaderHeight(0);
   }, [overlay, overlayHeaderHeight, setOverlayHeaderHeight]);
   const fadeColor = theme[Platform.OS === "android" ? "--color-thread-canvas" : "--color-screen"];
+  const castGlow = overlay
+    ? {
+        core: themeAppearance === "dark" ? theme["--color-grouped-card"] : theme["--color-card"],
+        edge: fadeColor,
+      }
+    : null;
   const fadeHeight = insets.top + 18;
   const items: AppBarMenuItem[] = [
     ...props.actions.map((action) => ({
@@ -194,6 +267,20 @@ export function PhoneThreadHeader(props: {
       id: menu.title,
       icon: typeof menu.icon === "string" ? menu.icon : menu.icon.ios,
     })),
+    ...(props.thread && canManageCompanions
+      ? [
+          {
+            id: "companions",
+            icon: "person.2" as const,
+            title: gt`Companions`,
+            onPress: () =>
+              navigation.navigate("ThreadCompanions", {
+                environmentId: props.thread!.environmentId,
+                threadId: props.thread!.id,
+              }),
+          },
+        ]
+      : []),
     {
       id: "pulls",
       icon: "arrow.triangle.branch",
@@ -279,6 +366,7 @@ export function PhoneThreadHeader(props: {
               reading={props.reading}
               title={props.title}
               subtitle={props.subtitle}
+              glow={castGlow}
             />
           ) : null}
           <Pressable
@@ -301,15 +389,6 @@ export function PhoneThreadHeader(props: {
               />
             </View>
           </Pressable>
-          {showCast && props.thread && !props.reading ? (
-            <View className="mt-1">
-              <MobileCompanionPackButton
-                environmentId={props.thread.environmentId}
-                threadId={props.thread.id}
-                compact
-              />
-            </View>
-          ) : null}
         </View>
       )}
       <Menu

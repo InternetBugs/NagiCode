@@ -12,13 +12,32 @@ const FRAGMENT_SHADER_SOURCE = `
 precision mediump float;
 uniform sampler2D u_tex;
 uniform float u_halfTexel;
+uniform vec2 u_sampleSpan;
 varying vec2 v_uv;
-void main() {
-  float x = clamp(v_uv.x * 0.5, u_halfTexel, 0.5 - u_halfTexel);
-  vec3 rgb = texture2D(u_tex, vec2(x, v_uv.y)).rgb;
-  float alpha = texture2D(u_tex, vec2(x + 0.5, v_uv.y)).r;
+
+vec4 samplePacked(vec2 uv) {
+  float x = clamp(uv.x * 0.5, u_halfTexel, 0.5 - u_halfTexel);
+  float y = clamp(uv.y, 0.0, 1.0);
+  vec3 rgb = texture2D(u_tex, vec2(x, y)).rgb;
+  float alpha = texture2D(u_tex, vec2(x + 0.5, y)).r;
   float a = clamp((alpha - 0.02) / 0.96, 0.0, 1.0);
-  gl_FragColor = vec4(min(rgb, vec3(a)), a);
+  return vec4(min(rgb, vec3(a)), a);
+}
+
+void main() {
+  if (u_sampleSpan.y <= 0.0) {
+    gl_FragColor = samplePacked(v_uv);
+    return;
+  }
+  // 4-tap rotated grid (RGSS) averages premultiplied samples when downscaling to avoid thin-edge jaggies.
+  vec2 a = vec2(0.375, 0.125) * u_sampleSpan;
+  vec2 b = vec2(-0.125, 0.375) * u_sampleSpan;
+  gl_FragColor = 0.25 * (
+    samplePacked(v_uv + a) +
+    samplePacked(v_uv - a) +
+    samplePacked(v_uv + b) +
+    samplePacked(v_uv - b)
+  );
 }
 `;
 
@@ -38,6 +57,7 @@ interface GlResources {
   readonly buffer: WebGLBuffer;
   readonly texture: WebGLTexture;
   readonly halfTexelLocation: WebGLUniformLocation | null;
+  readonly sampleSpanLocation: WebGLUniformLocation | null;
 }
 
 function compileShader(
@@ -120,6 +140,7 @@ function initResources(canvas: HTMLCanvasElement): GlResources | null {
     buffer,
     texture,
     halfTexelLocation: gl.getUniformLocation(program, "u_halfTexel"),
+    sampleSpanLocation: gl.getUniformLocation(program, "u_sampleSpan"),
   };
 }
 
@@ -134,12 +155,28 @@ export interface PackedAlphaRendererCallbacks {
   readonly onRestored?: () => void;
 }
 
+const SUPERSAMPLE_SCALE_THRESHOLD = 0.85;
+
 export function createPackedAlphaRenderer(
   canvas: HTMLCanvasElement,
   callbacks?: PackedAlphaRendererCallbacks,
 ): PackedAlphaRenderer | null {
   let resources = initResources(canvas);
   if (!resources) return null;
+
+  let displayCssWidth = 0;
+  let displayCssHeight = 0;
+  const measureDisplay = () => {
+    const rect = canvas.getBoundingClientRect();
+    displayCssWidth = Math.max(canvas.clientWidth, rect.width);
+    displayCssHeight = Math.max(canvas.clientHeight, rect.height);
+  };
+  measureDisplay();
+
+  const view = canvas.ownerDocument.defaultView;
+  const ResizeObserverCtor = view?.ResizeObserver ?? globalThis.ResizeObserver;
+  const resizeObserver = ResizeObserverCtor ? new ResizeObserverCtor(measureDisplay) : null;
+  resizeObserver?.observe(canvas);
 
   const onContextLost = (event: Event) => {
     event.preventDefault();
@@ -164,22 +201,46 @@ export function createPackedAlphaRenderer(
       const frameWidth = sourceWidth >> 1;
       if (frameWidth <= 0 || sourceHeight <= 0) return false;
 
-      const { gl, texture, halfTexelLocation } = resources;
+      const { gl, texture, halfTexelLocation, sampleSpanLocation } = resources;
       if (gl.isContextLost()) return false;
 
-      if (canvas.width !== frameWidth || canvas.height !== sourceHeight) {
-        canvas.width = frameWidth;
-        canvas.height = sourceHeight;
+      if (displayCssWidth <= 0 || displayCssHeight <= 0) measureDisplay();
+      const dpr = Math.max(1, canvas.ownerDocument.defaultView?.devicePixelRatio ?? 1);
+      const scale =
+        displayCssWidth > 0 && displayCssHeight > 0
+          ? Math.min(
+              1,
+              Math.max(
+                (displayCssWidth * dpr) / frameWidth,
+                (displayCssHeight * dpr) / sourceHeight,
+              ),
+            )
+          : 1;
+      const downscaling = scale < SUPERSAMPLE_SCALE_THRESHOLD;
+      const targetWidth = downscaling ? Math.max(1, Math.round(frameWidth * scale)) : frameWidth;
+      const targetHeight = downscaling
+        ? Math.max(1, Math.round(sourceHeight * scale))
+        : sourceHeight;
+
+      if (canvas.width !== targetWidth || canvas.height !== targetHeight) {
+        canvas.width = targetWidth;
+        canvas.height = targetHeight;
       }
 
-      gl.viewport(0, 0, frameWidth, sourceHeight);
+      gl.viewport(0, 0, targetWidth, targetHeight);
       gl.bindTexture(gl.TEXTURE_2D, texture);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, video);
       gl.uniform1f(halfTexelLocation, 0.5 / sourceWidth);
+      gl.uniform2f(
+        sampleSpanLocation,
+        downscaling ? 1 / targetWidth : 0,
+        downscaling ? 1 / targetHeight : 0,
+      );
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       return true;
     },
     dispose() {
+      resizeObserver?.disconnect();
       canvas.removeEventListener("webglcontextlost", onContextLost);
       canvas.removeEventListener("webglcontextrestored", onContextRestored);
       if (!resources) return;

@@ -115,12 +115,12 @@ html:has(> [data-desktop-companion]) {
   translate: -47% -31%;
 }
 [data-companion-portrait="avatar"][data-pose="hare"] :is(img, canvas) {
-  width: 195%;
-  translate: -69% -26%;
+  width: 185%;
+  translate: -52% -26%;
 }
 [data-companion-portrait="small"][data-pose="hare"] :is(img, canvas) {
-  width: 260%;
-  translate: -69% -25%;
+  width: 245%;
+  translate: -52% -24%;
 }
 [data-companion-portrait="avatar"][data-pose="ibuki"] :is(img, canvas) {
   width: 185%;

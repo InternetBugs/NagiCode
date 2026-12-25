@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
 import android.util.Size
 import android.view.ViewGroup
 import androidx.camera.core.CameraSelector
@@ -28,6 +29,8 @@ import java.util.concurrent.Executors
 
 class T3QrScannerView(context: android.content.Context, appContext: AppContext) :
   ExpoView(context, appContext) {
+  override val shouldUseAndroidLayout = true
+
   private val onScan by EventDispatcher()
 
   private val previewView = PreviewView(context).apply {
@@ -42,6 +45,7 @@ class T3QrScannerView(context: android.content.Context, appContext: AppContext) 
   private var bound = false
   private var starting = false
   private var cameraProvider: ProcessCameraProvider? = null
+  private var previewUseCase: Preview? = null
   private var analysisUseCase: ImageAnalysis? = null
   private var destroyed = false
   private var lastScan: String? = null
@@ -52,6 +56,18 @@ class T3QrScannerView(context: android.content.Context, appContext: AppContext) 
       previewView,
       LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT),
     )
+  }
+
+  override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+    measureChild(previewView, widthMeasureSpec, heightMeasureSpec)
+    setMeasuredDimension(
+      ViewGroup.resolveSize(previewView.measuredWidth, widthMeasureSpec),
+      ViewGroup.resolveSize(previewView.measuredHeight, heightMeasureSpec),
+    )
+  }
+
+  override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+    previewView.layout(0, 0, right - left, bottom - top)
   }
 
   fun setActive(value: Boolean) {
@@ -93,18 +109,23 @@ class T3QrScannerView(context: android.content.Context, appContext: AppContext) 
   }
 
   private fun startCamera() {
-    val lifecycleOwner = appContext.currentActivity as? LifecycleOwner ?: return
+    val lifecycleOwner = appContext.currentActivity as? LifecycleOwner
+    if (lifecycleOwner == null) {
+      Log.w(TAG, "Cannot start QR scanner camera: currentActivity is not a LifecycleOwner")
+      return
+    }
     starting = true
     val future = ProcessCameraProvider.getInstance(context)
     future.addListener(
       {
-        if (!starting || !canRun()) {
+        if (!starting || bound || !canRun()) {
           starting = false
           return@addListener
         }
         val provider = try {
           future.get()
-        } catch (_: Throwable) {
+        } catch (error: Throwable) {
+          Log.w(TAG, "Failed to obtain CameraX provider", error)
           starting = false
           return@addListener
         }
@@ -131,6 +152,8 @@ class T3QrScannerView(context: android.content.Context, appContext: AppContext) 
           else -> null
         }
         if (selector == null) {
+          Log.w(TAG, "No back or front camera available for QR scanner")
+          analysis.clearAnalyzer()
           starting = false
           return@addListener
         }
@@ -142,9 +165,16 @@ class T3QrScannerView(context: android.content.Context, appContext: AppContext) 
             UseCaseGroup.Builder().addUseCase(preview).addUseCase(analysis).build(),
           )
           cameraProvider = provider
+          previewUseCase = preview
           analysisUseCase = analysis
           bound = true
-        } catch (_: Throwable) {
+          if (width > 0 && height > 0) {
+            previewView.post {
+              if (!destroyed && isAttachedToWindow) measureAndLayout()
+            }
+          }
+        } catch (error: Throwable) {
+          Log.w(TAG, "Failed to bind QR scanner camera use cases", error)
           analysis.clearAnalyzer()
         } finally {
           starting = false
@@ -156,6 +186,8 @@ class T3QrScannerView(context: android.content.Context, appContext: AppContext) 
 
   private fun stopCamera() {
     starting = false
+    val preview = previewUseCase
+    previewUseCase = null
     val analysis = analysisUseCase
     analysisUseCase = null
     if (analysis != null) {
@@ -168,7 +200,10 @@ class T3QrScannerView(context: android.content.Context, appContext: AppContext) 
     cameraProvider = null
     if (provider != null) {
       try {
-        provider.unbindAll()
+        val useCases = listOfNotNull(preview, analysis)
+        if (useCases.isNotEmpty()) {
+          provider.unbind(*useCases.toTypedArray())
+        }
       } catch (_: Throwable) {
       }
     }
@@ -263,6 +298,7 @@ class T3QrScannerView(context: android.content.Context, appContext: AppContext) 
   }
 
   private companion object {
+    const val TAG = "T3QrScannerView"
     const val DEDUPE_MS = 1500L
   }
 }

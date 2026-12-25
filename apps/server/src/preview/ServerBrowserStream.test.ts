@@ -121,9 +121,9 @@ it.effect.each([
       });
       const services = yield* Layer.build(
         HttpRouter.serve(BrowserExtension.localRoutes(3773), { disableListenLog: true }).pipe(
-          Layer.provide(BrowserExtension.layer.pipe(Layer.provide(portraits))),
-          Layer.provide(portraits),
-          Layer.provide(memory),
+          Layer.provide(
+            BrowserExtension.layer.pipe(Layer.provide(portraits), Layer.provide(memory)),
+          ),
           Layer.provide(auth),
           Layer.provide(makeAuth([]).layer),
           Layer.provide(Layer.succeed(HostProcess.Platform, "win32")),
@@ -244,9 +244,7 @@ it.effect("new browser socket replaces the previous connection and revokes its p
     });
     const services = yield* Layer.build(
       HttpRouter.serve(BrowserExtension.localRoutes(3773), { disableListenLog: true }).pipe(
-        Layer.provide(BrowserExtension.layer.pipe(Layer.provide(portraits))),
-        Layer.provide(portraits),
-        Layer.provide(memory),
+        Layer.provide(BrowserExtension.layer.pipe(Layer.provide(portraits), Layer.provide(memory))),
         Layer.provide(auth),
         Layer.provide(makeAuth([]).layer),
         Layer.provide(Layer.succeed(HostProcess.Platform, "win32")),

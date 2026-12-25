@@ -273,8 +273,6 @@ export class BrowserExtension extends Context.Service<
       | ServerSettingsService
       | EnvironmentAuth.EnvironmentAuth
       | SessionStore.SessionStore
-      | CompanionMemory.Memory
-      | CompanionPortraits.Portraits
     >;
   }
 >()("t3/preview/BrowserExtension") {}
@@ -292,6 +290,7 @@ export const layer = Layer.effect(
     let sentCompanions = new Map<string, string>();
     let sentCompanionTabs: string | undefined;
     const portraits = yield* CompanionPortraits.Portraits;
+    const memory = yield* CompanionMemory.Memory;
     const tabChanges = yield* PubSub.unbounded<void>();
     const leadCompanion = (threadId: string | undefined) => {
       const current = companionSettings;
@@ -422,7 +421,6 @@ export const layer = Layer.effect(
         sentCompanionTabs = undefined;
         // Let the new socket take over stale or previous browser sessions cleanly.
         if (previous) previous.replace();
-        const memory = yield* CompanionMemory.Memory;
         const refreshCompanions = Effect.fn("BrowserExtension.refreshCompanions")(function* () {
           companionSettings = yield* settings.getSettings.pipe(Effect.orElseSucceed(() => null));
           companionTeam = yield* memory

@@ -16,6 +16,7 @@ import { runEnvironmentRequest } from "~/connection/runEnvironmentRequest";
 import { useEnvironmentSettings } from "~/hooks/useSettings";
 import { readEnvironmentScope, readPreparedConnection } from "~/state/session";
 import { toastManager } from "../ui/toast";
+import { useCompanionPacksCatalog } from "./packs";
 
 export const actions = {
   idle: msg("Idle"),
@@ -108,7 +109,9 @@ const readers = new Map<string, { count: number; stop: () => void }>();
 const syncQueues = new Map<string, Promise<void>>();
 const lastSyncedAt = new Map<string, number>();
 
-function parseKey(key: string): { environmentId: EnvironmentId; companionId: string } | null {
+export function parsePortraitKey(
+  key: string,
+): { environmentId: EnvironmentId; companionId: string } | null {
   try {
     const value: unknown = JSON.parse(key);
     if (Array.isArray(value) && typeof value[0] === "string" && typeof value[1] === "string") {
@@ -121,7 +124,7 @@ function parseKey(key: string): { environmentId: EnvironmentId; companionId: str
 }
 
 function connectionFor(key: string) {
-  const parsed = parseKey(key);
+  const parsed = parsePortraitKey(key);
   if (!parsed) return null;
   if (
     !readEnvironmentScope(parsed.environmentId, AuthSettingsWriteScope) ||
@@ -167,6 +170,7 @@ export function usePortraitLibrary(
   const hasLegacy =
     id === "legacy" || settings.companionLibrary?.inactive.some((entry) => entry.id === "legacy");
   const originalKey = JSON.stringify([environmentId, hasLegacy ? "legacy" : IROHA_COMPANION_ID]);
+  useCompanionPacksCatalog(environmentId, enabled);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Share IndexedDB images between visible chats, release videos after the last view closes, and reconcile the server library while visible.
   useEffect(() => {
     if (!enabled) return;

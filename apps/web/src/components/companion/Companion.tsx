@@ -11,6 +11,7 @@ import {
   AuthProvidersManageScope,
   AuthSettingsWriteScope,
   companionRunAuthor,
+  isBuiltInCompanionId,
   type CompanionNote,
   type CompanionProfile,
   type EnvironmentId,
@@ -18,6 +19,7 @@ import {
   type RunId,
   type ThreadId,
 } from "@t3tools/contracts";
+import { formatBytes } from "@t3tools/shared/formatBytes";
 import { useNavigate } from "@tanstack/react-router";
 import * as Option from "effect/Option";
 import { AsyncResult } from "effect/reactivity";
@@ -30,6 +32,7 @@ import {
   ChevronDownIcon,
   ChevronRightIcon,
   CircleAlertIcon,
+  DownloadIcon,
   EyeIcon,
   EyeOffIcon,
   FilePenLineIcon,
@@ -59,9 +62,11 @@ import { forwardWheelToTimeline } from "../chat/timelineMinimapWheel";
 import { Button, InlineButton } from "../ui/button";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import { Spinner } from "../ui/spinner";
 import { Textarea } from "../ui/textarea";
 import { toastManager } from "../ui/toast";
 import "./companion.css";
+import { installCompanionPack, useCompanionPacks } from "./packs";
 import { ThreadCompanionMenu } from "./ThreadCompanionMenu";
 import {
   TeamFace,
@@ -175,7 +180,7 @@ function CompanionQuickCard({ onClose }: { onClose: () => void }) {
   const reminder = use(ReminderContext);
   const activity = use(ActionContext);
   const display = usePortraits((state) => state.display);
-  const { key } = use(PortraitContext);
+  const { key, id: portraitId } = use(PortraitContext);
   const ready = usePortraits((state) => state.images[key] !== undefined);
   const navigate = useNavigate();
   const gt = useGT();
@@ -188,6 +193,9 @@ function CompanionQuickCard({ onClose }: { onClose: () => void }) {
   const canWrite = useEnvironmentScope(environmentId, AuthSettingsWriteScope);
   const manage = useEnvironmentScope(environmentId, AuthProvidersManageScope);
   const prepared = Option.getOrNull(usePreparedConnection(environmentId));
+  const packCatalog = useCompanionPacks((state) =>
+    environmentId ? state.catalogs[environmentId] : undefined,
+  );
 
   if (!context?.profile) return null;
 
@@ -282,6 +290,41 @@ function CompanionQuickCard({ onClose }: { onClose: () => void }) {
     ? gt`Hide portrait in chat`
     : gt`Show portrait in chat`;
 
+  const standardPack =
+    isBuiltInCompanionId(portraitId) && packCatalog
+      ? packCatalog.packs.find(
+          (entry) => entry.companionId === portraitId && entry.tier === "standard",
+        )
+      : undefined;
+  const hasAnyInstalledPack =
+    isBuiltInCompanionId(portraitId) && packCatalog
+      ? packCatalog.packs.some(
+          (entry) =>
+            entry.companionId === portraitId &&
+            (entry.status === "bundled" || entry.status === "installed"),
+        )
+      : true;
+  const showPackBanner =
+    canWrite &&
+    manage &&
+    !hasAnyInstalledPack &&
+    standardPack !== undefined &&
+    (standardPack.status === "not_installed" ||
+      standardPack.status === "downloading" ||
+      standardPack.status === "error");
+
+  const startStandardDownload = () => {
+    if (!standardPack) return;
+    void installCompanionPack(context.environmentId, standardPack.companionId, "standard").catch(
+      () => {
+        toastManager.add({
+          type: "error",
+          title: gt`Could not start animation pack download`,
+        });
+      },
+    );
+  };
+
   return (
     <div className="w-full overflow-hidden rounded-[inherit]">
       <div
@@ -364,6 +407,35 @@ function CompanionQuickCard({ onClose }: { onClose: () => void }) {
           />
         </div>
       </div>
+
+      {showPackBanner && standardPack && (
+        <div className="flex items-center justify-between gap-2 border-b border-border/60 bg-muted/25 px-3.5 py-2.5 text-xs">
+          {standardPack.status === "downloading" ? (
+            <span className="flex items-center gap-2 text-muted-foreground">
+              <Spinner className="size-3.5" />
+              <span>
+                {standardPack.size > 0 && standardPack.downloadedBytes !== undefined
+                  ? gt`Downloading animation… ${{ percent: Math.min(99, Math.round((standardPack.downloadedBytes / standardPack.size) * 100)) }}%`
+                  : gt`Downloading animation…`}
+              </span>
+            </span>
+          ) : (
+            <>
+              <span className="truncate text-muted-foreground">
+                {standardPack.status === "error" ? (
+                  <T>Animation download failed</T>
+                ) : (
+                  <T>Animated portrait available</T>
+                )}
+              </span>
+              <Button size="xs" variant="outline" onClick={startStandardDownload}>
+                <DownloadIcon className="size-3.5" />
+                <span>{gt`Download (${{ size: formatBytes(standardPack.size) }})`}</span>
+              </Button>
+            </>
+          )}
+        </div>
+      )}
 
       {canWrite && manage && prepared && (
         <form

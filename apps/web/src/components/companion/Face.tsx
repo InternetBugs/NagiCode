@@ -10,7 +10,19 @@ import { useMediaQuery } from "~/hooks/useMediaQuery";
 import { getDocumentActivity, subscribeDocumentActivity } from "~/lib/documentActivity";
 import { useOwnerWindow } from "~/lib/ownerWindow";
 import { HiddenThreadContext } from "../chat/backgroundThread";
-import { PortraitContext, usePortraits, type Action, type Portrait } from "./portraits";
+import {
+  ensurePackFileLoaded,
+  packFileCacheKey,
+  resolveBuiltInPackTarget,
+  useCompanionPacks,
+} from "./packs";
+import {
+  parsePortraitKey,
+  PortraitContext,
+  usePortraits,
+  type Action,
+  type Portrait,
+} from "./portraits";
 import { createPackedAlphaRenderer, type PackedAlphaRenderer } from "./packedAlphaVideo";
 import "./companion.css";
 import idleVideo from "./iroha/idle.mp4";
@@ -31,295 +43,110 @@ import sleepyVideo from "./iroha/sleepy.mp4";
 import sleepyPoster from "./iroha/sleepy.webp";
 import sleepingVideo from "./iroha/sleeping.mp4";
 import sleepingPoster from "./iroha/sleeping.webp";
-import idleLargeVideo from "./iroha/large/idle.mp4";
-import idleLargePoster from "./iroha/large/idle.webp";
-import laptopLargeVideo from "./iroha/large/laptop.mp4";
-import laptopLargePoster from "./iroha/large/laptop.webp";
-import thinkingLargeVideo from "./iroha/large/thinking.mp4";
-import thinkingLargePoster from "./iroha/large/thinking.webp";
-import waitingLargeVideo from "./iroha/large/waiting.mp4";
-import waitingLargePoster from "./iroha/large/waiting.webp";
-import successLargeVideo from "./iroha/large/success.mp4";
-import successLargePoster from "./iroha/large/success.webp";
-import failedLargeVideo from "./iroha/large/failed.mp4";
-import failedLargePoster from "./iroha/large/failed.webp";
-import happyLargeVideo from "./iroha/large/happy.mp4";
-import happyLargePoster from "./iroha/large/happy.webp";
-import sleepyLargeVideo from "./iroha/large/sleepy.mp4";
-import sleepyLargePoster from "./iroha/large/sleepy.webp";
-import sleepingLargeVideo from "./iroha/large/sleeping.mp4";
-import sleepingLargePoster from "./iroha/large/sleeping.webp";
-import hareIdleVideo from "./hare/idle.mp4";
 import hareIdlePoster from "./hare/idle.webp";
-import hareLargeIdleVideo from "./hare/large/idle.mp4";
-import hareLargeIdlePoster from "./hare/large/idle.webp";
-import hareTabletVideo from "./hare/tablet.mp4";
 import hareTabletPoster from "./hare/tablet.webp";
-import hareLargeTabletVideo from "./hare/large/tablet.mp4";
-import hareLargeTabletPoster from "./hare/large/tablet.webp";
-import hareThinkingVideo from "./hare/thinking.mp4";
 import hareThinkingPoster from "./hare/thinking.webp";
-import hareLargeThinkingVideo from "./hare/large/thinking.mp4";
-import hareLargeThinkingPoster from "./hare/large/thinking.webp";
-import hareWaitingVideo from "./hare/waiting.mp4";
 import hareWaitingPoster from "./hare/waiting.webp";
-import hareLargeWaitingVideo from "./hare/large/waiting.mp4";
-import hareLargeWaitingPoster from "./hare/large/waiting.webp";
-import hareSuccessVideo from "./hare/success.mp4";
 import hareSuccessPoster from "./hare/success.webp";
-import hareLargeSuccessVideo from "./hare/large/success.mp4";
-import hareLargeSuccessPoster from "./hare/large/success.webp";
-import hareFailedVideo from "./hare/failed.mp4";
 import hareFailedPoster from "./hare/failed.webp";
-import hareLargeFailedVideo from "./hare/large/failed.mp4";
-import hareLargeFailedPoster from "./hare/large/failed.webp";
-import hareHappyVideo from "./hare/happy.mp4";
 import hareHappyPoster from "./hare/happy.webp";
-import hareLargeHappyVideo from "./hare/large/happy.mp4";
-import hareLargeHappyPoster from "./hare/large/happy.webp";
-import hareSleepyVideo from "./hare/sleepy.mp4";
 import hareSleepyPoster from "./hare/sleepy.webp";
-import hareLargeSleepyVideo from "./hare/large/sleepy.mp4";
-import hareLargeSleepyPoster from "./hare/large/sleepy.webp";
-import hareSleepingVideo from "./hare/sleeping.mp4";
 import hareSleepingPoster from "./hare/sleeping.webp";
-import hareLargeSleepingVideo from "./hare/large/sleeping.mp4";
-import hareLargeSleepingPoster from "./hare/large/sleeping.webp";
-import ibukiIdleVideo from "./ibuki/idle.mp4";
 import ibukiIdlePoster from "./ibuki/idle.webp";
-import ibukiLargeIdleVideo from "./ibuki/large/idle.mp4";
-import ibukiLargeIdlePoster from "./ibuki/large/idle.webp";
-import ibukiThinkingVideo from "./ibuki/thinking.mp4";
 import ibukiThinkingPoster from "./ibuki/thinking.webp";
-import ibukiLargeThinkingVideo from "./ibuki/large/thinking.mp4";
-import ibukiLargeThinkingPoster from "./ibuki/large/thinking.webp";
-import ibukiBoardVideo from "./ibuki/board.mp4";
 import ibukiBoardPoster from "./ibuki/board.webp";
-import ibukiLargeBoardVideo from "./ibuki/large/board.mp4";
-import ibukiLargeBoardPoster from "./ibuki/large/board.webp";
-import ibukiSuccessVideo from "./ibuki/success.mp4";
 import ibukiSuccessPoster from "./ibuki/success.webp";
-import ibukiLargeSuccessVideo from "./ibuki/large/success.mp4";
-import ibukiLargeSuccessPoster from "./ibuki/large/success.webp";
-import ibukiFailedVideo from "./ibuki/failed.mp4";
 import ibukiFailedPoster from "./ibuki/failed.webp";
-import ibukiLargeFailedVideo from "./ibuki/large/failed.mp4";
-import ibukiLargeFailedPoster from "./ibuki/large/failed.webp";
-import ibukiHappyVideo from "./ibuki/happy.mp4";
 import ibukiHappyPoster from "./ibuki/happy.webp";
-import ibukiLargeHappyVideo from "./ibuki/large/happy.mp4";
-import ibukiLargeHappyPoster from "./ibuki/large/happy.webp";
-import ibukiWaitingVideo from "./ibuki/waiting.mp4";
 import ibukiWaitingPoster from "./ibuki/waiting.webp";
-import ibukiLargeWaitingVideo from "./ibuki/large/waiting.mp4";
-import ibukiLargeWaitingPoster from "./ibuki/large/waiting.webp";
-import ibukiSleepyVideo from "./ibuki/sleepy.mp4";
 import ibukiSleepyPoster from "./ibuki/sleepy.webp";
-import ibukiLargeSleepyVideo from "./ibuki/large/sleepy.mp4";
-import ibukiLargeSleepyPoster from "./ibuki/large/sleepy.webp";
-import ibukiSleepingVideo from "./ibuki/sleeping.mp4";
 import ibukiSleepingPoster from "./ibuki/sleeping.webp";
-import ibukiLargeSleepingVideo from "./ibuki/large/sleeping.mp4";
-import ibukiLargeSleepingPoster from "./ibuki/large/sleeping.webp";
-import mariIdleVideo from "./mari/idle.mp4";
 import mariIdlePoster from "./mari/idle.webp";
-import mariLargeIdleVideo from "./mari/large/idle.mp4";
-import mariLargeIdlePoster from "./mari/large/idle.webp";
-import mariThinkingVideo from "./mari/thinking.mp4";
 import mariThinkingPoster from "./mari/thinking.webp";
-import mariLargeThinkingVideo from "./mari/large/thinking.mp4";
-import mariLargeThinkingPoster from "./mari/large/thinking.webp";
-import mariBookVideo from "./mari/book.mp4";
 import mariBookPoster from "./mari/book.webp";
-import mariLargeBookVideo from "./mari/large/book.mp4";
-import mariLargeBookPoster from "./mari/large/book.webp";
-import mariBoardVideo from "./mari/board.mp4";
 import mariBoardPoster from "./mari/board.webp";
-import mariLargeBoardVideo from "./mari/large/board.mp4";
-import mariLargeBoardPoster from "./mari/large/board.webp";
-import mariWaitingVideo from "./mari/waiting.mp4";
 import mariWaitingPoster from "./mari/waiting.webp";
-import mariLargeWaitingVideo from "./mari/large/waiting.mp4";
-import mariLargeWaitingPoster from "./mari/large/waiting.webp";
-import mariSuccessVideo from "./mari/success.mp4";
 import mariSuccessPoster from "./mari/success.webp";
-import mariLargeSuccessVideo from "./mari/large/success.mp4";
-import mariLargeSuccessPoster from "./mari/large/success.webp";
-import mariFailedVideo from "./mari/failed.mp4";
 import mariFailedPoster from "./mari/failed.webp";
-import mariLargeFailedVideo from "./mari/large/failed.mp4";
-import mariLargeFailedPoster from "./mari/large/failed.webp";
-import mariHappyVideo from "./mari/happy.mp4";
 import mariHappyPoster from "./mari/happy.webp";
-import mariLargeHappyVideo from "./mari/large/happy.mp4";
-import mariLargeHappyPoster from "./mari/large/happy.webp";
-import mariSleepyVideo from "./mari/sleepy.mp4";
 import mariSleepyPoster from "./mari/sleepy.webp";
-import mariLargeSleepyVideo from "./mari/large/sleepy.mp4";
-import mariLargeSleepyPoster from "./mari/large/sleepy.webp";
-import mariSleepingVideo from "./mari/sleeping.mp4";
 import mariSleepingPoster from "./mari/sleeping.webp";
-import mariLargeSleepingVideo from "./mari/large/sleeping.mp4";
-import mariLargeSleepingPoster from "./mari/large/sleeping.webp";
 
 type BuiltInPortrait = { video: string; preview: string; packedAlpha: true };
+type BuiltInPreset = { preview: string; bundledVideo?: string };
 
-function builtIn(video: string, preview: string, largeVideo: string, largePreview: string) {
-  return {
-    compact: { video, preview, packedAlpha: true as const },
-    figure: { video: largeVideo, preview: largePreview, packedAlpha: true as const },
-  };
+function bundled(video: string, preview: string): BuiltInPreset {
+  return { video, preview, bundledVideo: video } as BuiltInPreset;
 }
 
-const tablet = builtIn(
-  hareTabletVideo,
-  hareTabletPoster,
-  hareLargeTabletVideo,
-  hareLargeTabletPoster,
-);
+function posterOnly(preview: string): BuiltInPreset {
+  return { preview };
+}
+
+const tablet = posterOnly(hareTabletPoster);
 const harePortraits = {
-  idle: builtIn(hareIdleVideo, hareIdlePoster, hareLargeIdleVideo, hareLargeIdlePoster),
-  thinking: builtIn(
-    hareThinkingVideo,
-    hareThinkingPoster,
-    hareLargeThinkingVideo,
-    hareLargeThinkingPoster,
-  ),
+  idle: posterOnly(hareIdlePoster),
+  thinking: posterOnly(hareThinkingPoster),
   reading: tablet,
   coding: tablet,
   searching: tablet,
   running: tablet,
-  waiting: builtIn(
-    hareWaitingVideo,
-    hareWaitingPoster,
-    hareLargeWaitingVideo,
-    hareLargeWaitingPoster,
-  ),
-  success: builtIn(
-    hareSuccessVideo,
-    hareSuccessPoster,
-    hareLargeSuccessVideo,
-    hareLargeSuccessPoster,
-  ),
-  failed: builtIn(hareFailedVideo, hareFailedPoster, hareLargeFailedVideo, hareLargeFailedPoster),
-  happy: builtIn(hareHappyVideo, hareHappyPoster, hareLargeHappyVideo, hareLargeHappyPoster),
-  sleepy: builtIn(hareSleepyVideo, hareSleepyPoster, hareLargeSleepyVideo, hareLargeSleepyPoster),
-  sleeping: builtIn(
-    hareSleepingVideo,
-    hareSleepingPoster,
-    hareLargeSleepingVideo,
-    hareLargeSleepingPoster,
-  ),
-} satisfies Record<Action, ReturnType<typeof builtIn>>;
+  waiting: posterOnly(hareWaitingPoster),
+  success: posterOnly(hareSuccessPoster),
+  failed: posterOnly(hareFailedPoster),
+  happy: posterOnly(hareHappyPoster),
+  sleepy: posterOnly(hareSleepyPoster),
+  sleeping: posterOnly(hareSleepingPoster),
+} satisfies Record<Action, BuiltInPreset>;
 
-const board = builtIn(
-  ibukiBoardVideo,
-  ibukiBoardPoster,
-  ibukiLargeBoardVideo,
-  ibukiLargeBoardPoster,
-);
+const board = posterOnly(ibukiBoardPoster);
 const ibukiPortraits = {
-  idle: builtIn(ibukiIdleVideo, ibukiIdlePoster, ibukiLargeIdleVideo, ibukiLargeIdlePoster),
-  thinking: builtIn(
-    ibukiThinkingVideo,
-    ibukiThinkingPoster,
-    ibukiLargeThinkingVideo,
-    ibukiLargeThinkingPoster,
-  ),
+  idle: posterOnly(ibukiIdlePoster),
+  thinking: posterOnly(ibukiThinkingPoster),
   reading: board,
   coding: board,
   searching: board,
   running: board,
-  success: builtIn(
-    ibukiSuccessVideo,
-    ibukiSuccessPoster,
-    ibukiLargeSuccessVideo,
-    ibukiLargeSuccessPoster,
-  ),
-  failed: builtIn(
-    ibukiFailedVideo,
-    ibukiFailedPoster,
-    ibukiLargeFailedVideo,
-    ibukiLargeFailedPoster,
-  ),
-  happy: builtIn(ibukiHappyVideo, ibukiHappyPoster, ibukiLargeHappyVideo, ibukiLargeHappyPoster),
-  waiting: builtIn(
-    ibukiWaitingVideo,
-    ibukiWaitingPoster,
-    ibukiLargeWaitingVideo,
-    ibukiLargeWaitingPoster,
-  ),
-  sleepy: builtIn(
-    ibukiSleepyVideo,
-    ibukiSleepyPoster,
-    ibukiLargeSleepyVideo,
-    ibukiLargeSleepyPoster,
-  ),
-  sleeping: builtIn(
-    ibukiSleepingVideo,
-    ibukiSleepingPoster,
-    ibukiLargeSleepingVideo,
-    ibukiLargeSleepingPoster,
-  ),
-} satisfies Record<Action, ReturnType<typeof builtIn>>;
+  success: posterOnly(ibukiSuccessPoster),
+  failed: posterOnly(ibukiFailedPoster),
+  happy: posterOnly(ibukiHappyPoster),
+  waiting: posterOnly(ibukiWaitingPoster),
+  sleepy: posterOnly(ibukiSleepyPoster),
+  sleeping: posterOnly(ibukiSleepingPoster),
+} satisfies Record<Action, BuiltInPreset>;
 
-const laptop = builtIn(laptopVideo, laptopPoster, laptopLargeVideo, laptopLargePoster);
+const laptop = bundled(laptopVideo, laptopPoster);
 const defaults = {
-  idle: builtIn(idleVideo, idlePoster, idleLargeVideo, idleLargePoster),
-  thinking: builtIn(thinkingVideo, thinkingPoster, thinkingLargeVideo, thinkingLargePoster),
+  idle: bundled(idleVideo, idlePoster),
+  thinking: bundled(thinkingVideo, thinkingPoster),
   reading: laptop,
   coding: laptop,
   searching: laptop,
   running: laptop,
-  waiting: builtIn(waitingVideo, waitingPoster, waitingLargeVideo, waitingLargePoster),
-  success: builtIn(successVideo, successPoster, successLargeVideo, successLargePoster),
-  failed: builtIn(failedVideo, failedPoster, failedLargeVideo, failedLargePoster),
-  happy: builtIn(happyVideo, happyPoster, happyLargeVideo, happyLargePoster),
-  sleepy: builtIn(sleepyVideo, sleepyPoster, sleepyLargeVideo, sleepyLargePoster),
-  sleeping: builtIn(sleepingVideo, sleepingPoster, sleepingLargeVideo, sleepingLargePoster),
-} satisfies Record<Action, ReturnType<typeof builtIn>>;
+  waiting: bundled(waitingVideo, waitingPoster),
+  success: bundled(successVideo, successPoster),
+  failed: bundled(failedVideo, failedPoster),
+  happy: bundled(happyVideo, happyPoster),
+  sleepy: bundled(sleepyVideo, sleepyPoster),
+  sleeping: bundled(sleepingVideo, sleepingPoster),
+} satisfies Record<Action, BuiltInPreset>;
 
-const mariBook = builtIn(mariBookVideo, mariBookPoster, mariLargeBookVideo, mariLargeBookPoster);
-const mariBoard = builtIn(
-  mariBoardVideo,
-  mariBoardPoster,
-  mariLargeBoardVideo,
-  mariLargeBoardPoster,
-);
+const mariBook = posterOnly(mariBookPoster);
+const mariBoard = posterOnly(mariBoardPoster);
 const mariPortraits = {
-  idle: builtIn(mariIdleVideo, mariIdlePoster, mariLargeIdleVideo, mariLargeIdlePoster),
-  thinking: builtIn(
-    mariThinkingVideo,
-    mariThinkingPoster,
-    mariLargeThinkingVideo,
-    mariLargeThinkingPoster,
-  ),
+  idle: posterOnly(mariIdlePoster),
+  thinking: posterOnly(mariThinkingPoster),
   reading: mariBook,
   coding: mariBoard,
   searching: mariBook,
   running: mariBoard,
-  waiting: builtIn(
-    mariWaitingVideo,
-    mariWaitingPoster,
-    mariLargeWaitingVideo,
-    mariLargeWaitingPoster,
-  ),
-  success: builtIn(
-    mariSuccessVideo,
-    mariSuccessPoster,
-    mariLargeSuccessVideo,
-    mariLargeSuccessPoster,
-  ),
-  failed: builtIn(mariFailedVideo, mariFailedPoster, mariLargeFailedVideo, mariLargeFailedPoster),
-  happy: builtIn(mariHappyVideo, mariHappyPoster, mariLargeHappyVideo, mariLargeHappyPoster),
-  sleepy: builtIn(mariSleepyVideo, mariSleepyPoster, mariLargeSleepyVideo, mariLargeSleepyPoster),
-  sleeping: builtIn(
-    mariSleepingVideo,
-    mariSleepingPoster,
-    mariLargeSleepingVideo,
-    mariLargeSleepingPoster,
-  ),
-} satisfies Record<Action, ReturnType<typeof builtIn>>;
+  waiting: posterOnly(mariWaitingPoster),
+  success: posterOnly(mariSuccessPoster),
+  failed: posterOnly(mariFailedPoster),
+  happy: posterOnly(mariHappyPoster),
+  sleepy: posterOnly(mariSleepyPoster),
+  sleeping: posterOnly(mariSleepingPoster),
+} satisfies Record<Action, BuiltInPreset>;
 const builtInPortraits = {
   [IROHA_COMPANION_ID]: defaults,
   [HARE_COMPANION_ID]: harePortraits,
@@ -916,12 +743,34 @@ function AnimatedPortrait({
 
 export function Face({ action, name, size, full, frameless, animate, identity }: FaceProps) {
   const { key, id } = identity ?? use(PortraitContext);
+  const environmentId = parsePortraitKey(key)?.environmentId;
   const custom = usePortraits(
     (library) => library.images[key]?.[action] ?? library.images[key]?.idle,
   );
+  const catalog = useCompanionPacks((state) =>
+    environmentId ? state.catalogs[environmentId] : undefined,
+  );
   const placeholder = !custom && !isBuiltInCompanionId(id) && id !== "legacy";
   const preset = (isBuiltInCompanionId(id) ? builtInPortraits[id] : defaults)[action];
-  const portrait = custom ?? (frameless ? preset.figure : preset.compact);
+  const packTarget =
+    !custom && animate && isBuiltInCompanionId(id)
+      ? resolveBuiltInPackTarget(catalog, id, action, !!frameless)
+      : null;
+  const packKey = packTarget ? packFileCacheKey(packTarget) : null;
+  const packVideo = useCompanionPacks((state) => (packKey ? state.blobUrls[packKey] : undefined));
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Loads the installed animation pack MP4 from Cache Storage or the server into a local object URL.
+  useEffect(() => {
+    if (!environmentId || !packTarget || packVideo) return;
+    void ensurePackFileLoaded(environmentId, packTarget);
+  }, [environmentId, packTarget, packVideo]);
+
+  const builtInVideo = packVideo ?? preset.bundledVideo;
+  const portrait: Portrait | BuiltInPortrait | null =
+    custom ??
+    (builtInVideo
+      ? { video: builtInVideo, preview: preset.preview, packedAlpha: true as const }
+      : null);
   const wide = preset === laptop || preset === defaults.waiting;
   const pose = custom
     ? "custom"
@@ -954,14 +803,14 @@ export function Face({ action, name, size, full, frameless, animate, identity }:
             {Array.from(name)[0]}
           </span>
         </span>
-      ) : animate ? (
+      ) : animate && portrait ? (
         <AnimatedPortrait
           portrait={portrait}
           wide={pose === "wide"}
           desktop={animate === "desktop"}
         />
       ) : (
-        <img src={portrait.preview} alt={name} />
+        <img src={portrait?.preview ?? preset.preview} alt={name} />
       )}
     </span>
   );

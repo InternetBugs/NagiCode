@@ -16,9 +16,11 @@ import {
 import { Switch } from "../ui/switch";
 import { toastManager } from "../ui/toast";
 import { Toggle, ToggleGroup } from "../ui/toggle-group";
+import { AnimationPacksSection } from "./AnimationPacksSection";
 import { Face } from "./Face";
 import {
   actions,
+  parsePortraitKey,
   PortraitContext,
   portraitSizes,
   saveDisplay,
@@ -30,6 +32,7 @@ import {
 
 export function AppearanceEditor({ name }: { name: string }) {
   const { key } = use(PortraitContext);
+  const environmentId = parsePortraitKey(key)?.environmentId;
   const display = usePortraits((state) => state.display);
   const portraits = usePortraits((state) => state.images[key]);
   const ready = portraits !== undefined;
@@ -152,6 +155,8 @@ export function AppearanceEditor({ name }: { name: string }) {
           </>
         )}
       </SettingsSection>
+
+      <AnimationPacksSection environmentId={environmentId} />
 
       <SettingsSection
         id="companion-portraits"

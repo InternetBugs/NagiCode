@@ -618,16 +618,6 @@ jobs:
           merge-multiple: true
           path: release-assets
 
-      - name: Generate SHA256SUMS
-        run: |
-          set -euo pipefail
-          cd release-assets
-          shopt -s nullglob
-          files=(*.exe *.blockmap *.apk *.tar.gz)
-          test "${#files[@]}" -gt 0
-          sha256sum "${files[@]}" > SHA256SUMS
-          cat SHA256SUMS
-
       - name: Publish GitHub Pre-release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -635,8 +625,9 @@ jobs:
           DRAFT: ${{ needs.prepare.outputs.draft }}
         run: |
           set -euo pipefail
+          cd release-assets
           shopt -s nullglob
-          assets=(release-assets/*)
+          assets=(*.exe *.blockmap *.yml *.apk *.tar.gz)
           test "${#assets[@]}" -gt 0
 
           if gh release view "$TAG" >/dev/null 2>&1; then
@@ -658,13 +649,32 @@ jobs:
             gh release create "${args[@]}"
           fi
 
-          # Keep the generated notes, but lead with an explicit pre-release banner.
+          # Merge SHA256SUMS instead of overwriting so parallel macOS/iOS publishes stay intact.
+          hash_targets=(*.exe *.blockmap *.apk *.tar.gz)
+          if (( ${#hash_targets[@]} > 0 )); then
+            tmp_sums="$RUNNER_TEMP/SHA256SUMS"
+            : > "$tmp_sums"
+            if gh release download "$TAG" --pattern SHA256SUMS --output "$tmp_sums" --clobber >/dev/null 2>&1; then
+              for f in "${hash_targets[@]}"; do
+                grep -vE "  ${f//./\\.}$" "$tmp_sums" > "$tmp_sums.next" || true
+                mv "$tmp_sums.next" "$tmp_sums"
+              done
+            fi
+            sha256sum "${hash_targets[@]}" >> "$tmp_sums"
+            sort -k2 "$tmp_sums" -o SHA256SUMS
+            gh release upload "$TAG" SHA256SUMS --clobber
+            cat SHA256SUMS
+          fi
+
+          # Keep the generated notes, leading with an explicit pre-release banner once.
           body="$(gh release view "$TAG" --json body -q .body)"
-          notes="$RUNNER_TEMP/prerelease-notes.md"
-          {
-            echo "> [!WARNING]"
-            echo "> **Pre-release / 预发布版本**：仅供提前测试使用，不是稳定版；遇到问题请反馈。"
-            echo
-            echo "$body"
-          } > "$notes"
-          gh release edit "$TAG" --prerelease --notes-file "$notes"
+          if [[ "$body" != *"**Pre-release / 预发布版本**"* ]]; then
+            notes="$RUNNER_TEMP/prerelease-notes.md"
+            {
+              echo "> [!WARNING]"
+              echo "> **Pre-release / 预发布版本**：仅供提前测试使用，不是稳定版；遇到问题请反馈。"
+              echo
+              echo "$body"
+            } > "$notes"
+            gh release edit "$TAG" --prerelease --notes-file "$notes"
+          fi

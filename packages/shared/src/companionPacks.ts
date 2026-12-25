@@ -151,8 +151,8 @@ export const COMPANION_PACK_MANIFEST: ReadonlyArray<CompanionPackManifestSpec> =
     version: "1",
     tag: "packs-v1",
     fileName: "mari-standard-v1.zip",
-    size: 4_220_419,
-    sha256: "cbab677c6bb02c4215400659344b5ddd0c199d4520f0ae5e657d6e4b518d6cea",
+    size: 3_716_003,
+    sha256: "99b73f34e2d51843b54ebfdbad702ab1620b9bba23034bd3e81888da5459cf3d",
     actions: MARI_ACTIONS,
   },
   {
@@ -161,8 +161,8 @@ export const COMPANION_PACK_MANIFEST: ReadonlyArray<CompanionPackManifestSpec> =
     version: "1",
     tag: "packs-v1",
     fileName: "mari-hd-v1.zip",
-    size: 7_845_482,
-    sha256: "c9302642cc36434a7afd5eeee4c80792a8250184362f6508d44d293228cbecbf",
+    size: 6_918_898,
+    sha256: "511fe2b1ff3c0edf864abd5deb5caa64aedc490ca138b706abf721697e23ca2e",
     actions: MARI_ACTIONS,
   },
 ];

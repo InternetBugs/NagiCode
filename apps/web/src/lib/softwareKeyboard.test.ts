@@ -5,7 +5,7 @@ import { createSoftwareKeyboardStore } from "./softwareKeyboard";
 function fixture(options: { native?: boolean; overlay?: boolean; desktop?: boolean } = {}) {
   const viewport = Object.assign(new EventTarget(), { width: 390, height: 844, scale: 1 });
   const keyboard = Object.assign(new EventTarget(), {
-    boundingRect: { height: 0 },
+    boundingRect: { height: 0, top: 844, bottom: 844 },
     overlaysContent: options.overlay ?? false,
   });
   const win = {
@@ -20,6 +20,7 @@ function fixture(options: { native?: boolean; overlay?: boolean; desktop?: boole
   };
   const geometry = (height: number) => {
     keyboard.boundingRect.height = height;
+    keyboard.boundingRect.top = keyboard.boundingRect.bottom - height;
     keyboard.dispatchEvent(new Event("geometrychange"));
   };
   return { store, viewport, keyboard, win, resize, geometry };
@@ -78,7 +79,35 @@ describe("software keyboard detection", () => {
     unsubscribe();
   });
 
-  it("bypasses both native geometry and viewport detection on desktop", () => {
+  it("limits the workspace to the visible height without subtracting a docked keyboard twice", () => {
+    const { store, win, resize, geometry, keyboard } = fixture({ native: true });
+    const unsubscribe = store.subscribe(() => {});
+    geometry(300);
+    expect(store.getHeightLimit()).toBe(544);
+    win.innerHeight = 544;
+    resize(544);
+    expect(store.getHeightLimit()).toBeUndefined();
+    expect(store.getSnapshot()).toBe(true);
+    keyboard.boundingRect.bottom = 500;
+    geometry(200);
+    expect(store.getHeightLimit()).toBeUndefined();
+    unsubscribe();
+  });
+
+  it("accounts for page zoom and changes in orientation", () => {
+    const { store, win, resize } = fixture();
+    const unsubscribe = store.subscribe(() => {});
+    resize(422, 195, 2);
+    expect(store.getSnapshot()).toBe(false);
+    resize(300);
+    expect(store.getHeightLimit()).toBe(600);
+    win.innerHeight = 390;
+    resize(390, 844, 1);
+    expect(store.getHeightLimit()).toBeUndefined();
+    unsubscribe();
+  });
+
+  it("bypasses both native geometry and viewport detection when disabled", () => {
     const { store, geometry, resize } = fixture({ native: true, overlay: true, desktop: true });
     const listener = vi.fn();
     const unsubscribe = store.subscribe(listener);

@@ -7,6 +7,7 @@ import type {
 } from "@t3tools/contracts";
 import { formatAttachmentSize } from "@t3tools/client-runtime/state/attachments";
 import { useFormattingLocale } from "~/i18n/I18nProvider";
+import { useTouchControls } from "~/hooks/useTouchMode";
 import { T, useGT, useMessages, plural, part } from "gt-react";
 import {
   CircleAlertIcon,
@@ -778,6 +779,7 @@ export function ComposerAttachButton({
   readonly onPickFolder?: (() => void) | undefined;
 }) {
   const gt = useGT();
+  const touchControls = useTouchControls();
   // The clip's weight sits in its upper loop; 1px down reads as centered on the row.
   const icon = <PaperclipIcon className="translate-y-px" />;
   if (onPickFolder === undefined) {
@@ -787,7 +789,7 @@ export function ComposerAttachButton({
           <Button
             type="button"
             variant="ghost"
-            size="icon-sm"
+            size={touchControls ? "icon-touch" : "icon-sm"}
             onPointerDown={(event) => event.preventDefault()}
             onClick={onOpenPicker}
             aria-label={gt`Attach files`}
@@ -812,7 +814,7 @@ export function ComposerAttachButton({
               <Button
                 type="button"
                 variant="ghost"
-                size="icon-sm"
+                size={touchControls ? "icon-touch" : "icon-sm"}
                 aria-label={gt`Attach files or a folder`}
               />
             }

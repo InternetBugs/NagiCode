@@ -8,6 +8,7 @@ import { createPortal } from "react-dom";
 
 import { ComposerHandleContext } from "../composerHandleContext";
 import { OwnerWindowContext } from "../lib/ownerWindow";
+import { useKeyboardHeightLimit } from "../hooks/useSoftwareKeyboardOpen";
 import { moveWorkspaceFocus, startWorkspaceFocusIn } from "../lib/workspaceFocus";
 import { usePanelAnimationSettings } from "../panelAnimations";
 import type { AppRouter } from "../router";
@@ -141,13 +142,19 @@ function ThreadPopoutWindow({ popout }: { readonly popout: ThreadPopout }) {
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- starts the pop-out window's key scopes and area focus, and stops them when it closes
   useEffect(() => startPopoutWindow(popout.window), [popout.window]);
   const panelAnimations = usePanelAnimationSettings();
+  const maxHeight = useKeyboardHeightLimit(popout.window);
 
   if (gone) return null;
   return createPortal(
     <div
       className="flex h-dvh min-h-0 flex-col bg-background text-foreground"
       data-panel-animations={panelAnimations.active ? "true" : "false"}
-      style={{ "--panel-animation-duration": `${panelAnimations.durationMs}ms` } as CSSProperties}
+      style={
+        {
+          maxHeight,
+          "--panel-animation-duration": `${panelAnimations.durationMs}ms`,
+        } as CSSProperties
+      }
     >
       {/* React moves a title to the head of the document it is drawn in: the native window's name. */}
       <title>{shell?.title}</title>

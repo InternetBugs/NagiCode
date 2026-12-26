@@ -5,6 +5,7 @@ import {
   Maximize2Icon,
   Minimize2Icon,
 } from "lucide-react";
+import { useTouchControls } from "~/hooks/useTouchMode";
 import { useGT } from "gt-react";
 import { memo, type ReactNode, useLayoutEffect, useRef } from "react";
 
@@ -62,6 +63,7 @@ export const PanelLayoutControls = memo(function PanelLayoutControls({
   onToggleRightPanel,
 }: PanelLayoutControlsProps) {
   const gt = useGT();
+  const touchControls = useTouchControls();
   const ownerDocument = useOwnerWindow().document;
   const closeFromPanelByPointer = useRef(false);
   const threadPanelToggle = (
@@ -71,7 +73,7 @@ export const PanelLayoutControls = memo(function PanelLayoutControls({
       onPressedChange={threadPanelPresentation === "popover" ? undefined : onToggleThreadPanel}
       aria-label={gt`Toggle thread details panel`}
       variant="ghost"
-      size="sm"
+      size={touchControls ? "icon-touch" : "sm"}
     >
       <SquareMenuIcon className="size-4" />
     </Toggle>
@@ -120,7 +122,7 @@ export const PanelLayoutControls = memo(function PanelLayoutControls({
             onPressedChange={onToggleTerminal}
             aria-label={gt`Toggle terminal drawer`}
             variant="ghost"
-            size="sm"
+            size={touchControls ? "icon-touch" : "sm"}
             disabled={!terminalAvailable}
           >
             <PanelBottomIcon className="size-4" />
@@ -160,7 +162,7 @@ export const PanelLayoutControls = memo(function PanelLayoutControls({
             aria-label={gt`Toggle right panel`}
             data-right-panel-toggle
             variant="ghost"
-            size="sm"
+            size={touchControls ? "icon-touch" : "sm"}
             disabled={!rightPanelAvailable}
           >
             <PanelRightIcon className="size-4" />
@@ -181,6 +183,7 @@ export const RightPanelMaximizeControl = memo(function RightPanelMaximizeControl
   shortcutLabel: string | null;
 }) {
   const gt = useGT();
+  const touchControls = useTouchControls();
   const label = maximized ? gt`Restore panel size` : gt`Maximize panel`;
   const tooltipLabel = shortcutLabel
     ? maximized
@@ -196,7 +199,7 @@ export const RightPanelMaximizeControl = memo(function RightPanelMaximizeControl
           onPressedChange={onToggle}
           aria-label={label}
           variant="ghost"
-          size="sm"
+          size={touchControls ? "icon-touch" : "sm"}
         >
           {maximized ? <Minimize2Icon className="size-4" /> : <Maximize2Icon className="size-4" />}
         </Toggle>

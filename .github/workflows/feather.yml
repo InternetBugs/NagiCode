@@ -1,0 +1,125 @@
+name: Update Feather source
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [".github/workflows/feather.yml"]
+  release:
+    types: [published, edited, unpublished, deleted]
+  # Releases created by GITHUB_TOKEN don't trigger release events.
+  workflow_run:
+    workflows: ["Build iOS", "Release NagiCode", "Pre-release Windows & Android"]
+    types: [completed]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: feather-source
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: List releases including pre-releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" > releases.json
+
+      - name: Build AltSource.json from the latest published IPA
+        shell: python
+        run: |
+          import json
+          import os
+          import plistlib
+          import re
+          import zipfile
+          from pathlib import Path
+          from urllib.request import urlretrieve
+
+          candidates = [
+              (release["published_at"], asset)
+              for page in json.loads(Path("releases.json").read_bytes())
+              for release in page
+              if not release["draft"] and release["published_at"]
+              for asset in release["assets"]
+              if asset["state"] == "uploaded"
+              and re.fullmatch(r"NagiCode-\d+\.\d+(?:\.\d+)?-unsigned\.ipa", asset["name"])
+          ]
+          if not candidates:
+              print("No published NagiCode IPA found.")
+              raise SystemExit(0)
+
+          published, asset = max(candidates, key=lambda item: (item[0], item[1]["updated_at"]))
+          ipa = Path("NagiCode.ipa")
+          urlretrieve(asset["browser_download_url"], ipa)
+          if ipa.stat().st_size != asset["size"]:
+              raise ValueError("The downloaded IPA size differs from the release asset.")
+
+          with zipfile.ZipFile(ipa) as archive:
+              (plist,) = [
+                  name for name in archive.namelist()
+                  if re.fullmatch(r"Payload/[^/]+\.app/Info\.plist", name)
+              ]
+              info = plistlib.loads(archive.read(plist))
+
+          repo = os.environ["GITHUB_REPOSITORY"]
+          icon = f"https://raw.githubusercontent.com/{repo}/main/apps/mobile/assets/nagicode.png"
+          version = {
+              "version": info["CFBundleShortVersionString"],
+              "buildVersion": info["CFBundleVersion"],
+              "date": max(published, asset["updated_at"])[:10],
+              "downloadURL": asset["browser_download_url"],
+              "size": asset["size"],
+              "minOSVersion": info["MinimumOSVersion"],
+          }
+          app = {
+              "name": "NagiCode",
+              "bundleIdentifier": info["CFBundleIdentifier"],
+              "developerName": os.environ["GITHUB_REPOSITORY_OWNER"],
+              "localizedDescription": (
+                  "Connect to your NagiCode host to chat with coding agents, approve actions "
+                  "and review changes. Sign the IPA with your own certificate in Feather."
+              ),
+              "iconURL": icon,
+              # Feather uses the app-level URL to identify an entry across refreshes.
+              "downloadURL": version["downloadURL"],
+              "versions": [version],
+          }
+          source = {
+              "name": "NagiCode",
+              "identifier": "com.nagicode.feather",
+              "website": f"https://github.com/{repo}",
+              "iconURL": icon,
+              "apps": [app],
+          }
+          Path("AltSource.json").write_text(json.dumps(source, indent=2) + "\n", encoding="utf-8")
+          print(json.dumps(version, indent=2))
+
+      - name: Publish the source on the feather branch
+        if: hashFiles('AltSource.json') != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh auth setup-git
+          git init --initial-branch=feather feed
+          cd feed
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
+          branch="$(git ls-remote --heads origin refs/heads/feather)"
+          if [[ -n "$branch" ]]; then
+            git pull --depth=1 --ff-only origin feather
+          fi
+          cp ../AltSource.json .
+          git add AltSource.json
+          if git diff --cached --quiet; then
+            echo "Feather source is up to date."
+            exit 0
+          fi
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -m "chore(ios): refresh the NagiCode Feather source"
+          git push origin HEAD:refs/heads/feather

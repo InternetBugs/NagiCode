@@ -161,6 +161,7 @@ import {
 import { ThreadSideChatsRow } from "./ThreadSideChatsRow.tsx";
 import { CompanionTeamPanel } from "./CompanionTeamPanel.tsx";
 import { leadStatus } from "./CompanionSidebar.tsx";
+import { isCompanionWaiting } from "@t3tools/client-runtime/companion-portrait";
 import { resolveThreadListStatus } from "@t3tools/client-runtime/state/thread-status";
 import { MissingWorkspaceCard } from "./ThreadWorkspaceSheet.tsx";
 import { useCanMoveThreadWorkspace, useMissingWorkspace } from "./useThreadWorkspace.ts";
@@ -1684,7 +1685,22 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
                     key={threadId}
                     environmentId={environmentId}
                     threadId={threadId}
-                    leadStatus={shell ? leadStatus(resolveThreadListStatus(shell)) : "waiting"}
+                    leadStatus={
+                      shell
+                        ? (() => {
+                            const status = resolveThreadListStatus(shell);
+                            return leadStatus(
+                              status,
+                              status === "ready" &&
+                                isCompanionWaiting({
+                                  interactionMode: shell.interactionMode,
+                                  hasActionableProposedPlan: shell.hasActionableProposedPlan,
+                                  settledOverride: shell.settledOverride,
+                                }),
+                            );
+                          })()
+                        : "idle"
+                    }
                   />
                   <BackgroundWorkLine threadRef={threadRef} canOperate={canOperate} />
                   <ThreadInlineWorkflowCards threadRef={threadRef} />

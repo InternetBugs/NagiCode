@@ -37,17 +37,24 @@ import { type StackNavigationProp, useNavigation } from "nitro-ui-navigation";
 import { Image, ScrollView, ScrollViewContent, Text, View } from "nitro-ui-renderer";
 import iroha from "../../../../web/src/components/companion/iroha/idle.webp";
 import irohaWorking from "../../../../web/src/components/companion/iroha/laptop.webp";
+import irohaWaiting from "../../../../web/src/components/companion/iroha/waiting.webp";
 import irohaSuccess from "../../../../web/src/components/companion/iroha/success.webp";
 import irohaFailed from "../../../../web/src/components/companion/iroha/failed.webp";
 import hare from "../../../../web/src/components/companion/hare/idle.webp";
 import hareWorking from "../../../../web/src/components/companion/hare/tablet.webp";
+import hareWaiting from "../../../../web/src/components/companion/hare/waiting.webp";
 import hareSuccess from "../../../../web/src/components/companion/hare/success.webp";
 import hareFailed from "../../../../web/src/components/companion/hare/failed.webp";
 import ibuki from "../../../../web/src/components/companion/ibuki/idle.webp";
 import ibukiWorking from "../../../../web/src/components/companion/ibuki/board.webp";
+import ibukiWaiting from "../../../../web/src/components/companion/ibuki/waiting.webp";
 import ibukiSuccess from "../../../../web/src/components/companion/ibuki/success.webp";
 import ibukiFailed from "../../../../web/src/components/companion/ibuki/failed.webp";
 import mari from "../../../../web/src/components/companion/mari/idle.webp";
+import mariWorking from "../../../../web/src/components/companion/mari/board.webp";
+import mariWaiting from "../../../../web/src/components/companion/mari/waiting.webp";
+import mariSuccess from "../../../../web/src/components/companion/mari/success.webp";
+import mariFailed from "../../../../web/src/components/companion/mari/failed.webp";
 import { imageLoaderFor } from "../../ui/RemoteImage.tsx";
 import { connectionAtomRuntime } from "../../connection/runtime.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
@@ -59,10 +66,12 @@ import { prompt } from "../../ui/uikit.ts";
 import { Pressable } from "../../ui/Pressable.tsx";
 import { useTheme } from "../../ui/theme.ts";
 import { ActionRow, ChoiceRow, ToggleRow, TextBlock } from "../settings/controls.tsx";
+export type PortraitStatus = CompanionAssignment["status"] | "idle";
+
 type TeamProps = {
   environmentId: EnvironmentId;
   threadId: ThreadId | null;
-  leadStatus?: CompanionAssignment["status"];
+  leadStatus?: PortraitStatus;
   draft?: boolean;
 };
 const previews = Atom.family((environmentId: EnvironmentId) =>
@@ -79,26 +88,30 @@ const builtIn = {
   [IROHA_COMPANION_ID]: {
     idle: iroha,
     coding: irohaWorking,
+    waiting: irohaWaiting,
     success: irohaSuccess,
     failed: irohaFailed,
   },
   [HARE_COMPANION_ID]: {
     idle: hare,
     coding: hareWorking,
+    waiting: hareWaiting,
     success: hareSuccess,
     failed: hareFailed,
   },
   [IBUKI_COMPANION_ID]: {
     idle: ibuki,
     coding: ibukiWorking,
+    waiting: ibukiWaiting,
     success: ibukiSuccess,
     failed: ibukiFailed,
   },
   [MARI_COMPANION_ID]: {
     idle: mari,
-    coding: mari,
-    success: mari,
-    failed: mari,
+    coding: mariWorking,
+    waiting: mariWaiting,
+    success: mariSuccess,
+    failed: mariFailed,
   },
 };
 export function Portrait({
@@ -114,7 +127,7 @@ export function Portrait({
   avatar?: boolean;
   height?: number;
   environmentId: EnvironmentId;
-  status: CompanionAssignment["status"];
+  status: PortraitStatus;
 }) {
   const theme = useTheme();
   const data = useAtomValue(previews(environmentId), (result) =>
@@ -123,11 +136,13 @@ export function Portrait({
   const action =
     status === "working"
       ? "coding"
-      : status === "completed"
-        ? "success"
-        : status === "failed"
-          ? "failed"
-          : "idle";
+      : status === "waiting"
+        ? "waiting"
+        : status === "completed"
+          ? "success"
+          : status === "failed"
+            ? "failed"
+            : "idle";
   const items = data?.portraits.filter((item) => item.companionId === id);
   const custom =
     items?.find((item) => item.action === action) ?? items?.find((item) => item.action === "idle");
@@ -240,7 +255,7 @@ export function CompanionTeamPanel(props: TeamProps) {
   const read = useEnvironmentScope(props.environmentId, AuthOrchestrationReadScope);
   return write && manage && read ? <TeamPanel {...props} /> : null;
 }
-function TeamPanel({ environmentId, threadId, leadStatus = "waiting", draft }: TeamProps) {
+function TeamPanel({ environmentId, threadId, leadStatus = "idle", draft }: TeamProps) {
   const prepared = useAtomValue(environmentSession.preparedConnectionValueAtom(environmentId));
   const settings = useAtomValue(serverEnvironment.settingsValueAtom(environmentId));
   const team = useAtomValue(
@@ -483,7 +498,7 @@ function TeamPanel({ environmentId, threadId, leadStatus = "waiting", draft }: T
                     id={author.id}
                     name={author.name}
                     environmentId={environmentId}
-                    status={isLead ? leadStatus : (task?.status ?? "waiting")}
+                    status={isLead ? leadStatus : (task?.status ?? "idle")}
                   />
                   <Text fontSize={12} color={theme.foreground} numberOfLines={1}>
                     {isLead ? author.name : "@" + author.name}

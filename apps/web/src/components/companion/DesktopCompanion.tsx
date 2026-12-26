@@ -161,7 +161,7 @@ function TaskStatus({ environmentId, activity, runStatus }: DesktopCompanionProp
       className="flex max-w-full items-center gap-1.5 text-xs text-muted-foreground"
     >
       <span
-        data-status={online && !stopped ? task : "idle"}
+        data-status={online && (!stopped || task === "waiting") ? task : "idle"}
         className="size-1.5 shrink-0 rounded-full bg-primary data-[status=failed]:bg-destructive data-[status=idle]:bg-muted-foreground data-[status=success]:bg-success data-[status=waiting]:bg-warning"
       />
       <span className="truncate">{text}</span>

@@ -8,7 +8,7 @@ import {
   CompanionPortrait,
   CompanionScope,
 } from "./companion/Companion";
-import { companionAction } from "@t3tools/client-runtime/companion-portrait";
+import { companionAction, isCompanionWaiting } from "@t3tools/client-runtime/companion-portrait";
 import {
   draftRuntimeModeLimitsInstance,
   draftSupportedRuntimeModes,
@@ -4720,7 +4720,11 @@ export default function ChatView(props: ChatViewProps) {
                           run: activeActivityRun,
                           items: serverVisibleTurnItems,
                           waiting:
-                            activePendingApproval !== null || activePendingUserInput !== null,
+                            activePendingApproval !== null ||
+                            activePendingUserInput !== null ||
+                            activeThreadShell?.hasPendingApprovals === true ||
+                            activeThreadShell?.hasPendingUserInput === true ||
+                            activeThreadShell?.pendingSubagentRequest != null,
                         }
                       : null
                   }
@@ -4850,6 +4854,21 @@ export default function ChatView(props: ChatViewProps) {
       />
     </div>
   );
+  const companionRunStatus = isWorking ? activeActivityRun?.status : activeLatestRun?.status;
+  const companionWaiting = isCompanionWaiting({
+    hasPendingApproval:
+      activePendingApproval !== null || activeThreadShell?.hasPendingApprovals === true,
+    hasPendingUserInput:
+      activePendingUserInput !== null || activeThreadShell?.hasPendingUserInput === true,
+    pendingSubagentRequest: activeThreadShell?.pendingSubagentRequest,
+    pendingGuestMessageCount:
+      pendingGuestMessageCount || activeThreadShell?.pendingGuestMessageCount,
+    interactionMode: activeThread.interactionMode,
+    hasActionableProposedPlan: activeThreadShell?.hasActionableProposedPlan,
+    settledOverride: activeThreadShell?.settledOverride,
+    working: isWorking,
+    status: companionRunStatus,
+  });
   return (
     <FileMetadataThreadProvider
       threadRef={activeThreadRef}
@@ -4859,7 +4878,7 @@ export default function ChatView(props: ChatViewProps) {
     >
       <CompanionScope
         desktop={isElectron && !embedded && !poppedOut}
-        runStatus={isWorking ? activeActivityRun?.status : activeLatestRun?.status}
+        runStatus={companionRunStatus}
         environmentId={activeThread.environmentId}
         companions={companions}
         threadId={activeThread.id}
@@ -4871,9 +4890,9 @@ export default function ChatView(props: ChatViewProps) {
         action={companionAction({
           latestMessage:
             latestServerUserItem?.type === "user_message" ? latestServerUserItem.text : undefined,
-          waiting: activePendingApproval !== null || activePendingUserInput !== null,
+          waiting: companionWaiting,
           working: isWorking,
-          status: isWorking ? activeActivityRun?.status : activeLatestRun?.status,
+          status: companionRunStatus,
           runId: activeActivityRun?.runId,
           items: serverVisibleTurnItems,
         })}

@@ -94,7 +94,7 @@ function NitroLineupCard({
             name={entry.name}
             environmentId={environmentId}
             height={142}
-            status={entry.working ? "working" : "waiting"}
+            status={entry.working ? "working" : "idle"}
           />
         </View>
         <Text fontSize={14} fontWeight="semibold" color={theme.foreground} numberOfLines={1}>
@@ -393,7 +393,7 @@ export function CompanionActionsSheet() {
             name={name}
             environmentId={environmentId}
             height={168}
-            status="waiting"
+            status="idle"
           />
         </View>
         <Text fontSize={16} fontWeight="semibold" color={theme.foreground}>

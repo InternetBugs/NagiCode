@@ -1,5 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import { companionApi } from "@t3tools/client-runtime/companion";
+import { isCompanionWaiting } from "@t3tools/client-runtime/companion-portrait";
 import { provideAtomRuntime } from "@t3tools/client-runtime/state/runtime";
 import { resolveThreadListStatus } from "@t3tools/client-runtime/state/thread-status";
 import type {
@@ -36,7 +37,7 @@ import {
   companionSidebar,
   type MemberCommand,
 } from "../../../../mobile/src/features/threads/companion-members.ts";
-import { Portrait } from "./CompanionTeamPanel.tsx";
+import { Portrait, type PortraitStatus } from "./CompanionTeamPanel.tsx";
 
 export const companionDirectoryAtom = Atom.family((environmentId: EnvironmentId) =>
   Atom.make((get) => {
@@ -201,8 +202,16 @@ export function CompanionStack({ thread }: { thread: EnvironmentThreadShell }) {
               active.includes(author.id)
                 ? "working"
                 : author.id === leadId
-                  ? leadStatus(status)
-                  : "waiting"
+                  ? leadStatus(
+                      status,
+                      status === "ready" &&
+                        isCompanionWaiting({
+                          interactionMode: thread.interactionMode,
+                          hasActionableProposedPlan: thread.hasActionableProposedPlan,
+                          settledOverride: thread.settledOverride,
+                        }),
+                    )
+                  : "idle"
             }
           />
         </View>
@@ -216,17 +225,26 @@ export function CompanionStack({ thread }: { thread: EnvironmentThreadShell }) {
   );
 }
 
-export function leadStatus(status: ReturnType<typeof resolveThreadListStatus>) {
+export function leadStatus(
+  status: ReturnType<typeof resolveThreadListStatus>,
+  planReady = false,
+): PortraitStatus {
   switch (status) {
     case "working":
     case "preparing":
       return "working";
+    case "approval":
+    case "input":
+    case "request":
+    case "waiting":
+    case "limited":
+      return "waiting";
     case "failed":
       return "failed";
     case "ready":
-      return "completed";
+      return planReady ? "waiting" : "completed";
     default:
-      return "waiting";
+      return "idle";
   }
 }
 
@@ -275,7 +293,7 @@ export function CompanionSidebar({ sidebar }: { sidebar: ReturnType<typeof useCo
                   name={author.name}
                   avatar
                   environmentId={environmentId}
-                  status="waiting"
+                  status="idle"
                 />
                 <View layout={{ maxWidth: 104 }}>
                   <Text fontSize={14} numberOfLines={1} color={theme.foreground}>

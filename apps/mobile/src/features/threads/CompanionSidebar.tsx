@@ -1,5 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import { companionApi } from "@t3tools/client-runtime/companion";
+import { isCompanionWaiting } from "@t3tools/client-runtime/companion-portrait";
 import { provideAtomRuntime } from "@t3tools/client-runtime/state/runtime";
 import { resolveThreadListStatus } from "@t3tools/client-runtime/state/thread-status";
 import type {
@@ -200,7 +201,15 @@ export function CompanionStack({ thread }: { thread: EnvironmentThreadShell }) {
               active.includes(author.id)
                 ? "coding"
                 : author.id === leadId
-                  ? leadAction(status)
+                  ? leadAction(
+                      status,
+                      status === "ready" &&
+                        isCompanionWaiting({
+                          interactionMode: thread.interactionMode,
+                          hasActionableProposedPlan: thread.hasActionableProposedPlan,
+                          settledOverride: thread.settledOverride,
+                        }),
+                    )
                   : "idle"
             }
           />
@@ -270,7 +279,7 @@ export function CompanionSidebar({
   );
 }
 
-function leadAction(status: ReturnType<typeof resolveThreadListStatus>) {
+function leadAction(status: ReturnType<typeof resolveThreadListStatus>, planReady = false) {
   switch (status) {
     case "working":
     case "preparing":
@@ -278,7 +287,7 @@ function leadAction(status: ReturnType<typeof resolveThreadListStatus>) {
     case "failed":
       return "failed";
     case "ready":
-      return "success";
+      return planReady ? "waiting" : "success";
     case "approval":
     case "request":
     case "waiting":

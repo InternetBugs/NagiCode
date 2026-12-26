@@ -2,6 +2,7 @@ import { useAtomValue } from "@effect/atom-react";
 import { companionApi } from "@t3tools/client-runtime/companion";
 import {
   companionAction,
+  isCompanionWaiting,
   isRestingAction,
   reactionRemainingMs,
   SLEEP_AFTER_MS,
@@ -233,7 +234,13 @@ export function ThreadCompanion({
       status === "input" ||
       status === "request" ||
       status === "waiting" ||
-      status === "limited",
+      status === "limited" ||
+      (status === "ready" &&
+        isCompanionWaiting({
+          interactionMode: thread.interactionMode,
+          hasActionableProposedPlan: thread.hasActionableProposedPlan,
+          settledOverride: thread.settledOverride,
+        })),
     working,
     status: working || status === "failed" ? runtime?.status : latestRun?.status,
     runId: runtime?.activeRunId ?? latestRun?.runId,

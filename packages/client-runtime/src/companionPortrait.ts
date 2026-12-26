@@ -14,6 +14,34 @@ export function reactionRemainingMs(completedAt: number | null, now: number) {
   return Math.max(0, Math.min(8_000, completedAt + 8_000 - now));
 }
 
+export function isCompanionWaiting(input: {
+  readonly hasPendingApproval?: boolean | undefined;
+  readonly hasPendingUserInput?: boolean | undefined;
+  readonly pendingSubagentRequest?: "approval" | "user_input" | null | undefined;
+  readonly pendingGuestMessageCount?: number | undefined;
+  readonly interactionMode?: string | undefined;
+  readonly hasActionableProposedPlan?: boolean | undefined;
+  readonly settledOverride?: "settled" | "active" | null | undefined;
+  readonly working?: boolean | undefined;
+  readonly status?: string | undefined;
+}): boolean {
+  if (
+    input.hasPendingApproval ||
+    input.hasPendingUserInput ||
+    input.pendingSubagentRequest != null ||
+    (input.pendingGuestMessageCount ?? 0) > 0
+  ) {
+    return true;
+  }
+  return (
+    !input.working &&
+    input.status !== "failed" &&
+    input.interactionMode === "plan" &&
+    input.hasActionableProposedPlan === true &&
+    input.settledOverride !== "settled"
+  );
+}
+
 export function companionAction(input: {
   waiting: boolean;
   working: boolean;
@@ -43,6 +71,17 @@ export function companionAction(input: {
       item.type !== "system_notice",
   )?.item;
   if (!activity || activity.runId !== input.runId) return "thinking";
+  if (
+    activity.status === "waiting" &&
+    (activity.type === "approval_request" ||
+      activity.type === "user_input_request" ||
+      activity.type === "secret_request" ||
+      activity.type === "link_request" ||
+      activity.type === "feedback_request" ||
+      activity.type === "handoff_request")
+  ) {
+    return "waiting";
+  }
   switch (activity.type) {
     case "command_execution":
       return "running";

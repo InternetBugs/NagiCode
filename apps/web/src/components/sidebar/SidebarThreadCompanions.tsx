@@ -23,11 +23,13 @@ export function SidebarThreadCompanions({
   environmentId,
   threadId,
   status = "ready",
+  waiting = false,
   unread = false,
 }: {
   environmentId: EnvironmentId;
   threadId: ThreadId;
   status?: ThreadListStatus;
+  waiting?: boolean;
   unread?: boolean;
 }) {
   const gt = useGT();
@@ -55,7 +57,7 @@ export function SidebarThreadCompanions({
             size={20}
             action={
               id === leadId
-                ? (expressions[status] ?? (unread ? "success" : "idle"))
+                ? (expressions[status] ?? (waiting ? "waiting" : unread ? "success" : "idle"))
                 : active.includes(id)
                   ? "coding"
                   : "idle"

@@ -136,6 +136,7 @@ import { ProjectFavicon, type ProjectFaviconProject } from "../ProjectFavicon";
 import { ThreadSearchMatchExcerpt } from "../ThreadSearchMatch";
 import { makeWorkspaceFileDropHandlers } from "../chat/workspaceFileDrop";
 import { companionDropHandlers } from "./sidebarCompanions";
+import { isCompanionWaiting } from "@t3tools/client-runtime/companion-portrait";
 import { SidebarThreadCompanions } from "./SidebarThreadCompanions";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
 import { getTriggerDisplayModelName } from "../chat/providerIconUtils";
@@ -1160,6 +1161,14 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         environmentId={thread.environmentId}
         threadId={thread.id}
         status={status}
+        waiting={
+          status === "ready" &&
+          isCompanionWaiting({
+            interactionMode: thread.interactionMode,
+            hasActionableProposedPlan: thread.hasActionableProposedPlan,
+            settledOverride: thread.settledOverride,
+          })
+        }
         unread={isUnread}
       />
     ) : null;
@@ -2463,6 +2472,14 @@ export const SidebarSearchResultRow = memo(function SidebarSearchResultRow(props
         environmentId={thread.environmentId}
         threadId={thread.id}
         status={resolveThreadListRowStatus(thread)}
+        waiting={
+          resolveThreadListRowStatus(thread) === "ready" &&
+          isCompanionWaiting({
+            interactionMode: thread.interactionMode,
+            hasActionableProposedPlan: thread.hasActionableProposedPlan,
+            settledOverride: thread.settledOverride,
+          })
+        }
       />
       <ThreadHoverCardTrigger
         card={

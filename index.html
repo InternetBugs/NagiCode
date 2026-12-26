@@ -196,17 +196,84 @@
             </div>
             <div class="phone-preview" data-panel="relay" hidden>
               <div>
-                <a
-                  class="screenshot"
-                  href="assets/phone-web.png"
-                  data-zoom
+                <div
+                  class="phone-frame"
+                  role="img"
                   aria-labelledby="phone-caption"
                   aria-describedby="artwork-rights"
                 >
-                  <img src="assets/phone-web.png" width="600" height="1113" alt="" loading="lazy" />
-                  <svg aria-hidden="true"><use href="assets/icons.svg#zoom-in" /></svg>
-                </a>
-                <span id="phone-caption" data-copy="phoneCaption">手机浏览器中的会话</span>
+                  <div class="phone-screen">
+                    <div class="phone-status" aria-hidden="true">
+                      <span>9:41</span>
+                      <span class="phone-island"></span>
+                      <span class="phone-battery"></span>
+                    </div>
+                    <div class="phone-appbar">
+                      <span class="phone-circle" aria-hidden="true">
+                        <svg><use href="assets/icons.svg#menu-2" /></svg>
+                      </span>
+                      <span class="phone-brand">
+                        <img src="assets/nagicode.svg" width="20" height="20" alt="" />
+                        <strong>NagiCode</strong>
+                      </span>
+                      <span class="phone-circle" aria-hidden="true">
+                        <svg><use href="assets/icons.svg#dots" /></svg>
+                      </span>
+                    </div>
+                    <div class="phone-hero">
+                      <img
+                        class="phone-portrait"
+                        src="assets/hare.webp"
+                        width="360"
+                        height="544"
+                        loading="lazy"
+                        alt=""
+                      />
+                      <p class="phone-speech">
+                        <span data-copy="phoneGreetBefore">今天想给</span>
+                        <span class="phone-project">NagiCode</span>
+                        <span data-copy="phoneGreetAfter">加点什么功能？</span>
+                      </p>
+                      <span class="phone-scratch" data-copy="phoneScratch">不选项目直接开始</span>
+                    </div>
+                    <div class="phone-bottom">
+                      <div class="phone-context">
+                        <span>
+                          <i class="dot-online" aria-hidden="true"></i>
+                          <span data-copy="phoneHostLabel">工作室电脑</span>
+                        </span>
+                        <span>
+                          <svg aria-hidden="true"><use href="assets/icons.svg#git-branch" /></svg>
+                          main
+                        </span>
+                      </div>
+                      <div class="phone-composer">
+                        <div class="phone-input" data-copy="phonePlaceholder">
+                          随时聊聊，或继续刚才的任务…
+                        </div>
+                        <div class="phone-toolbar">
+                          <span class="phone-plus" aria-hidden="true">
+                            <svg><use href="assets/icons.svg#plus" /></svg>
+                          </span>
+                          <span class="phone-model">
+                            <svg aria-hidden="true">
+                              <use href="assets/icons.svg#brand-openai" />
+                            </svg>
+                            Codex
+                          </span>
+                          <span class="phone-send-group" aria-hidden="true">
+                            <svg class="phone-mic"><use href="assets/icons.svg#microphone" /></svg>
+                            <span class="phone-send">
+                              <svg><use href="assets/icons.svg#arrow-up" /></svg>
+                            </span>
+                          </span>
+                        </div>
+                      </div>
+                      <div class="phone-indicator" aria-hidden="true"></div>
+                    </div>
+                  </div>
+                </div>
+                <span id="phone-caption" data-copy="phoneCaption">NagiCode 手机客户端</span>
               </div>
               <div>
                 <dl class="guide">

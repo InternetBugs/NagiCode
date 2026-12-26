@@ -253,6 +253,7 @@ const ThreadRowLayoutSchema = Schema.Record(Schema.String, Schema.Array(Schema.S
 const Preferences = Schema.Struct({
   /** The client `language` setting: a locale code or "system", as apps/mobile saves it. */
   language: Schema.String,
+  lastRelayServer: Schema.optionalKey(Schema.String),
   theme: ThemePreference,
   lightThemeId: ThemeId,
   darkThemeId: ThemeId,
@@ -390,6 +391,9 @@ export function decodePreferences(raw: string | undefined): Preferences {
       : null;
   return {
     language: fieldOr(Schema.String, record.language, DEFAULT_PREFERENCES.language),
+    ...(typeof record.lastRelayServer === "string"
+      ? { lastRelayServer: record.lastRelayServer }
+      : {}),
     theme: fieldOr(ThemePreference, record.theme, DEFAULT_PREFERENCES.theme),
     lightThemeId: fieldOr(ThemeId, record.lightThemeId, DEFAULT_PREFERENCES.lightThemeId),
     darkThemeId: fieldOr(ThemeId, record.darkThemeId, DEFAULT_PREFERENCES.darkThemeId),

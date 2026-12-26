@@ -168,6 +168,7 @@ export interface Preferences {
   readonly resizeImageAttachments?: boolean;
   /** The client `language` setting: a locale code or "system". Unset means English. */
   readonly language?: string;
+  readonly lastRelayServer?: string;
   readonly microphones?: ReadonlyArray<MicrophoneEntry>;
   readonly dictationEnabled?: boolean;
   readonly projectGroupingEnabled?: boolean;
@@ -275,6 +276,7 @@ function sanitizePreferences(parsed: Preferences): Preferences {
     streamingHapticsEnabled?: boolean;
     resizeImageAttachments?: boolean;
     language?: string;
+    lastRelayServer?: string;
     microphones?: ReadonlyArray<MicrophoneEntry>;
     dictationEnabled?: boolean;
     projectGroupingEnabled?: boolean;
@@ -415,6 +417,8 @@ function sanitizePreferences(parsed: Preferences): Preferences {
     preferences.resizeImageAttachments = parsed.resizeImageAttachments;
   }
   if (typeof parsed.language === "string") preferences.language = parsed.language;
+  if (typeof parsed.lastRelayServer === "string")
+    preferences.lastRelayServer = parsed.lastRelayServer;
   if (typeof parsed.dictationEnabled === "boolean") {
     preferences.dictationEnabled = parsed.dictationEnabled;
   }

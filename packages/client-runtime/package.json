@@ -4,6 +4,7 @@
   "type": "module",
   "exports": {
     "./mobile-terminal-input": "./src/mobileTerminalInput.ts",
+    "./pairing": "./src/connection/pairing.ts",
     "./read-aloud": "./src/readAloud.ts",
     "./welcome-motion": "./src/welcomeMotion.ts",
     "./companion-portrait": "./src/companionPortrait.ts",

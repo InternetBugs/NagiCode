@@ -1,7 +1,15 @@
 import { buildPairingAppLink, resolveRemotePairingTarget } from "@t3tools/shared/remote";
 import { describe, expect, it } from "vite-plus/test";
 
-import { buildPairingUrl, extractPairingUrlFromQrPayload, parsePairingUrl } from "./pairing";
+import {
+  buildPairingUrl,
+  changePairingField,
+  emptyPairingDraft,
+  extractPairingUrlFromQrPayload,
+  parsePairingUrl,
+  pairingTarget,
+  readPairingInput,
+} from "@t3tools/client-runtime/pairing";
 
 describe("buildPairingUrl", () => {
   it("uses HTTP for a schemeless IP address", () => {
@@ -53,6 +61,14 @@ describe("parsePairingUrl", () => {
     for (const value of [link, wrapped, extractPairingUrlFromQrPayload(wrapped), hosted]) {
       const fields = parsePairingUrl(value);
       expect(fields).toEqual({ host, code: "pairing-token" });
+      const draft = readPairingInput(value);
+      expect(draft).toMatchObject({
+        mode: "relay",
+        address: "https://cdn.example.com",
+        route: "rt-abcdefghijklmnop",
+        review: true,
+      });
+      expect(pairingTarget(draft!)?.pairingUrl).toBe(buildPairingUrl(host, fields.code));
       const pairingUrl = buildPairingUrl(fields.host, fields.code);
       expect(resolveRemotePairingTarget({ pairingUrl })).toEqual({
         credential: "pairing-token",
@@ -67,6 +83,16 @@ describe("parsePairingUrl", () => {
     const fields = parsePairingUrl(`${host}#token=pairing-token`);
 
     expect(fields).toEqual({ host, code: "pairing-token" });
+    for (const route of ["rt-tjmq", "/r/rt-tjmq/", host]) {
+      const draft = changePairingField(
+        emptyPairingDraft("https://relay.exloli.net"),
+        "route",
+        route,
+      );
+      expect(pairingTarget({ ...draft, code: fields.code })?.pairingUrl).toBe(
+        `${host}#token=pairing-token`,
+      );
+    }
     expect(
       resolveRemotePairingTarget({ pairingUrl: buildPairingUrl(fields.host, fields.code) }),
     ).toEqual({
@@ -74,6 +100,16 @@ describe("parsePairingUrl", () => {
       httpBaseUrl: `${host}/`,
       wsBaseUrl: "wss://relay.exloli.net/r/rt-tjmq/",
     });
+  });
+
+  it("never sends a relay code to the root when the path is incomplete", () => {
+    const draft = emptyPairingDraft("https://relay.example.com");
+    expect(pairingTarget({ ...draft, code: "secret", route: "rt-ab" })).toBeNull();
+    expect(readPairingInput("https://relay.example.com/r/rt-ab/pair#token=secret")).toBeNull();
+    const subdomain = readPairingInput("https://rt-abcd.relay.example.com/pair#token=secret");
+    expect(pairingTarget(subdomain!)?.pairingUrl).toBe(
+      "https://rt-abcd.relay.example.com/#token=secret",
+    );
   });
 
   it("reads hosted pairing links into backend host fields", () => {

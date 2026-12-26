@@ -20,7 +20,7 @@ import * as Result from "effect/Result";
 import { useState } from "react";
 
 import { connectionAtomRuntime } from "../connection/runtime.ts";
-import { buildPairingUrl } from "../features/settings/pairing.ts";
+import { buildPairingUrl } from "@t3tools/client-runtime/pairing";
 import {
   connectExpectedPairingUrl,
   environmentPresentations,

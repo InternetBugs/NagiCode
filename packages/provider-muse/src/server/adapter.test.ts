@@ -416,7 +416,7 @@ describe("MuseAdapterV2", () => {
           yield* turnInput(harness.providerThread, 1, harness.policy),
         );
         const turn = yield* fake.takeCall("turn/start");
-        assert.equal(JSON.stringify(turn.params.input).includes("## T3 Code browser"), browser);
+        assert.equal(JSON.stringify(turn.params.input).includes("## NagiCode browser"), browser);
       }
     }).pipe(Effect.scoped, Effect.provide(testLayer)),
   );

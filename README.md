@@ -16,7 +16,9 @@
 
 ## Why NagiCode?
 
-Ask Codex to fix a bug while Claude Code writes tests in a separate worktree. Review changes and handle approvals from your phone. Your companion can let you know when an agent needs you and record project decisions in a [diary](#diary).
+**The [companion](#companion) you chat with can also write code in your project.** They can remember what to call you and how you like to work, right down to “Write a failing test before fixing a bug.”
+
+Next time you ask “I stopped on page 7. Why am I back on page 42?” your companion can use Codex or Claude Code to reproduce the bug, fix the code and run the test again. Days later, the [diary](#diary) tells the story of how you discovered two books with the same title were sharing a bookmark.
 
 <p align="center">
   <a href="#development">Development</a> · <a href="#companion">Companions</a> · <a href="#diary">Diary</a> · <a href="#mobile">Mobile</a> · <a href="#relay">Relay</a> · <a href="#faq">FAQ</a>

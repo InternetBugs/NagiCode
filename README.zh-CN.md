@@ -16,7 +16,9 @@
 
 ## 为什么选择 NagiCode？
 
-你可以让 Codex 修复问题，同时让 Claude Code 在独立的工作目录里写测试。离开电脑后，用手机就能查看改动、处理审批。伙伴会在 Agent 等你确认时提醒你，也能把项目里的决定写进[日记](#diary)。
+**陪你聊天的[伙伴](#companion)，也能在你的项目里写代码。** 她记得你喜欢被叫作「老师」，也能记住你们的约定，比如「修 bug 前，先写个能复现问题的测试」。
+
+下次你问「明明读到第 7 页，怎么又跳到了第 42 页？」她可以用 Codex 或 Claude Code 写测试、找出原因、改好代码，再跑一次测试。过几天翻开她的[日记](#diary)，还能读到你们是怎么发现两本同名书共用了同一条书签的。
 
 <p align="center">
   <a href="#development">开发</a> · <a href="#companion">伙伴</a> · <a href="#diary">日记</a> · <a href="#mobile">手机配对</a> · <a href="#relay">Relay</a> · <a href="#faq">常见问题</a>

@@ -3,27 +3,40 @@ const translations = {
     menu: "菜单",
     close: "关闭",
     actualSize: "原始尺寸",
+    stageTabsLabel: "伙伴协作场景",
   },
   en: {
     home: "Home",
-    development: "Workspace",
+    development: "Teamwork",
     features: "Features",
     download: "Download",
     docs: "Docs",
     menu: "Menu",
     close: "Close",
     actualSize: "Actual size",
+    stageTabsLabel: "Companion collaboration scenarios",
     tagline: "Code with your favorite character",
     lead: "Talk through a new idea with your AI companion and write the code together. She gets to know how you work. Open her diary to see the day through her eyes.",
     description:
       "NagiCode is a free, open-source coding workspace. Code with your favorite character, read her diary and pick up the conversation on your phone. Connect any agent that supports ACP.",
     meet: "Meet your companion",
     customization: "How do I customize my companion?",
-    agents: "ACP",
-    bringAgent: "Use your own agent",
+    agents: "Orchestrator",
+    bringAgent: "Not another agent—an orchestrator for all of them",
     agentIntro:
-      "Write with Codex and ask Claude Code for a second opinion. NagiCode works with any agent that supports the Agent Client Protocol (ACP).",
-    agentSetup: "Add an agent via ACP",
+      "NagiCode doesn’t replace your coding agents or lock you into one model. It coordinates the tools you already subscribe to via the open Agent Client Protocol (ACP), uniting companions, memory and mobile control.",
+    orchBadge: "Agent Orchestrator",
+    orchSummary:
+      "Unifies threads, companion delegation, long-term memory, approvals and remote mobile access",
+    orchProtocol: "Called via the open ACP protocol",
+    codexDesc: "Fast implementation, terminal runs and isolated subtasks",
+    claudeDesc: "Deep reasoning, planning and careful code review",
+    antigravityTag: "Native ACP",
+    antigravityDesc: "Official Antigravity ACP agent built in—sign in and go",
+    orchMoreLabel: "Plus more built-in and any ACP-compatible agent",
+    orchRegistry: "ACP Registry search",
+    orchLocalCmd: "Any local ACP command",
+    agentSetup: "How to add an agent",
     desktopSetup:
       "NagiCode is free and open source. Sign in to your preferred agent and open a project to start coding with your companion.",
     get: "Download NagiCode",
@@ -39,18 +52,26 @@ const translations = {
     desktopCaption: "Minimize the window and she stays on your desktop.",
     lineup:
       "Need another pair of hands? Open the avatar at the top of the conversation and invite a teammate.",
-    leadRole: "Lead companion",
-    leadRoleText:
-      "The lead works with you on the code, assigns tasks, checks the results and reports back to you.",
-    helperRole: "Subagent",
-    helperRoleText:
-      "A subagent takes on a coding, testing or review task and reports back to the lead. You can inspect or stop each task.",
+    seeTeamwork: "See companions collaborate in chat",
+    parallelThreadsLabel: "Active threads",
+    parallelThread1Title: "Independent PR review",
+    parallelThread1Status: "Active",
+    parallelThread2Title: "Cache strategy refactor",
+    parallelThread2Status: "Done",
+    parallelThread3Title: "Regression test suite",
+    parallelThread3Status: "14 passed",
+    parallelHandoffLabel: "Reference & switch mid-thread",
+    parallelRefLabel: "Referenced thread",
+    parallelRefThread: "@ Mobile pairing notes",
+    parallelSwitchLabel: "Switch agent",
+    parallelHandoffNote:
+      "Keeps your original goal, recent messages and key command results when switching agents.",
+    codeReviewLink: "View diff & review UI",
     profileSettings: "View profile settings",
     diaryIntro:
       "What made you choose that approach? Look back at your companion’s diary to revisit the trade-offs you talked through.",
     codingIntro:
       "One companion writes the code while another reviews it. Pick an agent and model for each thread, mixing in any ACP-compatible tools you like.",
-    reviewCaption: "Compare versions side by side and select a line number to add a comment.",
     mobileIntro:
       "Heading out while a task is running? Leave your computer awake and pick up the conversation in the Android or iOS app. Review changes and approve the next step on the go.",
     phoneCaption: "A thread in a mobile browser",
@@ -76,19 +97,56 @@ const translations = {
     privacy: "Choose what to keep",
     privacyText:
       "Private conversation pauses recall, learning and diary entries for that thread. Automatic memory and diary writing use your text model’s quota. Set limits or disable them in settings.",
-    workflow: "From idea to pull request",
+    workflow: "Share the goal, watch companions team up",
     workflowIntro:
-      "See the changes right beside your conversation. If a line needs another look, pick up the discussion right there.",
-    workspaceCaption: "Workspace demo · Threads, test results and code changes",
-    split: "Try both ideas",
-    splitText:
-      "Give each agent its own Git worktree. Let them try different approaches in parallel and decide once you’ve seen both.",
-    browser: "Show what you mean",
-    browserText:
-      "Something look off? Circle it in the browser preview. Test failed? Share the error straight from the built-in terminal.",
-    pullRequest: "Stay with the PR",
-    pullRequestText:
-      "Follow CI checks and reviewer feedback in the same thread where you opened the pull request. Ask for another pass right there.",
+      "Give your lead companion the goal. She hands off reviews, checks and parallel runs in chat and brings back the verified result.",
+    leadBadge: "Lead",
+    helperBadge: "Subagent",
+    replayDialogue: "Replay",
+    subagentLabel: "Subagent",
+    sceneReviewTab: "Split a review",
+    sceneParallelTab: "Try both ideas",
+    scenePreviewTab: "Point & ship the PR",
+    scene1User:
+      "This PR updates pairing and reconnect logic. Run an independent review against our guidelines and verify the tests.",
+    scene1Task: "Independent PR review · Read-only",
+    scene1Duration: "18s",
+    scene1Line1:
+      "Hare, could you run a read-only, independent PR review against our repo guidelines and share what you find?",
+    scene1Line2:
+      "Iroha, bottom line first: the main flow looks solid, but I caught 2 null edge cases during reconnect and listed both fixes.",
+    scene1Line3:
+      "Big help—I patched both edge cases and re-ran the tests. Everything is ready for you to check.",
+    scene1Outcome: "Independent review passed · 2 edge cases fixed · 14 tests green",
+    scene1Foot:
+      "Your lead stays aligned with your goal while a subagent checks in a fresh context without blind spots.",
+    scene2User:
+      "Long lists drop frames while scrolling. Not sure between virtual scroll and pagination—try both and compare.",
+    scene2Task: "Isolated worktree · Pagination prototype",
+    scene2Duration: "34s",
+    scene2Line1:
+      "Hare, I’ll prototype virtual scrolling here while you build pagination in a separate worktree—neither gets in the other’s way.",
+    scene2Line2:
+      "Results are in: at 10k rows, virtual scrolling holds steadier frames and doesn’t require any backend changes.",
+    scene2Line3:
+      "Clear winner then. I’ve laid out both previews side by side so you can keep whichever you prefer.",
+    scene2Outcome:
+      "2 isolated Git worktrees finished in parallel · Zero conflicts · Keep or discard in one click",
+    scene2Foot:
+      "Each idea runs in its own Git worktree—no manual branch juggling, decide once you see real results.",
+    scene3User:
+      "This modal button clips on mobile (circled in browser preview). Fix it and watch the PR checks turn green.",
+    scene3Task: "Browser verification & PR CI watch",
+    scene3Duration: "26s",
+    scene3Line1:
+      "Hare, reproduce the circled mobile region for me and watch the PR checks for any failures.",
+    scene3Line2:
+      "Found it—bottom padding missed the safe-area inset. Verified on a narrow viewport after the fix, and all 5 CI checks passed.",
+    scene3Line3:
+      "All set—the updated preview and green PR status are right here whenever you’re ready to merge.",
+    scene3Outcome: "Circled UI issue fixed · All 5 CI checks green · Ready to merge",
+    scene3Foot:
+      "Circle visual glitches in the built-in browser preview and track errors, CI and PR reviews in the same thread.",
     reference: "Reference another thread",
     referenceText:
       "Type @ to find a thread or drag one from the sidebar so your agent can refer to earlier discussions.",
@@ -147,24 +205,35 @@ const translations = {
   },
   ja: {
     home: "ホーム",
-    development: "開発環境",
+    development: "チーム連携",
     features: "機能一覧",
     download: "ダウンロード",
     docs: "使い方",
     menu: "メニュー",
     close: "閉じる",
     actualSize: "原寸表示",
+    stageTabsLabel: "パートナー連携のシーン",
     tagline: "好きなキャラと一緒にコードを書こう",
     lead: "ふと思いついたことを、AI パートナーに話してみよう。一緒にコードを書くうちに、あなたの好みも覚えてくれます。日記を開けば、彼女の目に映った一日がそこに。",
     description:
       "NagiCode は無料のオープンソース AI 開発環境です。好きなキャラとコードを書き、日記を読んで、スマホでも会話の続きを。ACP 対応のあらゆるエージェントを接続できます。",
     meet: "パートナーの紹介",
     customization: "パートナーをカスタマイズするには？",
-    agents: "ACP",
-    bringAgent: "いつものエージェント",
+    agents: "Agent 連携",
+    bringAgent: "新しい Agent ではなく、あらゆる Agent の司令塔",
     agentIntro:
-      "Codex で書いたコードを Claude Code にも見てもらう。NagiCode なら、ACP（Agent Client Protocol）に対応したどのエージェントでも使えます。",
-    agentSetup: "ACP で追加するには",
+      "NagiCode は独自モデルに囲い込む別の Agent ではありません。オープンな ACP プロトコルでいつもの Agent を束ね、パートナー体験・記憶・スマホ操作をひとつの作業場に統合します。",
+    orchBadge: "Agent オーケストレーター",
+    orchSummary: "複数スレッド、仲間どうしの分担、長期記憶、承認、スマホ連携を一元管理",
+    orchProtocol: "オープンな ACP プロトコルで統一呼び出し",
+    codexDesc: "高速な実装、コマンド実行、独立タスクに",
+    claudeDesc: "複雑な設計整理、深い推論、丁寧なレビューに",
+    antigravityTag: "公式 ACP",
+    antigravityDesc: "公式 Antigravity ACP エージェントを内蔵、すぐ利用可能",
+    orchMoreLabel: "さらに以下の内蔵・ACP 対応エージェントすべてに対応",
+    orchRegistry: "ACP Registry から検索",
+    orchLocalCmd: "任意のローカル ACP コマンド",
+    agentSetup: "エージェントの追加方法",
     desktopSetup:
       "NagiCode は無料で使えるオープンソースの開発環境です。いつものエージェントにログインしてプロジェクトを開いたら、パートナーと一緒に始めましょう。",
     get: "ダウンロード",
@@ -180,18 +249,26 @@ const translations = {
     chatCaption: "アイデアを相談するときは、チャットのすぐ隣に。",
     desktopCaption: "最小化しても、デスクトップでそばにいてくれます。",
     lineup: "もうひとり手を借りたいときは、会話の上のアイコンから仲間を誘えます。",
-    leadRole: "メインパートナー",
-    leadRoleText:
-      "直接あなたと話し、要望を確認してコードを書きます。必要に応じて仲間に作業を任せ、結果を確認して報告します。",
-    helperRole: "サブエージェント",
-    helperRoleText:
-      "依頼を受けると、調査、実装、テスト、レビューなどを担当し、メインパートナーに報告します。タスクごとに進捗を確認したり、停止したりできます。",
+    seeTeamwork: "チャットでの連携デモを見る",
+    parallelThreadsLabel: "同時進行中のスレッド",
+    parallelThread1Title: "PR の独立レビュー",
+    parallelThread1Status: "進行中",
+    parallelThread2Title: "キャッシュ設計の見直し",
+    parallelThread2Status: "完了",
+    parallelThread3Title: "回帰テストの追加",
+    parallelThread3Status: "14 件通過",
+    parallelHandoffLabel: "参照も途中交代もそのまま",
+    parallelRefLabel: "参照中のスレッド",
+    parallelRefThread: "@ スマホ連携の設計メモ",
+    parallelSwitchLabel: "エージェント交代",
+    parallelHandoffNote:
+      "最初の依頼、直近の会話、主なコマンド結果を保ったまま別エージェントへ引き継げます。",
+    codeReviewLink: "コード差分レビューを見る",
     profileSettings: "プロフィールの設定画面を見る",
     diaryIntro:
       "あのとき、どうしてこの方法に決めたんだっけ。パートナーの日記を開けば、ふたりで迷ったことも思い出せます。",
     codingIntro:
       "ひとりがコードを書いている間に、もうひとりがレビュー。スレッドごとにモデルとエージェントを選び、ACP 対応のツールも組み合わせられます。",
-    reviewCaption: "変更前後のコードを左右に並べ、行番号を選んでコメントを付けられます。",
     mobileIntro:
       "作業の途中で出かけることになっても、パソコンを起動したままにしておけば、Android や iOS のアプリで会話の続きや変更の確認、承認ができます。",
     phoneCaption: "スマホのブラウザーで開いたスレッド",
@@ -216,18 +293,55 @@ const translations = {
     privacy: "記録する会話を選ぶ",
     privacyText:
       "「プライベートな会話」では、その会話での記憶の参照、学習、日記への記録を一時停止します。自動記録にはテキストモデルの利用枠を使います。設定で上限を決めたり、オフにしたりできます。",
-    workflow: "相談からコミットまで",
-    workflowIntro: "会話のすぐ横でコードの変更を確認。気になる行があれば、そこで話の続きを。",
-    workspaceCaption: "開発画面の例 · スレッド一覧、テスト結果、コードの差分",
-    split: "迷ったら、両方試す",
-    splitText:
-      "エージェントごとに Git ワークツリーを分けて、ふたつの案を同時に試せます。選ぶのは結果を見てから。",
-    browser: "気になるところをそのまま見せる",
-    browserText:
-      "画面の違和感はプレビューで囲んで、テストのエラーは内蔵ターミナルから。そのまま相手に伝えられます。",
-    pullRequest: "PR の続きも同じ会話で",
-    pullRequestText:
-      "PR を作成した会話で CI の結果やレビューを確認。直したいところがあれば、そのまま続きを頼めます。",
+    workflow: "やりたいことを話せば、仲間どうしで連携",
+    workflowIntro:
+      "メインパートナーに要望を伝えるだけ。調査やレビュー、並行検証はチャットの中で仲間どうしが進め、結果を持ち帰ります。",
+    leadBadge: "メイン",
+    helperBadge: "サブ",
+    replayDialogue: "再生",
+    subagentLabel: "サブエージェント",
+    sceneReviewTab: "手分けしてレビュー",
+    sceneParallelTab: "ふたつの案を同時検証",
+    scenePreviewTab: "画面を指して PR まで",
+    scene1User:
+      "ペアリングと再接続まわりの PR なんだけど、規約に沿って独立レビューとテスト確認をお願い。",
+    scene1Task: "PR 独立レビュー・読み取り専用",
+    scene1Duration: "18秒",
+    scene1Line1:
+      "ハレ、リポジトリの規約に沿って読み取り専用の独立レビューをお願い。気づいた点をまとめて教えてね。",
+    scene1Line2:
+      "イロハ、結論から言うね。本筋は大丈夫だけど、再接続時の null 境界を 2 か所見つけたよ。直し方も添えておいた。",
+    scene1Line3:
+      "助かったよ。2 か所とも直してテストも通したから、このまま確認できるようにまとめておくね。",
+    scene1Outcome: "独立レビュー完了・境界チェック 2 件を修正・テスト 14 件すべて通過",
+    scene1Foot:
+      "メインパートナーが全体を見て、サブエージェントが独立した文脈で点検するので見落としを防げます。",
+    scene2User:
+      "長い一覧のスクロールが少し重いんだ。仮想スクロールとページ分割、両方試して比べてほしい。",
+    scene2Task: "独立ワークツリー・ページ分割の試作",
+    scene2Duration: "34秒",
+    scene2Line1:
+      "ハレ、私は仮想スクロールを試すから、別のワークツリーでページ分割を動かしてみて。お互いに干渉しないから。",
+    scene2Line2:
+      "比較が出たよ。1 万件のデータなら仮想スクロールの方がフレームも安定して、バックエンドの変更も要らない。",
+    scene2Line3:
+      "それなら決まりだね。両方の結果を見比べやすくまとめておくから、好きな方を選んでね。",
+    scene2Outcome: "2 つの独立 Git ワークツリーで並行完了・競合なし・ワンクリックで採用または破棄",
+    scene2Foot:
+      "案ごとに独立した Git ワークツリーで試せるので、ブランチ切り替え不要。結果を見てから選べます。",
+    scene3User:
+      "スマホ幅だとこのボタンが半分切れてる（プレビューで囲んだ箇所）。直して PR の CI も見守ってほしい。",
+    scene3Task: "ブラウザ再現確認・PR CI 監視",
+    scene3Duration: "26秒",
+    scene3Line1:
+      "ハレ、囲まれたスマホ領域を再現確認して、PR の自動チェックが落ちないかも見ておいてくれる？",
+    scene3Line2:
+      "再現できたよ。下の余白にセーフエリア分が抜けてた。修正後に狭い幅で再確認して、CI 5 項目も全部グリーン。",
+    scene3Line3:
+      "ばっちり。修正後の確認と PR の状態もこのスレッドに残してあるから、いつでもマージできるよ。",
+    scene3Outcome: "プレビュー指摘を修正済み・CI チェック 5 件すべて通過・マージ準備完了",
+    scene3Foot:
+      "画面の違和感は内蔵プレビューで囲んで伝え、エラーや CI・レビュー対応も同じ会話で最後まで追えます。",
     reference: "別のスレッドを参照する",
     referenceText:
       "入力欄で @ を使ってスレッドを検索するか、サイドバーからドラッグすると、過去のやり取りを参照できます。",
@@ -319,6 +433,7 @@ if (locale !== "zh-CN") {
     link.href = link.href.replace(".zh-CN.md", locale === "ja" ? ".ja.md" : ".md");
   });
   document.querySelector(".choices").setAttribute("aria-label", copy.features);
+  document.querySelector(".stage-tabs")?.setAttribute("aria-label", copy.stageTabsLabel);
 }
 
 function setMenu(open) {
@@ -375,6 +490,44 @@ choices.forEach((button) => {
       panel.hidden = !panel.dataset.panel.split(" ").includes(button.dataset.screen);
     }
   };
+});
+
+const sceneTabs = document.querySelectorAll("[data-scene-tab]");
+const scenes = document.querySelectorAll("[data-scene]");
+const sceneFeet = document.querySelectorAll("[data-scene-foot]");
+const replayButton = document.querySelector("[data-replay]");
+
+function replayScene(scene) {
+  if (!scene) return;
+  scene.classList.remove("is-replaying");
+  void scene.offsetWidth;
+  scene.classList.add("is-replaying");
+}
+
+function selectScene(name, animate) {
+  for (const tab of sceneTabs) {
+    tab.setAttribute("aria-pressed", String(tab.dataset.sceneTab === name));
+  }
+  let activeScene;
+  for (const scene of scenes) {
+    const match = scene.dataset.scene === name;
+    scene.hidden = !match;
+    if (match) activeScene = scene;
+    else scene.classList.remove("is-replaying");
+  }
+  for (const foot of sceneFeet) {
+    foot.hidden = foot.dataset.sceneFoot !== name;
+  }
+  if (animate) replayScene(activeScene);
+}
+
+sceneTabs.forEach((tab) => {
+  tab.onclick = () => selectScene(tab.dataset.sceneTab, true);
+});
+
+replayButton?.addEventListener("click", () => {
+  const current = [...scenes].find((scene) => !scene.hidden);
+  replayScene(current);
 });
 
 function updateZoomControl() {

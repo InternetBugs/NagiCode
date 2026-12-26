@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>NagiCode — 让喜欢的角色陪你写代码</title>
+    <meta
+      name="description"
+      content="NagiCode 是一款开源 AI 编程工作台。用 Codex、Claude Code 并行开发，和自定义角色一起审查代码、记录项目日记，在手机上接着工作。"
+    />
+    <meta name="theme-color" content="#ffffff" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="NagiCode — 让喜欢的角色陪你写代码" />
+    <meta
+      property="og:description"
+      content="开源 AI 编程工作台，支持自定义桌面伙伴、记忆与日记、多 Agent 协作和手机接力。"
+    />
+    <meta property="og:image" content="https://internetbugs.github.io/NagiCode/assets/share.jpg" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="assets/nagicode.svg" />
+    <link rel="apple-touch-icon" href="assets/apple-touch-icon.png" />
+    <link rel="preload" as="font" href="assets/inter-latin.woff2" type="font/woff2" crossorigin />
+    <link rel="preload" as="image" href="assets/coast.webp" />
+    <link rel="stylesheet" href="style.css" />
+    <script defer src="site.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="wrap bar">
+        <a class="brand" href="#home">
+          <img src="assets/nagicode.svg" width="38" height="38" alt="" />
+          NagiCode
+        </a>
+        <nav id="navigation">
+          <a href="#home" data-copy="home" aria-current="location">首页</a>
+          <a href="#features" data-copy="features">功能一览</a>
+          <a href="#download" data-copy="download">下载</a>
+          <a
+            href="https://github.com/InternetBugs/NagiCode/blob/main/docs/README.zh-CN.md"
+            data-doc
+          >
+            <span data-copy="docs">使用文档</span>
+            <svg aria-hidden="true"><use href="assets/icons.svg#arrow-up-right" /></svg>
+          </a>
+        </nav>
+        <div class="utilities">
+          <label class="locale">
+            <svg aria-hidden="true"><use href="assets/icons.svg#world" /></svg>
+            <select aria-label="语言 / Language / 言語">
+              <option value="zh-CN" lang="zh-CN">简体中文</option>
+              <option value="en" lang="en">English</option>
+              <option value="ja" lang="ja">日本語</option>
+            </select>
+            <svg aria-hidden="true"><use href="assets/icons.svg#chevron-down" /></svg>
+          </label>
+          <a class="github" href="https://github.com/InternetBugs/NagiCode" aria-label="GitHub">
+            <svg aria-hidden="true"><use href="assets/icons.svg#github" /></svg>
+            <span>GitHub</span>
+          </a>
+          <button
+            class="menu"
+            type="button"
+            aria-controls="navigation"
+            aria-expanded="false"
+            aria-label="菜单"
+          >
+            <svg aria-hidden="true"><use href="assets/icons.svg#menu-2" /></svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <section id="home" class="hero">
+        <div class="wrap scene">
+          <div class="intro">
+            <h1>NagiCode</h1>
+            <p class="tagline" data-copy="tagline">让喜欢的角色陪你写代码</p>
+            <p class="lead" data-copy="lead">
+              开源 AI 编程工作台，用 Codex 和 Claude Code
+              并行开发。桌面伙伴会提醒你审查改动，把一起解决的问题写进日记。
+            </p>
+            <div class="actions">
+              <a class="button primary" href="#download">
+                <svg aria-hidden="true"><use href="assets/icons.svg#download" /></svg>
+                <span data-copy="get">下载 NagiCode</span>
+              </a>
+              <a
+                class="button"
+                href="https://github.com/InternetBugs/NagiCode/blob/main/README.zh-CN.md#quick-start"
+                data-doc
+              >
+                <svg aria-hidden="true"><use href="assets/icons.svg#book-2" /></svg>
+                <span data-copy="guide">快速开始</span>
+              </a>
+            </div>
+            <ul class="platforms">
+              <li>
+                <svg aria-hidden="true"><use href="assets/icons.svg#brand-windows" /></svg>Windows
+              </li>
+              <li>
+                <svg aria-hidden="true"><use href="assets/icons.svg#brand-apple" /></svg>macOS
+              </li>
+              <li>
+                <svg aria-hidden="true"><use href="assets/icons.svg#linux" /></svg>Linux
+              </li>
+              <li>
+                <svg aria-hidden="true"><use href="assets/icons.svg#android" /></svg>Android
+              </li>
+              <li>
+                <svg aria-hidden="true"><use href="assets/icons.svg#device-mobile" /></svg>iOS
+              </li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section id="features" class="showcase">
+        <div class="wrap">
+          <h2 data-copy="features">功能一览</h2>
+          <div class="choices" role="group" aria-label="功能一览">
+            <button type="button" aria-pressed="true" data-screen="profile">
+              <svg aria-hidden="true"><use href="assets/icons.svg#message-circle-heart" /></svg>
+              <span data-copy="companion">角色陪伴</span>
+            </button>
+            <button type="button" aria-pressed="false" data-screen="diary">
+              <svg aria-hidden="true"><use href="assets/icons.svg#book-2" /></svg>
+              <span data-copy="diary">记忆与日记</span>
+            </button>
+            <button type="button" aria-pressed="false" data-screen="bookmark-diff">
+              <svg aria-hidden="true"><use href="assets/icons.svg#git-branch" /></svg>
+              <span data-copy="coding">并行开发</span>
+            </button>
+            <button type="button" aria-pressed="false" data-screen="relay">
+              <svg aria-hidden="true"><use href="assets/icons.svg#device-mobile" /></svg>
+              <span data-copy="mobile">手机接力</span>
+            </button>
+          </div>
+          <figure>
+            <figcaption aria-live="polite">
+              <p>
+                定制伙伴的立绘、语气和问候语。最小化窗口后，伙伴还会留在桌面，等需要你回复时再提醒你。
+              </p>
+              <p hidden>
+                上周为什么改了书签的存储方式？翻开伙伴的日记，找回当时的讨论。你也可以编辑记忆，或在私密对话中暂停记录。
+              </p>
+              <p hidden>
+                让 Codex 修复书签问题，同时让 Claude Code
+                在独立的工作目录里补测试。查看代码差异，直接在改动的那一行留言。
+              </p>
+              <p hidden>
+                电脑继续跑测试，你可以拿起已配对的手机查看结果、回复伙伴，接着处理同一个任务。代码和编程助手都留在电脑上。
+              </p>
+            </figcaption>
+            <div class="profile">
+              <ul class="portraits" aria-describedby="artwork-rights">
+                <li>
+                  <img
+                    src="assets/iroha.webp"
+                    width="360"
+                    height="544"
+                    alt=""
+                    loading="lazy"
+                  /><span data-copy="iroha">伊吕波</span>
+                </li>
+                <li>
+                  <img src="assets/hare.webp" width="360" height="544" alt="" loading="lazy" /><span
+                    data-copy="hare"
+                    >小钩晴</span
+                  >
+                </li>
+                <li>
+                  <img
+                    src="assets/ibuki.webp"
+                    width="360"
+                    height="544"
+                    alt=""
+                    loading="lazy"
+                  /><span data-copy="ibuki">伊吹</span>
+                </li>
+                <li>
+                  <img src="assets/mari.webp" width="360" height="544" alt="" loading="lazy" /><span
+                    data-copy="mari"
+                    >玛丽</span
+                  >
+                </li>
+              </ul>
+              <div id="artwork-rights">
+                <p data-copy="rights">
+                  《碧蓝档案》角色版权所有 © NEXON Games Co., Ltd. 及相关权利方。
+                </p>
+                <p data-copy="independent">
+                  以上为非官方同人立绘，仅用于展示伙伴功能。NagiCode
+                  与原作及其权利方无关联，未获其赞助或背书。
+                </p>
+              </div>
+              <a
+                href="https://github.com/InternetBugs/NagiCode/blob/main/README.zh-CN.md#create-a-character"
+                data-doc
+              >
+                <span data-copy="create">创建自己的角色</span>
+                <svg aria-hidden="true"><use href="assets/icons.svg#arrow-up-right" /></svg>
+              </a>
+            </div>
+            <article class="journal" hidden>
+              <span data-copy="byline">伙伴日记示例</span>
+              <h3 data-copy="entry">跑错书的书签</h3>
+              <p data-copy="story">
+                今天发现，书架上两本同名书共用了一枚书签。一本刚翻到第 7
+                页，合上再打开，就跑到了另一本的第 42 页。
+              </p>
+              <p data-copy="ending">
+                我们把保存进度用的书名换成了每本书自己的 ID。测试通过后，我又偷偷打开看了一眼。第 7
+                页，还在。
+              </p>
+            </article>
+            <a class="screenshot" hidden>
+              <img loading="lazy" alt="" />
+              <svg aria-hidden="true"><use href="assets/icons.svg#zoom-in" /></svg>
+            </a>
+          </figure>
+        </div>
+      </section>
+
+      <section id="download" class="wrap downloads">
+        <h2 data-copy="get">下载 NagiCode</h2>
+        <p data-copy="setup">
+          先在电脑上安装 NagiCode，连接已登录的编程助手。手机端与电脑配对后即可使用。
+        </p>
+        <div class="packages">
+          <a
+            href="https://github.com/InternetBugs/NagiCode/releases/download/v0.1.23/T3-Code-0.1.23-x64.exe"
+            data-suffix="-x64.exe"
+          >
+            <svg aria-hidden="true"><use href="assets/icons.svg#brand-windows" /></svg>
+            <b>Windows</b><span>x64 · .exe</span>
+          </a>
+          <a
+            href="https://github.com/InternetBugs/NagiCode/releases/download/v0.1.23/T3-Code-0.1.23-arm64.zip"
+            data-suffix="-arm64.zip"
+          >
+            <svg aria-hidden="true"><use href="assets/icons.svg#brand-apple" /></svg>
+            <b>macOS</b><span>Apple Silicon · .zip</span>
+          </a>
+          <a
+            href="https://github.com/InternetBugs/NagiCode/releases/download/v0.1.23/t3-0.1.23-linux-x64.tar.gz"
+            data-suffix="-linux-x64.tar.gz"
+          >
+            <svg aria-hidden="true"><use href="assets/icons.svg#linux" /></svg>
+            <b>Linux</b><span>x64 CLI · .tar.gz</span>
+          </a>
+          <a
+            href="https://github.com/InternetBugs/NagiCode/releases/download/v0.1.23/NagiCode-2.5.3-arm64.apk"
+            data-suffix="-arm64.apk"
+          >
+            <svg aria-hidden="true"><use href="assets/icons.svg#android" /></svg>
+            <b>Android</b><span>ARM64 · .apk</span>
+          </a>
+          <a
+            href="https://github.com/InternetBugs/NagiCode/releases/download/v0.1.23/NagiCode-2.5.3-unsigned.ipa"
+            data-suffix="-unsigned.ipa"
+          >
+            <svg aria-hidden="true"><use href="assets/icons.svg#device-mobile" /></svg>
+            <b>iOS</b><span data-copy="unsigned">需自行签名 · .ipa</span>
+          </a>
+        </div>
+        <div class="release-links">
+          <span data-copy="preview">下载包含预发布版</span>
+          <a href="https://github.com/InternetBugs/NagiCode/releases">
+            <span data-copy="releases">所有版本与更新记录</span>
+            <svg aria-hidden="true"><use href="assets/icons.svg#arrow-up-right" /></svg>
+          </a>
+        </div>
+      </section>
+    </main>
+    <footer>
+      <div class="wrap">
+        <div>
+          <a href="https://github.com/InternetBugs/NagiCode">NagiCode</a>
+          <a href="https://github.com/InternetBugs/NagiCode/blob/main/LICENSE" data-copy="license"
+            >源代码许可 MIT</a
+          >
+          <a href="https://github.com/pingdotgg/t3code" data-copy="fork">基于 T3 Code 的独立分支</a>
+        </div>
+        <small data-copy="art">MIT 许可仅适用于源代码，角色及立绘版权归各自权利方所有。</small>
+      </div>
+    </footer>
+    <dialog>
+      <form method="dialog">
+        <button type="submit" aria-label="关闭">
+          <svg aria-hidden="true"><use href="assets/icons.svg#x" /></svg>
+        </button>
+      </form>
+      <img alt="" />
+    </dialog>
+  </body>
+</html>

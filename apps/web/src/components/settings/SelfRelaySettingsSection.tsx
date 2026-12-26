@@ -127,28 +127,37 @@ export function SelfRelaySettingsSection({
     return () => controller.abort();
   }, [prepared, canRead, environmentId]);
 
-  const isPendingPhase =
-    status?.phase === "connecting" || status?.companionSync.phase === "syncing";
+  const pollDelayMs =
+    busy || status?.phase === "connecting" || status?.companionSync.phase === "syncing"
+      ? 1_500
+      : status?.companionSync.retrying
+        ? 5_000
+        : null;
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Poll relay status briefly only while an outbound tunnel connect or vault sync is in flight.
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Follow host-side retries during a pending request and after it returns.
   useEffect(() => {
-    if (!prepared || !canRead || !isPendingPhase) return;
+    if (!prepared || !canRead || pollDelayMs === null) return;
     const controller = new AbortController();
-    const timer = window.setInterval(() => {
+    const poll = () => {
       void runEnvironmentRequest(selfRelayApi(prepared).status(), {
         signal: controller.signal,
-      }).then(
-        (loaded) => {
-          setStatus(loaded);
-        },
-        () => undefined,
-      );
-    }, 1_500);
+      })
+        .then(
+          (loaded) => {
+            if (!controller.signal.aborted) setStatus(loaded);
+          },
+          () => undefined,
+        )
+        .finally(() => {
+          if (!controller.signal.aborted) timer = window.setTimeout(poll, pollDelayMs);
+        });
+    };
+    let timer = window.setTimeout(poll, pollDelayMs);
     return () => {
-      window.clearInterval(timer);
+      window.clearTimeout(timer);
       controller.abort();
     };
-  }, [prepared, canRead, isPendingPhase]);
+  }, [prepared, canRead, pollDelayMs]);
 
   const loading = Boolean(prepared && canRead && loadedEnvId !== environmentId);
 
@@ -207,6 +216,12 @@ export function SelfRelaySettingsSection({
     );
   };
 
+  const syncErrorMessage = (sync: SelfRelayStatus["companionSync"]) => {
+    if (sync.retrying) return gt`Cannot reach the relay vault. Sync will retry automatically.`;
+    if (sync.lastError === "Could not reach relay vault.") return gt`Could not reach relay vault.`;
+    return sync.lastError;
+  };
+
   const triggerSyncNow = () => {
     if (!prepared || !canWrite || busy) return;
     setBusy(true);
@@ -221,7 +236,7 @@ export function SelfRelaySettingsSection({
               ? gt`Companion sync failed`
               : gt`Companion synced across hosts`,
           ...(updated.companionSync.lastError
-            ? { description: updated.companionSync.lastError }
+            ? { description: syncErrorMessage(updated.companionSync) }
             : {}),
         });
       },
@@ -578,7 +593,7 @@ export function SelfRelaySettingsSection({
               ) : null}
             </span>
             <div className="flex flex-wrap items-center gap-2">
-              <div className="min-w-0 flex-1">
+              <div className="min-w-0 grow basis-56">
                 <Input
                   size="sm"
                   type="password"
@@ -595,28 +610,30 @@ export function SelfRelaySettingsSection({
                   }}
                 />
               </div>
-              {status?.companionSync.hasSyncKey && !clearSyncKey ? (
+              <div className="flex flex-wrap items-center gap-2">
+                {status?.companionSync.hasSyncKey && !clearSyncKey ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={!canWrite || busy || !prepared}
+                    onClick={handleCopySavedSyncKey}
+                  >
+                    {copiedSavedSyncKey ? <CheckIcon /> : <CopyIcon />}
+                    {copiedSavedSyncKey ? <T>Copied</T> : <T>Copy saved key</T>}
+                  </Button>
+                ) : null}
                 <Button
                   type="button"
                   size="sm"
                   variant="outline"
                   disabled={!canWrite || busy || !prepared}
-                  onClick={handleCopySavedSyncKey}
+                  onClick={handleGenerateSyncKey}
                 >
-                  {copiedSavedSyncKey ? <CheckIcon /> : <CopyIcon />}
-                  {copiedSavedSyncKey ? <T>Copied</T> : <T>Copy saved key</T>}
+                  <KeyRoundIcon />
+                  <T>Generate key</T>
                 </Button>
-              ) : null}
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                disabled={!canWrite || busy || !prepared}
-                onClick={handleGenerateSyncKey}
-              >
-                <KeyRoundIcon />
-                <T>Generate key</T>
-              </Button>
+              </div>
             </div>
           </label>
 
@@ -645,8 +662,14 @@ export function SelfRelaySettingsSection({
             </div>
           ) : null}
 
-          {status?.companionSync.lastError ? (
-            <p className="text-xs text-destructive">{status.companionSync.lastError}</p>
+          {status?.companionSync.retrying && status.companionSync.phase === "syncing" ? (
+            <p role="status" className="text-xs text-muted-foreground">
+              <T>Connection interrupted. Retrying sync…</T>
+            </p>
+          ) : status?.companionSync.lastError ? (
+            <p role="status" className="text-xs text-destructive">
+              {syncErrorMessage(status.companionSync)}
+            </p>
           ) : null}
 
           <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
@@ -669,8 +692,8 @@ export function SelfRelaySettingsSection({
                   !canWrite ||
                   busy ||
                   !prepared ||
-                  !status?.relayUrl ||
-                  !status.companionSync.hasSyncKey
+                  !status?.companionSync.enabled ||
+                  status.companionSync.phase === "syncing"
                 }
                 onClick={triggerSyncNow}
               >

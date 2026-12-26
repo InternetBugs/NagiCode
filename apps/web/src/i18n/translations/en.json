@@ -18941,6 +18941,8 @@
   "5926943e2bf0f878": "Relay settings saved",
   "c205c4117f32dc96": "Could not save relay settings",
   "80365d197a599df2": "Check that the relay URL is a valid http(s) address.",
+  "d736601b7bf5fa49": "Cannot reach the relay vault. Sync will retry automatically.",
+  "0aa65f7991b80dee": "Could not reach relay vault.",
   "41ebf80f905baef8": "Companion sync failed",
   "c92040b936674cb6": "Companion synced across hosts",
   "5390931ae237505d": "Could not sync companion",
@@ -18987,6 +18989,7 @@
   "883aea744a8fb837": "Copy saved key",
   "33f5ac7d1c2a224f": "Generate key",
   "4346e0861f901a3e": "Copy this sync key now and paste it on your other hosts. It is never sent to the relay in plaintext.",
+  "a0849c94d46879d2": "Connection interrupted. Retrying sync…",
   "00a807af5c243223": [
     "Last synced",
     " ",

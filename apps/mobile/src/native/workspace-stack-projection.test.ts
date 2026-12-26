@@ -109,13 +109,25 @@ describe("workspace router projection", () => {
     });
   });
 
+  it("pushes Settings above the iPhone chat and returns to it on native Back", () => {
+    const environments = { key: "environments", name: "SettingsEnvironments" };
+    const list = history([home, thread, settings]);
+    const page = history([...list.routes, environments]);
+    expect(projectWorkspaceStack(list, () => false, "page").detail).toEqual([thread, settings]);
+    expect(projectWorkspaceStack(page, () => false, "page").detail).toEqual(page.routes.slice(1));
+    expect(nativeStackPopAction(list, settings.key, thread.key)?.payload.count).toBe(1);
+    expect(nativeStackPopAction(list, settings.key)?.payload.count).toBe(1);
+  });
+
   it("shows the Settings list as the primary content and its pages as the detail", () => {
     const environments = { key: "environments", name: "SettingsEnvironments" };
-    expect(projectWorkspaceStack(history([home, settings, environments]), () => false)).toEqual({
+    const page = history([home, settings, environments]);
+    expect(projectWorkspaceStack(page, () => false, "tab")).toEqual({
       primary: home,
       detail: [environments],
       overlays: [],
     });
+    expect(nativeStackPopAction(page, environments.key, home.key)?.payload.count).toBe(1);
   });
 });
 

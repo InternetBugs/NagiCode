@@ -22,12 +22,14 @@ export function projectStackPresentation(
 export function projectWorkspaceStack(
   state: StackNavigationState<ParamListBase>,
   isOverlay: (route: Route) => boolean,
+  settingsPresentation: "page" | "tab" = "tab",
 ) {
   const { workspace: workspaceRoutes, overlays } = projectStackPresentation(state, isOverlay);
   const primary = workspaceRoutes.find((route) => route.name === "Home");
-  // The Settings tab's route only selects what Home shows; its pages are the detail.
+  // A phone pushes the list above the chat. In a tab the list is already rendered by Home.
   const detail = workspaceRoutes.filter(
-    (route) => route.name !== "Home" && route.name !== "Settings",
+    (route) =>
+      route.name !== "Home" && (settingsPresentation === "page" || route.name !== "Settings"),
   );
   return { primary, detail, overlays };
 }
@@ -68,8 +70,12 @@ export function nativeStackPopAction(
     destinationKey === undefined
       ? sourceIndex - 1
       : state.routes.findIndex((route) => route.key === destinationKey);
-  // Home's screen draws the Settings list, so going back to it from a Settings page stops there.
-  if (destinationIndex >= 0 && state.routes[destinationIndex + 1]?.name === "Settings")
+  // Only the tab layout skips over Settings on the way to Home. A pushed list can itself be dismissed.
+  if (
+    state.routes[destinationIndex]?.name === "Home" &&
+    destinationIndex + 1 < sourceIndex &&
+    state.routes[destinationIndex + 1]?.name === "Settings"
+  )
     destinationIndex += 1;
   if (
     sourceIndex <= 0 ||

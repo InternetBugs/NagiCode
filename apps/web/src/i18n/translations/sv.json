@@ -11757,6 +11757,24 @@
   "39e094621e491e7e": "Det gick inte att ta bort porträtten",
   "067c016d3665379f": "Det gick inte att spara standardsmeknamnet. Försök igen.",
   "992427d3cd724602": "Följeslagarprofil sparad",
+  "bc669bf43cbf8add": "Karaktär exporterad",
+  "d10c29d4506eafc5": "Profil och porträtt sparades som ett .zip-arkiv.",
+  "bd8197068fa96f66": "Kunde inte exportera karaktären",
+  "54ce96231153ca04": "Kunde inte importera karaktären",
+  "67e5e5629017c606": "Välj ett giltigt .zip-arkiv för karaktären upp till 128 MB.",
+  "47bc2ad5971d6096": ["Karaktären ”", ["name"], "” importerades"],
+  "ef6a259535b1d735": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Importerade profil och ", ["count"], " porträtt."],
+        "other": ["Importerade profil och ", ["count"], " porträtt."]
+      }
+    ]
+  ],
+  "924edd2fe9aba92b": "Importerade karaktärsprofilen.",
+  "53edfdffff0f224a": "Välj ett giltigt exporterat .zip-arkiv för en följeslagarkaraktär.",
   "5e5c3c41e74a33ac": "Ta bort karaktär",
   "0b5559e332ba18c0": "Följeslagarsektioner",
   "0549047da5f73f00": "Ny karaktär",
@@ -11770,6 +11788,9 @@
   "daf63e94889f4583": "Generera från profil",
   "52d0aad8b2121b6d": "Profile",
   "1adc5ef78ae2358c": "Spara som ny karaktär",
+  "b1286925da3cc1e3": "Exporterar…",
+  "b3dd865a998ef4bb": "Exportera",
+  "e30b840393c5dc4c": "Importera",
   "e8020054575a775b": "Ny karaktär",
   "1a073031e016b827": "Följeslagaren är avstängd i den här miljön.",
   "5f7b9a7433a39449": "Give your agent a portrait and a speaking style across projects.",
@@ -19699,7 +19720,7 @@
   "7faaa0f1c83fec5b": "reserv agent leverantör slut på användning nya trådar fallback",
   "6d8e3d01a4c7a48f": "ny tråd standard körläge övervakad godkännanden godkänn ändringar automatiskt full åtkomst",
   "3c0707820a2f231e": "Följeslagarprofil",
-  "90a98f9b51d7ca21": "companion följeslagare karaktär namn tilltal personlighet talstil",
+  "b3b507a9b6729be8": "companion följeslagare karaktär namn tilltal personlighet talstil exportera importera zip",
   "5b6bb79efb7ba18e": "relay tunnel remote access self-hosted paseo vps pairing",
   "4cf3623f9194f262": "companion character portrait memory diary sync relay vault e2ee",
   "551d1c3d73948bc0": "Följeslagarporträtt & layout",

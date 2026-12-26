@@ -11856,6 +11856,24 @@
   "39e094621e491e7e": "Impossible de supprimer les portraits",
   "067c016d3665379f": "Impossible d’enregistrer le surnom par défaut. Réessayez.",
   "992427d3cd724602": "Profil du compagnon enregistré",
+  "bc669bf43cbf8add": "Personnage exporté",
+  "d10c29d4506eafc5": "Profil et portraits enregistrés dans une archive .zip.",
+  "bd8197068fa96f66": "Impossible d'exporter le personnage",
+  "54ce96231153ca04": "Impossible d'importer le personnage",
+  "67e5e5629017c606": "Choisissez une archive .zip de personnage valide jusqu'à 128 Mo.",
+  "47bc2ad5971d6096": ["Personnage « ", ["name"], " » importé"],
+  "ef6a259535b1d735": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Profil et ", ["count"], " portrait importés."],
+        "other": ["Profil et ", ["count"], " portraits importés."]
+      }
+    ]
+  ],
+  "924edd2fe9aba92b": "Profil du personnage importé.",
+  "53edfdffff0f224a": "Choisissez une archive .zip valide d'un personnage compagnon exporté.",
   "5e5c3c41e74a33ac": "Supprimer le personnage",
   "0b5559e332ba18c0": "Sections du compagnon",
   "0549047da5f73f00": "Nouveau personnage",
@@ -11869,6 +11887,9 @@
   "daf63e94889f4583": "Générer depuis le profil",
   "52d0aad8b2121b6d": "Profile",
   "1adc5ef78ae2358c": "Enregistrer comme nouveau personnage",
+  "b1286925da3cc1e3": "Exportation…",
+  "b3dd865a998ef4bb": "Exporter",
+  "e30b840393c5dc4c": "Importer",
   "e8020054575a775b": "Nouveau personnage",
   "1a073031e016b827": "Le compagnon est désactivé sur cet environnement.",
   "5f7b9a7433a39449": "Give your agent a portrait and a speaking style across projects.",
@@ -19867,7 +19888,7 @@
   "7faaa0f1c83fec5b": "secours agent fournisseur plus de quota nouveaux fils",
   "6d8e3d01a4c7a48f": "nouveau fil mode d’exécution par défaut supervisé approbations acceptation auto des modifications accès complet",
   "3c0707820a2f231e": "Profil du compagnon",
-  "90a98f9b51d7ca21": "companion compagnon personnage nom appellation personnalité style de parole",
+  "b3b507a9b6729be8": "companion compagnon personnage nom appellation personnalité style de parole exporter importer zip",
   "5b6bb79efb7ba18e": "relay tunnel remote access self-hosted paseo vps pairing",
   "4cf3623f9194f262": "companion character portrait memory diary sync relay vault e2ee",
   "551d1c3d73948bc0": "Portraits et disposition du compagnon",

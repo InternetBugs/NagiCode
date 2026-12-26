@@ -1,4 +1,5 @@
 import { companionApi } from "@t3tools/client-runtime/companion";
+import { companionBundleFileName } from "@t3tools/client-runtime/companion-names";
 import {
   activeCompanionId,
   companionRole,
@@ -7,6 +8,7 @@ import {
   AuthSettingsWriteScope,
   DEFAULT_COMPANION_PROFILE,
   isBuiltInCompanionId,
+  MAX_COMPANION_BUNDLE_BYTES,
   type CompanionCharacter,
   type CompanionGreetings,
   type CompanionLibraryChange,
@@ -14,18 +16,20 @@ import {
 } from "@t3tools/contracts";
 import * as Option from "effect/Option";
 import { AsyncResult } from "effect/reactivity";
-import { T, useGT, useLocale } from "gt-react";
+import { part, plural, T, useGT, useLocale } from "gt-react";
 import { Link } from "@tanstack/react-router";
 import {
   BookHeartIcon,
   CloudIcon,
+  DownloadIcon,
   FingerprintIcon,
   ImagesIcon,
   MessageSquareTextIcon,
   PlusIcon,
   Trash2Icon,
+  UploadIcon,
 } from "lucide-react";
-import { useState, type Dispatch, type SetStateAction } from "react";
+import { useRef, useState, type Dispatch, type SetStateAction } from "react";
 
 import { runEnvironmentRequest } from "~/connection/runEnvironmentRequest";
 import { useEnvironmentSettings, useUpdateEnvironmentSettings } from "~/hooks/useSettings";
@@ -82,6 +86,16 @@ function isProfileDirty(draft: CompanionCharacter, saved: CompanionCharacter) {
     JSON.stringify(normalizeGreetings(draft.greetings) ?? null) !==
       JSON.stringify(normalizeGreetings(saved.greetings) ?? null)
   );
+}
+
+function downloadCharacterBundle(fileName: string, bytes: Uint8Array) {
+  const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: "application/zip" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = fileName;
+  link.click();
+  // Delay revocation so browsers can open the download stream.
+  window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
 }
 
 function ProfileFields({
@@ -350,19 +364,23 @@ function CompanionEditor({
   subagentPersonaEnabled: boolean;
 }) {
   const gt = useGT();
+  const prepared = Option.getOrNull(usePreparedConnection(environmentId));
   const saveSettings = useUpdateEnvironmentSettings(environmentId);
   const canWrite = useEnvironmentScope(environmentId, AuthSettingsWriteScope);
   const manage = useEnvironmentScope(environmentId, AuthProvidersManageScope);
   const portraits = usePortraitLibrary(environmentId);
   const [pending, setPending] = useState(false);
   const [generationStartedAt, setGenerationStartedAt] = useState<number | null>(null);
+  const [bundleAction, setBundleAction] = useState<"export" | "import" | null>(null);
   const [creating, setCreating] = useState(false);
   const [draft, setDraft] = useState<CompanionCharacter>(profile);
   const [nicknameDraft, setNicknameDraft] = useState<string>();
+  const importInputRef = useRef<HTMLInputElement>(null);
   const profileDirty = creating || isProfileDirty(draft, profile);
   const preset = isBuiltInCompanionId(id);
-  const busy = pending || generationStartedAt !== null;
+  const busy = pending || generationStartedAt !== null || bundleAction !== null;
   const canViewJournal = canWrite && manage;
+  const canManageBundle = canViewJournal && prepared !== null;
   const read = useEnvironmentScope(environmentId, AuthOrchestrationReadScope);
   const canViewTeam = canViewJournal && read;
   const team = useEnvironmentQuerySelector(
@@ -430,36 +448,39 @@ function CompanionEditor({
     if (!dirty || !draft.name.trim() || busy || !canWrite || (nicknameDirty && !team)) return;
     const create = creating || (preset && profileDirty);
     const targetId = create ? randomUUID() : id;
-    const finish = async () => {
+    const finish = () => {
       if (team && (create ? nickname.trim() : nicknameDirty)) {
         setPending(true);
-        try {
-          await sendTeamCommand(environmentId, {
-            type: "role",
-            role: { ...companionRole(team, targetId), nickname: nickname.trim() },
-            revision: team.revision,
-          });
-          setNicknameDraft(undefined);
-        } catch {
-          toastManager.add({
-            type: "error",
-            title: gt`Could not save the default nickname. Try again.`,
-          });
-          return;
-        } finally {
-          setPending(false);
-        }
+        void sendTeamCommand(environmentId, {
+          type: "role",
+          role: { ...companionRole(team, targetId), nickname: nickname.trim() },
+          revision: team.revision,
+        }).then(
+          () => {
+            setPending(false);
+            setNicknameDraft(undefined);
+            toastManager.add({ type: "success", title: gt`Companion profile saved` });
+          },
+          () => {
+            setPending(false);
+            toastManager.add({
+              type: "error",
+              title: gt`Could not save the default nickname. Try again.`,
+            });
+          },
+        );
+        return;
       }
       toastManager.add({ type: "success", title: gt`Companion profile saved` });
     };
     if (!profileDirty) {
-      void finish();
+      finish();
       return;
     }
     const { greetings: _previous, ...fields } = draft;
     const greetings = normalizeGreetings(draft.greetings);
     const next = { ...fields, name: draft.name.trim(), ...(greetings ? { greetings } : {}) };
-    save({ type: create ? "create" : "edit", id: targetId, profile: next }, () => void finish());
+    save({ type: create ? "create" : "edit", id: targetId, profile: next }, finish);
   };
 
   const saveActions = (
@@ -483,10 +504,78 @@ function CompanionEditor({
     </div>
   );
 
+  const exportCharacter = () => {
+    if (!prepared || preset || busy || !canManageBundle) return;
+    setBundleAction("export");
+    void runEnvironmentRequest(companionApi(prepared).exportCharacter(id)).then(
+      (bytes) => {
+        setBundleAction(null);
+        downloadCharacterBundle(companionBundleFileName(profile.name), bytes);
+        toastManager.add({
+          type: "success",
+          title: gt`Character exported`,
+          description: gt`Saved profile and portraits as a .zip archive.`,
+        });
+      },
+      () => {
+        setBundleAction(null);
+        toastManager.add({
+          type: "error",
+          title: gt`Could not export character`,
+        });
+      },
+    );
+  };
+
+  const importCharacter = (file: File) => {
+    if (!prepared || busy || !canManageBundle) return;
+    if (file.size === 0 || file.size > MAX_COMPANION_BUNDLE_BYTES) {
+      toastManager.add({
+        type: "error",
+        title: gt`Could not import character`,
+        description: gt`Choose a valid character .zip archive up to 128 MB.`,
+      });
+      return;
+    }
+    setBundleAction("import");
+    void file
+      .arrayBuffer()
+      .then((buffer) =>
+        runEnvironmentRequest(companionApi(prepared).importCharacter(new Uint8Array(buffer))),
+      )
+      .then(
+        (imported) => {
+          setBundleAction(null);
+          toastManager.add({
+            type: "success",
+            title: gt`Character “${{ name: imported.name }}” imported`,
+            description:
+              imported.portraitCount > 0
+                ? gt`${plural(
+                    { count: imported.portraitCount },
+                    {
+                      one: part`Imported profile and ${{ count: imported.portraitCount }} portrait.`,
+                      other: part`Imported profile and ${{ count: imported.portraitCount }} portraits.`,
+                    },
+                  )}`
+                : gt`Imported character profile.`,
+          });
+        },
+        () => {
+          setBundleAction(null);
+          toastManager.add({
+            type: "error",
+            title: gt`Could not import character`,
+            description: gt`Choose a valid exported companion character .zip archive.`,
+          });
+        },
+      );
+  };
+
   const profileActions = dirty ? (
     saveActions
   ) : (
-    <div className="flex items-center gap-2">
+    <div className="flex flex-wrap items-center justify-end gap-2">
       {!preset && (
         <Button
           type="button"
@@ -497,6 +586,24 @@ function CompanionEditor({
           onClick={() => void remove()}
         >
           <Trash2Icon />
+        </Button>
+      )}
+      {!preset && canManageBundle && (
+        <Button type="button" size="sm" variant="outline" disabled={busy} onClick={exportCharacter}>
+          {bundleAction === "export" ? <Spinner aria-hidden /> : <DownloadIcon />}
+          {bundleAction === "export" ? <T>Exporting…</T> : <T>Export</T>}
+        </Button>
+      )}
+      {canManageBundle && (
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          disabled={busy}
+          onClick={() => importInputRef.current?.click()}
+        >
+          {bundleAction === "import" ? <Spinner aria-hidden /> : <UploadIcon />}
+          {bundleAction === "import" ? <T>Importing…</T> : <T>Import</T>}
         </Button>
       )}
       <Button
@@ -634,6 +741,17 @@ function CompanionEditor({
               headerAction={canWrite && profileActions}
               description={gt`Applies to your conversations across projects on this environment. Profile details are sent to the selected model.`}
             >
+              <input
+                ref={importInputRef}
+                type="file"
+                hidden
+                accept=".zip,application/zip"
+                onChange={(event) => {
+                  const file = event.target.files?.[0];
+                  event.target.value = "";
+                  if (file) importCharacter(file);
+                }}
+              />
               <div className="space-y-4 p-3 sm:p-4">
                 <ProfileFields
                   environmentId={environmentId}

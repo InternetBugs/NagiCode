@@ -11798,6 +11798,24 @@
   "39e094621e491e7e": "No se pudieron eliminar los retratos",
   "067c016d3665379f": "No se pudo guardar el apodo predeterminado. Inténtalo de nuevo.",
   "992427d3cd724602": "Perfil del acompañante guardado",
+  "bc669bf43cbf8add": "Personaje exportado",
+  "d10c29d4506eafc5": "Perfil y retratos guardados como archivo .zip.",
+  "bd8197068fa96f66": "No se pudo exportar el personaje",
+  "54ce96231153ca04": "No se pudo importar el personaje",
+  "67e5e5629017c606": "Elige un archivo .zip de personaje válido de hasta 128 MB.",
+  "47bc2ad5971d6096": ["Personaje «", ["name"], "» importado"],
+  "ef6a259535b1d735": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Perfil y ", ["count"], " retrato importados."],
+        "other": ["Perfil y ", ["count"], " retratos importados."]
+      }
+    ]
+  ],
+  "924edd2fe9aba92b": "Perfil del personaje importado.",
+  "53edfdffff0f224a": "Elige un archivo .zip válido de personaje acompañante exportado.",
   "5e5c3c41e74a33ac": "Eliminar personaje",
   "0b5559e332ba18c0": "Secciones del acompañante",
   "0549047da5f73f00": "Nuevo personaje",
@@ -11811,6 +11829,9 @@
   "daf63e94889f4583": "Generar desde el perfil",
   "52d0aad8b2121b6d": "Profile",
   "1adc5ef78ae2358c": "Guardar como personaje nuevo",
+  "b1286925da3cc1e3": "Exportando…",
+  "b3dd865a998ef4bb": "Exportar",
+  "e30b840393c5dc4c": "Importar",
   "e8020054575a775b": "Nuevo personaje",
   "1a073031e016b827": "El acompañante está desactivado en este entorno.",
   "5f7b9a7433a39449": "Give your agent a portrait and a speaking style across projects.",
@@ -19792,7 +19813,7 @@
   "7faaa0f1c83fec5b": "alternativo agente proveedor sin uso hilos nuevos",
   "6d8e3d01a4c7a48f": "hilo nuevo modo de ejecución predeterminado supervisado aprobaciones aceptar ediciones automáticamente acceso total",
   "3c0707820a2f231e": "Perfil del acompañante",
-  "90a98f9b51d7ca21": "companion acompañante personaje nombre trato personalidad estilo de habla",
+  "b3b507a9b6729be8": "companion acompañante personaje nombre trato personalidad estilo de habla exportar importar zip",
   "5b6bb79efb7ba18e": "relay tunnel remote access self-hosted paseo vps pairing",
   "4cf3623f9194f262": "companion character portrait memory diary sync relay vault e2ee",
   "551d1c3d73948bc0": "Retratos y diseño del acompañante",

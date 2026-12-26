@@ -11898,6 +11898,24 @@
   "39e094621e491e7e": "Porträts konnten nicht entfernt werden",
   "067c016d3665379f": "Der Standardspitzname konnte nicht gespeichert werden. Versuche es erneut.",
   "992427d3cd724602": "Begleiterprofil gespeichert",
+  "bc669bf43cbf8add": "Charakter exportiert",
+  "d10c29d4506eafc5": "Profil und Porträts als .zip-Archiv gespeichert.",
+  "bd8197068fa96f66": "Charakter konnte nicht exportiert werden",
+  "54ce96231153ca04": "Charakter konnte nicht importiert werden",
+  "67e5e5629017c606": "Wählen Sie ein gültiges Charakter-.zip-Archiv bis 128 MB.",
+  "47bc2ad5971d6096": ["Charakter „", ["name"], "“ importiert"],
+  "ef6a259535b1d735": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Profil und ", ["count"], " Porträt importiert."],
+        "other": ["Profil und ", ["count"], " Porträts importiert."]
+      }
+    ]
+  ],
+  "924edd2fe9aba92b": "Charakterprofil importiert.",
+  "53edfdffff0f224a": "Wählen Sie ein gültiges exportiertes Begleitercharakter-.zip-Archiv.",
   "5e5c3c41e74a33ac": "Charakter löschen",
   "0b5559e332ba18c0": "Begleiter-Bereiche",
   "0549047da5f73f00": "Neuer Charakter",
@@ -11911,6 +11929,9 @@
   "daf63e94889f4583": "Aus Profil erstellen",
   "52d0aad8b2121b6d": "Profile",
   "1adc5ef78ae2358c": "Als neuen Charakter speichern",
+  "b1286925da3cc1e3": "Exportiert…",
+  "b3dd865a998ef4bb": "Exportieren",
+  "e30b840393c5dc4c": "Importieren",
   "e8020054575a775b": "Neuer Charakter",
   "1a073031e016b827": "Der Begleiter ist in dieser Umgebung ausgeschaltet.",
   "5f7b9a7433a39449": "Give your agent a portrait and a speaking style across projects.",
@@ -19828,7 +19849,7 @@
   "7faaa0f1c83fec5b": "ausweich agent anbieter nutzung aufgebraucht neue threads",
   "6d8e3d01a4c7a48f": "neuer thread standard laufzeitmodus beaufsichtigt genehmigungen änderungen automatisch annehmen vollzugriff",
   "3c0707820a2f231e": "Begleiterprofil",
-  "90a98f9b51d7ca21": "companion begleiter persona charakter name anrede persönlichkeit sprachstil",
+  "b3b507a9b6729be8": "companion begleiter persona charakter name anrede persönlichkeit sprachstil exportieren importieren zip",
   "5b6bb79efb7ba18e": "relay tunnel remote access self-hosted paseo vps pairing",
   "4cf3623f9194f262": "companion character portrait memory diary sync relay vault e2ee",
   "551d1c3d73948bc0": "Begleiter-Porträts & Layout",

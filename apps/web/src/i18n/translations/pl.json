@@ -12841,6 +12841,26 @@
   "39e094621e491e7e": "Nie udało się usunąć portretów",
   "067c016d3665379f": "Nie udało się zapisać domyślnego pseudonimu. Spróbuj ponownie.",
   "992427d3cd724602": "Profil towarzysza zapisany",
+  "bc669bf43cbf8add": "Wyeksportowano postać",
+  "d10c29d4506eafc5": "Zapisano profil i portrety jako archiwum .zip.",
+  "bd8197068fa96f66": "Nie udało się wyeksportować postaci",
+  "54ce96231153ca04": "Nie udało się zaimportować postaci",
+  "67e5e5629017c606": "Wybierz prawidłowe archiwum .zip postaci o rozmiarze do 128 MB.",
+  "47bc2ad5971d6096": ["Zaimportowano postać „", ["name"], "”"],
+  "ef6a259535b1d735": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Zaimportowano profil i ", ["count"], " portret."],
+        "few": ["Zaimportowano profil i ", ["count"], " portrety."],
+        "many": ["Zaimportowano profil i ", ["count"], " portretów."],
+        "other": ["Zaimportowano profil i ", ["count"], " portretu."]
+      }
+    ]
+  ],
+  "924edd2fe9aba92b": "Zaimportowano profil postaci.",
+  "53edfdffff0f224a": "Wybierz prawidłowe wyeksportowane archiwum .zip postaci towarzysza.",
   "5e5c3c41e74a33ac": "Usuń postać",
   "0b5559e332ba18c0": "Sekcje towarzysza",
   "0549047da5f73f00": "Nowa postać",
@@ -12854,6 +12874,9 @@
   "daf63e94889f4583": "Wygeneruj z profilu",
   "52d0aad8b2121b6d": "Profile",
   "1adc5ef78ae2358c": "Zapisz jako nową postać",
+  "b1286925da3cc1e3": "Eksportowanie…",
+  "b3dd865a998ef4bb": "Eksportuj",
+  "e30b840393c5dc4c": "Importuj",
   "e8020054575a775b": "Nowa postać",
   "1a073031e016b827": "Towarzysz jest wyłączony w tym środowisku.",
   "5f7b9a7433a39449": "Give your agent a portrait and a speaking style across projects.",
@@ -21242,7 +21265,7 @@
   "7faaa0f1c83fec5b": "zapasowy agent dostawca wyczerpany limit użycia nowe wątki",
   "6d8e3d01a4c7a48f": "nowy wątek domyślny tryb Nadzorowany Automatyczne akceptowanie zmian Auto Pełny dostęp",
   "3c0707820a2f231e": "Profil towarzysza",
-  "90a98f9b51d7ca21": "companion towarzysz postać nazwa zwrot osobowość styl wypowiedzi",
+  "b3b507a9b6729be8": "companion towarzysz postać nazwa zwrot osobowość styl wypowiedzi eksport import zip",
   "5b6bb79efb7ba18e": "relay tunnel remote access self-hosted paseo vps pairing",
   "4cf3623f9194f262": "companion character portrait memory diary sync relay vault e2ee",
   "551d1c3d73948bc0": "Portrety i układ towarzysza",

@@ -371,7 +371,9 @@ const SETTINGS_SEARCH_ITEMS = [
     id: "companion-profile",
     title: msg("Companion profile"),
     to: "/settings/companion",
-    searchTerms: [msg("companion persona character name address personality speaking style")],
+    searchTerms: [
+      msg("companion persona character name address personality speaking style export import zip"),
+    ],
     environmentOnly: true,
   },
   {

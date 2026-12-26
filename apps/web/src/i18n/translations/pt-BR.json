@@ -11831,6 +11831,24 @@
   "39e094621e491e7e": "Não foi possível remover os retratos",
   "067c016d3665379f": "Não foi possível salvar o apelido padrão. Tente de novo.",
   "992427d3cd724602": "Perfil do companheiro salvo",
+  "bc669bf43cbf8add": "Personagem exportado",
+  "d10c29d4506eafc5": "Perfil e retratos salvos como arquivo .zip.",
+  "bd8197068fa96f66": "Não foi possível exportar o personagem",
+  "54ce96231153ca04": "Não foi possível importar o personagem",
+  "67e5e5629017c606": "Escolha um arquivo .zip de personagem válido de até 128 MB.",
+  "47bc2ad5971d6096": ["Personagem “", ["name"], "” importado"],
+  "ef6a259535b1d735": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Perfil e ", ["count"], " retrato importados."],
+        "other": ["Perfil e ", ["count"], " retratos importados."]
+      }
+    ]
+  ],
+  "924edd2fe9aba92b": "Perfil do personagem importado.",
+  "53edfdffff0f224a": "Escolha um arquivo .zip válido de personagem companheiro exportado.",
   "5e5c3c41e74a33ac": "Excluir personagem",
   "0b5559e332ba18c0": "Seções do companheiro",
   "0549047da5f73f00": "Novo personagem",
@@ -11844,6 +11862,9 @@
   "daf63e94889f4583": "Gerar do perfil",
   "52d0aad8b2121b6d": "Profile",
   "1adc5ef78ae2358c": "Salvar como novo personagem",
+  "b1286925da3cc1e3": "Exportando…",
+  "b3dd865a998ef4bb": "Exportar",
+  "e30b840393c5dc4c": "Importar",
   "e8020054575a775b": "Novo personagem",
   "1a073031e016b827": "O companheiro está desativado neste ambiente.",
   "5f7b9a7433a39449": "Give your agent a portrait and a speaking style across projects.",
@@ -19814,7 +19835,7 @@
   "7faaa0f1c83fec5b": "agente alternativo provedor limite de uso novas threads",
   "6d8e3d01a4c7a48f": "nova thread modo de execução padrão supervisionado aprovações aceitar edições automaticamente acesso total",
   "3c0707820a2f231e": "Perfil do companheiro",
-  "90a98f9b51d7ca21": "companion companheiro personagem nome tratamento personalidade estilo de fala",
+  "b3b507a9b6729be8": "companion companheiro personagem nome tratamento personalidade estilo de fala exportar importar zip",
   "5b6bb79efb7ba18e": "relay tunnel remote access self-hosted paseo vps pairing",
   "4cf3623f9194f262": "companion character portrait memory diary sync relay vault e2ee",
   "551d1c3d73948bc0": "Retratos e layout do companheiro",

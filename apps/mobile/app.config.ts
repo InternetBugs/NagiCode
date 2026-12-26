@@ -65,22 +65,19 @@ const VARIANT_CONFIG = {
   development: {
     appName: "NagiCode Dev",
     scheme: "t3code-dev",
-    iosBundleIdentifier: "com.t3tools.t3code.dev",
-    androidPackage: "com.t3tools.t3code.dev",
+    appId: "com.t3tools.t3code.dev",
     assets: DEVELOPMENT_ASSETS,
   },
   preview: {
     appName: "NagiCode Preview",
     scheme: "t3code-preview",
-    iosBundleIdentifier: "com.t3tools.t3code.preview",
-    androidPackage: "com.t3tools.t3code.preview",
+    appId: "com.t3tools.t3code.preview",
     assets: PREVIEW_ASSETS,
   },
   production: {
     appName: "NagiCode",
     scheme: "t3code",
-    iosBundleIdentifier: "com.t3tools.t3code",
-    androidPackage: "com.nagicode.app",
+    appId: "com.nagicode.app",
     assets: RELEASE_ASSETS,
   },
 } as const;
@@ -110,9 +107,7 @@ function parsePositiveInteger(value: string | undefined): number | undefined {
 const variant = VARIANT_CONFIG[APP_VARIANT];
 // Copied thread links open the app. app.t3.codes/.well-known lists every variant's identifiers.
 const HOSTED_APP_HOST = "app.t3.codes";
-const iosBundleIdentifier = isIosPersonalTeamBuild
-  ? personalTeamBundleIdentifier!
-  : variant.iosBundleIdentifier;
+const iosBundleIdentifier = isIosPersonalTeamBuild ? personalTeamBundleIdentifier! : variant.appId;
 
 const dmSansFonts = {
   regular: "@expo-google-fonts/dm-sans/400Regular/DMSans_400Regular.ttf",
@@ -243,7 +238,7 @@ const config: ExpoConfig = {
     appleTeamId: "ARK85ZXQ4Z",
     associatedDomains: [`applinks:${HOSTED_APP_HOST}`],
     entitlements: {
-      "keychain-access-groups": [`$(AppIdentifierPrefix)${variant.iosBundleIdentifier}`],
+      "keychain-access-groups": [`$(AppIdentifierPrefix)${iosBundleIdentifier}`],
     },
     infoPlist: {
       UISupportedInterfaceOrientations: [
@@ -278,7 +273,7 @@ const config: ExpoConfig = {
   },
   android: {
     icon: variant.assets.appIcon,
-    package: variant.androidPackage,
+    package: variant.appId,
     ...(androidVersionCode !== undefined ? { versionCode: androidVersionCode } : {}),
     adaptiveIcon: {
       backgroundColor: variant.assets.androidAdaptiveBackgroundColor,

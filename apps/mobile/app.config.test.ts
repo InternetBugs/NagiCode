@@ -30,7 +30,7 @@ it.each([undefined, "production"])(
   async (value) => {
     const config = await loadConfig(value);
     expect(config.name).toBe("NagiCode");
-    expect(config.ios?.bundleIdentifier).toBe("com.t3tools.t3code");
+    expect(config.ios?.bundleIdentifier).toBe("com.nagicode.app");
     expect(config.android?.package).toBe("com.nagicode.app");
     // Copied thread links open this app only while app.t3.codes lists it.
     const host = new URL(DEFAULT_HOSTED_APP_URL).host;

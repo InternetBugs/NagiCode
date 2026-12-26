@@ -1,6 +1,7 @@
 import { T } from "gt-react";
 import { ChevronDownIcon, PaperclipIcon } from "lucide-react";
 
+import { useTouchControls } from "~/hooks/useTouchMode";
 import { Button } from "../ui/button";
 
 export function WorkspaceFileDropOverlay() {
@@ -29,6 +30,7 @@ export function ScrollToEndButton(props: {
   readonly summary: string | null;
   readonly onScrollToEnd: () => void;
 }) {
+  const touchControls = useTouchControls();
   return (
     <div
       className="chat-scroll-to-bottom pointer-events-none absolute z-30 flex justify-center py-1.5"
@@ -39,7 +41,7 @@ export function ScrollToEndButton(props: {
         onPointerDown={(event) => event.preventDefault()}
         onClick={props.onScrollToEnd}
         className="pointer-events-auto"
-        size="xs"
+        size={touchControls ? "xl" : "xs"}
         variant="glass"
       >
         <ChevronDownIcon className="size-3.5" />

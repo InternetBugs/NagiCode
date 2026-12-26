@@ -66,8 +66,9 @@ import {
   SnapShotAttachmentDetails,
 } from "./SnapShotAttachmentDetails";
 import { GuestMessageName, guestBubbleClassName } from "./guestMessageStyle";
-import { MessageCopyButton } from "./MessageCopyButton";
-import { promptLinkFor } from "../promptLinks/copyPromptLink";
+import { MessageActionsMenu, MessageCopyButton } from "./MessageCopyButton";
+import { MenuItem } from "../ui/menu";
+import { copyPromptLink, promptLinkFor } from "../promptLinks/copyPromptLink";
 import { PierreEntryIcon } from "./PierreEntryIcon";
 import { formatBytes } from "../../lib/formatBytes";
 import {
@@ -407,6 +408,7 @@ function ThreadMovedRow(props: {
 /** Automation prompts are long, repeated runbooks; a folded bubble keeps them out of the way. */
 function AutomationMessageRow({ row }: { row: Extract<TimelineRow, { kind: "message" }> }) {
   const ctx = use(TimelineRowCtx);
+  const touchControls = useTouchControls();
   const gt = useGT();
   const [expanded, setExpanded] = useState(false);
   const revealRef = findRevealRef(() => setExpanded(true));
@@ -478,17 +480,21 @@ function AutomationMessageRow({ row }: { row: Extract<TimelineRow, { kind: "mess
               alwaysVisible
             />
             <div className="flex items-center gap-0.5">
-              {typeof revertTurnCount === "number" && (
+              {!touchControls && typeof revertTurnCount === "number" && (
                 <RevertUserMessageButton turnCount={revertTurnCount} messageId={row.message.id} />
               )}
               <MessageCopyButton text={text} variant="ghost" />
-              {promptLink !== null && (
-                <MessageCopyButton
-                  text={promptLink}
-                  label={gt`Copy prompt link`}
-                  icon={LinkIcon}
-                  variant="ghost"
-                />
+              {touchControls ? (
+                <UserMessageActions row={row} promptLink={promptLink} />
+              ) : (
+                promptLink !== null && (
+                  <MessageCopyButton
+                    text={promptLink}
+                    label={gt`Copy prompt link`}
+                    icon={LinkIcon}
+                    variant="ghost"
+                  />
+                )
               )}
             </div>
           </div>
@@ -1004,7 +1010,7 @@ function UserTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "message" 
         )}
       </SharedTooltipTrigger>
       <div className={cn("flex items-center gap-0.5", floatActions && "flex-wrap justify-end")}>
-        {typeof revertTurnCount === "number" && (
+        {!touchControls && typeof revertTurnCount === "number" && (
           <RevertUserMessageButton turnCount={revertTurnCount} messageId={row.message.id} />
         )}
         {copyText && (
@@ -1020,13 +1026,17 @@ function UserTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "message" 
             variant="ghost"
           />
         )}
-        {promptLink !== null && (
-          <MessageCopyButton
-            text={promptLink}
-            label={gt`Copy prompt link`}
-            icon={LinkIcon}
-            variant="ghost"
-          />
+        {touchControls ? (
+          <UserMessageActions row={row} promptLink={promptLink} />
+        ) : (
+          promptLink !== null && (
+            <MessageCopyButton
+              text={promptLink}
+              label={gt`Copy prompt link`}
+              icon={LinkIcon}
+              variant="ghost"
+            />
+          )
         )}
       </div>
     </div>
@@ -1308,6 +1318,39 @@ function UserMessageIntentMarker({
         ? gt`Steer · waiting to be read`
         : gt({ context: "noun, a message that steers the running turn" })`Steer`}
     </SharedTooltipTrigger>
+  );
+}
+
+function UserMessageActions({
+  row,
+  promptLink,
+}: {
+  row: Extract<TimelineRow, { kind: "message" }>;
+  promptLink: string | null;
+}) {
+  const gt = useGT();
+  const ctx = use(TimelineRowCtx);
+  const activity = use(TimelineRowActivityCtx);
+  const count = row.revertTurnCount;
+  if (typeof count !== "number" && promptLink === null) return null;
+  return (
+    <MessageActionsMenu>
+      {typeof count === "number" && (
+        <MenuItem
+          disabled={activity.isRevertingCheckpoint || activity.isWorking}
+          onClick={() => ctx.onRevertToTurnCount(count, row.message.id)}
+        >
+          <PencilIcon />
+          {gt`Edit from here`}
+        </MenuItem>
+      )}
+      {promptLink !== null && (
+        <MenuItem onClick={() => void copyPromptLink(promptLink)}>
+          <LinkIcon />
+          {gt`Copy prompt link`}
+        </MenuItem>
+      )}
+    </MessageActionsMenu>
   );
 }
 

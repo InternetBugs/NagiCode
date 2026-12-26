@@ -22,7 +22,9 @@ import { ProposedPlanCard } from "./ProposedPlanCard";
 import { HtmlRenderFrame } from "./HtmlRenderFrame";
 import { McpAppFrame } from "./McpAppFrame";
 import { readResponseSubagents, useAssistantMessageText } from "../../state/entities";
-import { MessageCopyButton } from "./MessageCopyButton";
+import { MessageActionsMenu, MessageCopyButton } from "./MessageCopyButton";
+import { MenuItem } from "../ui/menu";
+import { useTouchControls } from "~/hooks/useTouchMode";
 import { AssistantCitationSource } from "./AssistantCitationSource";
 import { resolveAssistantMessageCopyState } from "./MessagesTimeline.logic";
 import { cn } from "~/lib/utils";
@@ -157,6 +159,7 @@ function AssistantForkButton({
   const ctx = use(TimelineRowCtx);
   const gt = useGT();
   const [busy, setBusy] = useState(false);
+  const touchControls = useTouchControls();
   const support = useV2ItemSupport({
     environmentId: ctx.activeThreadEnvironmentId,
     sourceThreadId: projectedItem.sourceThreadId,
@@ -170,6 +173,23 @@ function AssistantForkButton({
   const onForkFromRun = ctx.onForkFromRun;
   if (!canFork || onForkFromRun === undefined || projectedItem.item.runId === null) return null;
   const runId = projectedItem.item.runId;
+  const fork = () => {
+    setBusy(true);
+    void onForkFromRun({ sourceThreadId: projectedItem.sourceThreadId, runId }).finally(() =>
+      setBusy(false),
+    );
+  };
+
+  if (touchControls) {
+    return (
+      <MessageActionsMenu>
+        <MenuItem disabled={busy} onClick={fork}>
+          <GitForkIcon />
+          <T>Fork from this response</T>
+        </MenuItem>
+      </MessageActionsMenu>
+    );
+  }
 
   return (
     <SharedTooltipTrigger
@@ -179,12 +199,7 @@ function AssistantForkButton({
           size="xs"
           variant="ghost"
           disabled={busy}
-          onClick={() => {
-            setBusy(true);
-            void onForkFromRun({ sourceThreadId: projectedItem.sourceThreadId, runId }).finally(
-              () => setBusy(false),
-            );
-          }}
+          onClick={fork}
           aria-label={gt`Fork from this response`}
         />
       }
@@ -239,7 +254,7 @@ function AssistantMessageMeta({
   return (
     <div
       className={cn(
-        "flex items-center gap-2 text-xs tabular-nums transition-opacity duration-200",
+        "flex items-center gap-2 text-xs tabular-nums transition-opacity duration-200 pointer-coarse:flex-wrap pointer-coarse:gap-1",
         alwaysVisible
           ? "opacity-100"
           : "opacity-0 pointer-coarse:opacity-100 focus-within:opacity-100 group-hover/assistant:opacity-100",
@@ -279,6 +294,7 @@ function AssistantReplyButton({ message, itemId }: { message: ChatMessage; itemI
   const ctx = use(TimelineRowCtx);
   const gt = useGT();
   const { threadRef, onReplyToResponse } = ctx;
+  const touchControls = useTouchControls();
   if (!threadRef || !onReplyToResponse || !message.text.trim()) return null;
 
   const reply = () => {
@@ -307,7 +323,7 @@ function AssistantReplyButton({ message, itemId }: { message: ChatMessage; itemI
       render={
         <Button
           type="button"
-          size="xs"
+          size={touchControls ? "icon-touch" : "xs"}
           variant="ghost-muted"
           onClick={reply}
           aria-label={gt`Reply to this response`}

@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="sky-prod" x2="0.36" y2="1">
+      <stop stop-color="#005EF4"/>
+      <stop offset=".65" stop-color="#13ADF8"/>
+      <stop offset="1" stop-color="#80E5FF"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#sky-prod)" d="M0 0H128V128H0Z"/>
+  <path fill="#fff" opacity=".16" d="M0 65 128 17V20L0 67ZM0 72 99 34 0 75Z"/>
+  <path fill="#fff" opacity=".4" d="M0 111Q6 103 16 106 26 103 33 111 47 109 54 119 70 114 77 116 84 106 99 107 106 97 119 99 121 89 128 87V128H0Z"/>
+  <path fill="#fff" opacity=".88" d="M0 116Q4 108 11 110 14 106 21 108 26 108 31 115 37 113 39 116 48 115 52 123 58 121 67 128H0ZM68 128Q71 124 79 124 81 118 89 119 92 114 102 114 105 110 110 110 113 102 119 103 121 100 124 101L128 98V128Z"/>
+  <path fill="#fff" opacity=".8" d="M0 33 24 24 0 35ZM57 115 128 91V93Z"/>
+  <g id="nagicode-mark">
+    <path fill="#fff" fill-rule="evenodd" d="M18 43C8 30 92 0 104 16 113 28 32 57 18 43ZM24 40C30 47 103 23 98 17 92 11 19 34 24 40Z"/>
+    <path fill="#173269" d="M24 103 43 44H58L79 81 92 41H111L91 103H76L55 66 43 103Z"/>
+    <path fill="#fff" d="M20 99 39 40H54L75 77 88 37H107L87 99H72L51 62 39 99Z"/>
+    <path fill="#B8F4FF" d="M51 62 39 99H20L46 53Z"/>
+    <path fill="#fff" d="M109 67Q107 78 98 80 107 81 106 92 109 82 118 80 109 79 109 67ZM118 62 120 66 117 70 115 66Z"/>
+  </g>
+</svg>

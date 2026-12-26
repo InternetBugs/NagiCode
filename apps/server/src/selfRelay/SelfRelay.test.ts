@@ -396,6 +396,7 @@ describe("SelfRelayServer and SelfRelayService integration", () => {
             return HttpClientResponse.fromWeb(request, Response.json({ revision: 1 }));
           }
           yield* Queue.offer(reads, ++attempts);
+          if (attempts === 1) return yield* Effect.never;
           if (attempts <= 4) {
             return yield* new HttpClientError.HttpClientError({
               reason: new HttpClientError.TransportError({ request, cause: "ECONNRESET" }),
@@ -421,7 +422,7 @@ describe("SelfRelayServer and SelfRelayService integration", () => {
         })
         .pipe(Effect.forkScoped);
       assert.equal(yield* Queue.take(reads), 1);
-      yield* TestClock.adjust("500 millis");
+      yield* TestClock.adjust("10500 millis");
       const pending = (yield* relayService.getStatus).companionSync;
       assert.equal(pending.phase, "syncing");
       assert.isTrue(pending.retrying);

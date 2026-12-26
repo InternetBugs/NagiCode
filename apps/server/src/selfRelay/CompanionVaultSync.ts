@@ -510,22 +510,22 @@ export const reconcileCompanionVault = Effect.fn("selfRelay.reconcileCompanionVa
     const req = HttpClientRequest.get(`${ctx.relayUrl}/relay/vault/${vaultId}/state`).pipe(
       HttpClientRequest.setHeaders(headers),
     );
-    const text = yield* HttpClient.filterStatusOk(httpClient)
-      .execute(req)
-      .pipe(
-        Effect.flatMap((res) => res.text),
-        Effect.mapError((cause) => {
-          if (HttpClient.isTransientError(cause) || cause.reason._tag === "DecodeError") {
-            return new CompanionVaultUnavailable({ cause });
-          }
-          return new CompanionVaultSyncError({
-            message: cause.response
-              ? `Relay vault read failed (${cause.response.status}).`
-              : "Could not read relay vault.",
-            cause,
-          });
-        }),
-      );
+    // Leave room for four connection attempts and backoff within the client's 60 s request.
+    const reader = httpClient.pipe(HttpClient.timeout("10 seconds"), HttpClient.filterStatusOk);
+    const text = yield* reader.execute(req).pipe(
+      Effect.flatMap((res) => res.text),
+      Effect.mapError((cause) => {
+        if (HttpClient.isTransientError(cause) || cause.reason._tag === "DecodeError") {
+          return new CompanionVaultUnavailable({ cause });
+        }
+        return new CompanionVaultSyncError({
+          message: cause.response
+            ? `Relay vault read failed (${cause.response.status}).`
+            : "Could not read relay vault.",
+          cause,
+        });
+      }),
+    );
     const parsed = decodeUnknownJson(text);
     if (Option.isNone(parsed)) {
       return yield* new CompanionVaultSyncError({ message: "Invalid relay vault response." });

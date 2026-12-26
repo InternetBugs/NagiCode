@@ -59,7 +59,7 @@ class T3PackedPortraitView(context: Context, appContext: AppContext) :
 
   private fun createPlayer(surface: Surface): ExoPlayer {
     val renderers = DefaultRenderersFactory(context).setMediaCodecSelector { mime, secure, tunnel ->
-      MediaCodecSelector.DEFAULT.getDecoderInfos(mime, secure, tunnel).filter {
+      MediaCodecSelector.DEFAULT.getDecoderInfos(mime, secure, tunnel).sortedByDescending {
         it.hardwareAccelerated && !it.softwareOnly
       }
     }
@@ -72,7 +72,7 @@ class T3PackedPortraitView(context: Context, appContext: AppContext) :
         override fun onPlayerError(error: PlaybackException) {
           if (player === this@apply) {
             Log.w("PackedPortrait", "Playback failed: " + error.errorCodeName)
-            showPoster()
+            showPoster(failedSource = playingSource)
           }
         }
       })
@@ -83,6 +83,7 @@ class T3PackedPortraitView(context: Context, appContext: AppContext) :
     val surface = input ?: return
     if (!active || !hasWindowFocus() || !isShown) {
       player?.pause()
+      if (player == null) playingSource = null
       return
     }
     if (source.isEmpty()) return
@@ -135,13 +136,16 @@ class T3PackedPortraitView(context: Context, appContext: AppContext) :
     }
   }
 
-  private fun showPoster() {
+  private fun showPoster(failedSource: String? = null) {
     texture.alpha = 0f
     player?.release()
     player = null
-    if (ready) {
+    if (ready || failedSource != null) {
       ready = false
-      onReadyChange(mapOf("ready" to false))
+      onReadyChange(buildMap {
+        put("ready", false)
+        if (failedSource != null) put("failedSource", failedSource)
+      })
     }
   }
 

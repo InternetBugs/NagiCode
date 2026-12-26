@@ -564,13 +564,6 @@ export function MobileCompanion(props: {
   );
   const builtIn = isBuiltInCompanionId(id);
   const packs = useMobilePacksState();
-  const preferHd =
-    (action === "idle" || action === "sleepy" || action === "sleeping") &&
-    PixelRatio.getPixelSizeForLayoutSize(props.height) > 544;
-  const localVideoUri =
-    profile.enabled && builtIn
-      ? resolveLocalMobilePackUri(packs.installed, id, action, preferHd)
-      : undefined;
 
   if (!profile.enabled) return null;
   const preview = (pose: CompanionPortraitAction) =>
@@ -581,11 +574,18 @@ export function MobileCompanion(props: {
   const uri = preview(action) ?? preview("idle");
   if (!uri && builtIn) {
     const pose = builtInPortraits[id][action];
-    const video = localVideoUri ?? pose.video;
+    const standard =
+      resolveLocalMobilePackUri(packs.installed, id, action, "standard") ?? pose.video;
+    const hd = resolveLocalMobilePackUri(packs.installed, id, action, "hd");
+    const preferHd =
+      (action === "idle" || action === "sleepy" || action === "sleeping") &&
+      PixelRatio.getPixelSizeForLayoutSize(props.height) > 544;
+    const video = preferHd ? (hd ?? standard) : (standard ?? hd);
     if (video !== undefined) {
       return (
         <PackedPortrait
           video={video}
+          fallbackVideo={video === hd ? standard : hd}
           poster={pose.poster}
           active={visible}
           label={profile.name}

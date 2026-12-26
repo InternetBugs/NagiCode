@@ -421,15 +421,11 @@ export function resolveLocalMobilePackUri(
   installed: Readonly<Record<string, MobileInstalledPack>>,
   companionId: string,
   action: CompanionPortraitAction,
-  preferHd: boolean,
+  tier: CompanionPackTier,
 ): string | undefined {
-  const hd = installed[mobilePackKey(companionId, "hd")];
-  const standard = installed[mobilePackKey(companionId, "standard")];
-  const chosen = preferHd ? (hd ?? standard) : (standard ?? hd);
-  if (!chosen) return undefined;
-  const fileName = chosen.actions[action];
-  if (!fileName) return undefined;
-  return chosen.fileUris[fileName];
+  const pack = installed[mobilePackKey(companionId, tier)];
+  const fileName = pack?.actions[action];
+  return fileName ? pack?.fileUris[fileName] : undefined;
 }
 
 export function totalMobileLocalPackBytes(

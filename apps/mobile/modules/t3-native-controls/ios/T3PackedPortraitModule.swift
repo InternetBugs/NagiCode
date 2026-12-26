@@ -107,10 +107,8 @@ final class T3PackedPortraitView: ExpoView, MTKViewDelegate {
     canvas?.isPaused = true
     canvas?.isHidden = true
     player.pause()
-    if ready {
-      ready = false
-      onReadyChange(["ready": false])
-    }
+    ready = false
+    onReadyChange(["ready": false, "failedSource": source])
   }
 }
 

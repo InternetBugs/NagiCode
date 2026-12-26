@@ -97,16 +97,45 @@ The server CLI command in this fork is **`nagic`** (for example `nagic`, `nagic 
 
 ## 🌸 Meet your companions
 
-Select the portrait in chat and open the character menu to switch companions. Both presets have their own greetings and speaking styles.
+Select the portrait in chat to switch companions. Here’s how Iroha and Hare greet you.
 
-|                                                                                                                                                    Natsume Iroha                                                                                                                                                     |                                                                                                                    Omagari Hare                                                                                                                    |
-| :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------: | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------: |
-|                                                                                                           <img src="./apps/web/src/components/companion/iroha/large/idle.webp" width="230" alt="Iroha" />                                                                                                            |                                                                           <img src="./apps/web/src/components/companion/hare/large/idle.webp" width="230" alt="Hare" />                                                                            |
-|                                                                                                                    A bookworm who loves naps. When a build fails, she gets straight to the point.                                                                                                                    |                                                                             A soft-spoken engineer who enjoys new gadgets and occasionally misplaces her energy drink.                                                                             |
-|                                                                                                                             “Five more minutes, Sensei… Just leave the paperwork there.”                                                                                                                             |                                                                                                  “Sensei, what should we add to Bookshelf today?”                                                                                                  |
-| <img src="./apps/web/src/components/companion/iroha/thinking.webp" width="28%" alt="Iroha · Thinking" /> <img src="./apps/web/src/components/companion/iroha/happy.webp" width="28%" alt="Iroha · Happy" /> <img src="./apps/web/src/components/companion/iroha/sleeping.webp" width="28%" alt="Iroha · Sleeping" /> | <img src="./assets/readme/hare-thinking.webp" width="28%" alt="Hare · Thinking" /> <img src="./assets/readme/hare-happy.webp" width="28%" alt="Hare · Happy" /> <img src="./assets/readme/hare-sleeping.webp" width="28%" alt="Hare · Sleeping" /> |
+<table align="center">
+  <tr>
+    <td width="28%" align="center"><img src="./apps/web/src/components/companion/iroha/idle.webp" width="120" alt="Natsume Iroha" /></td>
+    <td width="72%">
+      <strong>Natsume Iroha</strong><br />
+      A bookworm who loves naps. When a build fails, she gets straight to the point.<br />
+      <em>“Five more minutes, Sensei… Just leave the paperwork there.”</em>
+    </td>
+  </tr>
+  <tr>
+    <td width="28%" align="center"><img src="./apps/web/src/components/companion/hare/idle.webp" width="120" alt="Omagari Hare" /></td>
+    <td width="72%">
+      <strong>Omagari Hare</strong><br />
+      A soft-spoken engineer who enjoys new gadgets and occasionally misplaces her energy drink.<br />
+      <em>“Sensei, what should we add to Bookshelf today?”</em>
+    </td>
+  </tr>
+</table>
 
-The portraits above show both companions thinking, celebrating and falling asleep. You can assign portraits to 12 states, with the idle portrait filling in for missing poses.
+Give your companion a different portrait for each of 12 states. Start with an idle portrait and it will fill in for the rest.
+
+<details>
+<summary>Thinking, happy and asleep</summary>
+
+<p align="center">
+  <img src="./apps/web/src/components/companion/iroha/thinking.webp" width="19%" alt="Iroha · Thinking" />
+  <img src="./apps/web/src/components/companion/iroha/happy.webp" width="19%" alt="Iroha · Happy" />
+  <img src="./apps/web/src/components/companion/iroha/sleeping.webp" width="19%" alt="Iroha · Sleeping" />
+</p>
+
+<p align="center">
+  <img src="./assets/readme/hare-thinking.webp" width="19%" alt="Hare · Thinking" />
+  <img src="./assets/readme/hare-happy.webp" width="19%" alt="Hare · Happy" />
+  <img src="./assets/readme/hare-sleeping.webp" width="19%" alt="Hare · Sleeping" />
+</p>
+
+</details>
 
 <details>
 <summary>Desktop companion and the 12 portrait slots</summary>
@@ -280,17 +309,26 @@ For a second computer that runs its own agents, open **Sharing & access → Cros
 
 ## ❓ Frequently asked questions
 
-**Do I need another subscription?**
+<details>
+<summary><strong>Do I need another subscription?</strong></summary>
 
 NagiCode is open source. Your provider bills usage under the subscription or API key you already use. Running a relay may incur hosting costs.
 
-**Where does my code go?**
+</details>
+
+<details>
+<summary><strong>Where does my code go?</strong></summary>
 
 Your agent runs on the host and sends the context it needs to the model provider you chose. [Local diagnostics](./docs/user/telemetry.md)
 
-**Why is my agent missing?**
+</details>
+
+<details>
+<summary><strong>Why is my agent missing?</strong></summary>
 
 Check that the CLI is signed in on the host. If the server cannot find it on `PATH`, set **Binary path** for that provider. [More answers](./docs/user/faq.md)
+
+</details>
 
 ## 📚 Documentation
 

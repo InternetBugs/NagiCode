@@ -98,16 +98,45 @@ vp run dev
 
 ## 🌸 认识你的伙伴
 
-点击聊天里的立绘，打开角色菜单就能切换伙伴。两位内置角色各有自己的说话方式和开场白。
+点击聊天里的立绘就能切换伙伴。每位伙伴都有自己的说话习惯和开场白。
 
-|                                                                                                                                               枣伊吕波 · Iroha                                                                                                                                                |                                                                                                                小钩晴 · Hare                                                                                                                |
-| :-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------: | :-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------: |
-|                                                                                                        <img src="./apps/web/src/components/companion/iroha/large/idle.webp" width="230" alt="Iroha" />                                                                                                        |                                                                        <img src="./apps/web/src/components/companion/hare/large/idle.webp" width="230" alt="Hare" />                                                                        |
-|                                                                                                                            喜欢读书和午睡。平时懒洋洋的，出了问题总能先说清重点。                                                                                                                             |                                                                                    喜欢研究新设备的工程师。说起技术很认真，偶尔会找不到自己的能量饮料。                                                                                     |
-|                                                                                                                                   「呼……公文就放那儿吧，老师……再五分钟……」                                                                                                                                    |                                                                                                 「老师，今天想给 Bookshelf 加点什么功能？」                                                                                                 |
-| <img src="./apps/web/src/components/companion/iroha/thinking.webp" width="28%" alt="Iroha · 思考" /> <img src="./apps/web/src/components/companion/iroha/happy.webp" width="28%" alt="Iroha · 开心" /> <img src="./apps/web/src/components/companion/iroha/sleeping.webp" width="28%" alt="Iroha · 睡着了" /> | <img src="./assets/readme/hare-thinking.webp" width="28%" alt="Hare · 思考" /> <img src="./assets/readme/hare-happy.webp" width="28%" alt="Hare · 开心" /> <img src="./assets/readme/hare-sleeping.webp" width="28%" alt="Hare · 睡着了" /> |
+<table align="center">
+  <tr>
+    <td width="28%" align="center"><img src="./apps/web/src/components/companion/iroha/idle.webp" width="120" alt="枣伊吕波 · Iroha" /></td>
+    <td width="72%">
+      <strong>枣伊吕波 · Iroha</strong><br />
+      喜欢读书和午睡。平时懒洋洋的，出了问题总能先说清重点。<br />
+      <em>「呼……公文就放那儿吧，老师……再五分钟……」</em>
+    </td>
+  </tr>
+  <tr>
+    <td width="28%" align="center"><img src="./apps/web/src/components/companion/hare/idle.webp" width="120" alt="小钩晴 · Hare" /></td>
+    <td width="72%">
+      <strong>小钩晴 · Hare</strong><br />
+      喜欢研究新设备的工程师。说起技术很认真，偶尔会找不到自己的能量饮料。<br />
+      <em>「老师，今天想给 Bookshelf 加点什么功能？」</em>
+    </td>
+  </tr>
+</table>
 
-上面是两位伙伴思考、开心和睡着时的模样。你可以为 12 种状态分别设置立绘。只准备一张待机图也能开始使用。
+你可以为 12 种状态分别设置立绘。先上传一张待机图就能开始，其他动作会暂时沿用这张图。
+
+<details>
+<summary>看看她们思考、开心和睡着的样子</summary>
+
+<p align="center">
+  <img src="./apps/web/src/components/companion/iroha/thinking.webp" width="19%" alt="Iroha · 思考" />
+  <img src="./apps/web/src/components/companion/iroha/happy.webp" width="19%" alt="Iroha · 开心" />
+  <img src="./apps/web/src/components/companion/iroha/sleeping.webp" width="19%" alt="Iroha · 睡着了" />
+</p>
+
+<p align="center">
+  <img src="./assets/readme/hare-thinking.webp" width="19%" alt="Hare · 思考" />
+  <img src="./assets/readme/hare-happy.webp" width="19%" alt="Hare · 开心" />
+  <img src="./assets/readme/hare-sleeping.webp" width="19%" alt="Hare · 睡着了" />
+</p>
+
+</details>
 
 <details>
 <summary>桌面悬浮伙伴和 12 种立绘状态</summary>
@@ -281,17 +310,26 @@ docker compose -f deploy/relay/docker-compose.yml up -d
 
 ## ❓ 常见问题
 
-**需要再买一份订阅吗？**
+<details>
+<summary><strong>需要再买一份订阅吗？</strong></summary>
 
 NagiCode 开源免费。模型用量由你使用的订阅或 API Key 结算。自建 Relay 可能产生服务器费用。
 
-**代码会发到哪里？**
+</details>
+
+<details>
+<summary><strong>代码会发到哪里？</strong></summary>
 
 Agent 在主机上运行，按需将代码上下文发送给你选择的模型服务商。[本地诊断](./docs/user/telemetry.md)
 
-**为什么检测不到已安装的 Agent？**
+</details>
+
+<details>
+<summary><strong>为什么检测不到已安装的 Agent？</strong></summary>
 
 确认 CLI 已经在运行服务端的主机上登录。如果服务端的 `PATH` 找不到它，在对应 Provider 设置中填写 **Binary path**。 [更多问题](./docs/user/faq.zh-CN.md)
+
+</details>
 
 ## 📚 文档
 

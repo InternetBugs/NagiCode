@@ -98,16 +98,45 @@ vp run dev
 
 ## 🌸 コンパニオンの紹介
 
-チャットの立ち絵をクリックし、キャラクターメニューから切り替えます。二人のプリセットは、口調も最初のあいさつも違います。
+チャットの立ち絵からコンパニオンを切り替えられます。イロハとハレのあいさつを見てみましょう。
 
-|                                                                                                                                                    棗イロハ                                                                                                                                                     |                                                                                                                   小鈎ハレ                                                                                                                    |
-| :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------: | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------: |
-|                                                                                                         <img src="./apps/web/src/components/companion/iroha/large/idle.webp" width="230" alt="Iroha" />                                                                                                         |                                                                         <img src="./apps/web/src/components/companion/hare/large/idle.webp" width="230" alt="Hare" />                                                                         |
-|                                                                                                                   読書と昼寝が好き。普段はのんびり、トラブルのときは要点から話してくれます。                                                                                                                    |                                                                              新しい機器に目がない、物静かなエンジニア。ときどきエナジードリンクを探しています。                                                                               |
-|                                                                                                                         「ん……書類はそこに置いておいてください、先生。あと五分だけ……」                                                                                                                          |                                                                                            「先生、今日は Bookshelf にどんな機能を追加しようか？」                                                                                            |
-| <img src="./apps/web/src/components/companion/iroha/thinking.webp" width="28%" alt="Iroha · 考え中" /> <img src="./apps/web/src/components/companion/iroha/happy.webp" width="28%" alt="Iroha · 喜び" /> <img src="./apps/web/src/components/companion/iroha/sleeping.webp" width="28%" alt="Iroha · 睡眠中" /> | <img src="./assets/readme/hare-thinking.webp" width="28%" alt="Hare · 考え中" /> <img src="./assets/readme/hare-happy.webp" width="28%" alt="Hare · 喜び" /> <img src="./assets/readme/hare-sleeping.webp" width="28%" alt="Hare · 睡眠中" /> |
+<table align="center">
+  <tr>
+    <td width="28%" align="center"><img src="./apps/web/src/components/companion/iroha/idle.webp" width="120" alt="棗イロハ" /></td>
+    <td width="72%">
+      <strong>棗イロハ</strong><br />
+      読書と昼寝が好き。普段はのんびり、トラブルのときは要点から話してくれます。<br />
+      <em>「ん……書類はそこに置いておいてください、先生。あと五分だけ……」</em>
+    </td>
+  </tr>
+  <tr>
+    <td width="28%" align="center"><img src="./apps/web/src/components/companion/hare/idle.webp" width="120" alt="小鈎ハレ" /></td>
+    <td width="72%">
+      <strong>小鈎ハレ</strong><br />
+      新しい機器に目がない、物静かなエンジニア。ときどきエナジードリンクを探しています。<br />
+      <em>「先生、今日は Bookshelf にどんな機能を追加しようか？」</em>
+    </td>
+  </tr>
+</table>
 
-考え込んだり、キーボードを打ったり、返事を待ったり、眠ってしまったり。12 種類の状態に立ち絵を設定できます。未設定のポーズには待機中の立ち絵が使われます。
+12 種類の状態に立ち絵を設定できます。待機中の立ち絵が 1 枚あれば、未設定のポーズにも使われます。
+
+<details>
+<summary>考えているとき、喜んでいるとき、眠っているときの立ち絵</summary>
+
+<p align="center">
+  <img src="./apps/web/src/components/companion/iroha/thinking.webp" width="19%" alt="Iroha · 考え中" />
+  <img src="./apps/web/src/components/companion/iroha/happy.webp" width="19%" alt="Iroha · 喜び" />
+  <img src="./apps/web/src/components/companion/iroha/sleeping.webp" width="19%" alt="Iroha · 睡眠中" />
+</p>
+
+<p align="center">
+  <img src="./assets/readme/hare-thinking.webp" width="19%" alt="Hare · 考え中" />
+  <img src="./assets/readme/hare-happy.webp" width="19%" alt="Hare · 喜び" />
+  <img src="./assets/readme/hare-sleeping.webp" width="19%" alt="Hare · 睡眠中" />
+</p>
+
+</details>
 
 <details>
 <summary>デスクトップ表示と 12 種類の状態</summary>
@@ -281,17 +310,26 @@ docker compose -f deploy/relay/docker-compose.yml up -d
 
 ## ❓ よくある質問
 
-**追加の契約は必要ですか？**
+<details>
+<summary><strong>追加の契約は必要ですか？</strong></summary>
 
 NagiCode はオープンソースです。モデルの利用料金はお手持ちの契約や API キーに基づきます。Relay の運用にはホスティング費用がかかる場合があります。
 
-**コードの送信先はどこですか？**
+</details>
+
+<details>
+<summary><strong>コードの送信先はどこですか？</strong></summary>
 
 エージェントはホスト上で動作し、必要なコードや会話の内容を選択したモデル提供元に送信します。[ローカル診断](./docs/user/telemetry.md)
 
-**インストール済みのエージェントが見つかりません。**
+</details>
+
+<details>
+<summary><strong>インストール済みのエージェントが見つかりません。</strong></summary>
 
 ホスト側で CLI にログインしているか確認してください。サーバーの `PATH` にない場合は、プロバイダー設定の **Binary path** を指定します。 [その他の質問](./docs/user/faq.ja.md)
+
+</details>
 
 ## 📚 ドキュメント
 

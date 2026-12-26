@@ -1,87 +1,134 @@
-<p align="center">
-  <img src="./assets/prod/nagicode.svg" width="80" height="80" alt="NagiCode" />
-</p>
-
-<h1 align="center">NagiCode</h1>
-
-<p align="center"><strong>Write code with your favorite character by your side.</strong></p>
-
-<p align="center">NagiCode is an open-source coding workspace built on <a href="https://github.com/pingdotgg/t3code">T3 Code</a>. Create your own anime companion, keep a shared diary, and take a task from parallel agents to code review.</p>
-
 <p align="center"><strong>English</strong> · <a href="./README.zh-CN.md">简体中文</a> · <a href="./README.ja.md">日本語</a></p>
 
-<p align="center">
-  <a href="./LICENSE"><img src="https://img.shields.io/badge/code-MIT-3182ce" alt="MIT" /></a>
-  <img src="https://img.shields.io/badge/desktop-macOS%20%C2%B7%20Windows%20%C2%B7%20Linux-3182ce" alt="macOS, Windows, Linux" />
-  <img src="https://img.shields.io/badge/clients-Web%20%C2%B7%20iOS%20%C2%B7%20Android-3182ce" alt="Web, iOS, Android" />
-</p>
-
-<p align="center"><a href="#quick-start">Quick start</a> · <a href="#create-a-character">Create a character</a> · <a href="#relay">Self-hosted relay</a> · <a href="./docs/README.md">Documentation</a></p>
+<h1 align="center">
+  <a name="nagicode"></a>
+  <img src="./assets/readme/nagicode.webp" width="100%" alt="NagiCode" />
+</h1>
 
 <p align="center">
-  <img src="./assets/readme/chat-companion.png" width="960" alt="NagiCode chat view with the Iroha companion" />
+  <strong>Chat with your companion and write code together.</strong><br />
+  An open-source AI coding workspace built on <a href="https://github.com/pingdotgg/t3code">T3 Code</a> for desktop, web, <a href="#mobile">iOS and Android</a>.
 </p>
 
-## Why NagiCode?
+<p align="center">
+  <strong><a href="https://github.com/InternetBugs/NagiCode/releases">Download</a></strong> &nbsp; · &nbsp; <a href="#quick-start">Quick start</a> &nbsp; · &nbsp; <a href="./docs/README.md">Docs</a>
+</p>
 
-When an agent asks you to review a change, your companion reaches out from the corner of the desktop. Open the diff, leave a comment on the line that needs work, then take your phone with you while the tests run. The agent and the repository stay on your computer.
+<p align="center">
+  <a href="#development">Development</a> · <a href="#companion">Companions</a> · <a href="#diary">Diary</a> · <a href="#mobile">Mobile</a> · <a href="#relay">Relay</a> · <a href="#faq">FAQ</a>
+</p>
 
-You bring an agent you already use, such as Codex or Claude Code. Pick a built-in companion or [create one in chat](#create-a-character) with her own voice, greetings and artwork.
+<a name="development"></a>
 
-### What changed from T3 Code?
+## 💻 Coding workspace
 
-NagiCode is an independently maintained fork. This comparison uses [the upstream revision we forked](https://github.com/pingdotgg/t3code/commit/96c6ba208955336e6b230b75474db45d8db8ac05) from December 13, 2026.
+Connect any coding agent that supports the [Agent Client Protocol (ACP)](./docs/user/providers-acp.md). Run agents in parallel in [separate worktrees](./docs/user/thread-sidebar.md) and switch threads to check progress.
 
-| Feature           | T3 Code at the fork                                 | NagiCode                                                                               |
-| ----------------- | --------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| Development       | Parallel agents, worktrees, terminal, diffs and PRs | The same workflow, with task status on your companion                                  |
-| Companions        | Agent activity in the workspace                     | Custom characters, desktop portraits, memories and diaries                             |
-| Browser           | Built-in browser                                    | Built-in browser and the Nagi Browser side panel in Chrome and Edge                    |
-| Remote access     | Direct connections and hosted T3 Connect            | Direct connections and an optional self-hosted relay with an encrypted companion vault |
-| Product analytics | Built-in analytics                                  | Local diagnostics, with built-in product analytics removed                             |
+![Task list, agent conversation, test results and code changes in the workspace](./docs/site/assets/bookshelf-workspace.png)
+
+Comment on lines in the [diff](./docs/user/diffs.md) and send your feedback in one message. Run tests in the [terminal](./docs/user/terminal.md) and preview changes in the [browser](./docs/user/browser.md).
+
+![Side-by-side diff with a review comment on a selected line](./docs/site/assets/code-review.webp)
+
+<details>
+<summary>Connect agents and explore more tools</summary>
+
+In **Settings → Providers → Add provider → Show more**, search the ACP registry or choose **Local ACP command**.
+
+[Claude Code](./docs/user/providers-claude.md) · [Codex](./docs/user/providers-codex.md) · [OpenCode](./docs/user/providers-opencode.md) · [Grok Build](./docs/user/providers-grok.md) · [Google Antigravity](./docs/user/providers-antigravity.md) · [Kiro](./docs/user/providers-kiro.md) · [Pi](./docs/user/providers-pi.md) · [Muse Code](./docs/user/providers-muse.md) · [fx](./docs/user/providers-fx.md) · [Oh My Pi / ACP](./docs/user/providers-acp.md)
+
+[Thread handoffs](./docs/user/portable-handoffs.md) · [Delegation](./docs/user/subagents.md) · [Git and pull requests](./docs/user/source-control.md)
+
+[Multi-repo projects](./docs/user/multi-repo-projects.md) · [MCP and skills](./docs/user/tools.md) · [Permissions](./docs/user/permission-modes.md) · [Scheduled tasks](./docs/user/project-settings.md) · [Workflows (Labs)](./docs/user/workflows.md) · [Usage](./docs/user/usage.md)
+
+</details>
+
+<details>
+<summary>Use Nagi Browser in the Chrome or Edge side panel</summary>
+
+1. In the desktop app, open **Settings → Browser**, enable **External browser access** and select **Open extension folder**.
+2. In `chrome://extensions` or `edge://extensions`, enable **Developer mode**, choose **Load unpacked** and select the folder containing `manifest.json`.
+3. Click the extension icon. The panel connects to NagiCode on this computer. One browser can connect at a time. Disable **External browser access** to disconnect.
+
+<p align="center">
+  <img src="./assets/readme/browser-panel.png" width="246" alt="Iroha in a connected side panel" />
+</p>
+
+</details>
 
 <a name="companion"></a>
 
 ## 🌸 Meet your companions
 
-Select the portrait in chat and open the character menu to switch companions. Both presets have their own greetings and speaking styles.
+Select the portrait in chat to pick a companion or [create your own](#create-a-character). Choose how they speak and what they call you.
 
-|                                                                                                                                                    Natsume Iroha                                                                                                                                                     |                                                                                                                    Omagari Hare                                                                                                                    |
-| :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------: | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------: |
-|                                                                                                           <img src="./apps/web/src/components/companion/iroha/large/idle.webp" width="230" alt="Iroha" />                                                                                                            |                                                                           <img src="./apps/web/src/components/companion/hare/large/idle.webp" width="230" alt="Hare" />                                                                            |
-|                                                                                                                    A bookworm who loves naps. When a build fails, she gets straight to the point.                                                                                                                    |                                                                             A soft-spoken engineer who enjoys new gadgets and occasionally misplaces her energy drink.                                                                             |
-|                                                                                                                             “Five more minutes, Sensei… Just leave the paperwork there.”                                                                                                                             |                                                                                                  “Sensei, what should we add to Bookshelf today?”                                                                                                  |
-| <img src="./apps/web/src/components/companion/iroha/thinking.webp" width="28%" alt="Iroha · Thinking" /> <img src="./apps/web/src/components/companion/iroha/happy.webp" width="28%" alt="Iroha · Happy" /> <img src="./apps/web/src/components/companion/iroha/sleeping.webp" width="28%" alt="Iroha · Sleeping" /> | <img src="./assets/readme/hare-thinking.webp" width="28%" alt="Hare · Thinking" /> <img src="./assets/readme/hare-happy.webp" width="28%" alt="Hare · Happy" /> <img src="./assets/readme/hare-sleeping.webp" width="28%" alt="Hare · Sleeping" /> |
+- **Lead companion** — Discusses your request and writes code with you. The lead also assigns tasks, checks the results and reports back to you.
+- **Subagent** — Takes on an assigned task, such as implementation, testing or code review, and reports back to the lead.
 
-The portraits above show both companions thinking, celebrating and falling asleep. You can assign portraits to 12 states, with the idle portrait filling in for missing poses.
+<p align="center">
+  <img src="./docs/site/assets/companion-invite.webp" width="336" align="top" alt="Choosing a lead and inviting helpers in the companion menu" />
+  <img src="./docs/site/assets/companion-tasks.webp" width="336" align="top" alt="Viewing assignments, stopping one task or removing a companion after a task" />
+</p>
 
 <details>
-<summary>Desktop companion and the 12 portrait slots</summary>
+<summary>How do I assign work to companions?</summary>
 
-In the desktop app, enable **Settings → Companion → Portraits and layout → Desktop companion**. Minimize the main window to see the floating portrait and task status. Drag it to a convenient spot or adjust its height in settings.
+1. Turn on **Enable subagent personas** in **Settings → Companion → Relationships**. You can also set each companion’s specialty and preferred model.
+2. Click the avatar at the top of the thread. Select **Make lead**, then **Invite** the companions you want the lead to choose from.
+3. With an agent that supports [delegation](./docs/user/subagents.md), assign tasks in chat or let the lead choose from your invitees. If you invite no one, the lead can choose from all other companions.
+
+</details>
+
+### An example team
+
+> These **unofficial fan depictions of _Blue Archive_ characters are for demonstration only**. NagiCode is unaffiliated with the game or its rights holders. Character rights belong to NEXON Games Co., Ltd. and the respective rights holders.
+
+<table align="center">
+  <tr>
+    <td width="50%" align="center">
+      <img src="./apps/web/src/components/companion/iroha/laptop.webp" width="96" alt="Natsume Iroha" /><br />
+      <strong>Natsume Iroha</strong><br />
+      Lead · Coordination
+    </td>
+    <td width="50%" align="center">
+      <img src="./apps/web/src/components/companion/hare/tablet.webp" width="96" alt="Omagari Hare" /><br />
+      <strong>Omagari Hare</strong><br />
+      Subagent · Development
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <img src="./apps/web/src/components/companion/ibuki/board.webp" width="96" alt="Ibuki" /><br />
+      <strong>Ibuki</strong><br />
+      Subagent · Testing
+    </td>
+    <td width="50%" align="center">
+      <img src="./apps/web/src/components/companion/mari/book.webp" width="96" alt="Mari" /><br />
+      <strong>Mari</strong><br />
+      Subagent · Review
+    </td>
+  </tr>
+</table>
+
+<details>
+<summary>See your companion in chat and on the desktop</summary>
+
+<p align="center">
+  <img src="./assets/readme/chat-companion.png" width="960" alt="NagiCode chat view with the Iroha companion" />
+</p>
+
+Turn on the desktop companion in **Settings → Companion → Portraits and layout** to see task progress when the window is minimized.
 
 <p align="center"><img src="./assets/readme/desktop-companion.png" width="180" alt="Iroha waiting for input on the desktop" /></p>
-
-`idle` · `thinking` · `reading` · `coding` · `searching` · `running` · `waiting` · `success` · `failed` · `happy` · `sleepy` · `sleeping`
 
 </details>
 
 <a name="create-a-character"></a>
 
-### Generate your own character in chat
-
-With an agent that can use NagiCode’s MCP tools, try this prompt in a new thread.
-
-> Use the `nagicode-persona` skill to create and activate Mio, a night-shift librarian who calls me “Captain”. Give me the conclusion first, then one short example. Write a greeting for opening Bookshelf and a line for when tests pass. Generate and apply a transparent idle portrait with a blue cardigan, a brass reading lamp and an open book.
-
-The [persona skill](./skills/nagicode-persona/SKILL.md) helps the agent write and save a profile. Artwork generation needs an image or video tool. You can also supply your own file. Try asking for a second pose just for `waiting`.
-
 <details>
-<summary>Edit a profile or upload your own artwork</summary>
+<summary>Create a companion and customize how they address you</summary>
 
-In **Settings → Companion → New character**, set a name, how the character addresses you, personality, speaking style, background and instructions. Add greetings and reactions, then open **Portraits and layout**.
-
-Each pose accepts PNG, JPEG, WebP, GIF, MP4 or WebM up to 16 MiB. You can add a PNG, JPEG or WebP poster up to 1 MiB or import a 2×2 sprite sheet.
+Open **Settings → Companion → New character**, set a personality and preferred form of address, and upload an idle portrait. You can also ask an agent with access to NagiCode’s MCP tools to use the [persona skill](./skills/nagicode-persona/SKILL.md) in chat. For edits to a built-in profile, choose **Save as new character**.
 
 <p align="center">
   <img src="./assets/readme/companion-settings.png" width="900" alt="NagiCode Companion settings panel showing profile, portraits and layout, memories and diary, and cross-host sync" />
@@ -89,116 +136,41 @@ Each pose accepts PNG, JPEG, WebP, GIF, MP4 or WebM up to 16 MiB. You can add a 
 
 </details>
 
+<a name="diary"></a>
+
 ## 📖 Memories and diaries
 
-“Why did we change the bookmark key last week?” Open **Memories and diary** from the portrait menu. In this sample reading app, Hare remembers that two books can share a title. Iroha’s diary tells the story of how both books ended up on page 42.
+Your companion can remember your preferences and project conventions. Open the diary to revisit a day’s work and the decisions you made together.
 
-<p align="center"><img src="./assets/readme/diary.png" width="780" alt="Sample diary entry about the bookmark bug" /></p>
-
-- **Remember a preference.** Choose **Remember** and add “Start each fix with a failing test.” Search by date or category, inspect the source, edit a mistake, or archive and restore a note.
-- **Read a day back.** Filter by author, open the calendar or save a favorite. In **Settings**, choose when the diary is written, import past conversations for learning, and decide when your companion may start a conversation.
-- **Keep a conversation private.** Use **Private conversation** to pause recall, learning and diary writing for a thread or exclude an entire project. You can delete a memory and keep the related diary entry.
-
-Automatic extraction and diary writing use your configured [text generation model](./docs/user/text-generation.md). Daily limits default to **20 requests and 40,000 tokens**. Setting either field to `0` removes that limit. To stop automatic capture, turn off **Automatic memory** in the journal settings.
+<p align="center"><img src="./assets/readme/diary.png" width="640" alt="Companion diary and calendar" /></p>
 
 <details>
-<summary>See the memory editor and source controls</summary>
+<summary>Manage memory sources, diary settings and daily limits</summary>
 
-![Personal preferences and project memories from the Bookshelf example](./assets/readme/memories.png)
+**Private conversation** pauses recall, learning and diary writing for the current thread. Automatic memories and diaries use your [text generation model](./docs/user/text-generation.md), with daily limits of **20 requests and 40,000 tokens** by default.
 
-</details>
+Exclude a whole project or delete a memory and keep its diary entry. In the journal settings, set a limit to `0` to remove it. Turn off **Automatic memory** to pause automatic capture.
 
-## 💻 Everyday development
-
-Try the same bookmark bug in a Git project. You can give two agents different tasks and review the result in one place.
-
-1. **Reproduce the bug.** Ask Codex to save page 42 for one book and page 7 for another with the same title. Have it add a failing test and fix the lookup.
-2. **Work in parallel.** Start Claude Code in a **New worktree** to check what happens when a page number is out of range. The separate checkout lets both agents edit files at once. [Delegation guide](./docs/user/subagents.md)
-3. **Review the change.** Open **Diff**. Check that both save and resume use `book.id`. Leave an inline comment about migrating existing bookmarks, run the tests in the terminal and try two books in the built-in browser.
-4. **Ship it.** Review the staged files, commit and push the branch, then open a pull request with your connected Git host. [Source control](./docs/user/source-control.md)
-
-![Two Bookshelf tasks beside a diff switching the bookmark key from title to ID](./assets/readme/bookmark-diff.png)
-
-### Agents and tools
-
-Sign in on the host with your own subscription or API key. **Settings → Providers** lets you add multiple accounts. To move a task to another provider, use a [portable handoff](./docs/user/portable-handoffs.md).
-
-[Claude Code](./docs/user/providers-claude.md) · [Codex](./docs/user/providers-codex.md) · [OpenCode](./docs/user/providers-opencode.md) · [Grok Build](./docs/user/providers-grok.md) · [Google Antigravity](./docs/user/providers-antigravity.md) · [Kiro](./docs/user/providers-kiro.md) · [Pi](./docs/user/providers-pi.md) · [Muse Code](./docs/user/providers-muse.md) · [fx](./docs/user/providers-fx.md) · [Oh My Pi / ACP](./docs/user/providers-acp.md)
-
-| Task                                           | Where to start                                                                                         |
-| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| Review a patch and run its tests               | [Diff](./docs/user/diffs.md) · [Terminal](./docs/user/terminal.md) · [Browser](./docs/user/browser.md) |
-| Give agents tools and reusable instructions    | [MCP / Skills](./docs/user/tools.md) · [Permissions](./docs/user/permission-modes.md)                  |
-| Schedule project checks or automate a sequence | [Project settings](./docs/user/project-settings.md) · [Workflows (Labs)](./docs/user/workflows.md)     |
-| Check token spend and subscription limits      | [Usage](./docs/user/usage.md)                                                                          |
-
-## 🌐 Nagi Browser
-
-Keep the page you are testing open in Chrome or Edge and chat in the side panel. The tab group shows your companion’s name and the task status. When the agent needs you, jump to the tab, take control and hand it back when you are done.
-
-1. In the desktop app, open **Settings → Browser**, enable **External browser access** and select **Open extension folder**.
-2. In `chrome://extensions` or `edge://extensions`, enable **Developer mode**, choose **Load unpacked** and select the folder containing `manifest.json`.
-3. Click the extension icon. The panel connects to NagiCode on this computer. One browser can connect at a time. Disable **External browser access** to disconnect.
-
-|                                      Nagi Browser side panel                                      |                                  Web client at phone width                                   |
-| :-----------------------------------------------------------------------------------------------: | :------------------------------------------------------------------------------------------: |
-| <img src="./assets/readme/browser-panel.png" width="246" alt="Iroha in a connected side panel" /> | <img src="./assets/readme/phone-web.png" width="294" alt="Hare greeting you in Bookshelf" /> |
-
-## 📱 Pick up the same thread anywhere
-
-Keep the host awake. On the desktop, open **Settings → Sharing & access**, enable **Network access**, restart and create a pairing link. Open it on the same network from a phone or another computer. The paired client sees the same threads, so you can reply to an approval or check the diff without cloning the project again.
-
-- **Away from home** — Use Tailscale or [host your own relay](#relay). The client prefers direct connections when reachable.
-- **Multiple machines** — Add an SSH host in **Settings → Environments** or link hosts to delegate work and move a conversation. [Remote access](./docs/user/remote-access.md)
-- **Native iOS and Android clients** — Build the mobile app from source and pair it with your host. [Mobile setup](./apps/mobile/README.md)
-
-<a name="relay"></a>
-<a name="self-hosted-relay"></a>
-
-## ☁️ Self-hosted relay
-
-For access outside your network, your computer can open an outbound tunnel to a relay you run. Your phone pairs with the computer. No NagiCode account or router port forwarding is required.
-
-```mermaid
-flowchart LR
-    client["Phone or browser"] <-->|LAN / Tailscale| host["Computer with your repo and agents"]
-    client <-->|HTTPS| relay["Your relay"]
-    relay <-->|Tunnel| host
-    host <--> model["Model provider"]
-```
-
-### Cloudflare Workers
-
-[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/InternetBugs/NagiCode/tree/main/deploy/relay-worker)
-
-Set `NAGIC_RELAY_TOKEN` to a random secret of at least 32 characters. After deployment, enter the HTTPS URL and token under **Settings → Sharing & access → Self-hosted relay**, enable the tunnel and save. Choose **Create pairing link** for your other device. The host must serve the bundled web client for browser pairing. [Workers guide](./deploy/relay-worker/README.md)
-
-<details>
-<summary>Docker Compose, a standalone Node.js bundle or the CLI</summary>
-
-From the repository root on a VPS with Docker Compose, set `NAGIC_RELAY_TOKEN` and start the service.
-
-```sh
-export NAGIC_RELAY_TOKEN="$(openssl rand -hex 32)"
-docker compose -f deploy/relay/docker-compose.yml up -d
-```
-
-Keep the token for the host settings. The [Compose file](./deploy/relay/docker-compose.yml) binds to `127.0.0.1:8787`. Put an HTTPS reverse proxy with WebSocket support in front of it. Alternatively, build `deploy/relay/dist/nagic-relay.mjs` with `vp run build:relay` or use `nagic relay` if the CLI is installed. [Proxy, routing and deployment examples](./docs/operations/self-hosted-relay.md)
+![Personal preferences and project memories](./assets/readme/memories.png)
 
 </details>
-
-### Sync a companion across computers
-
-For a second computer that runs its own agents, open **Sharing & access → Cross-host companion sync**. Generate a sync key on one computer and enter it on the other using the same relay. Profiles, custom portraits, memories and diaries are encrypted on each computer before upload. The sync key is separate from the relay access token.
-
-<p align="center">
-  <img src="./assets/readme/self-hosted-relay.png" width="900" alt="NagiCode Sharing and access settings showing self-hosted relay and cross-host companion sync" />
-</p>
 
 <a name="quick-start"></a>
 <a name="install"></a>
 
 ## 🚀 Quick start
+
+| Device                  | Installation                                                                    |
+| ----------------------- | ------------------------------------------------------------------------------- |
+| **Windows**             | [Get the installer](https://github.com/InternetBugs/NagiCode/releases) (`.exe`) |
+| **macOS · Linux · Web** | [Run from source](./docs/user/install.md#run-from-source)                       |
+| **Android**             | [Download the APK](https://github.com/InternetBugs/NagiCode/releases)           |
+| **iPhone · iPad**       | [Install with Feather](#feather) using your own signing certificate             |
+
+Start NagiCode on your computer, sign in to an agent, open your project and start a thread.
+
+<details>
+<summary>Run the web or desktop app from source</summary>
 
 Build from source on the computer that will run your agents. Install Git and [Vite+](https://viteplus.dev/guide/) first. Vite+ provides the Node.js version pinned in [package.json](./package.json).
 
@@ -211,70 +183,133 @@ vp i
 vp run dev
 ```
 
-1. Open the **full pairing URL** printed in the terminal. For the desktop app, start with `vp run dev:desktop` in place of `vp run dev`.
-2. On the welcome page or in **Settings → Providers**, set up a coding agent on the host. For an installed CLI, use `codex login` or `claude auth login`.
-3. Open a project, select **New thread** and pick a model. Try “Find where this project saves user preferences and explain how to test it.” Open the portrait menu to [choose or create a companion](#companion).
+Open the **full pairing URL** printed in the terminal. For the desktop app, start with `vp run dev:desktop` in place of `vp run dev`.
 
-The interface supports 11 languages, including English, Simplified Chinese and Japanese. [Appearance settings](./docs/user/appearance.md)
-
-<details>
-<summary>Build desktop installers and use the CLI</summary>
-
-Unsigned local desktop builds (`NagiCode (Beta)`) write to `release/`:
-
-| Platform         | Command                     |
-| ---------------- | --------------------------- |
-| macOS (DMG)      | `vp run dist:desktop:dmg`   |
-| Linux (AppImage) | `vp run dist:desktop:linux` |
-| Windows (NSIS)   | `vp run dist:desktop:win`   |
-
-Platform build prerequisites (Rust, native toolchains, and Linux `libsecret` headers) are documented in [Development runbook](./docs/operations/00_development.md#desktop-artifacts).
-
-### CLI naming note
-
-The server CLI command in this fork is **`nagic`** (for example `nagic`, `nagic serve`, `nagic pair`, `nagic relay`). Some internal paths, config files, and environment variables keep upstream names such as `~/.t3/userdata`, `t3.json`, and `T3CODE_*` for compatibility. See [CLI reference](./docs/user/cli.md).
+[Desktop builds](./docs/operations/00_development.md#desktop-artifacts) · [CLI reference (`nagic`)](./docs/user/cli.md) · [Appearance and language](./docs/user/appearance.md)
 
 </details>
 
+<a name="mobile"></a>
+
+## 📱 Keep coding on your phone
+
+Pick up the same thread on [iOS](#feather) or [Android](https://github.com/InternetBugs/NagiCode/releases) to review changes, handle approvals and [invite companions to help](#companion).
+
+<details>
+<summary>Pair your phone and connect remotely</summary>
+
+1. **On your computer**, open **Settings → Sharing & access**, enable **Network access** and restart NagiCode.
+2. Select **Create pairing link**. Scan the QR code or open the link on a phone on the same network.
+
+Keep the computer running your agents awake. Away from home, connect via Tailscale or a [self-hosted relay](#relay).
+
+- **Multiple machines** — Add an SSH host in **Settings → Environments** or link hosts to delegate work and move a conversation. [Remote access](./docs/user/remote-access.md)
+- [Build the native iOS and Android apps from source](./apps/mobile/README.md)
+
+<p align="center">
+  <img src="./assets/readme/phone-web.png" width="294" alt="Companion and conversation in the mobile web client" />
+</p>
+
+</details>
+
+<a name="feather"></a>
+
+On iPhone or iPad, add the [source](https://raw.githubusercontent.com/InternetBugs/NagiCode/feather/AltSource.json) to Feather and sign the app with your certificate. The source includes pre-releases.
+
+<p align="center">
+  <a href="https://intradeus.github.io/http-protocol-redirector/?r=feather://source/https://raw.githubusercontent.com/InternetBugs/NagiCode/feather/AltSource.json"><img src="./assets/readme/add_to_feather.png" height="60" alt="Add to Feather" /></a>
+</p>
+
+<a name="relay"></a>
+<a name="self-hosted-relay"></a>
+
+## ☁️ Self-hosted relay
+
+Connect remotely through your own relay and sync encrypted companion profiles, memories and diaries across computers.
+
+<details>
+<summary>Deploy a relay and connect devices</summary>
+
+[Workers guide](./deploy/relay-worker/README.md) · [Docker Compose](./deploy/relay/docker-compose.yml) · [Self-hosting guide](./docs/operations/self-hosted-relay.md)
+
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/InternetBugs/NagiCode/tree/main/deploy/relay-worker)
+
+1. Set `NAGIC_RELAY_TOKEN` to a random secret of at least 32 characters during deployment.
+2. In **Settings → Sharing & access → Self-hosted relay**, enter the HTTPS URL and the same secret. Enable the tunnel and save.
+3. Create a pairing link for your other device. For browser pairing, the host needs to serve the bundled web client.
+
+```mermaid
+flowchart LR
+    client["Phone or browser"] <-->|LAN / Tailscale| host["Computer with your repo and agents"]
+    client <-->|HTTPS| relay["Your relay"]
+    relay <-->|Tunnel| host
+    host <--> model["Model provider"]
+```
+
+</details>
+
+<details>
+<summary>Set up companion sync across computers</summary>
+
+For a second computer that runs its own agents, open **Sharing & access → Cross-host companion sync**. Generate a sync key on one computer and enter it on the other using the same relay. Profiles, custom portraits, memories and diaries are encrypted on each computer before upload. The sync key is separate from the relay access token.
+
+<p align="center">
+  <img src="./assets/readme/self-hosted-relay.png" width="900" alt="NagiCode Sharing and access settings showing self-hosted relay and cross-host companion sync" />
+</p>
+
+</details>
+
+<a name="faq"></a>
+
 ## ❓ Frequently asked questions
 
-**Do I need another subscription?**
+<details>
+<summary><strong>Do I need another subscription?</strong></summary>
 
 NagiCode is open source. Your provider bills usage under the subscription or API key you already use. Running a relay may incur hosting costs.
 
-**Where does my code go?**
+</details>
+
+<details>
+<summary><strong>Where does my code go?</strong></summary>
 
 Your agent runs on the host and sends the context it needs to the model provider you chose. [Local diagnostics](./docs/user/telemetry.md)
 
-**Why is my agent missing?**
+</details>
+
+<details>
+<summary><strong>Why is my agent missing?</strong></summary>
 
 Check that the CLI is signed in on the host. If the server cannot find it on `PATH`, set **Binary path** for that provider. [More answers](./docs/user/faq.md)
 
-## 📚 Documentation
+</details>
 
-- [User guide & index](./docs/user/README.md)
-- [Install and first run](./docs/user/install.md)
-- [Remote access & self-hosted relay](./docs/user/remote-access.md)
-- [CLI reference (`nagic`)](./docs/user/cli.md)
-- [FAQ](./docs/user/faq.md)
-- [ACP providers](./docs/user/providers-acp.md)
-- [Self-hosted relay operations](./docs/operations/self-hosted-relay.md)
-- [All docs](./docs/README.md)
+<a name="what-changed-from-t3-code"></a>
 
-## 🤝 Contributing
+<details>
+<summary>What changed from T3 Code?</summary>
 
-Issues and pull requests for NagiCode belong in [InternetBugs/NagiCode](https://github.com/InternetBugs/NagiCode).
+NagiCode is a community-maintained [unofficial fork](https://github.com/pingdotgg/t3code/commit/96c6ba208955336e6b230b75474db45d8db8ac05) that adds customizable companions, memories, diaries, a browser side panel and a self-hosted relay.
 
-- Read [CONTRIBUTING.md](./CONTRIBUTING.md) before opening a pull request.
-- Build and test locally with the [development runbook](./docs/operations/00_development.md#first-checkout).
-- Review the [architecture overview](./docs/internals/01_architecture.md) for how the server, clients, and providers fit together.
+</details>
 
-## ❤️ Acknowledgements
+## 📚 Documentation and contributing
 
-Thank you to the [T3 Code](https://github.com/pingdotgg/t3code) maintainers and contributors for the open-source workspace, agent integrations and remote infrastructure that NagiCode builds on.
+[User guide & index](./docs/user/README.md) · [Install and first run](./docs/user/install.md) · [Remote access & self-hosted relay](./docs/user/remote-access.md) · [FAQ](./docs/user/faq.md)
 
-## License, trademarks, and artwork notices
+[InternetBugs/NagiCode](https://github.com/InternetBugs/NagiCode) · [contribution guide](./CONTRIBUTING.md) · [Local builds and tests](./docs/operations/00_development.md#first-checkout) · [Architecture overview](./docs/internals/01_architecture.md)
+
+Thanks to the maintainers and contributors of [T3 Code](https://github.com/pingdotgg/t3code).
+
+<details>
+<summary>License, trademarks, and artwork notices</summary>
 
 - **Source code:** Licensed under the [MIT License](./LICENSE).
 - **Trademarks & unofficial fork notice:** NagiCode is an unofficial fork based on the [T3 Code](https://github.com/pingdotgg/t3code) source code and is not affiliated with, endorsed by, or maintained by T3 Tools, Inc. The MIT License covers source code only and does not grant rights to T3 Tools, Inc.'s trademarks, names, logos, or branding. See [TRADEMARK.md](./TRADEMARK.md).
-- **Companion artwork** — Natsume Iroha and Omagari Hare are characters from _Blue Archive_ (© NEXON Games Co., Ltd. and respective rights holders). The fan-made portraits and animations are outside the MIT license. [Iroha](./apps/web/src/components/companion/iroha/NOTICE.md) · [Hare](./apps/web/src/components/companion/hare/NOTICE.md)
+- **Companion artwork** — Natsume Iroha, Omagari Hare, Ibuki and Mari are characters from _Blue Archive_ (© NEXON Games Co., Ltd. and respective rights holders). The fan-made portraits and animations are outside the MIT license. [Iroha](./apps/web/src/components/companion/iroha/NOTICE.md) · [Hare](./apps/web/src/components/companion/hare/NOTICE.md)
+
+</details>
+
+<p align="center">
+  <a href="#nagicode">↑ Back to top</a>
+</p>

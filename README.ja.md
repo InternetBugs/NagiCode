@@ -157,48 +157,58 @@ Chrome や Edge でテスト中のページを開いたまま、サイドパネ�
 
 ## 🌸 コンパニオンの紹介
 
-チャットの立ち絵からコンパニオンを切り替えたり、[自分のキャラクターを作成](#create-a-character)したりできます。呼び方やあいさつ、口調も設定できます。最小化するとデスクトップの看板娘が作業状況を知らせてくれます。
+チャットの立ち絵からコンパニオンを選ぶか、[自分だけのキャラクターを作成](#create-a-character)できます。あいさつはもちろん、結論から話すか、例を挙げて説明するかも決められます。
 
-<details>
-<summary>プリセットと状態ごとの立ち絵を見る</summary>
+仲間を招待して一緒にコードを書くこともできます。しおりの不具合なら、こんなふうに[作業を分担](./docs/user/subagents.md)できます。
+
+> **以下の 4 人は『ブルーアーカイブ』のキャラクターをもとにした非公式の二次創作で、機能紹介のみを目的としています。** NagiCode は原作および各権利者とは無関係です。キャラクターの著作権は NEXON Games Co., Ltd. および各権利者に帰属します。
 
 <table align="center">
   <tr>
-    <td width="28%" align="center"><img src="./apps/web/src/components/companion/iroha/idle.webp" width="120" alt="棗イロハ" /></td>
-    <td width="72%">
+    <td width="26%" align="center"><img src="./apps/web/src/components/companion/iroha/laptop.webp" width="104" alt="棗イロハ" /></td>
+    <td width="74%">
       <strong>棗イロハ</strong><br />
-      読書と昼寝が好き。普段はのんびり、トラブルのときは要点から話してくれます。<br />
-      <em>「ん……書類はそこに置いておいてください、先生。あと五分だけ……」</em>
+      のんびり屋の読書好き。要点をつかむのは得意。<br />
+      <strong>原因の調査</strong> &nbsp; なぜ 2 冊の本が同じしおりを使っているのか調べます。
     </td>
   </tr>
   <tr>
-    <td width="28%" align="center"><img src="./apps/web/src/components/companion/hare/idle.webp" width="120" alt="小鈎ハレ" /></td>
-    <td width="72%">
+    <td width="26%" align="center"><img src="./apps/web/src/components/companion/hare/tablet.webp" width="104" alt="小鈎ハレ" /></td>
+    <td width="74%">
       <strong>小鈎ハレ</strong><br />
-      新しい機器に目がない、物静かなエンジニア。ときどきエナジードリンクを探しています。<br />
-      <em>「先生、今日は Bookshelf にどんな機能を追加しようか？」</em>
+      仕組みを一つずつひも解く、物静かなエンジニア。<br />
+      <strong>コードの修正</strong> &nbsp; しおりの保存と読み込みに本の ID を使うように直します。
+    </td>
+  </tr>
+  <tr>
+    <td width="26%" align="center"><img src="./apps/web/src/components/companion/ibuki/board.webp" width="104" alt="イブキ" /></td>
+    <td width="74%">
+      <strong>イブキ</strong><br />
+      絵を描くのが大好き。身近な例で説明してくれます。<br />
+      <strong>回帰テスト</strong> &nbsp; 同じ題名の 2 冊を 7 ページと 42 ページで保存し、それぞれの続きから読めることをテストで確かめます。
+    </td>
+  </tr>
+  <tr>
+    <td width="26%" align="center"><img src="./apps/web/src/components/companion/mari/book.webp" width="104" alt="マリー" /></td>
+    <td width="74%">
+      <strong>マリー</strong><br />
+      穏やかで、使う人のことを気にかけてくれます。<br />
+      <strong>互換性の確認</strong> &nbsp; 更新後も読者が以前のしおりを使えるか確認します。
     </td>
   </tr>
 </table>
 
-12 種類の状態に立ち絵を設定できます。待機中の立ち絵が 1 枚あれば、未設定のポーズにも使われます。
+<details>
+<summary>得意分野とモデルを設定して仲間を招待する</summary>
 
-<p align="center">
-  <img src="./apps/web/src/components/companion/iroha/thinking.webp" width="19%" alt="Iroha · 考え中" />
-  <img src="./apps/web/src/components/companion/iroha/happy.webp" width="19%" alt="Iroha · 喜び" />
-  <img src="./apps/web/src/components/companion/iroha/sleeping.webp" width="19%" alt="Iroha · 睡眠中" />
-</p>
-
-<p align="center">
-  <img src="./assets/readme/hare-thinking.webp" width="19%" alt="Hare · 考え中" />
-  <img src="./assets/readme/hare-happy.webp" width="19%" alt="Hare · 喜び" />
-  <img src="./assets/readme/hare-sleeping.webp" width="19%" alt="Hare · 睡眠中" />
-</p>
+**設定 → Companion → キャラクターの関係** で **サブエージェントのペルソナを有効にする** をオンにします。**専門分野とモデル** で一人ずつ得意分野とモデルを設定し、スレッドのコンパニオンメニューから招待します。
 
 </details>
 
 <details>
 <summary>デスクトップ表示と 12 種類の状態</summary>
+
+コードを読んだり、テストを実行したり、返事を待ったりするときに立ち絵が切り替わります。12 種類の状態に対応し、待機中の立ち絵が 1 枚あれば未設定のポーズにも使われます。
 
 デスクトップアプリの **設定 → Companion → Portraits and layout → デスクトップの看板娘** をオンにします。メインウィンドウを最小化すると、立ち絵とタスクの状態が表示されます。ドラッグで移動でき、高さは設定で変更できます。
 
@@ -388,7 +398,7 @@ NagiCode の基盤となるワークスペース、エージェント連携、�
 
 - **ソースコード:** [MIT License](./LICENSE) の下で提供されます。
 - **商標と非公式フォーク表記:** NagiCode は [T3 Code](https://github.com/pingdotgg/t3code) のソースコードに基づく非公式フォークであり、T3 Tools, Inc. との提携・承認・保守関係はありません。MIT ライセンスはソースコードのみを対象とし、T3 Tools, Inc. の商標、名称、ロゴ、ブランド資産への権利は付与されません。詳細は [TRADEMARK.md](./TRADEMARK.md) をご覧ください。
-- **コンパニオンの素材** — 棗イロハと小鈎ハレは『ブルーアーカイブ』（© NEXON Games Co., Ltd. および各権利者）のキャラクターです。二次創作の立ち絵とアニメーションは MIT ライセンスの対象外です。 [Iroha](./apps/web/src/components/companion/iroha/NOTICE.md) · [Hare](./apps/web/src/components/companion/hare/NOTICE.md)
+- **コンパニオンの素材** — 棗イロハ、小鈎ハレ、イブキ、マリーは『ブルーアーカイブ』（© NEXON Games Co., Ltd. および各権利者）のキャラクターです。二次創作の立ち絵とアニメーションは MIT ライセンスの対象外です。 [Iroha](./apps/web/src/components/companion/iroha/NOTICE.md) · [Hare](./apps/web/src/components/companion/hare/NOTICE.md)
 
 <p align="center">
   <a href="#nagicode">↑ 先頭に戻る</a>

@@ -157,48 +157,58 @@ vp run dev
 
 ## 🌸 认识你的伙伴
 
-点击聊天里的立绘，切换内置伙伴或[创建自己的角色](#create-a-character)。你可以设置称呼、开场白和说话方式。最小化工作台后，桌面看板娘还能显示任务状态。
+点击聊天里的立绘，选一位伙伴或[创建自己的角色](#create-a-character)。她怎么称呼你、遇到问题先说结论还是先举例子，都由你决定。
 
-<details>
-<summary>查看内置伙伴和不同状态的立绘</summary>
+你还可以邀请几位伙伴一起写代码。比如，遇到两本同名书共用书签的问题，可以这样[分工](./docs/user/subagents.md)。
+
+> **以下四位伙伴是《碧蓝档案》角色的非官方同人创作，仅作功能演示。** NagiCode 与原作及其版权方无关联。角色版权归 NEXON Games Co., Ltd. 及相关权利方所有。
 
 <table align="center">
   <tr>
-    <td width="28%" align="center"><img src="./apps/web/src/components/companion/iroha/idle.webp" width="120" alt="枣伊吕波 · Iroha" /></td>
-    <td width="72%">
+    <td width="26%" align="center"><img src="./apps/web/src/components/companion/iroha/laptop.webp" width="104" alt="枣伊吕波 · Iroha" /></td>
+    <td width="74%">
       <strong>枣伊吕波 · Iroha</strong><br />
-      喜欢读书和午睡。平时懒洋洋的，出了问题总能先说清重点。<br />
-      <em>「呼……公文就放那儿吧，老师……再五分钟……」</em>
+      喜欢读书和午睡，说起问题来总能先抓住重点。<br />
+      <strong>排查原因</strong> &nbsp; 找出两本书共用一条书签的原因。
     </td>
   </tr>
   <tr>
-    <td width="28%" align="center"><img src="./apps/web/src/components/companion/hare/idle.webp" width="120" alt="小钩晴 · Hare" /></td>
-    <td width="72%">
+    <td width="26%" align="center"><img src="./apps/web/src/components/companion/hare/tablet.webp" width="104" alt="小钩晴 · Hare" /></td>
+    <td width="74%">
       <strong>小钩晴 · Hare</strong><br />
-      喜欢研究新设备的工程师。说起技术很认真，偶尔会找不到自己的能量饮料。<br />
-      <em>「老师，今天想给 Bookshelf 加点什么功能？」</em>
+      爱研究新设备，喜欢顺着代码把问题弄明白。<br />
+      <strong>修改代码</strong> &nbsp; 用书籍 ID 保存和读取进度。
+    </td>
+  </tr>
+  <tr>
+    <td width="26%" align="center"><img src="./apps/web/src/components/companion/ibuki/board.webp" width="104" alt="伊吹 · Ibuki" /></td>
+    <td width="74%">
+      <strong>伊吹 · Ibuki</strong><br />
+      喜欢画画，擅长用小例子讲清楚一件事。<br />
+      <strong>补回归测试</strong> &nbsp; 分别保存第 7 页和第 42 页，验证两本书的进度互不影响。
+    </td>
+  </tr>
+  <tr>
+    <td width="26%" align="center"><img src="./apps/web/src/components/companion/mari/book.webp" width="104" alt="玛丽 · Mari" /></td>
+    <td width="74%">
+      <strong>玛丽 · Mari</strong><br />
+      说话轻柔，总会先替读者想一想。<br />
+      <strong>检查兼容性</strong> &nbsp; 确认升级后读者还能找回旧书签。
     </td>
   </tr>
 </table>
 
-你可以为 12 种状态分别设置立绘。先上传一张待机图就能开始，其他动作会暂时沿用这张图。
+<details>
+<summary>设置伙伴的专长、模型和分工</summary>
 
-<p align="center">
-  <img src="./apps/web/src/components/companion/iroha/thinking.webp" width="19%" alt="Iroha · 思考" />
-  <img src="./apps/web/src/components/companion/iroha/happy.webp" width="19%" alt="Iroha · 开心" />
-  <img src="./apps/web/src/components/companion/iroha/sleeping.webp" width="19%" alt="Iroha · 睡着了" />
-</p>
-
-<p align="center">
-  <img src="./assets/readme/hare-thinking.webp" width="19%" alt="Hare · 思考" />
-  <img src="./assets/readme/hare-happy.webp" width="19%" alt="Hare · 开心" />
-  <img src="./assets/readme/hare-sleeping.webp" width="19%" alt="Hare · 睡着了" />
-</p>
+在 **设置 → 虚拟助手 → 角色关系** 中开启 **让其他角色充当子代理人设**。在 **专长与模型** 里设置每位伙伴擅长的工作和使用的模型，再从会话的伙伴菜单里邀请她们。
 
 </details>
 
 <details>
 <summary>桌面悬浮伙伴和 12 种立绘状态</summary>
+
+从读代码、运行测试到等你确认，伙伴会随任务状态切换动作。你可以为 12 种状态分别设置立绘，先准备一张待机图也能开始。
 
 在桌面端打开**设置 → 虚拟助手 → 立绘与布局 → 桌面看板娘**。最小化主窗口后，悬浮立绘和任务状态就会出现。可以拖动位置，也可以在设置里调整高度。
 
@@ -388,7 +398,7 @@ Agent 在主机上运行，按需将代码上下文发送给你选择的模型�
 
 - **源代码许可：** 本仓库源代码基于 [MIT License](./LICENSE) 开源。
 - **商标与非官方 Fork 声明：** NagiCode 是基于 [T3 Code](https://github.com/pingdotgg/t3code) 源代码的非官方 Fork，与 T3 Tools, Inc. 无任何隶属、赞助或维护关系。MIT 许可仅适用于源代码，不授予 T3 Tools, Inc. 的商标、名称、徽标或品牌资产权利。详见 [TRADEMARK.md](./TRADEMARK.md)。
-- **伙伴立绘** — 枣伊吕波和小钩晴出自《碧蓝档案》（_Blue Archive_，© NEXON Games Co., Ltd. 及相关权利方）。同人立绘和动画不在 MIT 许可范围内。 [Iroha](./apps/web/src/components/companion/iroha/NOTICE.md) · [Hare](./apps/web/src/components/companion/hare/NOTICE.md)
+- **伙伴立绘** — 枣伊吕波、小钩晴、伊吹和玛丽出自《碧蓝档案》（_Blue Archive_，© NEXON Games Co., Ltd. 及相关权利方）。同人立绘和动画不在 MIT 许可范围内。 [Iroha](./apps/web/src/components/companion/iroha/NOTICE.md) · [Hare](./apps/web/src/components/companion/hare/NOTICE.md)
 
 <p align="center">
   <a href="#nagicode">↑ 回到顶部</a>

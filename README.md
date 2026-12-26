@@ -156,48 +156,58 @@ Keep the page you are testing open in Chrome or Edge and chat in the side panel.
 
 ## 🌸 Meet your companions
 
-Select the portrait in chat to switch companions or [create your own](#create-a-character). Customize greetings, names and speaking style. When you minimize the workspace, the desktop companion shows the task status.
+Select the portrait in chat to choose a coding companion or [create your own](#create-a-character). Decide how they greet you and whether they lead with the answer or walk you through an example.
 
-<details>
-<summary>See built-in companions and portrait states</summary>
+Invite other companions to code with you. Here’s one way to [split up the work](./docs/user/subagents.md) on the bookmark bug.
+
+> **These four unofficial fan interpretations of _Blue Archive_ characters are for demonstration only.** NagiCode is unaffiliated with the game or its rights holders. Character rights belong to NEXON Games Co., Ltd. and the respective rights holders.
 
 <table align="center">
   <tr>
-    <td width="28%" align="center"><img src="./apps/web/src/components/companion/iroha/idle.webp" width="120" alt="Natsume Iroha" /></td>
-    <td width="72%">
+    <td width="26%" align="center"><img src="./apps/web/src/components/companion/iroha/laptop.webp" width="104" alt="Natsume Iroha" /></td>
+    <td width="74%">
       <strong>Natsume Iroha</strong><br />
-      A bookworm who loves naps. When a build fails, she gets straight to the point.<br />
-      <em>“Five more minutes, Sensei… Just leave the paperwork there.”</em>
+      A sleepy bookworm who gets straight to the point.<br />
+      <strong>Investigate</strong> &nbsp; Find out why two books share a bookmark.
     </td>
   </tr>
   <tr>
-    <td width="28%" align="center"><img src="./apps/web/src/components/companion/hare/idle.webp" width="120" alt="Omagari Hare" /></td>
-    <td width="72%">
+    <td width="26%" align="center"><img src="./apps/web/src/components/companion/hare/tablet.webp" width="104" alt="Omagari Hare" /></td>
+    <td width="74%">
       <strong>Omagari Hare</strong><br />
-      A soft-spoken engineer who enjoys new gadgets and occasionally misplaces her energy drink.<br />
-      <em>“Sensei, what should we add to Bookshelf today?”</em>
+      A quiet engineer who likes to take things apart.<br />
+      <strong>Fix the code</strong> &nbsp; Use the book ID to save and load bookmarks.
+    </td>
+  </tr>
+  <tr>
+    <td width="26%" align="center"><img src="./apps/web/src/components/companion/ibuki/board.webp" width="104" alt="Ibuki" /></td>
+    <td width="74%">
+      <strong>Ibuki</strong><br />
+      An eager artist who explains things with examples.<br />
+      <strong>Write a regression test</strong> &nbsp; Save pages 7 and 42 for two books with the same title. Check that each book opens on its own page.
+    </td>
+  </tr>
+  <tr>
+    <td width="26%" align="center"><img src="./apps/web/src/components/companion/mari/book.webp" width="104" alt="Mari" /></td>
+    <td width="74%">
+      <strong>Mari</strong><br />
+      A gentle listener who looks out for the reader.<br />
+      <strong>Check compatibility</strong> &nbsp; Make sure readers can still find their old bookmarks after the update.
     </td>
   </tr>
 </table>
 
-Give your companion a different portrait for each of 12 states. Start with an idle portrait and it will fill in for the rest.
+<details>
+<summary>Set up the team, choose models and assign work</summary>
 
-<p align="center">
-  <img src="./apps/web/src/components/companion/iroha/thinking.webp" width="19%" alt="Iroha · Thinking" />
-  <img src="./apps/web/src/components/companion/iroha/happy.webp" width="19%" alt="Iroha · Happy" />
-  <img src="./apps/web/src/components/companion/iroha/sleeping.webp" width="19%" alt="Iroha · Sleeping" />
-</p>
-
-<p align="center">
-  <img src="./assets/readme/hare-thinking.webp" width="19%" alt="Hare · Thinking" />
-  <img src="./assets/readme/hare-happy.webp" width="19%" alt="Hare · Happy" />
-  <img src="./assets/readme/hare-sleeping.webp" width="19%" alt="Hare · Sleeping" />
-</p>
+Open **Settings → Companion → Relationships** and turn on **Enable subagent personas**. Under **Expertise and models**, choose a specialty and a model for each companion. Invite them from the companion menu in your thread.
 
 </details>
 
 <details>
 <summary>Desktop companion and the 12 portrait slots</summary>
+
+Your companion changes poses as the agent reads code, runs tests or waits for you. You can set a portrait for each of 12 states. An idle portrait fills in for any missing poses.
 
 In the desktop app, enable **Settings → Companion → Portraits and layout → Desktop companion**. Minimize the main window to see the floating portrait and task status. Drag it to a convenient spot or adjust its height in settings.
 
@@ -387,7 +397,7 @@ Thank you to the [T3 Code](https://github.com/pingdotgg/t3code) maintainers and 
 
 - **Source code:** Licensed under the [MIT License](./LICENSE).
 - **Trademarks & unofficial fork notice:** NagiCode is an unofficial fork based on the [T3 Code](https://github.com/pingdotgg/t3code) source code and is not affiliated with, endorsed by, or maintained by T3 Tools, Inc. The MIT License covers source code only and does not grant rights to T3 Tools, Inc.'s trademarks, names, logos, or branding. See [TRADEMARK.md](./TRADEMARK.md).
-- **Companion artwork** — Natsume Iroha and Omagari Hare are characters from _Blue Archive_ (© NEXON Games Co., Ltd. and respective rights holders). The fan-made portraits and animations are outside the MIT license. [Iroha](./apps/web/src/components/companion/iroha/NOTICE.md) · [Hare](./apps/web/src/components/companion/hare/NOTICE.md)
+- **Companion artwork** — Natsume Iroha, Omagari Hare, Ibuki and Mari are characters from _Blue Archive_ (© NEXON Games Co., Ltd. and respective rights holders). The fan-made portraits and animations are outside the MIT license. [Iroha](./apps/web/src/components/companion/iroha/NOTICE.md) · [Hare](./apps/web/src/components/companion/hare/NOTICE.md)
 
 <p align="center">
   <a href="#nagicode">↑ Back to top</a>

@@ -1,7 +1,7 @@
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import * as Cause from "effect/Cause";
 import { msg } from "gt-i18n";
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useNavigation, useRoute } from "nitro-ui-navigation";
 import type { StackNavigationProp } from "nitro-ui-navigation";
 import { Text, TextInput, View } from "nitro-ui-renderer";
@@ -9,25 +9,30 @@ import { Text, TextInput, View } from "nitro-ui-renderer";
 import { m as mNow, useMessages } from "../../i18n/messages.ts";
 import { t3Platform } from "../../platform/native.ts";
 import type { SettingsRoutes } from "../../routes.ts";
-import { connectPairingUrl } from "../../state/environments.ts";
+import { connectPairingUrl, environmentCatalog } from "../../state/environments.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
 import { Icon } from "../../ui/Icon.tsx";
 import { NavigationBar } from "../../ui/NavigationBar.tsx";
-import { Pressable } from "../../ui/Pressable.tsx";
+import { useAtomValue } from "@effect/atom-react";
+import { useIsFocused } from "../../lib/screenState.ts";
+import { preferencesAtom, savePreferences } from "../../state/preferences.ts";
+import { Button } from "../../ui/Button.tsx";
+import { GroupedSection } from "../../ui/Grouped.tsx";
+import { MenuOverlay } from "../../ui/MenuButton.tsx";
+import { SegmentedControl } from "../../ui/SegmentedControl.tsx";
 import { cameraPermission, QrScanner, requestCameraPermission } from "../../ui/QrScanner.tsx";
 import { ScrollPage } from "../../ui/ScrollPage.tsx";
 import { useTheme } from "../../ui/theme.ts";
 import { dismissKeyboard, showAlert } from "../../ui/uikit.ts";
 import {
-  buildPairingUrl,
-  extractPairingUrlFromQrPayload,
-  parsePairingUrl,
+  changePairingField,
+  emptyPairingDraft,
+  needsRelayPath,
+  pairingTarget,
+  readPairingInput,
+  savedRelayServers,
+  type PairingDraft,
 } from "@t3tools/client-runtime/pairing";
-
-const SCAN_CARD_HEIGHT = 250;
-const SCAN_RETICLE_SIZE = 150;
-const SCAN_RETICLE_TOP = 36;
-const SCAN_RETICLE_RADIUS = 28;
 
 function firstError(cause: Cause.Cause<unknown>): string {
   const error = Cause.squash(cause);
@@ -45,47 +50,70 @@ export function AddEnvironmentScreen() {
       mountedRef.current = false;
     };
   }, []);
-  // A pairing link (`t3nitro://connections/new?pairingUrl=…`) fills the form; it never connects.
+  const focused = useIsFocused();
+  const catalog = useAtomValue(environmentCatalog.catalogValueAtom);
+  const preferences = useAtomValue(preferencesAtom);
+  const servers = savedRelayServers(catalog.entries.values(), preferences.lastRelayServer);
   const params = useRoute().params as SettingsRoutes["AddEnvironment"];
   const linkedPairingUrl = params?.pairingUrl ?? "";
   const [prefilledFrom, setPrefilledFrom] = useState(linkedPairingUrl);
-  const [host, setHost] = useState(() => parsePairingUrl(linkedPairingUrl).host);
-  const [code, setCode] = useState(() => parsePairingUrl(linkedPairingUrl).code);
-  // Remounts the uncontrolled fields when a scan or a pasted link fills them.
+  const [edited, setEdited] = useState(() => readPairingInput(linkedPairingUrl));
+  const draft = edited ?? emptyPairingDraft(servers.defaultServer);
+  const relay = draft.mode === "relay";
+  const showPath = needsRelayPath(draft);
+  const target = pairingTarget(draft);
   const [fieldsKey, setFieldsKey] = useState(0);
   const [connecting, setConnecting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [cameraGranted, setCameraGranted] = useState(() => cameraPermission() === "granted");
-  const [scannerPaused, setScannerPaused] = useState(false);
-  const connectDisabled = connecting || host.trim() === "";
+  const [scanning, setScanning] = useState(false);
+  const scanLocked = useRef(false);
 
-  const fill = (next: { readonly host: string; readonly code: string }) => {
-    setHost(next.host);
-    setCode(next.code);
-    setFieldsKey((key) => key + 1);
+  const edit = (next: PairingDraft, refill = true) => {
+    if (connecting) return;
+    setEdited(next);
+    setError(null);
+    // Nitro inputs are uncontrolled. Only remount when replacing their native text.
+    if (refill) setFieldsKey((key) => key + 1);
   };
-  // A second link over the open form replaces its params; refill from it.
+
   if (linkedPairingUrl !== prefilledFrom) {
     setPrefilledFrom(linkedPairingUrl);
-    if (linkedPairingUrl !== "") {
-      fill(parsePairingUrl(linkedPairingUrl));
-      setError(null);
-    }
+    setScanning(false);
+    edit(readPairingInput(linkedPairingUrl) ?? emptyPairingDraft(servers.defaultServer));
   }
 
-  const onHostChange = (value: string) => {
-    // Split a pasted link only: refilling remounts the fields, which would end typing mid-link.
-    const pasted = value.length - host.length > 1;
-    const pairing = parsePairingUrl(value);
-    if (pasted && pairing.code) fill(pairing);
-    else setHost(value);
-    setError(null);
+  const change = (field: "address" | "route" | "code", value: string) => {
+    const next = changePairingField(draft, field, value);
+    edit(next, next[field] !== value);
+  };
+
+  const importPairing = (value: string) => {
+    const next = readPairingInput(value, showPath ? draft.address : servers.defaultServer);
+    if (!next) {
+      setError(mNow(msg("Enter a pairing link, relay path or computer address.")));
+      return;
+    }
+    dismissKeyboard();
+    edit(next);
+  };
+
+  const paste = async () => {
+    let value;
+    try {
+      value = await t3Platform().pastedText();
+    } catch {
+      setError(mNow(msg("Could not read the clipboard.")));
+      return;
+    }
+    if (mountedRef.current && navigation.isFocused()) importPairing(value ?? "");
   };
 
   const scanPress = async () => {
-    if (await requestCameraPermission()) {
-      setCameraGranted(true);
-      setScannerPaused(false);
+    dismissKeyboard();
+    if (cameraPermission() === "granted" || (await requestCameraPermission())) {
+      if (!mountedRef.current || !navigation.isFocused()) return;
+      scanLocked.current = false;
+      setScanning(true);
       return;
     }
     if (cameraPermission() === "undetermined") return;
@@ -97,168 +125,182 @@ export function AddEnvironmentScreen() {
     if (choice === 1) t3Platform().openAppSettings();
   };
 
-  const onScan = (data: string) => {
-    if (scannerPaused) return;
-    try {
-      fill(parsePairingUrl(extractPairingUrlFromQrPayload(data)));
-      setScannerPaused(true);
-      setError(null);
-    } catch (scanError) {
-      setScannerPaused(true);
-      void showAlert(
-        mNow(msg("Invalid QR code")),
-        scanError instanceof Error
-          ? scanError.message
-          : mNow(msg("Scanned QR code was not recognized.")),
-      ).then(() => setScannerPaused(false));
-    }
+  const closeScanner = () => {
+    scanLocked.current = true;
+    setScanning(false);
   };
 
-  const submit = () => {
-    if (connectDisabled) return;
+  const submit = async () => {
+    if (!target || connecting) return;
     dismissKeyboard();
     setConnecting(true);
     setError(null);
-    void runAtomCommand(appAtomRegistry, connectPairingUrl, buildPairingUrl(host, code)).then(
-      (result) => {
-        if (!mountedRef.current) return;
-        setConnecting(false);
-        if (result._tag !== "Success") {
-          setError(firstError(result.cause));
-          return;
-        }
-        if (!navigation.isFocused()) return;
-        navigation.goBack();
-      },
-    );
+    const result = await runAtomCommand(appAtomRegistry, connectPairingUrl, target.pairingUrl);
+    if (result._tag === "Success" && target.relayServer) {
+      void savePreferences({ lastRelayServer: target.relayServer }).catch(() => undefined);
+    }
+    if (!mountedRef.current) return;
+    setConnecting(false);
+    if (result._tag !== "Success") {
+      setError(firstError(result.cause));
+      return;
+    }
+    if (navigation.isFocused()) navigation.goBack();
   };
 
-  const cameraActive = cameraGranted && !scannerPaused;
-  const light = theme.appearance === "light";
-  const overlay = light ? "rgba(0, 0, 0, 0.7)" : "rgba(255, 255, 255, 0.8)";
-
-  const scanHint = m(msg("Scan the QR code in Relay or Sharing & access on your computer."));
+  if (scanning) {
+    return (
+      <View layout={{ flex: 1 }}>
+        <NavigationBar itemStyle="standard" />
+        <QrScanner
+          active={focused}
+          layout={{ flex: 1 }}
+          onScan={(data) => {
+            if (scanLocked.current) return;
+            closeScanner();
+            importPairing(data);
+          }}
+        />
+        <View layout={{ gap: 16, padding: 24 }} style={{ background: theme.screen }}>
+          <Text fontSize={16} color={theme.foreground} textAlign="center" numberOfLines={0}>
+            {m(msg("Scan the QR code in Relay or Sharing & access on your computer."))}
+          </Text>
+          <Button fullWidth label={m(msg("Cancel"))} onPress={closeScanner} />
+        </View>
+      </View>
+    );
+  }
 
   return (
     <View layout={{ flex: 1 }}>
-      <NavigationBar
-        itemStyle="standard"
-        actions={{
-          items: [
-            {
-              id: "add",
-              title: connecting
-                ? m(msg({ context: "connection status" })`Connecting`)
-                : m(msg("Add environment")),
-              systemImage: "checkmark",
-            },
-          ],
-          onSelect: submit,
-        }}
-      />
+      <NavigationBar itemStyle="standard" />
       <ScrollPage
-        gap={26}
-        paddingTop={4}
+        gap={20}
+        paddingTop={8}
         paddingBottom={24}
         paddingHorizontal={16}
         background={theme.screen}
       >
-        <Pressable
-          key="scan"
-          onPress={cameraActive ? () => undefined : () => void scanPress()}
-          layout={{ height: SCAN_CARD_HEIGHT, overflow: "hidden" }}
-          style={{ background: light ? "#e4e4e7" : "#1a1a1a", cornerRadius: 26 }}
-        >
-          {cameraActive ? (
-            <QrScanner
-              active
-              onScan={onScan}
-              layout={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}
+        <View key="actions" layout={{ flexDirection: "row", gap: 12 }}>
+          <View layout={{ flex: 1 }}>
+            <Button
+              fullWidth
+              icon="doc.on.clipboard"
+              label={m(msg("Paste link"))}
+              disabled={connecting}
+              onPress={() => void paste()}
             />
-          ) : null}
-          <View
-            layout={{
-              position: "absolute",
-              top: SCAN_RETICLE_TOP,
-              left: 0,
-              right: 0,
-              alignItems: "center",
-              gap: 14,
-            }}
-          >
-            <View
-              layout={{
-                width: SCAN_RETICLE_SIZE,
-                height: SCAN_RETICLE_SIZE,
-                alignItems: "center",
-                justifyContent: "center",
-                gap: 8,
-                borderWidth: 3,
-              }}
-              style={{ borderColor: overlay, cornerRadius: SCAN_RETICLE_RADIUS }}
-            >
-              {cameraActive ? null : (
-                <>
-                  <Icon name="qrcode.viewfinder" size={44} color={overlay} />
-                  <Text fontSize={14} fontWeight="medium" color={overlay}>
-                    {m(msg("Tap to scan"))}
-                  </Text>
-                </>
-              )}
-            </View>
-            <Text fontSize={14} color={overlay} numberOfLines={0}>
-              {scanHint}
-            </Text>
           </View>
-        </Pressable>
-
-        <View key="enter" layout={{ gap: 8 }}>
-          <Text
-            fontSize={14}
-            fontWeight="medium"
-            color={theme.secondary}
-            layout={{ paddingLeft: 16 }}
-          >
-            {m(msg("Or enter the address and code"))}
-          </Text>
-          <View
-            layout={{ overflow: "hidden", borderWidth: 1 }}
-            style={{
-              background: theme.groupedCard,
-              borderColor: error === null ? theme.screenClear : theme.danger,
-              cornerRadius: 26,
+          <View layout={{ flex: 1 }}>
+            <Button
+              fullWidth
+              icon="qrcode.viewfinder"
+              label={m(msg("Scan QR code"))}
+              disabled={connecting}
+              onPress={() => void scanPress()}
+            />
+          </View>
+        </View>
+        {!draft.review ? (
+          <SegmentedControl
+            key="mode"
+            options={[
+              { value: "relay", label: m(msg("Relay")) },
+              { value: "direct", label: m(msg("Direct")) },
+            ]}
+            selected={draft.mode}
+            onSelect={(mode) => {
+              if (draft.mode !== mode) edit(emptyPairingDraft(servers.defaultServer, mode));
             }}
+          />
+        ) : null}
+        <View key="form" layout={{ gap: 8 }}>
+          <GroupedSection
+            title={draft.review ? m(msg("Confirm connection")) : undefined}
+            footer={
+              !draft.review && showPath && !error
+                ? m(msg("Paste the full relay path or enter just the rt- ID."))
+                : undefined
+            }
           >
             <PairingInputRow
-              key={`host:${fieldsKey}`}
-              label={m(msg("Address"))}
-              placeholder="192.168.1.100:3773"
-              defaultValue={host}
-              onChange={onHostChange}
-            />
-            <View layout={{ height: 1, marginLeft: 16 }} style={{ background: theme.separator }} />
+              key={`address:${fieldsKey}:${servers.defaultServer ?? ""}`}
+              label={relay ? m(msg("Relay server")) : m(msg("Address"))}
+              placeholder={relay ? "relay.example.com" : "192.168.1.100:3773"}
+              value={draft.address}
+              review={draft.review || connecting}
+              onChange={(value) => change("address", value)}
+            >
+              {relay && !draft.review && servers.choices.length > 0 ? (
+                <View
+                  layout={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}
+                >
+                  <Icon name="chevron.down" color={theme.primaryText} size={17} />
+                  <MenuOverlay
+                    accessibilityTitle={m(msg("Saved relay servers"))}
+                    items={servers.choices.map((server) => ({
+                      id: server,
+                      title: server,
+                      group: "relay",
+                      on: server === draft.address,
+                    }))}
+                    onSelect={(address) => edit({ ...draft, address, code: "" })}
+                  />
+                </View>
+              ) : null}
+            </PairingInputRow>
+            {showPath ? (
+              <PairingInputRow
+                key={`route:${fieldsKey}`}
+                label={m(msg("Relay path"))}
+                prefix="/r/"
+                placeholder="rt-…"
+                value={draft.route}
+                review={draft.review || connecting}
+                onChange={(value) => change("route", value)}
+              />
+            ) : null}
             <PairingInputRow
               key={`code:${fieldsKey}`}
               label={m(msg({ context: "pairing code field" })`Code`)}
               placeholder={m(msg("Pairing code"))}
-              defaultValue={code}
-              onChange={(value) => {
-                setCode(value);
-                setError(null);
-              }}
+              value={draft.review || connecting ? "••••••" : draft.code}
+              review={draft.review || connecting}
+              onChange={(value) => change("code", value)}
             />
-          </View>
-          <Text
-            fontSize={14}
-            lineHeight={20}
-            color={error === null ? theme.secondary : theme.danger}
-            numberOfLines={0}
-            layout={{ paddingLeft: 16, paddingRight: 16 }}
-          >
-            {error ??
-              m(msg("Paste the full Relay pairing link or enter an address and pairing code."))}
-          </Text>
+          </GroupedSection>
+          {error ? (
+            <Text
+              fontSize={14}
+              lineHeight={20}
+              color={theme.danger}
+              numberOfLines={0}
+              layout={{ paddingLeft: 16, paddingRight: 16 }}
+            >
+              {error}
+            </Text>
+          ) : null}
         </View>
+        <Button
+          key="connect"
+          fullWidth
+          tone="primary"
+          label={
+            connecting ? m(msg({ context: "connection status" })`Connecting`) : m(msg("Connect"))
+          }
+          disabled={connecting || !target}
+          onPress={() => void submit()}
+        />
+        {draft.review ? (
+          <Button
+            key="edit"
+            fullWidth
+            tone="text"
+            label={m(msg("Edit"))}
+            disabled={connecting}
+            onPress={() => edit({ ...draft, review: false })}
+          />
+        ) : null}
       </ScrollPage>
     </View>
   );
@@ -267,14 +309,17 @@ export function AddEnvironmentScreen() {
 function PairingInputRow(props: {
   readonly label: string;
   readonly placeholder: string;
-  readonly defaultValue: string;
+  readonly value: string;
+  readonly review: boolean;
+  readonly prefix?: string;
+  readonly children?: ReactNode;
   readonly onChange: (value: string) => void;
 }) {
   const theme = useTheme();
   return (
     <View
       layout={{
-        minHeight: 48,
+        minHeight: 52,
         flexDirection: "row",
         alignItems: "center",
         gap: 12,
@@ -282,15 +327,39 @@ function PairingInputRow(props: {
         paddingRight: 16,
       }}
     >
-      <Text fontSize={16} color={theme.secondary} layout={{ width: 80 }}>
+      <Text
+        fontSize={16}
+        color={theme.secondary}
+        numberOfLines={0}
+        layout={{ width: 80, paddingTop: 8, paddingBottom: 8 }}
+      >
         {props.label}
       </Text>
-      <TextInput
-        defaultValue={props.defaultValue}
-        placeholder={props.placeholder}
-        onTextChanged={(change) => props.onChange(change.text)}
-        layout={{ flex: 1, height: 48 }}
-      />
+      {props.review ? (
+        <Text
+          fontSize={16}
+          color={theme.foreground}
+          numberOfLines={0}
+          layout={{ flex: 1, paddingTop: 12, paddingBottom: 12 }}
+        >
+          {props.prefix ? props.prefix + props.value : props.value}
+        </Text>
+      ) : (
+        <View layout={{ flex: 1, flexDirection: "row", alignItems: "center" }}>
+          {props.prefix ? (
+            <Text fontSize={16} color={theme.secondary}>
+              {props.prefix}
+            </Text>
+          ) : null}
+          <TextInput
+            defaultValue={props.value}
+            placeholder={props.placeholder}
+            onTextChanged={(change) => props.onChange(change.text)}
+            layout={{ flex: 1, height: 52 }}
+          />
+          {props.children}
+        </View>
+      )}
     </View>
   );
 }

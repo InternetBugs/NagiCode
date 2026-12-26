@@ -366,6 +366,7 @@ h2::after {
 }
 
 #workspace-caption,
+#review-caption,
 #diary-caption {
   margin: 22px auto 0;
   color: var(--body);
@@ -431,6 +432,34 @@ figcaption {
 
 .profile .section-intro {
   margin-block: 46px 24px;
+}
+
+.team-preview {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  gap: 24px 40px;
+  max-width: 880px;
+  margin: 0 auto 36px;
+  text-align: left;
+}
+
+.team-preview > div {
+  display: grid;
+  grid-row: span 3;
+  grid-template-rows: subgrid;
+  gap: 12px;
+}
+
+.team-preview dt {
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.team-preview dd {
+  margin: 0;
+  color: var(--body);
+  font-size: 15px;
+  line-height: 1.75;
 }
 
 .portraits {

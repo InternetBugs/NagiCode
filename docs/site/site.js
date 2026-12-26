@@ -27,20 +27,26 @@ const translations = {
       "Your companion changes poses while reading code, running tests or waiting for your input. Turn on Desktop companion to keep an eye on the task when you minimize the window.",
     chatCaption: "Your companion sits beside the chat as you review code and test results.",
     desktopCaption: "On your desktop, she’s waiting for your reply.",
-    lineup:
-      "Choose a lead companion from the portrait at the top of a thread and invite others to help.",
+    lineup: "Select the avatar at the top of a thread to choose a lead and invite teammates.",
+    leadRole: "Lead companion",
+    leadRoleText:
+      "The lead works with you on the code, assigns tasks, checks the results and reports back to you.",
+    helperRole: "Subagent",
+    helperRoleText:
+      "A subagent takes on a coding, testing or review task and reports back to the lead. You can inspect or stop each task.",
     profileSettings: "View profile settings",
     diaryIntro:
       "Your companion can remember your coding preferences and project conventions, and keep a diary of your work and decisions.",
     codingIntro:
-      "Combine any agents that support ACP. For example, have Codex work on a feature while Claude Code reviews changes.",
+      "Choose an agent and model for each thread. Combine any ACP-compatible coding agents to work in parallel and review each other’s changes.",
+    reviewCaption: "Compare versions side by side and select a line number to add a comment.",
     mobileIntro:
       "Continue a thread in the native Android or iOS app. Check progress, review changes and handle approvals. Keep your computer awake while your agents run there.",
     phoneCaption: "A thread in a mobile browser",
     relaySettings: "View desktop relay settings",
     team: "Invite teammates",
     teamText:
-      "In Settings → Companion → Relationships, turn on Enable subagent personas. Pick a specialty and a model for each companion, then invite them from the thread’s companion menu.",
+      "Enable subagent personas in Settings → Companion → Relationships. With an agent that supports delegation, assign tasks in chat or let the lead choose helpers by specialty.",
     customize: "Choose how she greets you",
     customizeText:
       "Set your companion’s personality, speaking style and greeting, and choose how she addresses you.",
@@ -117,18 +123,18 @@ const translations = {
     fork: "Independent fork of T3 Code",
     iroha: "Iroha",
     irohaStyle: "A sleepy bookworm with a knack for finding the heart of a tricky problem.",
-    irohaLine: "“Just leave the paperwork there, Sensei… Five more minutes…”",
+    irohaLine: "“Just leave the paperwork there… Five more minutes…”",
     hare: "Hare",
     hareStyle:
       "A soft-spoken engineer who loves tinkering. She gives you the answer first, then walks you through the details.",
-    hareLine: "“Sensei, what feature should we add today?”",
+    hareLine: "“What feature should we add today?”",
     ibuki: "Ibuki",
     ibukiStyle: "An enthusiastic artist who explains complex ideas with simple examples.",
-    ibukiLine: "“Hmm… Sensei, how did the sun I drew turn into pudding?”",
+    ibukiLine: "“Hmm… How did the sun I drew turn into pudding?”",
     mari: "Mari",
     mariStyle:
       "Gentle and thoughtful, she looks at things from the user’s perspective and notices small details.",
-    mariLine: "“Let’s take a little break, Sensei. I’ll stay with you.”",
+    mariLine: "“Let’s take a little break. I’ll stay with you.”",
     rights:
       "Blue Archive characters © NEXON Games Co., Ltd. and their respective rights holders. All rights reserved.",
     independent:
@@ -160,19 +166,27 @@ const translations = {
       "コードを読むとき、テストを実行するとき、返事を待つとき。作業に合わせてパートナーの仕草が変わります。「デスクトップの看板娘」をオンにすると、ウィンドウを最小化しても進み具合がわかります。",
     chatCaption: "チャットの右側に座るパートナーと、コードやテスト結果を確認。",
     desktopCaption: "最小化すると、デスクトップで返事を待ってくれます。",
-    lineup: "スレッド上部のアイコンからメインのパートナーを選び、ほかの仲間を招待できます。",
+    lineup:
+      "メインパートナーはスレッドごとに選べます。上部のアイコンを開いて、ほかの仲間を招待しましょう。",
+    leadRole: "メインパートナー",
+    leadRoleText:
+      "直接あなたと話し、要望を確認してコードを書きます。必要に応じて仲間に作業を任せ、結果を確認して報告します。",
+    helperRole: "サブエージェント",
+    helperRoleText:
+      "依頼を受けると、調査、実装、テスト、レビューなどを担当し、メインパートナーに報告します。タスクごとに進捗を確認したり、停止したりできます。",
     profileSettings: "プロフィールの設定画面を見る",
     diaryIntro:
       "パートナーは開発の習慣やプロジェクトのルールを覚え、日々の作業や大切な決定を日記に残せます。",
     codingIntro:
-      "ACP 対応のエージェントを自由に組み合わせられます。例えば、Codex に実装を、Claude Code にレビューを任せられます。",
+      "スレッドごとにモデルとエージェントを選べます。ACP 対応のエージェントを自由に組み合わせて、開発やレビューを並行して進められます。",
+    reviewCaption: "変更前後のコードを左右に並べ、行番号を選んでコメントを付けられます。",
     mobileIntro:
       "Android・iOS アプリで会話を続け、進捗や差分の確認、操作の承認ができます。エージェントが動いているパソコンはスリープしないようにしてください。",
     phoneCaption: "スマホのブラウザーで開いたスレッド",
     relaySettings: "パソコンの中継設定を見る",
     team: "仲間を招待して分担する",
     teamText:
-      "「設定 → Companion → キャラクターの関係」でサブエージェントのペルソナを有効にします。各自の専門分野とモデルを設定し、スレッドのコンパニオンメニューから招待します。",
+      "「設定 → Companion → キャラクターの関係」でサブエージェントのペルソナを有効にします。委任に対応したエージェントなら、チャットで分担を指定するか、担当選びをメインパートナーに任せられます。",
     customize: "呼び方や口調を決める",
     customizeText: "性格や話し方、最初のあいさつを設定し、あなたの呼び方も決められます。",
     poses: "作業に合わせて立ち絵を変える",
@@ -248,16 +262,16 @@ const translations = {
     fork: "T3 Code の独立したフォーク",
     iroha: "イロハ",
     irohaStyle: "読書とお昼寝が大好き。のんびりした口調で、難しい問題の要点をつかみます。",
-    irohaLine: "「ふぁ……書類はそこに置いてください、先生……あと5分だけ……」",
+    irohaLine: "「ふぁ……書類はそこに置いてください……あと5分だけ……」",
     hare: "ハレ",
     hareStyle: "機械いじりが好きなエンジニア。静かな声で結論から話し、仕組みを丁寧に説明します。",
-    hareLine: "「先生、今日はどんな機能を追加する？」",
+    hareLine: "「今日はどんな機能を追加する？」",
     ibuki: "イブキ",
     ibukiStyle: "お絵描きが好きで元気いっぱい。難しいことも身近な例で説明してくれます。",
-    ibukiLine: "「あれ……先生、イブキが描いたお日さまがプリンになっちゃった……」",
+    ibukiLine: "「あれ……イブキが描いたお日さまがプリンになっちゃった……」",
     mari: "マリー",
     mariStyle: "穏やかで気配り上手。使う人の立場で考え、見落としがちな点にも気づきます。",
-    mariLine: "「先生、少し手を休めましょう。私もご一緒しますね。」",
+    mariLine: "「少し手を休めましょう。私もご一緒しますね。」",
     rights:
       "『ブルーアーカイブ』のキャラクターの著作権は NEXON Games Co., Ltd. および各権利者に帰属します。© NEXON Games Co., Ltd.",
     independent:

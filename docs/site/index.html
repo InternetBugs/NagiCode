@@ -206,8 +206,8 @@
                 伙伴可以记住你的开发习惯和项目约定，还能把每天的工作和重要决定写进日记。
               </p>
               <p data-copy="codingIntro" data-panel="coding" hidden>
-                你可以自由组合任何支持 ACP 协议的 Agent。比如让 Codex 负责开发，同时请 Claude Code
-                审查代码。
+                每条会话都能单独选择 Agent 和模型。你可以自由组合支持 ACP 协议的编程
+                Agent，让它们并行开发、互相审查。
               </p>
               <p data-copy="mobileIntro" data-panel="relay" hidden>
                 用 Android 或 iOS 原生客户端接着电脑上的会话，查看进度、审查改动、处理审批。Agent
@@ -357,8 +357,54 @@
             </div>
             <div class="profile" data-panel="profile">
               <p class="section-intro" data-copy="lineup">
-                点击会话顶部的伙伴头像，选择主角色，再邀请其他伙伴一起分担任务。
+                点击会话顶部的伙伴头像，选一位主角色，再邀请其他伙伴帮忙。
               </p>
+              <dl class="team-preview">
+                <div>
+                  <dt data-copy="leadRole">主角色</dt>
+                  <dd id="lead-caption" data-copy="leadRoleText">
+                    和你聊需求、写代码。协作时，她会分配任务，检查结果并向你汇报。
+                  </dd>
+                  <dd>
+                    <a
+                      class="screenshot"
+                      href="assets/companion-invite.webp"
+                      data-zoom
+                      aria-labelledby="lead-caption"
+                    >
+                      <img
+                        src="assets/companion-invite.webp"
+                        width="480"
+                        height="308"
+                        loading="lazy"
+                        alt=""
+                      />
+                    </a>
+                  </dd>
+                </div>
+                <div>
+                  <dt data-copy="helperRole">子代理（Subagent）</dt>
+                  <dd id="helper-caption" data-copy="helperRoleText">
+                    接手一项开发、测试或审查任务，完成后向主角色汇报。你可以单独查看或停止任务。
+                  </dd>
+                  <dd>
+                    <a
+                      class="screenshot"
+                      href="assets/companion-tasks.webp"
+                      data-zoom
+                      aria-labelledby="helper-caption"
+                    >
+                      <img
+                        src="assets/companion-tasks.webp"
+                        width="480"
+                        height="404"
+                        loading="lazy"
+                        alt=""
+                      />
+                    </a>
+                  </dd>
+                </div>
+              </dl>
               <ul class="portraits" aria-describedby="artwork-rights">
                 <li>
                   <img src="assets/iroha.webp" width="360" height="544" alt="" loading="lazy" />
@@ -366,9 +412,7 @@
                   <p data-copy="irohaStyle">
                     爱读书和午睡，说话慢悠悠的。遇到棘手的问题，往往能先抓住重点。
                   </p>
-                  <blockquote data-copy="irohaLine">
-                    「呼……公文就放那儿吧，老师……再五分钟……」
-                  </blockquote>
+                  <blockquote data-copy="irohaLine">「呼……公文就放那儿吧……再五分钟……」</blockquote>
                 </li>
                 <li>
                   <img src="assets/hare.webp" width="360" height="544" alt="" loading="lazy" />
@@ -376,7 +420,7 @@
                   <p data-copy="hareStyle">
                     喜欢研究设备的工程师。说话轻柔，习惯先给结论，再慢慢讲清原理。
                   </p>
-                  <blockquote data-copy="hareLine">「老师，今天想加点什么功能？」</blockquote>
+                  <blockquote data-copy="hareLine">「今天想加点什么功能？」</blockquote>
                 </li>
                 <li>
                   <img src="assets/ibuki.webp" width="360" height="544" alt="" loading="lazy" />
@@ -385,7 +429,7 @@
                     喜欢画画，说起话来很有活力。遇到复杂的概念，喜欢用小例子讲给你听。
                   </p>
                   <blockquote data-copy="ibukiLine">
-                    「唔……老师，伊吹画的太阳怎么变成布丁了……」
+                    「唔……伊吹画的太阳怎么变成布丁了……」
                   </blockquote>
                 </li>
                 <li>
@@ -395,7 +439,7 @@
                     温柔又细心，总会从使用者的角度考虑问题，留意容易忽略的细节。
                   </p>
                   <blockquote data-copy="mariLine">
-                    「老师，先停下来休息一下吧，玛丽陪你一起。」
+                    「先停下来休息一下吧，玛丽陪你一起。」
                   </blockquote>
                 </li>
               </ul>
@@ -403,8 +447,8 @@
                 <div>
                   <dt data-copy="team">邀请伙伴分工</dt>
                   <dd data-copy="teamText">
-                    在「设置 → 虚拟助手 →
-                    角色关系」中开启「让其他角色充当子代理人设」。为每位伙伴设置专长和模型，再从会话的伙伴菜单发出邀请。
+                    在「设置 → 虚拟助手 → 角色关系」中开启子代理人设，选用支持委派的
+                    Agent。你可以在聊天里指定分工，也可以让主角色按专长挑选帮手。
                   </dd>
                 </div>
                 <div>
@@ -442,6 +486,24 @@
               </div>
             </div>
             <div data-panel="coding" hidden>
+              <a
+                class="screenshot"
+                href="assets/code-review.webp"
+                data-zoom
+                aria-labelledby="review-caption"
+              >
+                <img
+                  src="assets/code-review.webp"
+                  width="1530"
+                  height="648"
+                  loading="lazy"
+                  alt=""
+                />
+                <svg aria-hidden="true"><use href="assets/icons.svg#zoom-in" /></svg>
+              </a>
+              <p id="review-caption" data-copy="reviewCaption">
+                并排查看修改前后的代码，选中行号即可添加评论。
+              </p>
               <dl class="guide">
                 <div>
                   <dt data-copy="reference">引用另一条会话</dt>

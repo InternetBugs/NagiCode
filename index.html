@@ -37,8 +37,8 @@
         <nav id="navigation">
           <a href="#home" data-copy="home" aria-current="location">首页</a>
           <a href="#features" data-copy="features">功能一览</a>
-          <a href="#development" data-copy="development">开发工作台</a>
-          <a href="#acp" data-copy="agents">ACP 接入</a>
+          <a href="#development" data-copy="development">伙伴协作</a>
+          <a href="#acp" data-copy="agents">Agent 协调</a>
           <a href="#download" data-copy="download">下载</a>
           <a
             href="https://github.com/InternetBugs/NagiCode/blob/main/docs/README.zh-CN.md"
@@ -165,8 +165,8 @@
                 >
                   <img
                     src="assets/chat-companion.png"
-                    width="1280"
-                    height="800"
+                    width="2010"
+                    height="1380"
                     loading="lazy"
                     alt=""
                   />
@@ -330,57 +330,15 @@
                   </blockquote>
                 </li>
               </ul>
-              <p class="section-intro" data-copy="lineup">
-                想多找几个帮手？点开对话上方的头像，邀请伙伴们一起写。
+              <p class="section-intro team-bridge">
+                <span data-copy="lineup">
+                  想多找几个帮手？点开对话上方的头像，邀请伙伴们一起写。
+                </span>
+                <a href="#development" class="bridge-link">
+                  <span data-copy="seeTeamwork">看看伙伴们在聊天里怎么对话协作</span>
+                  <svg aria-hidden="true"><use href="assets/icons.svg#arrow-down" /></svg>
+                </a>
               </p>
-              <dl class="team-preview">
-                <div>
-                  <dt data-copy="leadRole">主角色</dt>
-                  <dd id="lead-caption" data-copy="leadRoleText">
-                    和你聊需求、写代码。协作时，她会分配任务，检查结果并向你汇报。
-                  </dd>
-                  <dd>
-                    <a
-                      class="screenshot"
-                      href="assets/companion-invite.webp"
-                      data-zoom
-                      aria-labelledby="lead-caption"
-                      aria-describedby="artwork-rights"
-                    >
-                      <img
-                        src="assets/companion-invite.webp"
-                        width="480"
-                        height="308"
-                        loading="lazy"
-                        alt=""
-                      />
-                    </a>
-                  </dd>
-                </div>
-                <div>
-                  <dt data-copy="helperRole">子代理（Subagent）</dt>
-                  <dd id="helper-caption" data-copy="helperRoleText">
-                    接手一项开发、测试或审查任务，完成后向主角色汇报。你可以单独查看或停止任务。
-                  </dd>
-                  <dd>
-                    <a
-                      class="screenshot"
-                      href="assets/companion-tasks.webp"
-                      data-zoom
-                      aria-labelledby="helper-caption"
-                      aria-describedby="artwork-rights"
-                    >
-                      <img
-                        src="assets/companion-tasks.webp"
-                        width="480"
-                        height="404"
-                        loading="lazy"
-                        alt=""
-                      />
-                    </a>
-                  </dd>
-                </div>
-              </dl>
               <details class="customization">
                 <summary data-copy="customization">怎样设置自己的伙伴？</summary>
                 <dl class="guide">
@@ -427,24 +385,98 @@
               </div>
             </div>
             <div data-panel="coding" hidden>
-              <a
-                class="screenshot"
-                href="assets/code-review.webp"
-                data-zoom
-                aria-labelledby="review-caption"
-              >
-                <img
-                  src="assets/code-review.webp"
-                  width="1530"
-                  height="648"
-                  loading="lazy"
-                  alt=""
-                />
-                <svg aria-hidden="true"><use href="assets/icons.svg#zoom-in" /></svg>
-              </a>
-              <p id="review-caption" data-copy="reviewCaption">
-                并排查看修改前后的代码，选中行号即可添加评论。
-              </p>
+              <div class="parallel-board" aria-describedby="artwork-rights">
+                <div class="parallel-column">
+                  <div class="parallel-heading" data-copy="parallelThreadsLabel">
+                    同时进行中的会话
+                  </div>
+                  <ul class="parallel-list">
+                    <li class="is-active">
+                      <span class="face-avatar" data-pose="iroha" aria-hidden="true">
+                        <img
+                          src="assets/iroha.webp"
+                          width="360"
+                          height="544"
+                          loading="lazy"
+                          alt=""
+                        />
+                      </span>
+                      <div class="parallel-meta">
+                        <strong data-copy="parallelThread1Title">独立 PR 审查</strong>
+                        <span>
+                          <svg aria-hidden="true"><use href="assets/icons.svg#brand-openai" /></svg>
+                          Codex
+                        </span>
+                      </div>
+                      <em class="status-pill live" data-copy="parallelThread1Status">协作中</em>
+                    </li>
+                    <li>
+                      <span class="face-avatar" data-pose="hare" aria-hidden="true">
+                        <img
+                          src="assets/hare.webp"
+                          width="360"
+                          height="544"
+                          loading="lazy"
+                          alt=""
+                        />
+                      </span>
+                      <div class="parallel-meta">
+                        <strong data-copy="parallelThread2Title">缓存策略重构</strong>
+                        <span>
+                          <svg aria-hidden="true"><use href="assets/icons.svg#brand-claude" /></svg>
+                          Claude Code
+                        </span>
+                      </div>
+                      <em class="status-pill ok" data-copy="parallelThread2Status">已完成</em>
+                    </li>
+                    <li>
+                      <span class="face-avatar" data-pose="ibuki" aria-hidden="true">
+                        <img
+                          src="assets/ibuki.webp"
+                          width="360"
+                          height="544"
+                          loading="lazy"
+                          alt=""
+                        />
+                      </span>
+                      <div class="parallel-meta">
+                        <strong data-copy="parallelThread3Title">补齐回归测试</strong>
+                        <span>
+                          <img src="assets/antigravity.svg" width="16" height="16" alt="" />
+                          Antigravity
+                        </span>
+                      </div>
+                      <em class="status-pill ok" data-copy="parallelThread3Status">14 项通过</em>
+                    </li>
+                  </ul>
+                </div>
+                <div class="parallel-column parallel-handoff">
+                  <div class="parallel-heading" data-copy="parallelHandoffLabel">
+                    随时引用，无缝换 Agent
+                  </div>
+                  <div class="ref-chip">
+                    <span class="ref-tag" data-copy="parallelRefLabel">已引用会话</span>
+                    <strong data-copy="parallelRefThread">@ 移动端配对方案讨论</strong>
+                  </div>
+                  <div class="handoff-track">
+                    <span class="agent-badge">
+                      <svg aria-hidden="true"><use href="assets/icons.svg#brand-openai" /></svg>
+                      Codex
+                    </span>
+                    <span class="handoff-arrow">
+                      <svg aria-hidden="true"><use href="assets/icons.svg#arrows-exchange" /></svg>
+                      <span data-copy="parallelSwitchLabel">切换提供方</span>
+                    </span>
+                    <span class="agent-badge">
+                      <svg aria-hidden="true"><use href="assets/icons.svg#brand-claude" /></svg>
+                      Claude Code
+                    </span>
+                  </div>
+                  <p class="handoff-note" data-copy="parallelHandoffNote">
+                    换个 Agent 接着做时，自动保留最初需求、近期对话与关键命令结果。
+                  </p>
+                </div>
+              </div>
               <dl class="guide">
                 <div>
                   <dt data-copy="reference">引用另一条会话</dt>
@@ -469,9 +501,13 @@
               </dl>
               <div class="release-links">
                 <a href="#development">
-                  <span data-copy="development">开发工作台</span>
+                  <span data-copy="development">伙伴协作</span>
                 </a>
-                <a href="#acp"><span data-copy="agents">ACP 接入</span></a>
+                <a href="#acp"><span data-copy="agents">Agent 协调</span></a>
+                <a href="assets/code-review.webp" data-zoom>
+                  <span data-copy="codeReviewLink">查看代码对比界面</span>
+                  <svg aria-hidden="true"><use href="assets/icons.svg#zoom-in" /></svg>
+                </a>
                 <a href="https://github.com/InternetBugs/NagiCode/blob/main/docs/user/subagents.md">
                   <span data-copy="delegationGuide">任务委派指南</span>
                   <svg aria-hidden="true"><use href="assets/icons.svg#arrow-up-right" /></svg>
@@ -483,64 +519,372 @@
       </section>
 
       <section id="development" class="wrap workflow">
-        <h2 data-copy="workflow">从讨论到提交</h2>
+        <h2 data-copy="workflow">说清想法，伙伴们自己配合把活干完</h2>
         <p class="section-intro" data-copy="workflowIntro">
-          代码改动就在对话旁边。哪一行还得推敲，就在那一行接着聊。
+          把需求交给主角色，剩下的拆解、排查和复核，看她们在聊天里自己聊明白再把结果端回来。
         </p>
-        <a
-          class="screenshot"
-          href="assets/bookshelf-workspace.png"
-          data-zoom
-          aria-labelledby="workspace-caption"
-        >
-          <img
-            src="assets/bookshelf-workspace.png"
-            width="2028"
-            height="1122"
-            loading="lazy"
-            alt=""
-          />
-          <svg aria-hidden="true"><use href="assets/icons.svg#zoom-in" /></svg>
-        </a>
-        <p id="workspace-caption" data-copy="workspaceCaption" hidden>
-          工作台示例 · 会话列表、测试结果与代码差异
-        </p>
-        <dl class="guide">
-          <div>
-            <dt data-copy="split">两种思路，一起试</dt>
-            <dd data-copy="splitText">
-              让不同的 Agent 在各自的 Git 工作树里同时尝试，等看到结果再选。
-            </dd>
+
+        <div class="stage-tabs" role="group" aria-label="伙伴协作场景">
+          <button type="button" aria-pressed="true" data-scene-tab="review">
+            <span data-copy="sceneReviewTab">分工审查</span>
+          </button>
+          <button type="button" aria-pressed="false" data-scene-tab="parallel">
+            <span data-copy="sceneParallelTab">两种思路，一起试</span>
+          </button>
+          <button type="button" aria-pressed="false" data-scene-tab="preview">
+            <span data-copy="scenePreviewTab">圈出问题 &amp; 盯住 PR</span>
+          </button>
+        </div>
+
+        <div class="stage-shell" aria-describedby="artwork-rights">
+          <div class="stage-card">
+            <div class="stage-bar">
+              <div class="stage-pair">
+                <span class="pair-chip">
+                  <span class="face-avatar" data-pose="iroha" aria-hidden="true">
+                    <img src="assets/iroha.webp" width="360" height="544" loading="lazy" alt="" />
+                  </span>
+                  <strong data-copy="iroha">伊吕波</strong>
+                  <small data-copy="leadBadge">主角色</small>
+                </span>
+                <svg class="pair-link" aria-hidden="true">
+                  <use href="assets/icons.svg#arrows-exchange" />
+                </svg>
+                <span class="pair-chip helper">
+                  <span class="face-avatar" data-pose="hare" aria-hidden="true">
+                    <img src="assets/hare.webp" width="360" height="544" loading="lazy" alt="" />
+                  </span>
+                  <strong data-copy="hare">小钩晴</strong>
+                  <small data-copy="helperBadge">子代理</small>
+                </span>
+              </div>
+              <button type="button" class="stage-replay" data-replay>
+                <svg aria-hidden="true"><use href="assets/icons.svg#refresh" /></svg>
+                <span data-copy="replayDialogue">重播对话</span>
+              </button>
+            </div>
+
+            <div class="stage-scene" data-scene="review">
+              <div class="user-prompt">
+                <p data-copy="scene1User">
+                  这次 PR 改了配对和重连逻辑，帮我按规范做一次独立审查，顺便跑一遍测试。
+                </p>
+              </div>
+              <div class="subagent-row">
+                <span class="subagent-title">
+                  <svg aria-hidden="true"><use href="assets/icons.svg#brand-openai" /></svg>
+                  <strong data-copy="subagentLabel">子智能体</strong>
+                  <span data-copy="scene1Task">PR 独立审查 · 只读模式</span>
+                </span>
+                <span class="subagent-meta">
+                  <span class="provider-pill">Codex</span>
+                  <time data-copy="scene1Duration">18 秒</time>
+                </span>
+              </div>
+              <div class="dialogue-thread">
+                <div class="dialogue-item">
+                  <span class="face-avatar" data-pose="iroha" aria-hidden="true">
+                    <img src="assets/iroha.webp" width="360" height="544" loading="lazy" alt="" />
+                  </span>
+                  <div class="bubble">
+                    <span class="speaker" data-copy="iroha">伊吕波</span>
+                    <p data-copy="scene1Line1">
+                      小钩晴，麻烦你按仓库审稿规范做一次只读、独立的 PR 审查，整理发现后告诉我呀。
+                    </p>
+                  </div>
+                </div>
+                <div class="dialogue-item">
+                  <span class="face-avatar" data-pose="hare" aria-hidden="true">
+                    <img src="assets/hare.webp" width="360" height="544" loading="lazy" alt="" />
+                  </span>
+                  <div class="bubble highlight">
+                    <span class="speaker" data-copy="hare">小钩晴</span>
+                    <p data-copy="scene1Line2">
+                      伊吕波，结论先给你：主流程没问题，但抓到 2
+                      处断网重连时的空值边界，位置和修法我都列好了。
+                    </p>
+                  </div>
+                </div>
+                <div class="dialogue-item">
+                  <span class="face-avatar" data-pose="iroha" aria-hidden="true">
+                    <img src="assets/iroha.webp" width="360" height="544" loading="lazy" alt="" />
+                  </span>
+                  <div class="bubble">
+                    <span class="speaker" data-copy="iroha">伊吕波</span>
+                    <p data-copy="scene1Line3">
+                      帮大忙了～这两处我都补齐并重跑完测试了，这就把结果交给你确认。
+                    </p>
+                  </div>
+                </div>
+              </div>
+              <div class="scene-outcome">
+                <svg aria-hidden="true"><use href="assets/icons.svg#check" /></svg>
+                <span data-copy="scene1Outcome">
+                  独立审查通过 · 已补齐 2 处边界检查 · 14 项测试全绿
+                </span>
+              </div>
+            </div>
+
+            <div class="stage-scene" data-scene="parallel" hidden>
+              <div class="user-prompt">
+                <p data-copy="scene2User">
+                  列表滚动有点掉帧，虚拟滚动和分页加载两种方案我拿不准，分别试一版对比看看。
+                </p>
+              </div>
+              <div class="subagent-row">
+                <span class="subagent-title">
+                  <svg aria-hidden="true"><use href="assets/icons.svg#brand-claude" /></svg>
+                  <strong data-copy="subagentLabel">子智能体</strong>
+                  <span data-copy="scene2Task">独立工作树 · 分页加载方案原型</span>
+                </span>
+                <span class="subagent-meta">
+                  <span class="provider-pill">Claude Code</span>
+                  <time data-copy="scene2Duration">34 秒</time>
+                </span>
+              </div>
+              <div class="dialogue-thread">
+                <div class="dialogue-item">
+                  <span class="face-avatar" data-pose="iroha" aria-hidden="true">
+                    <img src="assets/iroha.webp" width="360" height="544" loading="lazy" alt="" />
+                  </span>
+                  <div class="bubble">
+                    <span class="speaker" data-copy="iroha">伊吕波</span>
+                    <p data-copy="scene2Line1">
+                      小钩晴，我在当前分支试虚拟滚动，你去独立工作树跑一版分页加载，互不干扰。
+                    </p>
+                  </div>
+                </div>
+                <div class="dialogue-item">
+                  <span class="face-avatar" data-pose="hare" aria-hidden="true">
+                    <img src="assets/hare.webp" width="360" height="544" loading="lazy" alt="" />
+                  </span>
+                  <div class="bubble highlight">
+                    <span class="speaker" data-copy="hare">小钩晴</span>
+                    <p data-copy="scene2Line2">
+                      好，两边实测对比出来了：一万条数据时虚拟滚动帧率更稳，而且不用改动后端接口。
+                    </p>
+                  </div>
+                </div>
+                <div class="dialogue-item">
+                  <span class="face-avatar" data-pose="iroha" aria-hidden="true">
+                    <img src="assets/iroha.webp" width="360" height="544" loading="lazy" alt="" />
+                  </span>
+                  <div class="bubble">
+                    <span class="speaker" data-copy="iroha">伊吕波</span>
+                    <p data-copy="scene2Line3">
+                      那结论很明显了，我把两份体验对比整理好，留给你一键决定采用哪一版。
+                    </p>
+                  </div>
+                </div>
+              </div>
+              <div class="scene-outcome">
+                <svg aria-hidden="true"><use href="assets/icons.svg#check" /></svg>
+                <span data-copy="scene2Outcome">
+                  2 个独立 Git 工作树并行完成 · 零冲突 · 随时一键切换或丢弃
+                </span>
+              </div>
+            </div>
+
+            <div class="stage-scene" data-scene="preview" hidden>
+              <div class="user-prompt">
+                <p data-copy="scene3User">
+                  手机端这个弹窗按钮被裁掉一半了（已在预览里圈出），修完顺便把 PR 的 CI 也盯绿。
+                </p>
+              </div>
+              <div class="subagent-row">
+                <span class="subagent-title">
+                  <img src="assets/antigravity.svg" width="18" height="18" alt="" />
+                  <strong data-copy="subagentLabel">子智能体</strong>
+                  <span data-copy="scene3Task">浏览器复现验证 &amp; CI 巡检</span>
+                </span>
+                <span class="subagent-meta">
+                  <span class="provider-pill">Antigravity</span>
+                  <time data-copy="scene3Duration">26 秒</time>
+                </span>
+              </div>
+              <div class="dialogue-thread">
+                <div class="dialogue-item">
+                  <span class="face-avatar" data-pose="iroha" aria-hidden="true">
+                    <img src="assets/iroha.webp" width="360" height="544" loading="lazy" alt="" />
+                  </span>
+                  <div class="bubble">
+                    <span class="speaker" data-copy="iroha">伊吕波</span>
+                    <p data-copy="scene3Line1">
+                      小钩晴，你按圈出来的窄屏区域帮我复现一下，再盯着这次 PR 的自动检查有没有红灯。
+                    </p>
+                  </div>
+                </div>
+                <div class="dialogue-item">
+                  <span class="face-avatar" data-pose="hare" aria-hidden="true">
+                    <img src="assets/hare.webp" width="360" height="544" loading="lazy" alt="" />
+                  </span>
+                  <div class="bubble highlight">
+                    <span class="speaker" data-copy="hare">小钩晴</span>
+                    <p data-copy="scene3Line2">
+                      复现了，底部留白少算了安全区高度。样式改完后我在窄屏重新确认过，CI
+                      五项检查也全绿了。
+                    </p>
+                  </div>
+                </div>
+                <div class="dialogue-item">
+                  <span class="face-avatar" data-pose="iroha" aria-hidden="true">
+                    <img src="assets/iroha.webp" width="360" height="544" loading="lazy" alt="" />
+                  </span>
+                  <div class="bubble">
+                    <span class="speaker" data-copy="iroha">伊吕波</span>
+                    <p data-copy="scene3Line3">
+                      稳了～修前修后的画面和 PR 状态都留在这条会话里，随时点开就能合并。
+                    </p>
+                  </div>
+                </div>
+              </div>
+              <div class="scene-outcome">
+                <svg aria-hidden="true"><use href="assets/icons.svg#check" /></svg>
+                <span data-copy="scene3Outcome">
+                  内置浏览器圈选已修复 · 5 项 CI 检查全部通过 · PR 已就绪
+                </span>
+              </div>
+            </div>
           </div>
-          <div>
-            <dt data-copy="browser">指给伙伴看</dt>
-            <dd data-copy="browserText">
-              页面看着不对？在浏览器预览里圈出来。测试没过？把内置终端里的报错发给伙伴。
-            </dd>
-          </div>
-          <div>
-            <dt data-copy="pullRequest">PR 有了新消息</dt>
-            <dd data-copy="pullRequestText">
-              提交 PR 后，留在原来的对话里跟进 CI 和评审意见。要再改一版，接着说就好。
-            </dd>
-          </div>
-        </dl>
+
+          <p class="stage-foot" data-scene-foot="review" data-copy="scene1Foot">
+            主角色负责和你沟通和把关，子代理在独立上下文里专心排查，避免自己审自己漏掉盲区。
+          </p>
+          <p class="stage-foot" data-scene-foot="parallel" data-copy="scene2Foot" hidden>
+            不同思路各跑各的独立工作树，不用手工切分支，等看到实际效果再拍板。
+          </p>
+          <p class="stage-foot" data-scene-foot="preview" data-copy="scene3Foot" hidden>
+            页面看着不对直接在内置浏览器里圈给伙伴，测试报错和 PR 评审也留在同一条对话里跟到底。
+          </p>
+        </div>
       </section>
 
       <section id="acp" class="agents">
         <div class="wrap">
-          <div>
-            <h2 data-copy="bringAgent">接入你常用的 Agent</h2>
-            <p data-copy="agentIntro">
-              用 Codex 写代码，再请 Claude Code 看一眼。任何支持 ACP 协议的 Agent 软件，都能接入
-              NagiCode。
-            </p>
+          <h2 data-copy="bringAgent">不是又一个 Agent，而是所有 Agent 的协调器</h2>
+          <p class="section-intro" data-copy="agentIntro">
+            NagiCode 不替代你喜欢的模型和工具，而是通过开放的 ACP
+            协议统一调用它们——把你已有的订阅、角色陪伴、长期记忆和手机远程收进同一个工作台。
+          </p>
+
+          <div class="orchestrator" aria-describedby="artwork-rights">
+            <div class="orch-hub">
+              <div class="orch-brand">
+                <img src="assets/nagicode.svg" width="44" height="44" alt="" />
+                <div>
+                  <div class="orch-title">
+                    <strong>NagiCode</strong>
+                    <span class="orch-badge" data-copy="orchBadge">多 Agent 协调器</span>
+                  </div>
+                  <p data-copy="orchSummary">
+                    统一管理多条会话、伙伴分工、长期记忆、安全审批与手机远程访问
+                  </p>
+                </div>
+              </div>
+              <div class="orch-avatars" aria-hidden="true">
+                <span class="face-avatar" data-pose="iroha">
+                  <img src="assets/iroha.webp" width="360" height="544" loading="lazy" alt="" />
+                </span>
+                <span class="face-avatar" data-pose="hare">
+                  <img src="assets/hare.webp" width="360" height="544" loading="lazy" alt="" />
+                </span>
+                <span class="face-avatar" data-pose="ibuki">
+                  <img src="assets/ibuki.webp" width="360" height="544" loading="lazy" alt="" />
+                </span>
+                <span class="face-avatar" data-pose="mari">
+                  <img src="assets/mari.webp" width="360" height="544" loading="lazy" alt="" />
+                </span>
+              </div>
+            </div>
+
+            <div class="orch-bus" aria-hidden="true">
+              <span class="orch-protocol">
+                <svg><use href="assets/icons.svg#plug" /></svg>
+                <span data-copy="orchProtocol">通过 ACP 协议统一调用</span>
+              </span>
+            </div>
+
+            <div class="orch-flagships">
+              <article class="agent-card">
+                <div class="agent-head">
+                  <span class="agent-icon">
+                    <svg aria-hidden="true"><use href="assets/icons.svg#brand-openai" /></svg>
+                  </span>
+                  <div>
+                    <h3>Codex</h3>
+                    <small>OpenAI</small>
+                  </div>
+                </div>
+                <p data-copy="codexDesc">擅长高频实现、跑命令与独立子任务执行</p>
+              </article>
+
+              <article class="agent-card">
+                <div class="agent-head">
+                  <span class="agent-icon">
+                    <svg aria-hidden="true"><use href="assets/icons.svg#brand-claude" /></svg>
+                  </span>
+                  <div>
+                    <h3>Claude Code</h3>
+                    <small>Anthropic</small>
+                  </div>
+                </div>
+                <p data-copy="claudeDesc">擅长复杂需求拆解、深度推理与代码把关</p>
+              </article>
+
+              <article class="agent-card">
+                <div class="agent-head">
+                  <span class="agent-icon">
+                    <img src="assets/antigravity.svg" width="24" height="24" alt="" />
+                  </span>
+                  <div>
+                    <h3>Google Antigravity</h3>
+                    <small data-copy="antigravityTag">官方 ACP 原生</small>
+                  </div>
+                </div>
+                <p data-copy="antigravityDesc">内置官方 Antigravity ACP 接入，一键登录即用</p>
+              </article>
+            </div>
+
+            <div class="orch-more">
+              <p class="orch-more-label" data-copy="orchMoreLabel">
+                同时支持更多内置与所有兼容 ACP 协议的 Agent
+              </p>
+              <ul class="agent-pills">
+                <li>
+                  <svg aria-hidden="true"><use href="assets/icons.svg#brand-opencode" /></svg>
+                  OpenCode
+                </li>
+                <li>
+                  <svg aria-hidden="true"><use href="assets/icons.svg#brand-grok" /></svg>
+                  Grok Build
+                </li>
+                <li>
+                  <svg aria-hidden="true"><use href="assets/icons.svg#brand-kiro" /></svg>
+                  Kiro
+                </li>
+                <li>Pi</li>
+                <li>Muse Code</li>
+                <li>fx</li>
+                <li>Oh My Pi</li>
+              </ul>
+              <ul class="agent-pills capabilities">
+                <li class="accent">
+                  <svg aria-hidden="true"><use href="assets/icons.svg#search" /></svg>
+                  <span data-copy="orchRegistry">ACP Registry 目录搜索</span>
+                </li>
+                <li class="accent">
+                  <svg aria-hidden="true"><use href="assets/icons.svg#terminal" /></svg>
+                  <span data-copy="orchLocalCmd">任意本地 ACP 命令</span>
+                </li>
+              </ul>
+            </div>
           </div>
-          <div>
-            <h3 data-copy="agentSetup">通过 ACP 添加 Agent</h3>
+
+          <div class="acp-setup">
+            <h3 data-copy="agentSetup">怎么接入你的 Agent？</h3>
             <p data-copy="setup">
-              打开「设置 → 智能体提供方 → 添加提供方 → 显示更多」。从 ACP Registry 搜索并添加
-              Agent，或选择「本地 ACP 命令」，填写程序路径和启动参数。
+              打开「设置 → 智能体提供方 → 添加提供方 → 显示更多」，即可从 ACP Registry
+              搜索安装，或选择「本地 ACP 命令」填写路径和启动参数。
             </p>
             <div class="release-links">
               <a

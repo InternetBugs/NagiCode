@@ -19,6 +19,13 @@ const translations = {
       "NagiCode is a free, open-source coding workspace. Code with your favorite character, read her diary and pick up the conversation on your phone. Connect any agent that supports ACP.",
     meet: "Meet your companion",
     customization: "How do I customize my companion?",
+    agents: "ACP",
+    bringAgent: "Use your own agent",
+    agentIntro:
+      "Write with Codex and ask Claude Code for a second opinion. NagiCode works with any agent that supports the Agent Client Protocol (ACP).",
+    agentSetup: "Add an agent via ACP",
+    desktopSetup:
+      "NagiCode is free and open source. Sign in to your preferred agent and open a project to start coding with your companion.",
     get: "Download NagiCode",
     getDesktop: "Desktop app",
     getMobile: "Mobile app",
@@ -153,6 +160,13 @@ const translations = {
       "NagiCode は無料のオープンソース AI 開発環境です。好きなキャラとコードを書き、日記を読んで、スマホでも会話の続きを。ACP 対応のあらゆるエージェントを接続できます。",
     meet: "パートナーの紹介",
     customization: "パートナーをカスタマイズするには？",
+    agents: "ACP",
+    bringAgent: "いつものエージェント",
+    agentIntro:
+      "Codex で書いたコードを Claude Code にも見てもらう。NagiCode なら、ACP（Agent Client Protocol）に対応したどのエージェントでも使えます。",
+    agentSetup: "ACP で追加するには",
+    desktopSetup:
+      "NagiCode は無料で使えるオープンソースの開発環境です。いつものエージェントにログインしてプロジェクトを開いたら、パートナーと一緒に始めましょう。",
     get: "ダウンロード",
     getDesktop: "デスクトップ版",
     getMobile: "スマホ版",
@@ -328,12 +342,18 @@ document.addEventListener("keydown", (event) => {
 
 const sections = [...document.querySelectorAll("main section")];
 const links = navigation.querySelectorAll('a[href^="#"]');
+const header = document.querySelector("header");
 let activeSection;
 function updateNavigation() {
   const atEnd = window.scrollY + innerHeight >= document.documentElement.scrollHeight - 2;
+  const headerHeight = header.offsetHeight;
+  // On tall screens, multiple anchors can share the same final scroll position.
   const current = atEnd
-    ? sections.at(-1)
-    : sections.findLast((section) => section.getBoundingClientRect().top <= innerHeight / 3);
+    ? (sections.find(
+        (section) =>
+          section.matches(":target") && section.getBoundingClientRect().top >= headerHeight - 1,
+      ) ?? sections.at(-1))
+    : sections.findLast((section) => section.getBoundingClientRect().top <= headerHeight + 1);
   if (current === activeSection) return;
   activeSection = current;
   for (const link of links) {
@@ -342,6 +362,7 @@ function updateNavigation() {
   }
 }
 window.addEventListener("scroll", updateNavigation, { passive: true });
+window.addEventListener("hashchange", updateNavigation);
 window.addEventListener("resize", updateNavigation);
 updateNavigation();
 

@@ -38,6 +38,7 @@
           <a href="#home" data-copy="home" aria-current="location">首页</a>
           <a href="#features" data-copy="features">功能一览</a>
           <a href="#development" data-copy="development">开发工作台</a>
+          <a href="#acp" data-copy="agents">ACP 接入</a>
           <a href="#download" data-copy="download">下载</a>
           <a
             href="https://github.com/InternetBugs/NagiCode/blob/main/docs/README.zh-CN.md"
@@ -470,6 +471,7 @@
                 <a href="#development">
                   <span data-copy="development">开发工作台</span>
                 </a>
+                <a href="#acp"><span data-copy="agents">ACP 接入</span></a>
                 <a href="https://github.com/InternetBugs/NagiCode/blob/main/docs/user/subagents.md">
                   <span data-copy="delegationGuide">任务委派指南</span>
                   <svg aria-hidden="true"><use href="assets/icons.svg#arrow-up-right" /></svg>
@@ -525,6 +527,33 @@
         </dl>
       </section>
 
+      <section id="acp" class="agents">
+        <div class="wrap">
+          <div>
+            <h2 data-copy="bringAgent">接入你常用的 Agent</h2>
+            <p data-copy="agentIntro">
+              用 Codex 写代码，再请 Claude Code 看一眼。任何支持 ACP 协议的 Agent 软件，都能接入
+              NagiCode。
+            </p>
+          </div>
+          <div>
+            <h3 data-copy="agentSetup">通过 ACP 添加 Agent</h3>
+            <p data-copy="setup">
+              打开「设置 → 智能体提供方 → 添加提供方 → 显示更多」。从 ACP Registry 搜索并添加
+              Agent，或选择「本地 ACP 命令」，填写程序路径和启动参数。
+            </p>
+            <div class="release-links">
+              <a
+                href="https://github.com/InternetBugs/NagiCode/blob/main/docs/user/providers-acp.md"
+              >
+                <span data-copy="acpGuide">ACP 接入指南</span>
+                <svg aria-hidden="true"><use href="assets/icons.svg#arrow-up-right" /></svg>
+              </a>
+            </div>
+          </div>
+        </div>
+      </section>
+
       <section id="download" class="wrap downloads">
         <h2 data-copy="get">下载 NagiCode</h2>
         <div class="download-groups">
@@ -553,9 +582,8 @@
                 <b>Linux</b><span>x64 CLI · .tar.gz</span>
               </a>
             </div>
-            <p data-copy="setup">
-              打开「设置 → 智能体提供方 → 添加提供方 → 显示更多」。从 ACP Registry 搜索并添加
-              Agent，或选择「本地 ACP 命令」，填写程序路径和启动参数。
+            <p data-copy="desktopSetup">
+              NagiCode 免费开源。安装后，登录你常用的 Agent，打开项目就能和伙伴一起写代码。
             </p>
             <div class="release-links">
               <a

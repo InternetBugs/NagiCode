@@ -760,7 +760,7 @@ function CompanionEditor({
                   nickname={team ? nickname : undefined}
                   onNicknameChange={setNicknameDraft}
                   canWrite={canWrite}
-                  pending={pending}
+                  pending={pending || bundleAction !== null}
                   canGenerate={canViewJournal}
                   generationStartedAt={generationStartedAt}
                   setGenerationStartedAt={setGenerationStartedAt}

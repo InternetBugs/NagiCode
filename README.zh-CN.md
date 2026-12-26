@@ -1,22 +1,18 @@
-<p align="center">
-  <img src="./assets/prod/nagicode.svg" width="80" height="80" alt="NagiCode" />
-</p>
-
-<h1 align="center">NagiCode</h1>
-
-<p align="center"><strong>让喜欢的角色，陪你一起写代码。</strong></p>
-
-<p align="center">NagiCode 是一款基于 <a href="https://github.com/pingdotgg/t3code">T3 Code</a> 打造的开源 AI 编程工作台。你可以定制二次元伙伴，一起积累记忆和日记，也可以在这里完成从多 Agent 协作到代码审查的日常开发。</p>
-
 <p align="center"><a href="./README.md">English</a> · <strong>简体中文</strong> · <a href="./README.ja.md">日本語</a></p>
 
+<h1 align="center">
+  <a name="nagicode"></a>
+  <img src="./assets/readme/nagicode.webp" width="100%" alt="NagiCode" />
+</h1>
+
 <p align="center">
-  <a href="./LICENSE"><img src="https://img.shields.io/badge/code-MIT-3182ce" alt="MIT" /></a>
-  <img src="https://img.shields.io/badge/desktop-macOS%20%C2%B7%20Windows%20%C2%B7%20Linux-3182ce" alt="macOS, Windows, Linux" />
-  <img src="https://img.shields.io/badge/clients-Web%20%C2%B7%20iOS%20%C2%B7%20Android-3182ce" alt="Web, iOS, Android" />
+  <strong>让喜欢的角色，陪你一起写代码。</strong><br />
+  基于 <a href="https://github.com/pingdotgg/t3code">T3 Code</a> 的开源 AI 编程工作台，支持多 Agent 协作和代码审查。
 </p>
 
-<p align="center"><a href="#quick-start">快速开始</a> · <a href="#create-a-character">生成自己的角色</a> · <a href="#relay">自托管 Relay</a> · <a href="./docs/README.zh-CN.md">完整文档</a></p>
+<p align="center">
+  <strong><a href="https://github.com/InternetBugs/NagiCode/releases">下载安装</a></strong> &nbsp; · &nbsp; <a href="#quick-start">快速开始</a> &nbsp; · &nbsp; <a href="./docs/README.zh-CN.md">使用文档</a>
+</p>
 
 <p align="center">
   <img src="./assets/readme/chat-companion.png" width="960" alt="NagiCode 主对话界面与伊吕波陪伴立绘" />

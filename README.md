@@ -1,22 +1,18 @@
-<p align="center">
-  <img src="./assets/prod/nagicode.svg" width="80" height="80" alt="NagiCode" />
-</p>
-
-<h1 align="center">NagiCode</h1>
-
-<p align="center"><strong>Write code with your favorite character by your side.</strong></p>
-
-<p align="center">NagiCode is an open-source coding workspace built on <a href="https://github.com/pingdotgg/t3code">T3 Code</a>. Create your own anime companion, keep a shared diary, and take a task from parallel agents to code review.</p>
-
 <p align="center"><strong>English</strong> · <a href="./README.zh-CN.md">简体中文</a> · <a href="./README.ja.md">日本語</a></p>
 
+<h1 align="center">
+  <a name="nagicode"></a>
+  <img src="./assets/readme/nagicode.webp" width="100%" alt="NagiCode" />
+</h1>
+
 <p align="center">
-  <a href="./LICENSE"><img src="https://img.shields.io/badge/code-MIT-3182ce" alt="MIT" /></a>
-  <img src="https://img.shields.io/badge/desktop-macOS%20%C2%B7%20Windows%20%C2%B7%20Linux-3182ce" alt="macOS, Windows, Linux" />
-  <img src="https://img.shields.io/badge/clients-Web%20%C2%B7%20iOS%20%C2%B7%20Android-3182ce" alt="Web, iOS, Android" />
+  <strong>Code with your favorite character.</strong><br />
+  NagiCode is an open-source AI coding workspace built on <a href="https://github.com/pingdotgg/t3code">T3 Code</a>.
 </p>
 
-<p align="center"><a href="#quick-start">Quick start</a> · <a href="#create-a-character">Create a character</a> · <a href="#relay">Self-hosted relay</a> · <a href="./docs/README.md">Documentation</a></p>
+<p align="center">
+  <strong><a href="https://github.com/InternetBugs/NagiCode/releases">Download</a></strong> &nbsp; · &nbsp; <a href="#quick-start">Quick start</a> &nbsp; · &nbsp; <a href="./docs/README.md">Docs</a>
+</p>
 
 <p align="center">
   <img src="./assets/readme/chat-companion.png" width="960" alt="NagiCode chat view with the Iroha companion" />

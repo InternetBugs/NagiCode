@@ -11,30 +11,84 @@ const translations = {
     menu: "Menu",
     close: "Close",
     tagline: "Code with your favorite character",
-    lead: "Run Codex and Claude Code side by side in an open-source workspace. Your companion flags changes for review and keeps a diary of what you solve together.",
+    lead: "NagiCode is an open-source AI workspace for any coding agent that supports the Agent Client Protocol (ACP). Write code, review changes and keep a project diary with your companion.",
     get: "Download NagiCode",
     guide: "Get started",
     companion: "Companions",
     diary: "Diary",
     coding: "Multitasking",
     mobile: "Mobile",
-    captions: [
-      "Choose the artwork, voice and greetings for your companion. Minimize the window and they’ll stay on your desktop to let you know when a task needs your input.",
-      "Why did we change how bookmarks are stored last week? Look up the discussion in your companion’s diary. Edit memories or pause recording in a private chat.",
-      "Have Codex fix a bookmark bug while Claude Code writes tests in a separate worktree. Review the diff and leave a comment on the exact line that needs work.",
-      "Leave the tests running on your computer. Check results and reply from a paired phone in the same thread. Your agents and code stay on your computer.",
-    ],
+    profileIntro:
+      "Select a portrait in chat to choose a coding companion. Invite others to help, too. Here’s how you could divide the work when two books with the same title share one bookmark.",
+    diaryIntro:
+      "Why did we change how bookmarks are stored last week? Open Memories and diary from the portrait. The memory records the rule that books with the same title need separate bookmarks. The diary tells the story of how you figured it out.",
+    codingIntro:
+      "Run any combination of ACP-compatible agents in parallel. For example, have Codex fix the shared bookmark bug while Claude Code checks what happens if a saved page number goes past the end of a book.",
+    mobileIntro:
+      "Need to leave while the bookmark tests are running? Keep your computer awake and open the same thread on your phone to check results, review the diff or approve the next step. Your agents and code stay on your computer.",
+    team: "Invite teammates",
+    teamText:
+      "In Settings → Companion → Relationships, turn on Enable subagent personas. Pick a specialty and a model for each companion, then invite them from the thread’s companion menu.",
+    customize: "Choose how she greets you",
+    customizeText:
+      "Create a character in Settings → Companion. Ask her to call you “Librarian” and greet you with a question about your next read when you open Bookshelf.",
+    poses: "Match the portrait to the task",
+    posesText:
+      "Start with one idle image. Add pictures or looping videos for any of 12 states, including thinking, coding and waiting for input. Empty slots use the idle image.",
+    desktop: "See progress on your desktop",
+    desktopText:
+      "Turn on Desktop companion in Portraits and layout. Minimize the main window and drag your companion to a corner to keep the task status in view.",
+    remember: "Save a preference",
+    rememberText:
+      "Choose Remember in the portrait menu and add “Before fixing a bug, write a test that reproduces it.” Your companion can draw on this preference next time.",
+    revisit: "Trace a decision",
+    revisitText:
+      "Search memories by date or category, check their sources and edit or archive outdated notes. Browse the diary by date, author or favorites to revisit a fix.",
+    privacy: "Choose what to keep",
+    privacyText:
+      "Private conversation pauses recall, learning and diary entries for that thread. Automatic memory and diary writing use your text model’s quota. Set limits or disable them in settings.",
+    split: "Give each task its own files",
+    splitText:
+      "Choose New worktree in the second thread and start from the same branch. Each agent gets a separate copy of the files so both can edit and run tests at once.",
+    review: "Ask about a specific line",
+    reviewText:
+      "Open the diff and check that both saving and loading use the book ID. Leave an inline comment asking how to migrate bookmarks saved by title.",
+    test: "Test and submit",
+    testText:
+      "Run the tests in the built-in terminal and reopen both books in the browser. Once one opens on page 7 and the other on page 42, commit your changes and open a pull request.",
+    host: "Enable access on your computer",
+    hostText:
+      "In the desktop app, open Settings → Sharing & access, enable network access and restart NagiCode. Return to the same settings and choose Create pairing link.",
+    pair: "Pair your phone",
+    pairText:
+      "On the same network, scan the QR code or open the pairing link. Choose the original project and thread, then ask “Did the migration test for old bookmarks pass?”",
+    away: "Connect away from home",
+    awayText:
+      "Set up Tailscale or a self-hosted relay before leaving your network. With a relay, your computer connects out to your server, so you can skip router port forwarding.",
     setup:
-      "Install NagiCode on your computer and connect a coding agent you’ve signed in to. Pair your phone to continue on the go.",
+      "On your computer, open Settings → Providers → Add provider → Show more. Search the ACP Registry or choose Local ACP command and enter the program path and arguments. Pair your phone with this computer to use the mobile app.",
+    acpGuide: "Connect an ACP agent",
     unsigned: "Self-sign · .ipa",
     preview: "Includes pre-releases",
     releases: "All releases and changelogs",
     license: "MIT-licensed source code",
     fork: "Independent fork of T3 Code",
     iroha: "Iroha",
+    irohaStyle:
+      "A sleepy bookworm who gets straight to the point. Ask her to find out why both books open on the same page.",
+    irohaLine: "“Just leave the paperwork there, Sensei… Five more minutes…”",
     hare: "Hare",
+    hareStyle:
+      "A soft-spoken engineer who leads with the answer. Ask her to save and load progress by book ID instead of title.",
+    hareLine: "“Sensei, what feature should we add to Bookshelf today?”",
     ibuki: "Ibuki",
+    ibukiStyle:
+      "She loves drawing and explaining ideas with examples. Have her test that one book stays on page 7 and the other on page 42.",
+    ibukiLine: "“Hmm… Sensei, how did the sun I drew turn into pudding?”",
     mari: "Mari",
+    mariStyle:
+      "Gentle and thoughtful, she puts readers first. Ask her to check whether they can recover old bookmarks after upgrading.",
+    mariLine: "“Let’s take a little break, Sensei. I’ll stay with you.”",
     rights:
       "Blue Archive characters © NEXON Games Co., Ltd. and their respective rights holders. All rights reserved.",
     independent:
@@ -56,30 +110,84 @@ const translations = {
     menu: "メニュー",
     close: "閉じる",
     tagline: "好きなキャラと一緒にコードを書こう",
-    lead: "Codex や Claude Code で並行開発できるオープンソースの AI 開発環境。デスクトップのパートナーがレビューのタイミングを知らせ、一緒に解決したことを日記に残します。",
+    lead: "NagiCode は、ACP（Agent Client Protocol）に対応するあらゆるエージェントを接続できるオープンソースの AI 開発環境です。パートナーと一緒にコードを書き、変更を確認し、解決までの道のりを日記に残せます。",
     get: "ダウンロード",
     guide: "はじめに",
     companion: "パートナー",
     diary: "記憶と日記",
     coding: "並行開発",
     mobile: "スマホ連携",
-    captions: [
-      "立ち絵や口調、あいさつを自分好みに。ウィンドウを最小化しても、パートナーがデスクトップに残って返信が必要なときにお知らせします。",
-      "先週、しおりの保存方法を変えたのはなぜ？ パートナーの日記で当時のやり取りを振り返れます。記憶の編集や、プライベートチャットでの記録の一時停止もできます。",
-      "Codex がしおりの不具合を直す間に、別の作業ツリーで Claude Code にテストを依頼。差分を確認し、気になる行に直接コメントできます。",
-      "パソコンでテストを走らせたまま、ペアリングしたスマホで結果を確認。同じスレッドで返信でき、コードもエージェントもパソコンに残ります。",
-    ],
+    profileIntro:
+      "チャットの立ち絵から一緒にコードを書くパートナーを選び、ほかの仲間も招待できます。例えば、同じ題名の本がしおりを共有してしまう不具合なら、こんな分担ができます。",
+    diaryIntro:
+      "先週、しおりの保存方法を変えたのはなぜ？ 立ち絵から「記憶と日記」を開くと、記憶には「同じ題名でも本ごとに進み具合を記録する」というルールが、日記にはその理由を突き止めた日の出来事が残ります。",
+    codingIntro:
+      "ACP 対応のエージェントを自由に組み合わせて並行開発できます。例えば、Codex が同じ題名の本でしおりが混ざる不具合を直す間に、保存したページ番号が総ページ数を超えた場合の動作を Claude Code に調べてもらえます。",
+    mobileIntro:
+      "しおりのテスト中に出かける時間になっても、パソコンを起動したままスマホで同じスレッドを開けば、テスト結果や差分を確認し、次の操作を承認できます。コードとエージェントはパソコンに残ります。",
+    team: "仲間を招待して分担する",
+    teamText:
+      "「設定 → Companion → キャラクターの関係」でサブエージェントのペルソナを有効にします。各自の専門分野とモデルを設定し、スレッドのコンパニオンメニューから招待します。",
+    customize: "呼び方や口調を決める",
+    customizeText:
+      "「設定 → Companion」でキャラクターを作成。例えば、あなたを「館長」と呼び、Bookshelf を開くと次に読みたい本を尋ねるように設定できます。",
+    poses: "作業に合わせて立ち絵を変える",
+    posesText:
+      "待機中の画像が1枚あれば始められます。思考中、コーディング中、返事待ちなど12種類の状態に画像やループ動画を設定でき、空欄には待機中の画像が使われます。",
+    desktop: "最小化しても進み具合を確認",
+    desktopText:
+      "デスクトップ版の「Portraits and layout」で「デスクトップの看板娘」をオンにします。ウィンドウを最小化したら、作業状況を表示する立ち絵を画面の隅にドラッグできます。",
+    remember: "好みを覚えてもらう",
+    rememberText:
+      "立ち絵のメニューから「バグを直す前に、まず再現テストを書いて」と記憶に追加。次に不具合が起きたときも、パートナーがこの好みを参考にできます。",
+    revisit: "判断の理由を振り返る",
+    revisitText:
+      "日付や分類で記憶を検索し、出典を確認して編集やアーカイブができます。日記はカレンダー、書き手、お気に入りから探せます。",
+    privacy: "記録する会話を選ぶ",
+    privacyText:
+      "「プライベートな会話」では、その会話での記憶の参照、学習、日記への記録を一時停止します。自動記録にはテキストモデルの利用枠を使います。設定で上限を決めたり、オフにしたりできます。",
+    split: "作業場所を分ける",
+    splitText:
+      "もう一つのスレッドで「新しいワークツリー」を選び、同じブランチから始めます。別々の作業フォルダーで、同時に編集やテストができます。",
+    review: "気になる行で質問する",
+    reviewText:
+      "差分を開き、しおりの保存と読み込みの両方に本の ID を使っているか確認します。該当の行に「書名で保存した古いしおりはどう移行する？」とコメントできます。",
+    test: "テストして変更を提出する",
+    testText:
+      "内蔵ターミナルでテストを実行し、ブラウザーで2冊を開き直します。片方が7ページ、もう片方が42ページで開いたら、コミットしてプルリクエストを作成します。",
+    host: "パソコンで接続を許可する",
+    hostText:
+      "デスクトップ版の「設定 → 共有とアクセス」でネットワークアクセスを有効にし、NagiCode を再起動します。同じ画面で「ペアリングリンクを作成」を選びます。",
+    pair: "スマホでペアリングする",
+    pairText:
+      "同じネットワークで QR コードを読み取るか、リンクを開きます。元のプロジェクトとスレッドを選び、「古いしおりの移行テストは通った？」と続けて聞けます。",
+    away: "外出先から接続する",
+    awayText:
+      "出かける前に Tailscale か自前の中継サーバーを設定します。中継を使う場合はパソコンから接続するので、自宅のルーターでポートを開放せずに済みます。",
     setup:
-      "まずパソコンに NagiCode をインストールし、ログイン済みのコーディングエージェントに接続します。スマホはパソコンとペアリングして使えます。",
+      "パソコンで「設定 → プロバイダー → プロバイダーを追加 → さらに表示」を開きます。ACP Registry から追加するか、「ローカルの ACP コマンド」でパスと引数を入力します。スマホはこのパソコンとペアリングして使えます。",
+    acpGuide: "ACP 接続ガイド",
     unsigned: "要自己署名 · .ipa",
     preview: "プレリリースを含みます",
     releases: "すべてのリリースと更新履歴",
     license: "ソースコードは MIT ライセンス",
     fork: "T3 Code の独立したフォーク",
     iroha: "イロハ",
+    irohaStyle:
+      "読書とお昼寝が大好きで、話すときは要点から。2冊とも同じページで開く原因を探してもらいましょう。",
+    irohaLine: "「ふぁ……書類はそこに置いてください、先生……あと5分だけ……」",
     hare: "ハレ",
+    hareStyle:
+      "静かな声で結論から話すエンジニア。進み具合の保存と読み込みに、書名の代わりに本の ID を使う修正を任せます。",
+    hareLine: "「先生、今日は Bookshelf にどんな機能を追加する？」",
     ibuki: "イブキ",
+    ibukiStyle:
+      "お絵描きが大好きで、例え話が得意。片方が7ページ、もう片方が42ページで開くことを確かめるテストを頼みます。",
+    ibukiLine: "「あれ……先生、イブキが描いたお日さまがプリンになっちゃった……」",
     mari: "マリー",
+    mariStyle:
+      "穏やかで読者思い。アップデートした後も、前に保存したしおりが使えるか確認してもらいましょう。",
+    mariLine: "「先生、少し手を休めましょう。私もご一緒しますね。」",
     rights:
       "『ブルーアーカイブ』のキャラクターの著作権は NEXON Games Co., Ltd. および各権利者に帰属します。© NEXON Games Co., Ltd.",
     independent:
@@ -100,7 +208,6 @@ const address = new URL(location.href);
 const requested = address.searchParams.get("lang");
 const locale = Object.hasOwn(translations, requested) ? requested : "zh-CN";
 const copy = translations[locale];
-const captions = document.querySelectorAll("figcaption p");
 const menu = document.querySelector(".menu");
 const navigation = document.querySelector("nav");
 const dialog = document.querySelector("dialog");
@@ -117,6 +224,9 @@ menu.setAttribute("aria-label", copy.menu);
 dialog.querySelector("button").setAttribute("aria-label", copy.close);
 if (locale !== "zh-CN") {
   document.title = "NagiCode — " + copy.tagline;
+  document.querySelector('meta[property="og:title"]').content = document.title;
+  document.querySelector('meta[name="description"]').content = copy.lead;
+  document.querySelector('meta[property="og:description"]').content = copy.lead;
   document.querySelectorAll("[data-copy]").forEach((element) => {
     element.textContent = copy[element.dataset.copy];
   });
@@ -125,9 +235,6 @@ if (locale !== "zh-CN") {
   });
   document.querySelector(".choices").setAttribute("aria-label", copy.features);
   document.querySelector(".primary span").textContent = copy.download;
-  captions.forEach((caption, index) => {
-    caption.textContent = copy.captions[index];
-  });
 }
 
 function setMenu(open) {
@@ -171,15 +278,12 @@ updateNavigation();
 const screenshot = document.querySelector(".screenshot");
 const image = screenshot.querySelector("img");
 const choices = document.querySelectorAll(".choices button");
-choices.forEach((button, index) => {
+const panels = document.querySelectorAll("[data-panel]");
+choices.forEach((button) => {
   button.onclick = () => {
     for (const option of choices) option.setAttribute("aria-pressed", String(option === button));
-    captions.forEach((caption, position) => {
-      caption.hidden = position !== index;
-    });
     const screen = button.dataset.screen;
-    document.querySelector(".profile").hidden = screen !== "profile";
-    document.querySelector(".journal").hidden = screen !== "diary";
+    for (const panel of panels) panel.hidden = panel.dataset.panel !== screen;
     screenshot.hidden = screen === "profile" || screen === "diary";
     if (!screenshot.hidden) {
       screenshot.href = "assets/" + screen + ".webp";

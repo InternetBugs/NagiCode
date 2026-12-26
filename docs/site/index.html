@@ -6,14 +6,14 @@
     <title>NagiCode — 让喜欢的角色陪你写代码</title>
     <meta
       name="description"
-      content="NagiCode 是一款开源 AI 编程工作台。用 Codex、Claude Code 并行开发，和自定义角色一起审查代码、记录项目日记，在手机上接着工作。"
+      content="NagiCode 是一款开源 AI 编程工作台，可接入任何支持 ACP 协议的 Agent 软件。和自定义伙伴一起并行开发、审查代码、记录项目日记，在手机上接着工作。"
     />
     <meta name="theme-color" content="#ffffff" />
     <meta property="og:type" content="website" />
     <meta property="og:title" content="NagiCode — 让喜欢的角色陪你写代码" />
     <meta
       property="og:description"
-      content="开源 AI 编程工作台，支持自定义桌面伙伴、记忆与日记、多 Agent 协作和手机接力。"
+      content="NagiCode 可接入任何支持 ACP 协议的 Agent 软件。和桌面伙伴一起写代码、审查改动，在手机上接着工作。"
     />
     <meta property="og:image" content="https://internetbugs.github.io/NagiCode/assets/share.jpg" />
     <meta name="twitter:card" content="summary_large_image" />
@@ -77,8 +77,8 @@
             <h1>NagiCode</h1>
             <p class="tagline" data-copy="tagline">让喜欢的角色陪你写代码</p>
             <p class="lead" data-copy="lead">
-              开源 AI 编程工作台，用 Codex 和 Claude Code
-              并行开发。桌面伙伴会提醒你审查改动，把一起解决的问题写进日记。
+              NagiCode 是一款开源 AI 编程工作台，可接入任何支持 ACP 协议的 Agent
+              软件。和伙伴一起写代码、审查改动，把解决问题的过程写进日记。
             </p>
             <div class="actions">
               <a class="button primary" href="#download">
@@ -138,51 +138,64 @@
           </div>
           <figure>
             <figcaption aria-live="polite">
-              <p>
-                定制伙伴的立绘、语气和问候语。最小化窗口后，伙伴还会留在桌面，等需要你回复时再提醒你。
+              <p data-copy="profileIntro" data-panel="profile">
+                点聊天里的立绘，选一位伙伴陪你写代码，也可以邀请其他伙伴一起帮忙。比如书架上两本同名书共用了一枚书签，你可以这样分工。
               </p>
-              <p hidden>
-                上周为什么改了书签的存储方式？翻开伙伴的日记，找回当时的讨论。你也可以编辑记忆，或在私密对话中暂停记录。
+              <p data-copy="diaryIntro" data-panel="diary" hidden>
+                上周为什么改了书签的存储方式？点击立绘，打开「记忆与日记」。记忆里能找到「同名书要分别保存进度」这条规则，日记里还能读到当时的排查经过。
               </p>
-              <p hidden>
-                让 Codex 修复书签问题，同时让 Claude Code
-                在独立的工作目录里补测试。查看代码差异，直接在改动的那一行留言。
+              <p data-copy="codingIntro" data-panel="bookmark-diff" hidden>
+                你可以自由搭配支持 ACP 的 Agent 并行开发。比如，让 Codex
+                修复同名书共用书签的问题，同时让 Claude Code
+                检查保存的页码超过全书页数时会发生什么。
               </p>
-              <p hidden>
-                电脑继续跑测试，你可以拿起已配对的手机查看结果、回复伙伴，接着处理同一个任务。代码和编程助手都留在电脑上。
+              <p data-copy="mobileIntro" data-panel="relay" hidden>
+                书签测试还在跑，你已经准备出门了。让电脑保持唤醒，在手机上打开原来的会话，就能看测试结果、检查代码差异，或批准下一步操作。代码和编程助手都留在电脑上。
               </p>
             </figcaption>
-            <div class="profile">
+            <div class="profile" data-panel="profile">
               <ul class="portraits" aria-describedby="artwork-rights">
                 <li>
-                  <img
-                    src="assets/iroha.webp"
-                    width="360"
-                    height="544"
-                    alt=""
-                    loading="lazy"
-                  /><span data-copy="iroha">伊吕波</span>
+                  <img src="assets/iroha.webp" width="360" height="544" alt="" loading="lazy" />
+                  <strong data-copy="iroha">伊吕波</strong>
+                  <p data-copy="irohaStyle">
+                    爱读书和午睡，讲问题总能抓住重点。请她排查两本书为什么会跳到同一页。
+                  </p>
+                  <blockquote data-copy="irohaLine">
+                    「呼……公文就放那儿吧，老师……再五分钟……」
+                  </blockquote>
                 </li>
                 <li>
-                  <img src="assets/hare.webp" width="360" height="544" alt="" loading="lazy" /><span
-                    data-copy="hare"
-                    >小钩晴</span
-                  >
+                  <img src="assets/hare.webp" width="360" height="544" alt="" loading="lazy" />
+                  <strong data-copy="hare">小钩晴</strong>
+                  <p data-copy="hareStyle">
+                    爱研究设备的工程师，说话轻柔，先给结论。请她把保存和读取进度的依据从书名改成书籍
+                    ID。
+                  </p>
+                  <blockquote data-copy="hareLine">
+                    「老师，今天想给 Bookshelf 加点什么功能？」
+                  </blockquote>
                 </li>
                 <li>
-                  <img
-                    src="assets/ibuki.webp"
-                    width="360"
-                    height="544"
-                    alt=""
-                    loading="lazy"
-                  /><span data-copy="ibuki">伊吹</span>
+                  <img src="assets/ibuki.webp" width="360" height="544" alt="" loading="lazy" />
+                  <strong data-copy="ibuki">伊吹</strong>
+                  <p data-copy="ibukiStyle">
+                    爱画画，喜欢用小例子讲清楚问题。请她写个测试，确认两本书能分别停在第 7 页和第 42
+                    页。
+                  </p>
+                  <blockquote data-copy="ibukiLine">
+                    「唔……老师，伊吹画的太阳怎么变成布丁了……」
+                  </blockquote>
                 </li>
                 <li>
-                  <img src="assets/mari.webp" width="360" height="544" alt="" loading="lazy" /><span
-                    data-copy="mari"
-                    >玛丽</span
-                  >
+                  <img src="assets/mari.webp" width="360" height="544" alt="" loading="lazy" />
+                  <strong data-copy="mari">玛丽</strong>
+                  <p data-copy="mariStyle">
+                    说话温柔，总会先替读者着想。请她检查升级以后，读者能不能找回之前存下的书签。
+                  </p>
+                  <blockquote data-copy="mariLine">
+                    「老师，先停下来休息一下吧，玛丽陪你一起。」
+                  </blockquote>
                 </li>
               </ul>
               <div id="artwork-rights">
@@ -194,6 +207,34 @@
                   与原作及其权利方无关联，未获其赞助或背书。
                 </p>
               </div>
+              <dl class="guide">
+                <div>
+                  <dt data-copy="team">邀请伙伴分工</dt>
+                  <dd data-copy="teamText">
+                    在「设置 → 虚拟助手 →
+                    角色关系」中开启「让其他角色充当子代理人设」。为每位伙伴设置专长和模型，再从会话的伙伴菜单发出邀请。
+                  </dd>
+                </div>
+                <div>
+                  <dt data-copy="customize">设定称呼和语气</dt>
+                  <dd data-copy="customizeText">
+                    在「虚拟助手」中新建角色，写下性格、称呼和开场白。比如让她叫你「馆长」，打开书架项目时先问你想读哪本书。
+                  </dd>
+                </div>
+                <div>
+                  <dt data-copy="poses">让立绘跟着任务变化</dt>
+                  <dd data-copy="posesText">
+                    一张待机图就能开始。你可以为思考、写代码、等待回复等 12
+                    种状态分别上传图片或循环视频，空着的状态沿用待机图。
+                  </dd>
+                </div>
+                <div>
+                  <dt data-copy="desktop">最小化后也能看进度</dt>
+                  <dd data-copy="desktopText">
+                    在桌面端的「立绘与布局」里开启「桌面看板娘」。最小化主窗口，伙伴会带着任务状态留在桌面，可以拖到屏幕一角。
+                  </dd>
+                </div>
+              </dl>
               <a
                 href="https://github.com/InternetBugs/NagiCode/blob/main/README.zh-CN.md#create-a-character"
                 data-doc
@@ -202,18 +243,85 @@
                 <svg aria-hidden="true"><use href="assets/icons.svg#arrow-up-right" /></svg>
               </a>
             </div>
-            <article class="journal" hidden>
-              <span data-copy="byline">伙伴日记示例</span>
-              <h3 data-copy="entry">跑错书的书签</h3>
-              <p data-copy="story">
-                今天发现，书架上两本同名书共用了一枚书签。一本刚翻到第 7
-                页，合上再打开，就跑到了另一本的第 42 页。
-              </p>
-              <p data-copy="ending">
-                我们把保存进度用的书名换成了每本书自己的 ID。测试通过后，我又偷偷打开看了一眼。第 7
-                页，还在。
-              </p>
-            </article>
+            <div data-panel="diary" hidden>
+              <dl class="guide">
+                <div>
+                  <dt data-copy="remember">记住你的习惯</dt>
+                  <dd data-copy="rememberText">
+                    在立绘菜单里点「记住」，写下「修 Bug
+                    前，先写一个能复现问题的测试」。下次遇到故障，伙伴就能参考这条偏好。
+                  </dd>
+                </div>
+                <div>
+                  <dt data-copy="revisit">找回当时的决定</dt>
+                  <dd data-copy="revisitText">
+                    按日期或分类搜索记忆，查看来源，改正或归档过时的内容。想重温修好问题的那天，可以按日历、作者或收藏翻日记。
+                  </dd>
+                </div>
+                <div>
+                  <dt data-copy="privacy">选择哪些对话留下来</dt>
+                  <dd data-copy="privacyText">
+                    「私密对话」会暂停当前会话的回忆、学习和日记记录。自动整理和写日记会用到文本模型的额度，可以在设置里调整上限或关闭。
+                  </dd>
+                </div>
+              </dl>
+              <article class="journal">
+                <span data-copy="byline">伙伴日记示例</span>
+                <h3 data-copy="entry">跑错书的书签</h3>
+                <p data-copy="story">
+                  今天发现，书架上两本同名书共用了一枚书签。一本刚翻到第 7
+                  页，合上再打开，就跑到了另一本的第 42 页。
+                </p>
+                <p data-copy="ending">
+                  我们把保存进度用的书名换成了每本书自己的 ID。测试通过后，我又偷偷打开看了一眼。第
+                  7 页，还在。
+                </p>
+              </article>
+            </div>
+            <dl class="guide" data-panel="bookmark-diff" hidden>
+              <div>
+                <dt data-copy="split">分开工作目录</dt>
+                <dd data-copy="splitText">
+                  在第二条会话选择「新工作树」，从同一分支开工。两个助手各用一份项目文件，可以同时编辑和跑测试。
+                </dd>
+              </div>
+              <div>
+                <dt data-copy="review">直接在改动处提问</dt>
+                <dd data-copy="reviewText">
+                  打开 Diff，检查保存和读取书签的代码是否都改用了书籍
+                  ID。在改动那一行留言问「以前按书名存的书签怎么迁移？」
+                </dd>
+              </div>
+              <div>
+                <dt data-copy="test">验证后提交</dt>
+                <dd data-copy="testText">
+                  在内置终端跑测试，再用浏览器重新打开两本书。确认一本停在第 7 页、另一本停在第 42
+                  页后，提交改动并创建 PR。
+                </dd>
+              </div>
+            </dl>
+            <dl class="guide" data-panel="relay" hidden>
+              <div>
+                <dt data-copy="host">在电脑上开启访问</dt>
+                <dd data-copy="hostText">
+                  打开桌面端的「设置 → 共享与访问」，启用网络访问并重启
+                  NagiCode。回到这里，点击「创建配对链接」。
+                </dd>
+              </div>
+              <div>
+                <dt data-copy="pair">用手机扫码接手</dt>
+                <dd data-copy="pairText">
+                  让手机和电脑连到同一个网络，扫码或打开配对链接。选中原来的项目和会话，直接追问「旧书签的迁移测试通过了吗？」
+                </dd>
+              </div>
+              <div>
+                <dt data-copy="away">在外面继续工作</dt>
+                <dd data-copy="awayText">
+                  离开家里的网络前，先配置 Tailscale
+                  或自托管中继。使用中继时，电脑会主动连接你的服务器，无需在家用路由器上转发端口。
+                </dd>
+              </div>
+            </dl>
             <a class="screenshot" hidden>
               <img loading="lazy" alt="" />
               <svg aria-hidden="true"><use href="assets/icons.svg#zoom-in" /></svg>
@@ -225,7 +333,9 @@
       <section id="download" class="wrap downloads">
         <h2 data-copy="get">下载 NagiCode</h2>
         <p data-copy="setup">
-          先在电脑上安装 NagiCode，连接已登录的编程助手。手机端与电脑配对后即可使用。
+          在电脑上安装 NagiCode，打开「设置 → 智能体提供方 → 添加提供方 → 显示更多」。从 ACP
+          Registry 搜索并添加 Agent，或选择「本地 ACP
+          命令」，填写程序路径和启动参数。手机端与电脑配对后即可使用。
         </p>
         <div class="packages">
           <a
@@ -265,6 +375,10 @@
           </a>
         </div>
         <div class="release-links">
+          <a href="https://github.com/InternetBugs/NagiCode/blob/main/docs/user/providers-acp.md">
+            <span data-copy="acpGuide">ACP 接入指南</span>
+            <svg aria-hidden="true"><use href="assets/icons.svg#arrow-up-right" /></svg>
+          </a>
           <span data-copy="preview">下载包含预发布版</span>
           <a href="https://github.com/InternetBugs/NagiCode/releases">
             <span data-copy="releases">所有版本与更新记录</span>

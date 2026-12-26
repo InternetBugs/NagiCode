@@ -329,6 +329,9 @@ export function invitationInstructions(
   ].join("\n");
 }
 
+// T3 adds a role line before the task. Native agents receive the marker directly.
+const helperPrefix = /^\s*(?:Act as the \w+ sub-agent for this task\.\s+)?\[companion:([\w-]+)\]/u;
+
 export function chooseHelper(
   settings: ServerSettings,
   team: CompanionTeam,
@@ -337,7 +340,7 @@ export function chooseHelper(
   threadId?: ThreadId,
 ) {
   const roster = helperRoster(settings, team, leadId, threadId);
-  const selected = prompt.match(/^\s*\[companion:([\w-]+)\]/u)?.[1];
+  const selected = prompt.match(helperPrefix)?.[1];
   if (selected && roster.has(selected)) return selected;
   const text = prompt.toLowerCase();
   let best = -1;
@@ -363,7 +366,7 @@ export function taskExcerpt(text: string | null | undefined) {
         .replace(/\[([^\]\n]{1,200})\]\([^\n)]{1,2048}\)/gu, "$1")
         .replace(/\*\*([^*\n]+)\*\*/gu, "$1")
         .replace(/`([^`\n]+)`/gu, "$1")
-        .replace(/^\s*\[companion:[^\]]+\]/u, "")
+        .replace(helperPrefix, "")
         .replace(/\s+/gu, " ")
         .trim()
         .slice(0, 480)

@@ -40,6 +40,7 @@ import * as ServerConfig from "../config.ts";
 import * as Sqlite from "../persistence/Sqlite.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as TextGeneration from "../textGeneration/TextGeneration.ts";
+import { taskPrompt } from "../mcp/delegatedTaskModes.ts";
 import { companionPrompt } from "./companion.ts";
 import {
   addressTeammate,
@@ -571,6 +572,68 @@ it.effect(
         chooseHelper(DEFAULT_SERVER_SETTINGS, cleared!, "hare", "[companion:iroha] test", threadId),
         "iroha",
       );
+
+      const steeredRun = RunId.make("run:agent-with-steer");
+      const steerAt = DateTime.add(now, { seconds: 1 });
+      const review = {
+        ...task,
+        id: NodeId.make("node:steered"),
+        childThreadId: ThreadId.make("child:steered"),
+        runId: steeredRun,
+        prompt: taskPrompt({ role: "review", task: "[companion:mari] Review" }),
+        status: "running",
+        startedAt: steerAt,
+        updatedAt: steerAt,
+        completedAt: null,
+        result: null,
+      } as const;
+      for (const [createdBy, creationSource, at] of [
+        ["agent", "mcp", now],
+        ["user", "web", steerAt],
+      ] as const) {
+        yield* store.apply({
+          type: "message.updated",
+          id: EventId.make(`event:steer:${createdBy}`),
+          threadId,
+          runId: steeredRun,
+          occurredAt: at,
+          payload: {
+            ...message,
+            id: MessageId.make(`message:steer:${createdBy}`),
+            runId: steeredRun,
+            createdBy,
+            creationSource,
+            createdAt: at,
+            updatedAt: at,
+          },
+        });
+      }
+      const activeHelpers = Effect.map(memory.team({ type: "directory" }), (directory) =>
+        directory!.assignments.map((a) => [a.lead.id, a.helper.id]),
+      );
+      const beforeSteer = { ...review, id: NodeId.make("node:before"), startedAt: now };
+      yield* memory.observeTask(beforeSteer);
+      assert.isEmpty(yield* activeHelpers);
+      yield* memory.observeTask(review);
+      yield* memory.observeTask(beforeSteer);
+      assert.deepEqual(yield* activeHelpers, [["hare", "mari"]]);
+      const instructions = yield* memory.delegation(
+        {
+          ...DEFAULT_SERVER_SETTINGS,
+          companion: { ...DEFAULT_SERVER_SETTINGS.companion!, subagentPersonaEnabled: true },
+        },
+        {
+          id: review.childThreadId,
+          projectId,
+          lineage: {
+            rootThreadId: threadId,
+            parentThreadId: threadId,
+            relationshipToParent: "subagent",
+          },
+        },
+      );
+      assert.include(instructions, '"requestedBy"');
+      assert.include(instructions, "玛丽");
     }).pipe(
       Effect.provide(
         Layer.mergeAll(Memory.layer, ProjectionStore.layer).pipe(

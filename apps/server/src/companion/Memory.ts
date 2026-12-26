@@ -473,26 +473,40 @@ const make = Effect.gen(function* () {
     settings: ServerSettingsData,
     threadId: ThreadId,
     runId: RunId | null,
+    startedAt?: DateTime.Utc,
   ) {
     if (!settings.companion?.enabled || current.preferences.privateThreads.includes(threadId))
       return;
     const parent = current.team.assignments.findLast((a) => a.childThreadId === threadId);
     if (parent) return parent.status === "cancelled" ? undefined : parent.helper;
     if (!runId) return;
-    const author =
-      current.team.assignments.findLast((a) => a.threadId === threadId && a.runId === runId)
-        ?.lead ??
-      current.queue.find((p) => p.runId === runId && p.source.threadId === threadId)?.source.author;
+    const sibling = current.team.assignments.findLast(
+      (a) => a.threadId === threadId && a.runId === runId,
+    );
+    if (sibling && (!startedAt || sibling.at <= DateTime.toEpochMillis(startedAt)))
+      return sibling.lead;
+    const author = current.queue.find((p) => p.runId === runId && p.source.threadId === threadId)
+      ?.source.author;
     if (author) return author;
-    const message = yield* projections.getRunMessage(threadId, runId);
-    if (!message || current.privateMessages.includes(message.id) || privateText(message.text))
-      return;
-    const thread = yield* projections.getThread(threadId);
+    // A user can steer an agent-started run. Later steers must not claim an earlier task.
+    const { thread, messages } = yield* projections.getThreadRecords(threadId, ["messages"], {
+      messageRunIds: [runId],
+      messageRoles: ["user"],
+    });
+    const message = messages.findLast(
+      (item) =>
+        item.createdBy === "user" &&
+        (!startedAt || DateTime.isLessThanOrEqualTo(item.createdAt, startedAt)),
+    );
     if (
+      !message ||
+      current.privateMessages.includes(message.id) ||
+      privateText(message.text) ||
       !isCompanionInput(thread, message, message.text) ||
       !allowed(current.preferences, { projectId: thread.projectId, threadId })
     )
       return;
+    if (sibling) return sibling.lead;
     const recorded = companionRunAuthor(current.team, threadId, runId);
     if (recorded !== undefined) return recorded ?? undefined;
     const { leadId, profile } = threadCompanions(settings, current.team, threadId);
@@ -528,7 +542,12 @@ const make = Effect.gen(function* () {
       });
       const task = records.subagents.at(-1);
       if (!task || task.workflow || task.remoteChild) return "";
-      const lead = yield* actorForThread(settings, parent, task.runId);
+      const lead = yield* actorForThread(
+        settings,
+        parent,
+        task.runId,
+        task.startedAt ?? task.updatedAt,
+      );
       if (!lead) return "";
       assigned = assignTask(
         current.team,
@@ -931,7 +950,12 @@ const make = Effect.gen(function* () {
     const lead =
       previous?.runId === event.runId
         ? previous.lead
-        : yield* actorForThread(settings, event.threadId, event.runId);
+        : yield* actorForThread(
+            settings,
+            event.threadId,
+            event.runId,
+            event.startedAt ?? event.updatedAt,
+          );
     if (!lead) return;
     let updated = false;
     const saved = yield* update((state) => {

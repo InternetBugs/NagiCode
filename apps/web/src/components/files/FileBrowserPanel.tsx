@@ -53,7 +53,7 @@ import { useFileDownload } from "./useFileDownload";
 import { useProjectPathSearch } from "~/state/queries";
 import type { FileTabMode } from "~/rightPanelStore";
 import { isMacPlatform } from "~/lib/utils";
-import { useOwnerWindow } from "~/lib/ownerWindow";
+import { isElementOfAnyWindow, useOwnerWindow } from "~/lib/ownerWindow";
 import { type PreviewAction, subscribePreviewAction } from "../preview/previewActionBus";
 import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
 
@@ -678,10 +678,22 @@ function FileBrowserTree({
       onDragEnd={() => dragMention.handleDragEnd((path) => model.getItem(path)?.deselect())}
       onWheel={stopFollowingReveal}
       onPointerDown={stopFollowingReveal}
+      // Pierre draws decorative dots on inactive rows and mounts the button only after hover.
       onPointerDownCapture={
-        touchControls ? (event) => startTouchContextMenu(event, "[data-item-path]") : undefined
+        touchControls ? (event) => startTouchContextMenu(event, "[data-item-path]", 44) : undefined
       }
-      onTouchStart={stopFollowingReveal}
+      onTouchStartCapture={(event) => {
+        stopFollowingReveal();
+        // Pierre claims a long touch for dragging after 400 ms and then suppresses the menu.
+        // Leave scrolling to the browser and mouse drag-to-mention to the tree.
+        if (
+          touchControls &&
+          event.nativeEvent
+            .composedPath()
+            .some((node) => isElementOfAnyWindow(node) && node.hasAttribute("data-item-path"))
+        )
+          event.stopPropagation();
+      }}
       onKeyDown={(event) => {
         stopFollowingReveal();
         const isModPressed = isMacPlatform(navigator.platform) ? event.metaKey : event.ctrlKey;

@@ -1924,7 +1924,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                   : "flex h-9 items-center gap-2.5 px-2.5",
                 // Lines titles up with the folder name, past its chevron and icon.
                 outline ? "ps-3" : inFolder && "ps-9",
-                touchMenu && "min-h-11 pe-11",
+                touchMenu && "min-h-11 pe-13",
               )}
               onClick={handleClick}
               onPointerEnter={intentPrefetch.onPointerEnter}
@@ -2199,7 +2199,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         <div
           className={cn(
             "relative z-10 px-(--sidebar-row-content-inset) py-(--sidebar-content-inset)",
-            touchMenu && "min-h-11 pe-11",
+            touchMenu && "min-h-11 pe-13",
             titleGrows ? "min-h-(--sidebar-card-height)" : "h-(--sidebar-card-height)",
           )}
           style={{ "--sidebar-card-height": cardHeight } as CSSProperties}

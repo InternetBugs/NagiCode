@@ -3,7 +3,11 @@ import type { PointerEvent as ReactPointerEvent } from "react";
 import { isElementOfAnyWindow } from "./ownerWindow";
 
 // Desktop Chromium does not always synthesize a contextmenu for a long touch.
-export function startTouchContextMenu(event: ReactPointerEvent, rowSelector: string) {
+export function startTouchContextMenu(
+  event: ReactPointerEvent,
+  rowSelector: string,
+  trailingActionWidth = 0,
+) {
   if (event.pointerType !== "touch" || !event.isPrimary || event.button !== 0) return;
   const target = event.nativeEvent.composedPath()[0] ?? event.target;
   if (!isElementOfAnyWindow(target) || !event.currentTarget.contains(event.target as Node)) return;
@@ -22,7 +26,7 @@ export function startTouchContextMenu(event: ReactPointerEvent, rowSelector: str
     view.clearTimeout(timer);
     controller.abort();
   };
-  const timer = view.setTimeout(() => {
+  const open = () => {
     cancel();
     if (!target.isConnected || !row.contains(target)) return;
     const menu = new MouseEvent("contextmenu", {
@@ -46,12 +50,17 @@ export function startTouchContextMenu(event: ReactPointerEvent, rowSelector: str
     };
     const capture = { capture: true, signal: release.signal };
     row.addEventListener("contextmenu", suppress, capture);
+    // The compatibility mousedown would move focus back into the tree and dismiss the popup.
+    doc.addEventListener("mousedown", suppress, capture);
     doc.addEventListener("click", suppress, capture);
     doc.addEventListener("pointerdown", stop, capture);
     doc.addEventListener("pointercancel", stop, capture);
     doc.addEventListener("keydown", stop, capture);
-    view.addEventListener("blur", stop, capture);
-  }, 500);
+    view.addEventListener("blur", stop, { signal: release.signal });
+  };
+  const timer = view.setTimeout(open, 500);
+  const tapMenu =
+    trailingActionWidth > 0 && clientX >= row.getBoundingClientRect().right - trailingActionWidth;
   doc.addEventListener(
     "pointermove",
     (next) => {
@@ -64,9 +73,16 @@ export function startTouchContextMenu(event: ReactPointerEvent, rowSelector: str
     options,
   );
   doc.addEventListener("pointerdown", cancel, options);
-  doc.addEventListener("pointerup", cancel, options);
+  doc.addEventListener(
+    "pointerup",
+    (next) => {
+      if (tapMenu && next.pointerId === pointerId) open();
+      else cancel();
+    },
+    options,
+  );
   doc.addEventListener("pointercancel", cancel, options);
   doc.addEventListener("contextmenu", cancel, options);
   doc.addEventListener("scroll", cancel, options);
-  view.addEventListener("blur", cancel, options);
+  view.addEventListener("blur", cancel, { signal: controller.signal });
 }

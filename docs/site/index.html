@@ -113,65 +113,64 @@
       </section>
 
       <section id="development" class="wrap workflow">
-        <h2 data-copy="workflow">从复现 Bug 到提交 PR</h2>
+        <h2 data-copy="workflow">日常开发工作台</h2>
         <p class="section-intro" data-copy="workflowIntro">
-          阅读器里有两本同名书，一本读到第 7 页，另一本读到第 42
-          页。为什么重新打开时，两本都跳到了第 42 页？
+          和多个 Agent 一起写代码、跑测试、审查改动，直接在会话里提交 PR。
         </p>
-        <div class="workspace">
-          <a
-            class="screenshot"
-            href="assets/bookmark-diff.webp"
-            data-zoom
-            aria-labelledby="diff-caption"
-          >
-            <img src="assets/bookmark-diff.webp" width="1740" height="780" loading="lazy" alt="" />
-            <svg aria-hidden="true"><use href="assets/icons.svg#zoom-in" /></svg>
-          </a>
-          <dl class="guide">
-            <div>
-              <dt data-copy="reproduce">把问题变成回归测试</dt>
-              <dd data-copy="reproduceText">
-                把出错时的截图和 bookmarks.js 附在同一条消息里，让 Agent
-                先写一个测试，分别保存两本书的进度，再读回来比较。
-              </dd>
-            </div>
-            <div>
-              <dt data-copy="split">用 Git 工作树并行开发</dt>
-              <dd data-copy="splitText">
-                让一个 Agent 修复串页问题。在另一条会话里选择「新工作树」，让第二个 Agent
-                检查页码越界。两边各有一份项目文件，可以同时改代码、跑测试。
-              </dd>
-            </div>
-            <div>
-              <dt id="diff-caption" data-copy="review">逐行审查代码差异</dt>
-              <dd data-copy="reviewText">
-                在 Diff 里能看到，保存和读取都从 book.title 改成了
-                book.id。选中读取那一行，直接问「以前按书名存的书签怎么迁移？」
-              </dd>
-            </div>
-          </dl>
-        </div>
+        <a
+          class="screenshot"
+          href="assets/bookshelf-workspace.png"
+          data-zoom
+          aria-labelledby="workspace-caption"
+        >
+          <img
+            src="assets/bookshelf-workspace.png"
+            width="2028"
+            height="1122"
+            loading="lazy"
+            alt=""
+          />
+          <svg aria-hidden="true"><use href="assets/icons.svg#zoom-in" /></svg>
+        </a>
+        <p id="workspace-caption" data-copy="workspaceCaption">
+          工作台示例 · 会话列表、测试结果与代码差异
+        </p>
         <dl class="guide">
           <div>
-            <dt data-copy="test">在内置终端跑测试</dt>
+            <dt data-copy="context">项目上下文</dt>
+            <dd data-copy="contextText">
+              把项目文件、截图和终端输出附到对话里，让 Agent 了解你的需求和当前进度。
+            </dd>
+          </div>
+          <div>
+            <dt data-copy="split">多 Agent 并行开发</dt>
+            <dd data-copy="splitText">
+              用独立的 Git 工作树同时推进多个任务。每个 Agent
+              都有自己的工作目录，可以分别修改和测试。
+            </dd>
+          </div>
+          <div>
+            <dt data-copy="review">代码审查</dt>
+            <dd data-copy="reviewText">
+              按会话轮次、提交或分支查看代码差异。选中具体的行，就能把审查意见发给 Agent。
+            </dd>
+          </div>
+          <div>
+            <dt data-copy="test">内置终端</dt>
             <dd data-copy="testText">
-              先跑刚写的回归测试，再跑阅读器的测试套件。遇到失败，选中终端里的报错，把这段输出附到对话里让
-              Agent 排查。
+              在项目目录里执行命令、启动开发服务、运行测试。重新连接后还能回看之前的输出。
             </dd>
           </div>
           <div>
-            <dt data-copy="browser">在浏览器里验收</dt>
+            <dt data-copy="browser">浏览器预览</dt>
             <dd data-copy="browserText">
-              在会话旁打开本地预览，重新打开两本书，确认一本停在第 7 页，另一本停在第 42
-              页。发现页码显示有误，可以直接框选页面上的位置发给 Agent。
+              在对话旁预览网页，框选需要调整的区域发给 Agent，也可以录下操作过程。
             </dd>
           </div>
           <div>
-            <dt data-copy="pullRequest">提交 PR，跟进 CI</dt>
+            <dt data-copy="pullRequest">Git 与 PR</dt>
             <dd data-copy="pullRequestText">
-              切到分支对比，检查整次修复涉及的文件。提交并推送后，创建 GitHub
-              PR，在会话里跟进自动检查和审查意见。
+              提交和推送代码，创建或审查 PR，在会话里跟进 CI 检查和评审反馈。
             </dd>
           </div>
         </dl>
@@ -204,16 +203,15 @@
                 读代码、跑测试、等你确认下一步，伙伴会跟着任务切换动作。开启「桌面看板娘」后，最小化窗口也能看到她的状态。
               </p>
               <p data-copy="diaryIntro" data-panel="diary" hidden>
-                上周为什么改了书签的存储方式？点击立绘，打开「记忆与日记」。记忆里能找到「同名书要分别保存进度」这条规则，日记里还能读到当时的排查经过。
+                伙伴可以记住你的开发习惯和项目约定，还能把每天的工作和重要决定写进日记。
               </p>
               <p data-copy="codingIntro" data-panel="coding" hidden>
-                你可以自由搭配支持 ACP 的 Agent。比如，让 Codex 改书签的存储逻辑，同时让 Claude Code
-                检查旧数据。两条会话可以独立推进，遇到相关问题时再把它们联系起来。
+                你可以自由组合任何支持 ACP 协议的 Agent。比如让 Codex 负责开发，同时请 Claude Code
+                审查代码。
               </p>
               <p data-copy="mobileIntro" data-panel="relay" hidden>
-                NagiCode 提供 Android 和 iOS
-                原生客户端。出门时书签测试还在跑？在手机上打开同一条会话，就能看测试结果、逐行检查改动、批准下一步操作。代码和
-                Agent 都在电脑上运行，记得让电脑保持唤醒。
+                用 Android 或 iOS 原生客户端接着电脑上的会话，查看进度、审查改动、处理审批。Agent
+                在电脑上运行，使用期间请让电脑保持唤醒。
               </p>
             </figcaption>
             <div class="companion-preview" data-panel="profile">
@@ -286,13 +284,13 @@
                   <div>
                     <dt data-copy="pair">用手机扫码配对</dt>
                     <dd data-copy="pairText">
-                      让手机和电脑连到同一个网络。用手机端扫码或打开配对链接，选中原来的项目和会话，直接追问「旧书签的迁移测试通过了吗？」
+                      手机和电脑连接同一网络后，扫码或打开配对链接，就能访问电脑上的项目和会话。
                     </dd>
                   </div>
                   <div>
                     <dt data-copy="phoneTeam">在手机上给伙伴分工</dt>
                     <dd data-copy="phoneTeamText">
-                      在会话菜单中打开「伙伴」，点立绘选主角色，再点玛丽旁边的「邀请」。回到聊天里说「请玛丽检查一下，升级后旧书签还能用吗？」
+                      打开会话菜单里的「伙伴」，选择主角色，邀请其他伙伴加入，再在聊天里安排任务。
                     </dd>
                   </div>
                   <div>
@@ -320,14 +318,13 @@
                 <div>
                   <dt data-copy="remember">记住你的习惯</dt>
                   <dd data-copy="rememberText">
-                    在立绘菜单里点「记住」，写下「修 Bug
-                    前，先写一个能复现问题的测试」。下次遇到故障，伙伴就能参考这条偏好。
+                    在立绘菜单里选择「记住」，保存常用的开发偏好，方便伙伴在后续会话中参考。
                   </dd>
                 </div>
                 <div>
                   <dt data-copy="revisit">找回当时的决定</dt>
                   <dd data-copy="revisitText">
-                    按日期或分类搜索记忆，查看来源，改正或归档过时的内容。想重温修好问题的那天，可以按日历、作者或收藏翻日记。
+                    按日期或分类查找记忆，查看来源、编辑或归档。日记可以按日期、作者或收藏筛选。
                   </dd>
                 </div>
                 <div>
@@ -337,30 +334,17 @@
                   </dd>
                 </div>
               </dl>
-              <div class="journal-preview">
-                <a
-                  class="screenshot"
-                  href="assets/diary.png"
-                  data-zoom
-                  aria-labelledby="diary-caption"
-                  aria-describedby="artwork-rights"
-                >
-                  <img src="assets/diary.png" width="1560" height="1215" loading="lazy" alt="" />
-                  <svg aria-hidden="true"><use href="assets/icons.svg#zoom-in" /></svg>
-                </a>
-                <article class="journal">
-                  <span id="diary-caption" data-copy="byline">伙伴日记示例</span>
-                  <h3 data-copy="entry">跑错书的书签</h3>
-                  <p data-copy="story">
-                    今天发现，书架上两本同名书共用了一枚书签。一本刚翻到第 7
-                    页，合上再打开，就跑到了另一本的第 42 页。
-                  </p>
-                  <p data-copy="ending">
-                    我们把保存进度用的书名换成了每本书自己的
-                    ID。测试通过后，我又偷偷打开看了一眼。第 7 页，还在。
-                  </p>
-                </article>
-              </div>
+              <a
+                class="screenshot"
+                href="assets/diary.png"
+                data-zoom
+                aria-labelledby="diary-caption"
+                aria-describedby="artwork-rights"
+              >
+                <img src="assets/diary.png" width="1560" height="1215" loading="lazy" alt="" />
+                <svg aria-hidden="true"><use href="assets/icons.svg#zoom-in" /></svg>
+              </a>
+              <p id="diary-caption" data-copy="diaryCaption">伙伴日记界面</p>
             </div>
             <div id="artwork-rights" data-panel="profile relay diary">
               <p data-copy="rights">
@@ -373,14 +357,14 @@
             </div>
             <div class="profile" data-panel="profile">
               <p class="section-intro" data-copy="lineup">
-                点击会话顶部的伙伴头像，选一位主角色，再邀请其他伙伴帮忙。比如两本同名书共用了一枚书签，可以这样分工。
+                点击会话顶部的伙伴头像，选择主角色，再邀请其他伙伴一起分担任务。
               </p>
               <ul class="portraits" aria-describedby="artwork-rights">
                 <li>
                   <img src="assets/iroha.webp" width="360" height="544" alt="" loading="lazy" />
                   <strong data-copy="iroha">伊吕波</strong>
                   <p data-copy="irohaStyle">
-                    爱读书和午睡，讲问题总能抓住重点。请她排查两本书为什么会跳到同一页。
+                    爱读书和午睡，说话慢悠悠的。遇到棘手的问题，往往能先抓住重点。
                   </p>
                   <blockquote data-copy="irohaLine">
                     「呼……公文就放那儿吧，老师……再五分钟……」
@@ -390,19 +374,15 @@
                   <img src="assets/hare.webp" width="360" height="544" alt="" loading="lazy" />
                   <strong data-copy="hare">小钩晴</strong>
                   <p data-copy="hareStyle">
-                    爱研究设备的工程师，说话轻柔，先给结论。请她把保存和读取进度的依据从书名改成书籍
-                    ID。
+                    喜欢研究设备的工程师。说话轻柔，习惯先给结论，再慢慢讲清原理。
                   </p>
-                  <blockquote data-copy="hareLine">
-                    「老师，今天想给 Bookshelf 加点什么功能？」
-                  </blockquote>
+                  <blockquote data-copy="hareLine">「老师，今天想加点什么功能？」</blockquote>
                 </li>
                 <li>
                   <img src="assets/ibuki.webp" width="360" height="544" alt="" loading="lazy" />
                   <strong data-copy="ibuki">伊吹</strong>
                   <p data-copy="ibukiStyle">
-                    爱画画，喜欢用小例子讲清楚问题。请她写个测试，确认两本书能分别停在第 7 页和第 42
-                    页。
+                    喜欢画画，说起话来很有活力。遇到复杂的概念，喜欢用小例子讲给你听。
                   </p>
                   <blockquote data-copy="ibukiLine">
                     「唔……老师，伊吹画的太阳怎么变成布丁了……」
@@ -412,7 +392,7 @@
                   <img src="assets/mari.webp" width="360" height="544" alt="" loading="lazy" />
                   <strong data-copy="mari">玛丽</strong>
                   <p data-copy="mariStyle">
-                    说话温柔，总会先替读者着想。请她检查升级以后，读者能不能找回之前存下的书签。
+                    温柔又细心，总会从使用者的角度考虑问题，留意容易忽略的细节。
                   </p>
                   <blockquote data-copy="mariLine">
                     「老师，先停下来休息一下吧，玛丽陪你一起。」
@@ -430,7 +410,7 @@
                 <div>
                   <dt data-copy="customize">设定称呼和语气</dt>
                   <dd data-copy="customizeText">
-                    在「虚拟助手」中新建角色，写下性格、称呼和开场白。比如让她叫你「馆长」，打开书架项目时先问你想读哪本书。
+                    自定义伙伴的性格、语气和开场白，也可以告诉她该怎么称呼你。
                   </dd>
                 </div>
                 <div>
@@ -466,29 +446,27 @@
                 <div>
                   <dt data-copy="reference">引用另一条会话</dt>
                   <dd data-copy="referenceText">
-                    在输入框里键入 @ 搜索会话，或从侧栏把它拖进来。负责迁移的 Agent
-                    就能按需查阅修复过程，了解为什么要改用书籍 ID。
+                    输入 @ 搜索会话，或从侧栏把会话拖到输入框里，让 Agent 按需查阅之前的讨论。
                   </dd>
                 </div>
                 <div>
-                  <dt data-copy="delegate">把检查交给子任务</dt>
+                  <dt data-copy="delegate">委派子任务</dt>
                   <dd data-copy="delegateText">
-                    使用支持任务委派的 Agent
-                    时，可以请它找另一位助手单独检查旧书签。展开子任务就能看进度，也可以让主会话汇总结果。
+                    使用支持委派的 Agent
+                    时，可以把调研、开发和审查分给不同助手，分别查看进度，再由主会话汇总。
                   </dd>
                 </div>
                 <div>
                   <dt data-copy="handoff">换个 Agent 接着做</dt>
                   <dd data-copy="handoffText">
-                    在同一条会话里切换提供方，NagiCode
-                    会优先带上最初的需求、近期对话和关键命令结果。新的 Agent
-                    可以从上次失败的测试继续排查。
+                    在同一条会话里切换提供方时，NagiCode
+                    会优先保留最初的需求、近期对话和关键命令结果。
                   </dd>
                 </div>
               </dl>
               <div class="release-links">
                 <a href="#development">
-                  <span data-copy="workflow">从复现 Bug 到提交 PR</span>
+                  <span data-copy="workflow">日常开发工作台</span>
                 </a>
                 <a href="https://github.com/InternetBugs/NagiCode/blob/main/docs/user/subagents.md">
                   <span data-copy="delegationGuide">任务委派指南</span>

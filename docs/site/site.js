@@ -71,7 +71,12 @@ const translations = {
       "One companion writes the code while another reviews it. Pick an agent and model for each thread, mixing in any ACP-compatible tools you like.",
     mobileIntro:
       "Heading out while a task is running? Leave your computer awake and pick up the conversation in the Android or iOS app. Review changes and approve the next step on the go.",
-    phoneCaption: "A thread in a mobile browser",
+    phoneCaption: "NagiCode mobile app",
+    phoneGreetBefore: "What should we build in",
+    phoneGreetAfter: "today?",
+    phoneScratch: "Start without a project",
+    phoneHostLabel: "Workstation",
+    phonePlaceholder: "Ask anything, or pick up a thread…",
     relaySettings: "View desktop relay settings",
     team: "Invite teammates",
     teamText:
@@ -265,7 +270,12 @@ const translations = {
       "ひとりがコードを書いている間に、もうひとりがレビュー。スレッドごとにモデルとエージェントを選び、ACP 対応のツールも組み合わせられます。",
     mobileIntro:
       "作業の途中で出かけることになっても、パソコンを起動したままにしておけば、Android や iOS のアプリで会話の続きや変更の確認、承認ができます。",
-    phoneCaption: "スマホのブラウザーで開いたスレッド",
+    phoneCaption: "NagiCode スマホアプリ",
+    phoneGreetBefore: "今日は",
+    phoneGreetAfter: "にどんな機能を追加する？",
+    phoneScratch: "プロジェクトなしで始める",
+    phoneHostLabel: "自分のパソコン",
+    phonePlaceholder: "何でも相談、または続きを進める…",
     relaySettings: "パソコンの中継設定を見る",
     team: "仲間を招待して分担する",
     teamText:

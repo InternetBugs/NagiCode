@@ -6,7 +6,7 @@
   "apps": [
     {
       "name": "NagiCode",
-      "bundleIdentifier": "com.t3tools.t3code",
+      "bundleIdentifier": "com.nagicode.app",
       "developerName": "InternetBugs",
       "localizedDescription": "Connect to your NagiCode host to chat with coding agents, approve actions and review changes. Sign the IPA with your own certificate in Feather.",
       "iconURL": "https://raw.githubusercontent.com/InternetBugs/NagiCode/main/apps/mobile/assets/nagicode.png",
@@ -14,10 +14,10 @@
       "versions": [
         {
           "version": "2.5.3",
-          "buildVersion": "10",
+          "buildVersion": "11",
           "date": "2026-12-26",
           "downloadURL": "https://github.com/InternetBugs/NagiCode/releases/download/v0.1.24/NagiCode-2.5.3-unsigned.ipa",
-          "size": 47084692,
+          "size": 47084687,
           "minOSVersion": "18.0"
         }
       ]

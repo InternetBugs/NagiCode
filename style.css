@@ -330,6 +330,7 @@ h1::after {
   gap: 6px;
 }
 
+.workflow,
 .showcase,
 .downloads {
   text-align: center;
@@ -357,6 +358,11 @@ h2::after {
 
 h2::after {
   transform: skew(-20deg) scaleX(-1);
+}
+
+.workflow {
+  border-bottom: 1px solid #dce7f3;
+  padding-bottom: 0;
 }
 
 .showcase {
@@ -389,6 +395,7 @@ h2::after {
   border-color: currentColor;
 }
 
+.section-intro,
 figcaption {
   max-width: 46em;
   margin: 20px auto 38px;
@@ -726,6 +733,24 @@ footer a:first-child {
   color: var(--ink);
 }
 
+@media (min-width: 1121px) {
+  .workspace {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    gap: clamp(32px, 3.6vw, 56px);
+    align-items: center;
+  }
+  .workspace .guide {
+    grid-template-columns: 1fr;
+    gap: 20px;
+    margin: 0;
+  }
+  .workflow > .guide {
+    max-width: none;
+    margin-block: 48px 60px;
+  }
+}
+
 @media (max-width: 1120px) {
   .wrap {
     width: 91%;
@@ -893,6 +918,9 @@ footer a:first-child {
   .downloads {
     padding-block: 48px;
   }
+  .workflow {
+    padding-top: 48px;
+  }
   h2 {
     font-size: 26px;
   }
@@ -912,6 +940,7 @@ footer a:first-child {
     width: 23px;
     height: 23px;
   }
+  .section-intro,
   figcaption {
     font-size: 15px;
     margin: 18px auto 25px;
@@ -935,6 +964,9 @@ footer a:first-child {
     gap: 20px;
     max-width: 34rem;
     margin: 24px auto;
+  }
+  .workflow > .guide {
+    margin-bottom: 40px;
   }
   .guide dt {
     font-size: 17px;
@@ -1041,6 +1073,9 @@ footer a:first-child {
 }
 
 @media (max-width: 360px) {
+  .workflow h2 {
+    font-size: 23px;
+  }
   .locale svg:first-child {
     display: none;
   }

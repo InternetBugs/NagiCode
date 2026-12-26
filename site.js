@@ -5,27 +5,28 @@ const translations = {
   },
   en: {
     home: "Home",
+    development: "Workspace",
     features: "Features",
     download: "Download",
     docs: "Docs",
     menu: "Menu",
     close: "Close",
     tagline: "Code with your favorite character",
-    lead: "NagiCode is a free, open-source workspace for any agent that supports the Agent Client Protocol (ACP). Code with your companion on your computer, then continue the conversation and review changes in the Android or iOS app.",
+    lead: "NagiCode is a free, open-source workspace for any agent that supports the Agent Client Protocol (ACP). Run agents in parallel, test in the built-in terminal and review changes on Android or iOS.",
     get: "Download NagiCode",
     getDesktop: "Desktop app",
     getMobile: "Mobile app",
     guide: "Get started",
     companion: "Companions",
     diary: "Diary",
-    coding: "Multitasking",
+    coding: "Parallel work",
     mobile: "Mobile app",
     profileIntro:
       "Select a portrait in chat to choose a coding companion. Invite others to help, too. Here’s how you could divide the work when two books with the same title share one bookmark.",
     diaryIntro:
       "Why did we change how bookmarks are stored last week? Open Memories and diary from the portrait. The memory records the rule that books with the same title need separate bookmarks. The diary tells the story of how you figured it out.",
     codingIntro:
-      "Run any combination of ACP-compatible agents in parallel. For example, have Codex fix the shared bookmark bug while Claude Code checks what happens if a saved page number goes past the end of a book.",
+      "Mix and match ACP agents. For example, let Codex change how bookmarks are stored while Claude Code checks older data. The two threads can run independently and share context when needed.",
     mobileIntro:
       "Heading out while the bookmark tests are running? Open the same thread in the native Android or iOS app to check results, review changes line by line or approve the next step. Keep your computer awake so your agents can keep working there.",
     phoneCaption: "A thread in a mobile browser",
@@ -51,15 +52,37 @@ const translations = {
     privacy: "Choose what to keep",
     privacyText:
       "Private conversation pauses recall, learning and diary entries for that thread. Automatic memory and diary writing use your text model’s quota. Set limits or disable them in settings.",
-    split: "Give each task its own files",
+    workflow: "From bug to PR",
+    workflowIntro:
+      "You left one book on page 7 and another with the same title on page 42. Why do both books open on page 42 the next time you read them?",
+    reproduce: "Write a regression test",
+    reproduceText:
+      "Attach a screenshot and bookmarks.js to your message. Ask the agent to reproduce the bug with a test that saves each book’s position and reads both back.",
+    split: "Work in parallel with Git worktrees",
     splitText:
-      "Choose New worktree in the second thread and start from the same branch. Each agent gets a separate copy of the files so both can edit and run tests at once.",
-    review: "Ask about a specific line",
+      "Have one agent fix the bug. Choose New worktree in a second thread and ask another agent to check page limits. Each has its own files to edit and test.",
+    review: "Review the diff line by line",
     reviewText:
-      "Open the diff and check that both saving and loading use the book ID. Leave an inline comment asking how to migrate bookmarks saved by title.",
-    test: "Test and submit",
+      "Both saving and loading now use book.id in place of book.title. Select the line that loads the bookmark and ask “How do we migrate bookmarks saved by title?”",
+    test: "Run tests in the terminal",
     testText:
-      "Run the tests in the built-in terminal and reopen both books in the browser. Once one opens on page 7 and the other on page 42, commit your changes and open a pull request.",
+      "Run the new regression test, then the reader’s test suite. If a test fails, select the error in the built-in terminal and attach it to your next message.",
+    browser: "Verify in the browser",
+    browserText:
+      "Open a local preview beside the conversation. Reopen both books and check for pages 7 and 42. If a page number looks wrong, mark that area and send it to the agent.",
+    pullRequest: "Open a PR and follow CI",
+    pullRequestText:
+      "Compare your branch with the base branch to review the whole fix. Commit and push, open a GitHub pull request and follow checks and review comments in the thread.",
+    reference: "Reference another thread",
+    referenceText:
+      "Type @ to find a thread or drag it in from the sidebar. The agent working on migration can look up why the fix uses a book ID.",
+    delegate: "Delegate a review",
+    delegateText:
+      "With an agent that supports delegation, ask a helper to check old bookmarks. Expand its task to follow progress or ask the lead agent for a summary.",
+    handoff: "Switch agents mid-thread",
+    handoffText:
+      "When you switch providers, NagiCode prioritizes the original request, recent messages and key command results. The next agent can pick up at the failing test.",
+    delegationGuide: "How to delegate tasks",
     host: "Enable access on your computer",
     hostText:
       "In the desktop app, open Settings → Sharing & access, enable network access and restart NagiCode. Return to the same settings and choose Create pairing link.",
@@ -115,13 +138,14 @@ const translations = {
   },
   ja: {
     home: "ホーム",
+    development: "開発環境",
     features: "機能一覧",
     download: "ダウンロード",
     docs: "使い方",
     menu: "メニュー",
     close: "閉じる",
     tagline: "好きなキャラと一緒にコードを書こう",
-    lead: "NagiCode は、ACP（Agent Client Protocol）対応のあらゆるエージェントを使える無料のオープンソース AI 開発環境です。パソコンでパートナーとコードを書き、外出先では Android・iOS アプリで会話を続けたり、変更を確認したりできます。",
+    lead: "NagiCode は、ACP（Agent Client Protocol）対応のあらゆるエージェントを使える無料のオープンソース AI 開発環境です。複数のエージェントで並行開発し、内蔵ターミナルでテストを実行。外出先でも Android・iOS アプリで変更を確認できます。",
     get: "ダウンロード",
     getDesktop: "デスクトップ版",
     getMobile: "スマホ版",
@@ -135,7 +159,7 @@ const translations = {
     diaryIntro:
       "先週、しおりの保存方法を変えたのはなぜ？ 立ち絵から「記憶と日記」を開くと、記憶には「同じ題名でも本ごとに進み具合を記録する」というルールが、日記にはその理由を突き止めた日の出来事が残ります。",
     codingIntro:
-      "ACP 対応のエージェントを自由に組み合わせて並行開発できます。例えば、Codex が同じ題名の本でしおりが混ざる不具合を直す間に、保存したページ番号が総ページ数を超えた場合の動作を Claude Code に調べてもらえます。",
+      "ACP 対応のエージェントを自由に組み合わせられます。例えば、Codex にしおりの保存方法の変更を、Claude Code に古いデータの確認を依頼。別々のスレッドで作業しながら、必要なときに情報を共有できます。",
     mobileIntro:
       "しおりのテスト中に出かける時間になったら、Android・iOS のネイティブアプリで同じスレッドを開きましょう。テスト結果や行ごとの差分を確認し、次の操作を承認できます。エージェントはパソコンで動くので、スリープしないようにしておきます。",
     phoneCaption: "スマホのブラウザーで開いたスレッド",
@@ -161,15 +185,37 @@ const translations = {
     privacy: "記録する会話を選ぶ",
     privacyText:
       "「プライベートな会話」では、その会話での記憶の参照、学習、日記への記録を一時停止します。自動記録にはテキストモデルの利用枠を使います。設定で上限を決めたり、オフにしたりできます。",
-    split: "作業場所を分ける",
+    workflow: "再現から PR まで",
+    workflowIntro:
+      "同じ題名の本を、片方は7ページ、もう片方は42ページまで読みました。次に開くとどちらも42ページから始まるのはなぜでしょう？",
+    reproduce: "不具合を再現するテストを書く",
+    reproduceText:
+      "スクリーンショットと bookmarks.js をメッセージに添付。2冊の進み具合を別々に保存して読み戻すテストをエージェントに頼みます。",
+    split: "Git ワークツリーで並行開発",
     splitText:
-      "もう一つのスレッドで「新しいワークツリー」を選び、同じブランチから始めます。別々の作業フォルダーで、同時に編集やテストができます。",
-    review: "気になる行で質問する",
+      "一方のエージェントに修正を任せ、別のスレッドで「新しいワークツリー」を選んでページ数の上限を調べます。それぞれの作業フォルダーで同時に編集やテストができます。",
+    review: "差分を行ごとに確認する",
     reviewText:
-      "差分を開き、しおりの保存と読み込みの両方に本の ID を使っているか確認します。該当の行に「書名で保存した古いしおりはどう移行する？」とコメントできます。",
-    test: "テストして変更を提出する",
+      "保存と読み込みの両方が book.title から book.id に変わりました。読み込みの行を選び、「書名で保存した古いしおりはどう移行する？」と質問できます。",
+    test: "ターミナルでテストを実行",
     testText:
-      "内蔵ターミナルでテストを実行し、ブラウザーで2冊を開き直します。片方が7ページ、もう片方が42ページで開いたら、コミットしてプルリクエストを作成します。",
+      "まず追加した回帰テストを、次にリーダー全体のテストを実行。失敗したら、内蔵ターミナルでエラーを選択してメッセージに添付できます。",
+    browser: "ブラウザーで動作を確認",
+    browserText:
+      "チャットの横にローカルプレビューを開き、2冊を開き直して7ページと42ページから読めるか確認します。表示がおかしければ、その部分を囲んでエージェントに送れます。",
+    pullRequest: "PR を作成して CI を確認",
+    pullRequestText:
+      "ベースブランチとの差分で修正全体を確認。コミットしてプッシュし、GitHub で PR を作成したら、スレッドでチェック結果やレビューのコメントを追えます。",
+    reference: "別のスレッドを参照する",
+    referenceText:
+      "入力欄に @ を打ってスレッドを検索するか、サイドバーからドラッグします。移行担当のエージェントは、本の ID を使うことにした経緯を必要に応じて確認できます。",
+    delegate: "レビューを分担する",
+    delegateText:
+      "タスクの委任に対応したエージェントなら、古いしおりの確認を別のエージェントに任せられます。サブタスクを開いて進み具合を見たり、メインのスレッドで結果をまとめてもらったりできます。",
+    handoff: "途中でエージェントを交代",
+    handoffText:
+      "プロバイダーを切り替えると、最初の依頼、直近のやり取り、主要なコマンドの結果を優先して引き継ぎます。次のエージェントは失敗したテストから調査を続けられます。",
+    delegationGuide: "タスクの委任ガイド",
     host: "パソコンで接続を許可する",
     hostText:
       "デスクトップ版の「設定 → 共有とアクセス」でネットワークアクセスを有効にし、NagiCode を再起動します。同じ画面で「ペアリングリンクを作成」を選びます。",

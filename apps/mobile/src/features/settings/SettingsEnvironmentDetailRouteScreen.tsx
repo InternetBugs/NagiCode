@@ -1,3 +1,4 @@
+import { CompanionCharactersSection } from "./CompanionCharactersSection";
 import { CompanionJournalSection } from "./CompanionJournalSection";
 import { CompanionPacksSection } from "./CompanionPacksSection";
 import { CompanionTeamPanel } from "../threads/CompanionTeamPanel";
@@ -254,6 +255,10 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
                 />
                 <CompanionPacksSection
                   key={"packs" + environmentId}
+                  environmentId={environmentId}
+                />
+                <CompanionCharactersSection
+                  key={"characters" + environmentId}
                   environmentId={environmentId}
                 />
                 <CompanionJournalSection key={environmentId} environmentId={environmentId} />

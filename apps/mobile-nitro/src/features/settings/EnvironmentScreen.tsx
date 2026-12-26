@@ -1,3 +1,4 @@
+import { CompanionCharactersSection } from "./CompanionCharactersSection.tsx";
 import { CompanionJournalSection } from "./CompanionJournalSection.tsx";
 import { CompanionTeamPanel } from "../thread/CompanionTeamPanel.tsx";
 import { useAtomValue } from "@effect/atom-react";
@@ -88,6 +89,10 @@ export function EnvironmentScreen() {
             key={"team" + environmentId}
             environmentId={environmentId}
             threadId={null}
+          />
+          <CompanionCharactersSection
+            key={"characters" + environmentId}
+            environmentId={environmentId}
           />
           <CompanionJournalSection key={environmentId} environmentId={environmentId} />
         </>

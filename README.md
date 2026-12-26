@@ -158,9 +158,17 @@ Keep the page you are testing open in Chrome or Edge and chat in the side panel.
 
 ## 🌸 Meet your companions
 
-Select the portrait in chat to choose a coding companion or [create your own](#create-a-character). Decide how they greet you and whether they lead with the answer or walk you through an example.
+Select the portrait in chat to choose a companion or [create your own](#create-a-character). In **Settings → Companion → Profile**, enter your preferred name under **What should I call you?** If you edited a built-in companion, select **Save as new character**.
 
-Invite other companions to code with you. Here’s one way to [split up the work](./docs/user/subagents.md) on the bookmark bug.
+### How do companions split up the work?
+
+1. **Enable teamwork.** In **Settings → Companion → Relationships**, turn on **Enable subagent personas**. Under **Expertise and models**, you can give each companion a specialty and a preferred model.
+2. **Choose a lead and invite helpers.** Click the companion avatar at the top of the thread to open **Switch companion**. For the bookmark bug, select **Make lead** next to Iroha, then **Invite** next to Hare, Ibuki and Mari.
+3. **Describe the work in chat.** Choose an agent that supports [task delegation](./docs/user/subagents.md) and send the lead a message like this.
+
+> Iroha, find out why two books with the same title share a bookmark. Ask Ibuki to write a failing test first, then have Hare save and load bookmarks by book ID. Ask Mari to check whether old bookmarks still work after the upgrade. Run the tests and summarize the changes and results.
+
+If you invite companions, the lead chooses helpers from that group. With no invitations, the lead can choose from all other companions based on their expertise.
 
 > **These four unofficial fan interpretations of _Blue Archive_ characters are for demonstration only.** NagiCode is unaffiliated with the game or its rights holders. Character rights belong to NEXON Games Co., Ltd. and the respective rights holders.
 
@@ -198,13 +206,6 @@ Invite other companions to code with you. Here’s one way to [split up the work
     </td>
   </tr>
 </table>
-
-<details>
-<summary>Set up the team, choose models and assign work</summary>
-
-Open **Settings → Companion → Relationships** and turn on **Enable subagent personas**. Under **Expertise and models**, choose a specialty and a model for each companion. Invite them from the companion menu in your thread.
-
-</details>
 
 <details>
 <summary>Desktop companion and the 12 portrait slots</summary>

@@ -389,8 +389,7 @@ h2::after {
   border-color: currentColor;
 }
 
-figcaption,
-.downloads p {
+figcaption {
   max-width: 46em;
   margin: 20px auto 38px;
   color: var(--body);
@@ -509,6 +508,33 @@ figcaption,
 .profile a:hover {
   text-decoration: underline;
 }
+
+.phone-preview:not([hidden]) {
+  display: grid;
+  grid-template-columns: 250px 1fr;
+  align-items: center;
+  gap: clamp(40px, 6vw, 80px);
+  max-width: 880px;
+  margin-inline: auto;
+}
+
+#phone-caption {
+  display: block;
+  color: var(--body);
+  font-size: 14px;
+  margin-top: 16px;
+}
+
+.phone-preview .guide {
+  grid-template-columns: 1fr;
+  margin: 0;
+  gap: 24px;
+}
+
+.phone-preview .release-links {
+  justify-content: flex-start;
+}
+
 .journal {
   margin-inline: auto;
   text-align: left;
@@ -544,10 +570,12 @@ figcaption,
 
 .screenshot img {
   display: block;
-  width: auto;
   max-width: min(100%, 1000px);
   height: auto;
-  max-height: 625px;
+}
+
+.phone-preview .screenshot img {
+  width: 250px;
 }
 
 .screenshot svg {
@@ -595,11 +623,42 @@ body:has(dialog[open]) {
   overflow: hidden;
 }
 
+.download-groups {
+  display: grid;
+  grid-template-columns: 3fr 2fr;
+  gap: 18px clamp(28px, 5vw, 70px);
+  max-width: 1080px;
+  margin: 40px auto 0;
+}
+
+.download-groups > div {
+  display: grid;
+  grid-row: span 4;
+  grid-template-rows: subgrid;
+  scroll-margin-top: 24px;
+}
+
+.download-groups h3 {
+  font-size: 22px;
+  margin: 0;
+}
+
+.download-groups p {
+  font-size: 15px;
+  line-height: 1.85;
+  color: var(--body);
+  text-wrap: pretty;
+  text-align: left;
+}
+
+.download-groups .release-links {
+  margin-top: 0;
+}
+
 .packages {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  max-width: 1000px;
-  margin-inline: auto;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
   gap: 15px;
 }
 
@@ -853,8 +912,7 @@ footer a:first-child {
     width: 23px;
     height: 23px;
   }
-  figcaption,
-  .downloads p {
+  figcaption {
     font-size: 15px;
     margin: 18px auto 25px;
   }
@@ -885,15 +943,23 @@ footer a:first-child {
   .profile .guide {
     padding-top: 24px;
   }
+  .phone-preview:not([hidden]) {
+    grid-template-columns: 1fr;
+    gap: 26px;
+    max-width: 34rem;
+  }
+  .phone-preview .release-links {
+    justify-content: center;
+  }
+  .phone-preview > div:first-child {
+    order: 1;
+  }
   #artwork-rights {
     font-size: 13px;
     margin-top: 24px;
   }
   .screenshot:not([hidden]) {
     border-radius: 9px;
-  }
-  .screenshot img {
-    max-height: 490px;
   }
   .screenshot svg {
     width: 30px;
@@ -902,8 +968,20 @@ footer a:first-child {
     bottom: 7px;
     right: 7px;
   }
-  .packages {
+  .download-groups {
     grid-template-columns: 1fr;
+    max-width: 34rem;
+    margin-top: 26px;
+    row-gap: 14px;
+  }
+  .download-groups h3 {
+    font-size: 20px;
+  }
+  #mobile-download {
+    margin-top: 20px;
+  }
+  .packages {
+    grid-auto-flow: row;
     gap: 10px;
   }
   .packages a {

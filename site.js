@@ -11,13 +11,15 @@ const translations = {
     menu: "Menu",
     close: "Close",
     tagline: "Code with your favorite character",
-    lead: "NagiCode is an open-source AI workspace for any coding agent that supports the Agent Client Protocol (ACP). Write code, review changes and keep a project diary with your companion.",
+    lead: "NagiCode is a free, open-source workspace for any agent that supports the Agent Client Protocol (ACP). Code with your companion on your computer, then continue the conversation and review changes in the Android or iOS app.",
     get: "Download NagiCode",
+    getDesktop: "Desktop app",
+    getMobile: "Mobile app",
     guide: "Get started",
     companion: "Companions",
     diary: "Diary",
     coding: "Multitasking",
-    mobile: "Mobile",
+    mobile: "Mobile app",
     profileIntro:
       "Select a portrait in chat to choose a coding companion. Invite others to help, too. Here’s how you could divide the work when two books with the same title share one bookmark.",
     diaryIntro:
@@ -25,7 +27,9 @@ const translations = {
     codingIntro:
       "Run any combination of ACP-compatible agents in parallel. For example, have Codex fix the shared bookmark bug while Claude Code checks what happens if a saved page number goes past the end of a book.",
     mobileIntro:
-      "Need to leave while the bookmark tests are running? Keep your computer awake and open the same thread on your phone to check results, review the diff or approve the next step. Your agents and code stay on your computer.",
+      "Heading out while the bookmark tests are running? Open the same thread in the native Android or iOS app to check results, review changes line by line or approve the next step. Keep your computer awake so your agents can keep working there.",
+    phoneCaption: "A thread in a mobile browser",
+    relaySettings: "View desktop relay settings",
     team: "Invite teammates",
     teamText:
       "In Settings → Companion → Relationships, turn on Enable subagent personas. Pick a specialty and a model for each companion, then invite them from the thread’s companion menu.",
@@ -62,11 +66,18 @@ const translations = {
     pair: "Pair your phone",
     pairText:
       "On the same network, scan the QR code or open the pairing link. Choose the original project and thread, then ask “Did the migration test for old bookmarks pass?”",
+    phoneTeam: "Invite a companion from your phone",
+    phoneTeamText:
+      "Open Companions in the thread menu. Tap a portrait to choose the lead, then tap Invite next to Mari. Back in chat, ask “Can Mari check whether old bookmarks still work after the update?”",
     away: "Connect away from home",
     awayText:
       "Set up Tailscale or a self-hosted relay before leaving your network. With a relay, your computer connects out to your server, so you can skip router port forwarding.",
+    desktopGroup: "Desktop and CLI",
     setup:
-      "On your computer, open Settings → Providers → Add provider → Show more. Search the ACP Registry or choose Local ACP command and enter the program path and arguments. Pair your phone with this computer to use the mobile app.",
+      "Open Settings → Providers → Add provider → Show more. Search the ACP Registry or choose Local ACP command and enter the program path and arguments.",
+    mobileSetup:
+      "Install the app and scan the QR code from Settings → Sharing & access on your computer. Connect over Tailscale or a self-hosted relay when you’re away.",
+    pairingGuide: "Pairing and remote access",
     acpGuide: "Connect an ACP agent",
     unsigned: "Self-sign · .ipa",
     preview: "Includes pre-releases",
@@ -110,13 +121,15 @@ const translations = {
     menu: "メニュー",
     close: "閉じる",
     tagline: "好きなキャラと一緒にコードを書こう",
-    lead: "NagiCode は、ACP（Agent Client Protocol）に対応するあらゆるエージェントを接続できるオープンソースの AI 開発環境です。パートナーと一緒にコードを書き、変更を確認し、解決までの道のりを日記に残せます。",
+    lead: "NagiCode は、ACP（Agent Client Protocol）対応のあらゆるエージェントを使える無料のオープンソース AI 開発環境です。パソコンでパートナーとコードを書き、外出先では Android・iOS アプリで会話を続けたり、変更を確認したりできます。",
     get: "ダウンロード",
+    getDesktop: "デスクトップ版",
+    getMobile: "スマホ版",
     guide: "はじめに",
     companion: "パートナー",
     diary: "記憶と日記",
     coding: "並行開発",
-    mobile: "スマホ連携",
+    mobile: "スマホ版",
     profileIntro:
       "チャットの立ち絵から一緒にコードを書くパートナーを選び、ほかの仲間も招待できます。例えば、同じ題名の本がしおりを共有してしまう不具合なら、こんな分担ができます。",
     diaryIntro:
@@ -124,7 +137,9 @@ const translations = {
     codingIntro:
       "ACP 対応のエージェントを自由に組み合わせて並行開発できます。例えば、Codex が同じ題名の本でしおりが混ざる不具合を直す間に、保存したページ番号が総ページ数を超えた場合の動作を Claude Code に調べてもらえます。",
     mobileIntro:
-      "しおりのテスト中に出かける時間になっても、パソコンを起動したままスマホで同じスレッドを開けば、テスト結果や差分を確認し、次の操作を承認できます。コードとエージェントはパソコンに残ります。",
+      "しおりのテスト中に出かける時間になったら、Android・iOS のネイティブアプリで同じスレッドを開きましょう。テスト結果や行ごとの差分を確認し、次の操作を承認できます。エージェントはパソコンで動くので、スリープしないようにしておきます。",
+    phoneCaption: "スマホのブラウザーで開いたスレッド",
+    relaySettings: "パソコンの中継設定を見る",
     team: "仲間を招待して分担する",
     teamText:
       "「設定 → Companion → キャラクターの関係」でサブエージェントのペルソナを有効にします。各自の専門分野とモデルを設定し、スレッドのコンパニオンメニューから招待します。",
@@ -161,11 +176,18 @@ const translations = {
     pair: "スマホでペアリングする",
     pairText:
       "同じネットワークで QR コードを読み取るか、リンクを開きます。元のプロジェクトとスレッドを選び、「古いしおりの移行テストは通った？」と続けて聞けます。",
+    phoneTeam: "スマホから仲間に仕事を頼む",
+    phoneTeamText:
+      "スレッドのメニューでパートナーの一覧を開き、立ち絵をタップしてリーダーを選びます。マリーの「招待」をタップして、チャットで「更新後も古いしおりが使えるか、マリーに確認してもらって」と頼めます。",
     away: "外出先から接続する",
     awayText:
       "出かける前に Tailscale か自前の中継サーバーを設定します。中継を使う場合はパソコンから接続するので、自宅のルーターでポートを開放せずに済みます。",
+    desktopGroup: "デスクトップ版と CLI",
     setup:
-      "パソコンで「設定 → プロバイダー → プロバイダーを追加 → さらに表示」を開きます。ACP Registry から追加するか、「ローカルの ACP コマンド」でパスと引数を入力します。スマホはこのパソコンとペアリングして使えます。",
+      "「設定 → プロバイダー → プロバイダーを追加 → さらに表示」を開きます。ACP Registry から追加するか、「ローカルの ACP コマンド」でパスと引数を入力します。",
+    mobileSetup:
+      "アプリをインストールし、パソコンの「設定 → 共有とアクセス」に表示される QR コードを読み取ります。外出先からは Tailscale や自前の中継サーバーで接続できます。",
+    pairingGuide: "ペアリングとリモートアクセス",
     acpGuide: "ACP 接続ガイド",
     unsigned: "要自己署名 · .ipa",
     preview: "プレリリースを含みます",
@@ -234,7 +256,6 @@ if (locale !== "zh-CN") {
     link.href = link.href.replace(".zh-CN.md", locale === "ja" ? ".ja.md" : ".md");
   });
   document.querySelector(".choices").setAttribute("aria-label", copy.features);
-  document.querySelector(".primary span").textContent = copy.download;
 }
 
 function setMenu(open) {
@@ -275,31 +296,27 @@ window.addEventListener("scroll", updateNavigation, { passive: true });
 window.addEventListener("resize", updateNavigation);
 updateNavigation();
 
-const screenshot = document.querySelector(".screenshot");
-const image = screenshot.querySelector("img");
 const choices = document.querySelectorAll(".choices button");
 const panels = document.querySelectorAll("[data-panel]");
 choices.forEach((button) => {
   button.onclick = () => {
     for (const option of choices) option.setAttribute("aria-pressed", String(option === button));
-    const screen = button.dataset.screen;
-    for (const panel of panels) panel.hidden = panel.dataset.panel !== screen;
-    screenshot.hidden = screen === "profile" || screen === "diary";
-    if (!screenshot.hidden) {
-      screenshot.href = "assets/" + screen + ".webp";
-      image.src = screenshot.href;
-      image.alt = "NagiCode · " + button.textContent.trim();
+    for (const panel of panels) {
+      panel.hidden = !panel.dataset.panel.split(" ").includes(button.dataset.screen);
     }
   };
 });
 
-screenshot.onclick = (event) => {
-  event.preventDefault();
-  const enlarged = dialog.querySelector("img");
-  enlarged.src = image.src;
-  enlarged.alt = image.alt;
-  dialog.showModal();
-};
+for (const link of document.querySelectorAll("[data-zoom]")) {
+  link.onclick = (event) => {
+    event.preventDefault();
+    const label = document.getElementById(link.getAttribute("aria-labelledby")) ?? link;
+    const enlarged = dialog.querySelector("img");
+    enlarged.src = link.href;
+    enlarged.alt = label.textContent.trim();
+    dialog.showModal();
+  };
+}
 dialog.onclick = (event) => {
   if (event.target === dialog) dialog.close();
 };

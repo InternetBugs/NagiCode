@@ -2,8 +2,6 @@
 
 # NagiCode のインストール
 
-現在 NagiCode はソースからビルド・起動する形でのみ提供しており、このフォーク向けの公式インストーラー、npm パッケージ、アプリストア配信は公開されていません。
-
 まずはコーディングエージェントを動かすホストマシンに NagiCode を用意してください。
 
 ## 前提条件
@@ -78,6 +76,14 @@ dev ランナーが表示する完全なペアリング URL をブラウザで�
 ソースチェックアウトから直接呼び出す場合は `node apps/server/src/bin.ts <command>` を実行してください。すべてのサブコマンドは [CLI リファレンス](./cli.ja.md)にあります。
 
 ## モバイルアプリ
+
+iPhone または iPad で [Feather に追加](https://intradeus.github.io/http-protocol-redirector/?r=feather://source/https://raw.githubusercontent.com/InternetBugs/NagiCode/feather/AltSource.json) をタップし、NagiCode のソースの追加を確認します。NagiCode を選んで IPA をダウンロードし、ご自身の証明書で署名してインストールします。Feather でソースを更新すると、プレリリース版を含む新しいバージョンを確認できます。
+
+Feather が開かない場合は「ソース」で次の URL を手動で追加してください。
+
+```text
+https://raw.githubusercontent.com/InternetBugs/NagiCode/feather/AltSource.json
+```
 
 React Native モバイルアプリは `apps/mobile` にあります。LAN、Tailscale、または[セルフホスト Relay](./remote-access.ja.md)経由で任意の NagiCode ホストへ接続でき、アクティブなチャット表示中はネイティブ動画プレーヤーでコンパニオンの立ち絵アニメーションを再生します。ローカルビルドとデバイス手順は `apps/mobile/README.md` をご覧ください。
 

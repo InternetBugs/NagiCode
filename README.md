@@ -150,7 +150,13 @@ Keep the host awake. On the desktop, open **Settings → Sharing & access**, ena
 
 - **Away from home** — Use Tailscale or [host your own relay](#relay). The client prefers direct connections when reachable.
 - **Multiple machines** — Add an SSH host in **Settings → Environments** or link hosts to delegate work and move a conversation. [Remote access](./docs/user/remote-access.md)
-- **Native iOS and Android clients** — Build the mobile app from source and pair it with your host. [Mobile setup](./apps/mobile/README.md)
+- **Native iOS and Android clients** — Install the mobile app and pair it with your host. [Build from source](./apps/mobile/README.md)
+
+On your iPhone or iPad, tap the button below to add NagiCode to Feather. The source includes pre-releases. Sign the IPA with your own certificate to install it. You can also copy the [source URL](https://raw.githubusercontent.com/InternetBugs/NagiCode/feather/AltSource.json) to add it manually.
+
+<p align="center">
+  <a href="https://intradeus.github.io/http-protocol-redirector/?r=feather://source/https://raw.githubusercontent.com/InternetBugs/NagiCode/feather/AltSource.json"><img src="./assets/readme/add_to_feather.png" height="60" alt="Add to Feather" /></a>
+</p>
 
 <a name="relay"></a>
 <a name="self-hosted-relay"></a>

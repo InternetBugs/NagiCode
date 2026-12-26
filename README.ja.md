@@ -150,7 +150,13 @@ Chrome や Edge でテスト中のページを開いたまま、サイドパネ�
 
 - **外出先から** Tailscale または[セルフホスト Relay](#relay) を利用できます。直接接続できる場合はそちらが優先されます。
 - **複数のマシン** は **Settings → Environments** で SSH ホストを追加したり、環境同士をリンクして作業の委任や会話の移動をしたりできます。[リモート接続](./docs/user/remote-access.ja.md)
-- **iOS・Android のネイティブ版** はソースからビルドしてホストとペアリングします。[モバイル版のセットアップ](./apps/mobile/README.md)
+- **iOS・Android のネイティブ版** はインストール後にホストとペアリングします。[ソースからビルドする](./apps/mobile/README.md)
+
+iPhone または iPad で下のボタンをタップすると、NagiCode のソースを Feather に追加できます。プレリリース版も含まれます。インストール時はご自身の証明書で IPA に署名してください。[ソースの URL](https://raw.githubusercontent.com/InternetBugs/NagiCode/feather/AltSource.json) をコピーして手動で追加することもできます。
+
+<p align="center">
+  <a href="https://intradeus.github.io/http-protocol-redirector/?r=feather://source/https://raw.githubusercontent.com/InternetBugs/NagiCode/feather/AltSource.json"><img src="./assets/readme/add_to_feather.png" height="60" alt="Feather に追加" /></a>
+</p>
 
 <a name="relay"></a>
 <a name="セルフホスト-relay"></a>

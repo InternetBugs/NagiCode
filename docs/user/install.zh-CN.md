@@ -2,8 +2,6 @@
 
 # 安装 NagiCode
 
-NagiCode 目前通过源码构建和运行，本 Fork 暂未发布官方预编译安装包、npm 包或应用商店版本。
-
 请先在运行编码 Agent 的宿主机器上安装 NagiCode。
 
 ## 环境要求
@@ -78,6 +76,14 @@ git clone -c core.longpaths=true https://github.com/InternetBugs/NagiCode.git
 如果直接在源码目录运行而未单独安装二进制，可用 `node apps/server/src/bin.ts <command>` 调用。完整子命令见 [CLI 参考](./cli.zh-CN.md)。
 
 ## 移动端
+
+在 iPhone 或 iPad 上点[添加到 Feather](https://intradeus.github.io/http-protocol-redirector/?r=feather://source/https://raw.githubusercontent.com/InternetBugs/NagiCode/feather/AltSource.json)，确认添加 NagiCode 源。选择 NagiCode，下载 IPA，用自己的证书签名并安装。此源包含预发布版，后续可在 Feather 中刷新源获取更新。
+
+如果按钮没有打开 Feather，在「软件源」中手动添加以下地址。
+
+```text
+https://raw.githubusercontent.com/InternetBugs/NagiCode/feather/AltSource.json
+```
 
 React Native 移动端源码位于 `apps/mobile`，可通过局域网、Tailscale 或你的[自托管 Relay](./remote-access.zh-CN.md)连接到任意 NagiCode 主机，并在当前会话可见时使用原生视频播放器播放 Companion 动态立绘。本地构建与设备调试方式见 `apps/mobile/README.md`。
 

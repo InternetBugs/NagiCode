@@ -150,7 +150,13 @@ NagiCode 是社区独立维护的非官方 Fork。下表对照的是 [2026 年 1
 
 - **出门后**，通过 Tailscale 或[自托管 Relay](#relay) 连接。直连可用时客户端会优先直连。
 - **多台主机**，可在 **Settings → Environments** 添加 SSH 主机，或互联多个环境，跨机器委派任务和迁移会话。[远程访问](./docs/user/remote-access.zh-CN.md)
-- **iOS 和 Android 原生客户端**，从源码构建移动应用后与主机配对。[移动端构建](./apps/mobile/README.md)
+- **iOS 和 Android 原生客户端**，安装后与主机配对。[从源码构建移动端](./apps/mobile/README.md)
+
+在 iPhone 或 iPad 上点下方按钮，将 NagiCode 添加到 Feather。源包含预发布版，安装时需用自己的证书签名。也可以复制[源地址](https://raw.githubusercontent.com/InternetBugs/NagiCode/feather/AltSource.json)手动添加。
+
+<p align="center">
+  <a href="https://intradeus.github.io/http-protocol-redirector/?r=feather://source/https://raw.githubusercontent.com/InternetBugs/NagiCode/feather/AltSource.json"><img src="./assets/readme/add_to_feather.png" height="60" alt="添加到 Feather" /></a>
+</p>
 
 <a name="relay"></a>
 <a name="自托管-relay"></a>
@@ -200,7 +206,7 @@ docker compose -f deploy/relay/docker-compose.yml up -d
 
 ## 🚀 快速开始
 
-NagiCode 目前从源码构建。在运行 Agent 的电脑上安装 Git 和 [Vite+](https://viteplus.dev/guide/)，Vite+ 会提供 [package.json](./package.json) 指定的 Node.js 版本。
+要从源码启动主机，请在运行 Agent 的电脑上安装 Git 和 [Vite+](https://viteplus.dev/guide/)，Vite+ 会提供 [package.json](./package.json) 指定的 Node.js 版本。
 
 Windows 用户将下面第一行替换为 `git clone -c core.longpaths=true https://github.com/InternetBugs/NagiCode.git`，以启用长路径支持。
 

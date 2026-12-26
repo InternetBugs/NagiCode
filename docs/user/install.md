@@ -2,8 +2,6 @@
 
 # Install NagiCode
 
-NagiCode is currently built and run from source. There are no official prebuilt installers, npm packages, or app store listings published for this fork yet.
-
 Install NagiCode on the machine where your coding agents will run first.
 
 ## Requirements
@@ -78,6 +76,14 @@ The server CLI binary in this fork is **`nagic`** (`apps/server/dist/bin.mjs`). 
 If you are running directly from a source checkout without installing the binary, invoke `node apps/server/src/bin.ts <command>`. See [CLI reference](./cli.md) for all subcommands.
 
 ## Mobile app
+
+On your iPhone or iPad, tap [Add to Feather](https://intradeus.github.io/http-protocol-redirector/?r=feather://source/https://raw.githubusercontent.com/InternetBugs/NagiCode/feather/AltSource.json) and confirm the NagiCode source. Select NagiCode, download the IPA, then sign it with your own certificate and install it. Refresh the source in Feather for updates, including pre-releases.
+
+If Feather doesn't open, add this URL manually under **Sources**.
+
+```text
+https://raw.githubusercontent.com/InternetBugs/NagiCode/feather/AltSource.json
+```
 
 The React Native mobile client lives in `apps/mobile` and connects to any NagiCode host over LAN, Tailscale, or your [self-hosted relay](./remote-access.md). It plays companion portrait animations with native video players while the active chat is visible. See `apps/mobile/README.md` for local build and device setup.
 

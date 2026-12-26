@@ -7,7 +7,7 @@
 
 <p align="center">
   <strong>Code with your favorite character.</strong><br />
-  NagiCode is an open-source AI coding workspace built on <a href="https://github.com/pingdotgg/t3code">T3 Code</a>.
+  NagiCode is an open-source AI coding workspace for desktop, web and mobile, built on <a href="https://github.com/pingdotgg/t3code">T3 Code</a>.
 </p>
 
 <p align="center">
@@ -18,7 +18,9 @@
 
 **The [companion](#companion) you chat with can also write code in your project.** You decide what they call you. They can also remember preferences like “Write a failing test before fixing a bug.”
 
-NagiCode works with **any coding agent that supports the [Agent Client Protocol (ACP)](./docs/user/providers-acp.md)**. Next time you ask “I stopped on page 7. Why am I back on page 42?” your companion can write a test, find the cause, fix the code and run the test again. Days later, the [diary](#diary) tells the story of how you discovered two books with the same title were sharing a bookmark.
+NagiCode works with **any coding agent that supports the [Agent Client Protocol (ACP)](./docs/user/providers-acp.md)**. Ask “I stopped on page 7. Why am I back on page 42?” Your companion can write a test to reproduce the bug and fix it so books with the same title keep separate bookmarks. Their [diary](#diary) can tell you how they tracked it down.
+
+Away from your desk? Open the same thread in the **[iOS or Android app](#mobile)**, review the changes, respond to approval requests and ask “Will my old bookmarks still work?”
 
 <p align="center">
   <a href="#development">Development</a> · <a href="#companion">Companions</a> · <a href="#diary">Diary</a> · <a href="#mobile">Mobile</a> · <a href="#relay">Relay</a> · <a href="#faq">FAQ</a>
@@ -269,11 +271,15 @@ Exclude a whole project or delete a memory and keep its diary entry. In the jour
 
 <a name="mobile"></a>
 
-## 📱 Pick up the same thread anywhere
+## 📱 Keep coding on your phone
+
+[Download the Android APK](https://github.com/InternetBugs/NagiCode/releases) or [install with Feather on iPhone or iPad](#feather). Your project and agents stay on your computer, so keep it awake while you work.
 
 1. **On your computer**, open **Settings → Sharing & access**, enable **Network access** and restart NagiCode.
 2. Select **Create pairing link**. Scan the QR code or open the link on a phone on the same network.
-3. **Open the same thread** to check a diff or handle an approval. Keep the computer awake while you work.
+3. **Open the same thread on your phone** to review the diff, respond to approval requests or send your companion a follow-up.
+
+You can [split up the work](#companion) on your phone, too. Open **Companions** in the thread menu, tap Iroha’s portrait to make her the lead, then tap **Invite** next to Mari. Back in chat, tell Iroha “Ask Mari to check whether my old bookmarks still work after the upgrade.”
 
 Away from home, connect with Tailscale or a [self-hosted relay](#relay). Clients try a direct connection first and fall back to your configured relay.
 
@@ -281,7 +287,7 @@ Away from home, connect with Tailscale or a [self-hosted relay](#relay). Clients
 <summary>See the mobile web client, build the app or connect more hosts</summary>
 
 - **Multiple machines** — Add an SSH host in **Settings → Environments** or link hosts to delegate work and move a conversation. [Remote access](./docs/user/remote-access.md)
-- **Native iOS and Android clients** — Install the mobile app and pair it with your host. [Build from source](./apps/mobile/README.md)
+- [Build the native iOS and Android apps from source](./apps/mobile/README.md)
 
 <p align="center">
   <img src="./assets/readme/phone-web.png" width="294" alt="Hare greeting you in Bookshelf" />

@@ -7,7 +7,7 @@
 
 <p align="center">
   <strong>让喜欢的角色，陪你一起写代码。</strong><br />
-  基于 <a href="https://github.com/pingdotgg/t3code">T3 Code</a> 的开源 AI 编程工作台，支持多 Agent 协作和代码审查。
+  基于 <a href="https://github.com/pingdotgg/t3code">T3 Code</a> 的开源 AI 编程工作台，在电脑和手机上都能与多个 Agent 协作。
 </p>
 
 <p align="center">
@@ -16,12 +16,14 @@
 
 ## 为什么选择 NagiCode？
 
-**陪你聊天的[伙伴](#companion)，也能在你的项目里写代码。** 你可以自己决定她怎么称呼你，也可以让她记住你们的约定，比如「修 bug 前，先写能复现问题的测试」。
+**陪你聊天的[伙伴](#companion)，也能在你的项目里写代码。** 你决定她怎么称呼你。她还能记住你们的约定，比如「修 bug 前，先写个能复现问题的测试」。
 
-NagiCode 可以接入**任何支持 [ACP 协议](./docs/user/providers-acp.md) 的编程 Agent**。下次你问「明明读到第 7 页，怎么又跳到了第 42 页？」伙伴就能和你一起写测试、查原因、改代码，再跑一遍测试。过几天翻开她的[日记](#diary)，还能读到你们是怎么发现两本同名书共用了一条书签的。
+NagiCode 可以接入**任何支持 [ACP 协议](./docs/user/providers-acp.md) 的编程 Agent**。你问「明明读到第 7 页，怎么又跳到了第 42 页？」她可以写测试复现问题，修好同名书共用书签的 bug，再把排查过程写进[日记](#diary)。
+
+离开电脑后，用 **[iOS 或 Android 客户端](#mobile)** 打开同一段对话，查看改动、处理审批，接着问她「旧书签还能用吗？」
 
 <p align="center">
-  <a href="#development">开发</a> · <a href="#companion">伙伴</a> · <a href="#diary">日记</a> · <a href="#mobile">手机配对</a> · <a href="#relay">Relay</a> · <a href="#faq">常见问题</a>
+  <a href="#development">开发</a> · <a href="#companion">伙伴</a> · <a href="#diary">日记</a> · <a href="#mobile">手机端</a> · <a href="#relay">Relay</a> · <a href="#faq">常见问题</a>
 </p>
 
 <details>
@@ -270,19 +272,23 @@ vp run dev
 
 <a name="mobile"></a>
 
-## 📱 随时随地继续工作
+## 📱 在手机上接着写代码
+
+Android 可以[下载 APK](https://github.com/InternetBugs/NagiCode/releases)，iPhone 和 iPad 可以[用 Feather 安装](#feather)。项目和 Agent 都在电脑上，工作期间请让电脑保持唤醒。
 
 1. 在电脑上打开 **设置 → 共享与访问**，开启 **网络访问**，重启 NagiCode。
 2. 点击 **创建配对链接**，用同一网络下的手机扫码或打开链接。
-3. 打开原来的会话，**查看 Diff 或处理审批**。工作期间让电脑保持唤醒。
+3. 在手机上打开原来的会话，查看代码差异、处理审批，或给伙伴发下一条消息。
+
+手机上也能[给伙伴分工](#companion)。在会话菜单里打开 **伙伴**，点伊吕波的立绘选她当主角色，再点玛丽旁的 **邀请**。回到聊天里告诉伊吕波「请玛丽检查一下，升级后旧书签还能用吗？」
 
 外出时可以用 Tailscale 或[自托管 Relay](#relay)。客户端会优先直连，直连不可用时再通过已配置的中继连接。
 
 <details>
-<summary>查看手机界面、构建原生客户端或连接多台电脑</summary>
+<summary>查看手机网页版、构建客户端或连接多台电脑</summary>
 
 - **多台主机**，可在 **设置 → 环境** 添加 SSH 主机，或互联多个环境，跨机器委派任务和迁移会话。[远程访问](./docs/user/remote-access.zh-CN.md)
-- **iOS 和 Android 原生客户端**，安装后与主机配对。[从源码构建移动端](./apps/mobile/README.md)
+- [从源码构建 iOS 和 Android 原生客户端](./apps/mobile/README.md)
 
 <p align="center">
   <img src="./assets/readme/phone-web.png" width="294" alt="小钩晴在 Bookshelf 中问候你" />

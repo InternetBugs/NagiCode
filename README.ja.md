@@ -7,7 +7,7 @@
 
 <p align="center">
   <strong>好きなキャラとコードを書こう。</strong><br />
-  NagiCode は <a href="https://github.com/pingdotgg/t3code">T3 Code</a> をベースにしたオープンソースの AI 開発環境です。
+  <a href="https://github.com/pingdotgg/t3code">T3 Code</a> をベースにしたオープンソースの AI 開発環境。パソコンでもスマホでも、複数のエージェントと一緒に作業できます。
 </p>
 
 <p align="center">
@@ -18,7 +18,9 @@
 
 **いつも話している[コンパニオン](#companion)と、プロジェクトのコードも一緒に書けます。** どう呼んでもらうかは自分で決められます。「不具合を直す前に再現テストを書く」といった約束も覚えてくれます。
 
-NagiCode では **[ACP（Agent Client Protocol）](./docs/user/providers-acp.md) に対応したコーディングエージェントを自由に選べます**。「7 ページで閉じたのに、どうして 42 ページに戻るの？」と聞くと、コンパニオンはテストを書き、原因を調べ、修正してからもう一度テストを実行できます。数日後に[日記](#diary)を開けば、同じ題名の本がしおりを共有していたと気づいた日のことを振り返れます。
+NagiCode では **[ACP（Agent Client Protocol）](./docs/user/providers-acp.md) に対応したコーディングエージェントを自由に選べます**。「7 ページで閉じたのに、どうして 42 ページに戻るの？」と聞くと、コンパニオンは再現テストを書き、同じ題名の本でしおりが混ざる不具合を直して、その経緯を[日記](#diary)に残せます。
+
+パソコンを離れたら、**[iOS・Android アプリ](#mobile)** で同じスレッドを開き、コードの差分を確認したり、承認リクエストに対応したりできます。「前のしおりもまだ使える？」と続けて聞いてみましょう。
 
 <p align="center">
   <a href="#development">開発</a> · <a href="#companion">キャラ</a> · <a href="#diary">日記</a> · <a href="#mobile">スマホ</a> · <a href="#relay">Relay</a> · <a href="#faq">FAQ</a>
@@ -270,19 +272,23 @@ Chrome や Edge でテスト中のページを開いたまま、サイドパネ�
 
 <a name="mobile"></a>
 
-## 📱 外出先で作業を続ける
+## 📱 スマホで開発を続ける
+
+Android では [APK をダウンロード](https://github.com/InternetBugs/NagiCode/releases)し、iPhone・iPad では [Feather でインストール](#feather)します。プロジェクトの保存先もエージェントの実行環境もパソコンなので、作業中はスリープさせずにおきます。
 
 1. パソコンで **設定 → 共有とアクセス** を開き、**ネットワークアクセス** を有効にして NagiCode を再起動します。
 2. **ペアリングリンクを作成** を選び、同じネットワークのスマートフォンで QR コードを読み取るか、リンクを開きます。
-3. **同じスレッドを開き**、差分の確認や承認を行います。作業中はパソコンをスリープさせずにおきます。
+3. **スマホで同じスレッドを開き**、差分の確認や承認をしたり、コンパニオンに次の作業を頼んだりします。
+
+スマホでも[作業を分担](#companion)できます。スレッドのメニューで **パートナー** を開き、イロハの立ち絵をタップしてメインに設定し、マリーの横の **招待** をタップします。チャットに戻り、イロハに「アップデート後も以前のしおりが使えるか、マリーに確認してもらって」と伝えます。
 
 外出先では Tailscale または[セルフホスト Relay](#relay) を使えます。クライアントは直接接続を優先し、接続できないときは設定済みの Relay を使います。
 
 <details>
-<summary>スマートフォンでの表示、アプリのビルド、複数のホストの接続</summary>
+<summary>スマホの Web 版、アプリのビルド、複数のホストの接続</summary>
 
 - **複数のマシン** は **設定 → 環境** で SSH ホストを追加したり、環境同士をリンクして作業の委任や会話の移動をしたりできます。[リモート接続](./docs/user/remote-access.ja.md)
-- **iOS・Android のネイティブ版** はインストール後にホストとペアリングします。[ソースからビルドする](./apps/mobile/README.md)
+- [iOS・Android のネイティブアプリをソースからビルドする](./apps/mobile/README.md)
 
 <p align="center">
   <img src="./assets/readme/phone-web.png" width="294" alt="Bookshelf であいさつするハレ" />

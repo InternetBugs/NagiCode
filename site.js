@@ -2,6 +2,7 @@ const translations = {
   "zh-CN": {
     menu: "菜单",
     close: "关闭",
+    actualSize: "原始尺寸",
   },
   en: {
     home: "Home",
@@ -11,6 +12,7 @@ const translations = {
     docs: "Docs",
     menu: "Menu",
     close: "Close",
+    actualSize: "Actual size",
     tagline: "Code with your favorite character",
     lead: "NagiCode is a free, open-source workspace for any agent that supports the Agent Client Protocol (ACP). Run agents in parallel, test in the built-in terminal and review changes on Android or iOS.",
     get: "Download NagiCode",
@@ -22,7 +24,12 @@ const translations = {
     coding: "Parallel work",
     mobile: "Mobile app",
     profileIntro:
-      "Select a portrait in chat to choose a coding companion. Invite others to help, too. Here’s how you could divide the work when two books with the same title share one bookmark.",
+      "Your companion changes poses while reading code, running tests or waiting for your input. Turn on Desktop companion to keep an eye on the task when you minimize the window.",
+    chatCaption: "Your companion sits beside the chat as you review code and test results.",
+    desktopCaption: "On your desktop, she’s waiting for your reply.",
+    lineup:
+      "Select the portrait at the top of a thread to choose a lead and invite helpers. Here’s how they could tackle the shared bookmark bug together.",
+    profileSettings: "View profile settings",
     diaryIntro:
       "Why did we change how bookmarks are stored last week? Open Memories and diary from the portrait. The memory records the rule that books with the same title need separate bookmarks. The diary tells the story of how you figured it out.",
     codingIntro:
@@ -144,6 +151,7 @@ const translations = {
     docs: "使い方",
     menu: "メニュー",
     close: "閉じる",
+    actualSize: "原寸表示",
     tagline: "好きなキャラと一緒にコードを書こう",
     lead: "NagiCode は、ACP（Agent Client Protocol）対応のあらゆるエージェントを使える無料のオープンソース AI 開発環境です。複数のエージェントで並行開発し、内蔵ターミナルでテストを実行。外出先でも Android・iOS アプリで変更を確認できます。",
     get: "ダウンロード",
@@ -155,7 +163,12 @@ const translations = {
     coding: "並行開発",
     mobile: "スマホ版",
     profileIntro:
-      "チャットの立ち絵から一緒にコードを書くパートナーを選び、ほかの仲間も招待できます。例えば、同じ題名の本がしおりを共有してしまう不具合なら、こんな分担ができます。",
+      "コードを読むとき、テストを実行するとき、返事を待つとき。作業に合わせてパートナーの仕草が変わります。「デスクトップの看板娘」をオンにすると、ウィンドウを最小化しても進み具合がわかります。",
+    chatCaption: "チャットの右側に座るパートナーと、コードやテスト結果を確認。",
+    desktopCaption: "最小化すると、デスクトップで返事を待ってくれます。",
+    lineup:
+      "スレッド上部のアイコンからメインのパートナーを選び、ほかの仲間を招待できます。同じ題名の本でしおりが混ざる不具合なら、こんな分担ができます。",
+    profileSettings: "プロフィールの設定画面を見る",
     diaryIntro:
       "先週、しおりの保存方法を変えたのはなぜ？ 立ち絵から「記憶と日記」を開くと、記憶には「同じ題名でも本ごとに進み具合を記録する」というルールが、日記にはその理由を突き止めた日の出来事が残ります。",
     codingIntro:
@@ -259,7 +272,7 @@ const translations = {
     rights:
       "『ブルーアーカイブ』のキャラクターの著作権は NEXON Games Co., Ltd. および各権利者に帰属します。© NEXON Games Co., Ltd.",
     independent:
-      "上記はパートナー機能を紹介するための非公式ファンアートです。NagiCode は原作および各権利者とは無関係で、協賛や推薦も受けていません。",
+      "掲載している立ち絵はパートナー機能を紹介するための非公式ファンアートです。NagiCode は原作および各権利者とは無関係で、協賛や推薦も受けていません。",
     create: "自分だけのキャラクターを作る",
     byline: "パートナーの日記の例",
     entry: "別の本に迷い込んだしおり",
@@ -279,6 +292,8 @@ const copy = translations[locale];
 const menu = document.querySelector(".menu");
 const navigation = document.querySelector("nav");
 const dialog = document.querySelector("dialog");
+const actualSize = dialog.querySelector('button[type="button"]');
+const enlarged = dialog.querySelector("img");
 
 language.value = locale;
 language.onchange = () => {
@@ -289,7 +304,9 @@ language.onchange = () => {
 
 document.documentElement.lang = locale;
 menu.setAttribute("aria-label", copy.menu);
-dialog.querySelector("button").setAttribute("aria-label", copy.close);
+dialog.querySelector('button[type="submit"]').setAttribute("aria-label", copy.close);
+actualSize.setAttribute("aria-label", copy.actualSize);
+actualSize.title = copy.actualSize;
 if (locale !== "zh-CN") {
   document.title = "NagiCode — " + copy.tagline;
   document.querySelector('meta[property="og:title"]').content = document.title;
@@ -353,16 +370,33 @@ choices.forEach((button) => {
   };
 });
 
+function updateZoomControl() {
+  if (!dialog.open) return;
+  actualSize.hidden =
+    actualSize.getAttribute("aria-pressed") === "false" &&
+    enlarged.width === enlarged.naturalWidth &&
+    enlarged.height === enlarged.naturalHeight;
+}
+
+enlarged.onload = updateZoomControl;
+window.addEventListener("resize", updateZoomControl);
 for (const link of document.querySelectorAll("[data-zoom]")) {
   link.onclick = (event) => {
     event.preventDefault();
     const label = document.getElementById(link.getAttribute("aria-labelledby")) ?? link;
-    const enlarged = dialog.querySelector("img");
     enlarged.src = link.href;
     enlarged.alt = label.textContent.trim();
+    actualSize.setAttribute("aria-pressed", "false");
     dialog.showModal();
   };
 }
+actualSize.onclick = () => {
+  actualSize.setAttribute(
+    "aria-pressed",
+    String(actualSize.getAttribute("aria-pressed") !== "true"),
+  );
+  updateZoomControl();
+};
 dialog.onclick = (event) => {
   if (event.target === dialog) dialog.close();
 };

@@ -201,7 +201,7 @@
           <figure>
             <figcaption aria-live="polite">
               <p data-copy="profileIntro" data-panel="profile">
-                点聊天里的立绘，选一位伙伴陪你写代码，也可以邀请其他伙伴一起帮忙。比如书架上两本同名书共用了一枚书签，你可以这样分工。
+                读代码、跑测试、等你确认下一步，伙伴会跟着任务切换动作。开启「桌面看板娘」后，最小化窗口也能看到她的状态。
               </p>
               <p data-copy="diaryIntro" data-panel="diary" hidden>
                 上周为什么改了书签的存储方式？点击立绘，打开「记忆与日记」。记忆里能找到「同名书要分别保存进度」这条规则，日记里还能读到当时的排查经过。
@@ -216,51 +216,49 @@
                 Agent 都在电脑上运行，记得让电脑保持唤醒。
               </p>
             </figcaption>
-            <div class="profile" data-panel="profile">
-              <ul class="portraits" aria-describedby="artwork-rights">
-                <li>
-                  <img src="assets/iroha.webp" width="360" height="544" alt="" loading="lazy" />
-                  <strong data-copy="iroha">伊吕波</strong>
-                  <p data-copy="irohaStyle">
-                    爱读书和午睡，讲问题总能抓住重点。请她排查两本书为什么会跳到同一页。
-                  </p>
-                  <blockquote data-copy="irohaLine">
-                    「呼……公文就放那儿吧，老师……再五分钟……」
-                  </blockquote>
-                </li>
-                <li>
-                  <img src="assets/hare.webp" width="360" height="544" alt="" loading="lazy" />
-                  <strong data-copy="hare">小钩晴</strong>
-                  <p data-copy="hareStyle">
-                    爱研究设备的工程师，说话轻柔，先给结论。请她把保存和读取进度的依据从书名改成书籍
-                    ID。
-                  </p>
-                  <blockquote data-copy="hareLine">
-                    「老师，今天想给 Bookshelf 加点什么功能？」
-                  </blockquote>
-                </li>
-                <li>
-                  <img src="assets/ibuki.webp" width="360" height="544" alt="" loading="lazy" />
-                  <strong data-copy="ibuki">伊吹</strong>
-                  <p data-copy="ibukiStyle">
-                    爱画画，喜欢用小例子讲清楚问题。请她写个测试，确认两本书能分别停在第 7 页和第 42
-                    页。
-                  </p>
-                  <blockquote data-copy="ibukiLine">
-                    「唔……老师，伊吹画的太阳怎么变成布丁了……」
-                  </blockquote>
-                </li>
-                <li>
-                  <img src="assets/mari.webp" width="360" height="544" alt="" loading="lazy" />
-                  <strong data-copy="mari">玛丽</strong>
-                  <p data-copy="mariStyle">
-                    说话温柔，总会先替读者着想。请她检查升级以后，读者能不能找回之前存下的书签。
-                  </p>
-                  <blockquote data-copy="mariLine">
-                    「老师，先停下来休息一下吧，玛丽陪你一起。」
-                  </blockquote>
-                </li>
-              </ul>
+            <div class="companion-preview" data-panel="profile">
+              <div>
+                <a
+                  class="screenshot"
+                  href="assets/chat-companion.png"
+                  data-zoom
+                  aria-labelledby="chat-caption"
+                  aria-describedby="artwork-rights"
+                >
+                  <img
+                    src="assets/chat-companion.png"
+                    width="1280"
+                    height="800"
+                    loading="lazy"
+                    alt=""
+                  />
+                  <svg aria-hidden="true"><use href="assets/icons.svg#zoom-in" /></svg>
+                </a>
+                <p id="chat-caption" data-copy="chatCaption">
+                  伙伴坐在对话右侧，陪你看代码和测试结果。
+                </p>
+              </div>
+              <div>
+                <a
+                  class="screenshot desktop-shot"
+                  href="assets/desktop-companion.png"
+                  data-zoom
+                  aria-labelledby="desktop-caption"
+                  aria-describedby="artwork-rights"
+                >
+                  <img
+                    src="assets/desktop-companion.png"
+                    width="303"
+                    height="540"
+                    loading="lazy"
+                    alt=""
+                  />
+                  <svg aria-hidden="true"><use href="assets/icons.svg#zoom-in" /></svg>
+                </a>
+                <p id="desktop-caption" data-copy="desktopCaption">
+                  最小化后，她在桌面上等你回复。
+                </p>
+              </div>
             </div>
             <div class="phone-preview" data-panel="relay" hidden>
               <div>
@@ -317,16 +315,110 @@
                 </div>
               </div>
             </div>
-            <div id="artwork-rights" data-panel="profile relay">
+            <div data-panel="diary" hidden>
+              <dl class="guide">
+                <div>
+                  <dt data-copy="remember">记住你的习惯</dt>
+                  <dd data-copy="rememberText">
+                    在立绘菜单里点「记住」，写下「修 Bug
+                    前，先写一个能复现问题的测试」。下次遇到故障，伙伴就能参考这条偏好。
+                  </dd>
+                </div>
+                <div>
+                  <dt data-copy="revisit">找回当时的决定</dt>
+                  <dd data-copy="revisitText">
+                    按日期或分类搜索记忆，查看来源，改正或归档过时的内容。想重温修好问题的那天，可以按日历、作者或收藏翻日记。
+                  </dd>
+                </div>
+                <div>
+                  <dt data-copy="privacy">选择哪些对话留下来</dt>
+                  <dd data-copy="privacyText">
+                    「私密对话」会暂停当前会话的回忆、学习和日记记录。自动整理和写日记会用到文本模型的额度，可以在设置里调整上限或关闭。
+                  </dd>
+                </div>
+              </dl>
+              <div class="journal-preview">
+                <a
+                  class="screenshot"
+                  href="assets/diary.png"
+                  data-zoom
+                  aria-labelledby="diary-caption"
+                  aria-describedby="artwork-rights"
+                >
+                  <img src="assets/diary.png" width="1560" height="1215" loading="lazy" alt="" />
+                  <svg aria-hidden="true"><use href="assets/icons.svg#zoom-in" /></svg>
+                </a>
+                <article class="journal">
+                  <span id="diary-caption" data-copy="byline">伙伴日记示例</span>
+                  <h3 data-copy="entry">跑错书的书签</h3>
+                  <p data-copy="story">
+                    今天发现，书架上两本同名书共用了一枚书签。一本刚翻到第 7
+                    页，合上再打开，就跑到了另一本的第 42 页。
+                  </p>
+                  <p data-copy="ending">
+                    我们把保存进度用的书名换成了每本书自己的
+                    ID。测试通过后，我又偷偷打开看了一眼。第 7 页，还在。
+                  </p>
+                </article>
+              </div>
+            </div>
+            <div id="artwork-rights" data-panel="profile relay diary">
               <p data-copy="rights">
                 《碧蓝档案》角色版权所有 © NEXON Games Co., Ltd. 及相关权利方。
               </p>
               <p data-copy="independent">
-                以上为非官方同人立绘，仅用于展示伙伴功能。NagiCode
+                本页角色立绘为非官方同人创作，仅用于展示伙伴功能。NagiCode
                 与原作及其权利方无关联，未获其赞助或背书。
               </p>
             </div>
             <div class="profile" data-panel="profile">
+              <p class="section-intro" data-copy="lineup">
+                点击会话顶部的伙伴头像，选一位主角色，再邀请其他伙伴帮忙。比如两本同名书共用了一枚书签，可以这样分工。
+              </p>
+              <ul class="portraits" aria-describedby="artwork-rights">
+                <li>
+                  <img src="assets/iroha.webp" width="360" height="544" alt="" loading="lazy" />
+                  <strong data-copy="iroha">伊吕波</strong>
+                  <p data-copy="irohaStyle">
+                    爱读书和午睡，讲问题总能抓住重点。请她排查两本书为什么会跳到同一页。
+                  </p>
+                  <blockquote data-copy="irohaLine">
+                    「呼……公文就放那儿吧，老师……再五分钟……」
+                  </blockquote>
+                </li>
+                <li>
+                  <img src="assets/hare.webp" width="360" height="544" alt="" loading="lazy" />
+                  <strong data-copy="hare">小钩晴</strong>
+                  <p data-copy="hareStyle">
+                    爱研究设备的工程师，说话轻柔，先给结论。请她把保存和读取进度的依据从书名改成书籍
+                    ID。
+                  </p>
+                  <blockquote data-copy="hareLine">
+                    「老师，今天想给 Bookshelf 加点什么功能？」
+                  </blockquote>
+                </li>
+                <li>
+                  <img src="assets/ibuki.webp" width="360" height="544" alt="" loading="lazy" />
+                  <strong data-copy="ibuki">伊吹</strong>
+                  <p data-copy="ibukiStyle">
+                    爱画画，喜欢用小例子讲清楚问题。请她写个测试，确认两本书能分别停在第 7 页和第 42
+                    页。
+                  </p>
+                  <blockquote data-copy="ibukiLine">
+                    「唔……老师，伊吹画的太阳怎么变成布丁了……」
+                  </blockquote>
+                </li>
+                <li>
+                  <img src="assets/mari.webp" width="360" height="544" alt="" loading="lazy" />
+                  <strong data-copy="mari">玛丽</strong>
+                  <p data-copy="mariStyle">
+                    说话温柔，总会先替读者着想。请她检查升级以后，读者能不能找回之前存下的书签。
+                  </p>
+                  <blockquote data-copy="mariLine">
+                    「老师，先停下来休息一下吧，玛丽陪你一起。」
+                  </blockquote>
+                </li>
+              </ul>
               <dl class="guide">
                 <div>
                   <dt data-copy="team">邀请伙伴分工</dt>
@@ -355,48 +447,19 @@
                   </dd>
                 </div>
               </dl>
-              <a
-                href="https://github.com/InternetBugs/NagiCode/blob/main/README.zh-CN.md#create-a-character"
-                data-doc
-              >
-                <span data-copy="create">创建自己的角色</span>
-                <svg aria-hidden="true"><use href="assets/icons.svg#arrow-up-right" /></svg>
-              </a>
-            </div>
-            <div data-panel="diary" hidden>
-              <dl class="guide">
-                <div>
-                  <dt data-copy="remember">记住你的习惯</dt>
-                  <dd data-copy="rememberText">
-                    在立绘菜单里点「记住」，写下「修 Bug
-                    前，先写一个能复现问题的测试」。下次遇到故障，伙伴就能参考这条偏好。
-                  </dd>
-                </div>
-                <div>
-                  <dt data-copy="revisit">找回当时的决定</dt>
-                  <dd data-copy="revisitText">
-                    按日期或分类搜索记忆，查看来源，改正或归档过时的内容。想重温修好问题的那天，可以按日历、作者或收藏翻日记。
-                  </dd>
-                </div>
-                <div>
-                  <dt data-copy="privacy">选择哪些对话留下来</dt>
-                  <dd data-copy="privacyText">
-                    「私密对话」会暂停当前会话的回忆、学习和日记记录。自动整理和写日记会用到文本模型的额度，可以在设置里调整上限或关闭。
-                  </dd>
-                </div>
-              </dl>
-              <article class="journal">
-                <span data-copy="byline">伙伴日记示例</span>
-                <h3 data-copy="entry">跑错书的书签</h3>
-                <p data-copy="story">
-                  今天发现，书架上两本同名书共用了一枚书签。一本刚翻到第 7
-                  页，合上再打开，就跑到了另一本的第 42 页。
-                </p>
-                <p data-copy="ending">
-                  我们把保存进度用的书名换成了每本书自己的 ID。测试通过后，我又偷偷打开看了一眼。第
-                  7 页，还在。
-                </p>
-              </article>
+              <div class="release-links">
+                <a href="assets/companion-settings.png" data-zoom aria-describedby="artwork-rights">
+                  <span data-copy="profileSettings">查看人设设置界面</span>
+                  <svg aria-hidden="true"><use href="assets/icons.svg#zoom-in" /></svg>
+                </a>
+                <a
+                  href="https://github.com/InternetBugs/NagiCode/blob/main/README.zh-CN.md#create-a-character"
+                  data-doc
+                >
+                  <span data-copy="create">创建自己的角色</span>
+                  <svg aria-hidden="true"><use href="assets/icons.svg#arrow-up-right" /></svg>
+                </a>
+              </div>
             </div>
             <div data-panel="coding" hidden>
               <dl class="guide">
@@ -539,13 +602,16 @@
         <small data-copy="art">MIT 许可仅适用于源代码，角色及立绘版权归各自权利方所有。</small>
       </div>
     </footer>
-    <dialog>
+    <dialog aria-labelledby="preview-image">
       <form method="dialog">
+        <button type="button" aria-pressed="false" aria-label="原始尺寸">1:1</button>
         <button type="submit" aria-label="关闭">
           <svg aria-hidden="true"><use href="assets/icons.svg#x" /></svg>
         </button>
       </form>
-      <img alt="" />
+      <div>
+        <img id="preview-image" alt="" />
+      </div>
     </dialog>
   </body>
 </html>

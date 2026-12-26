@@ -37,8 +37,8 @@ it.effect("uses only stable fork releases for metadata and refreshes cached vers
     expect(yield* service.get({ spec: "nightly" })).toBeNull();
     expect(yield* service.get({ spec: "1.0.0" })).toEqual(result);
     expect(urls).toEqual([
-      "https://api.github.com/repos/InternetBugs/t3code/releases/latest",
-      "https://api.github.com/repos/InternetBugs/t3code/releases/tags/v1.0.0",
+      "https://api.github.com/repos/InternetBugs/NagiCode/releases/latest",
+      "https://api.github.com/repos/InternetBugs/NagiCode/releases/tags/v1.0.0",
     ]);
     yield* TestClock.adjust("1 minute");
     expect(yield* service.get({ spec: "latest" })).toEqual(result);

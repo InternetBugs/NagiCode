@@ -51,7 +51,7 @@ const runServerCommand = Effect.fnUntraced(function* (
   if (config.autoBootstrapProjectFromCwd && config.cwd !== config.cwd.trimEnd()) {
     return yield* new CliError.UserError({
       cause:
-        "Project paths cannot end in whitespace. Rename the folder or start T3 Code from another directory.",
+        "Project paths cannot end in whitespace. Rename the folder or start NagiCode from another directory.",
     });
   }
   const run = Effect.raceFirst(
@@ -101,7 +101,7 @@ export const startCommand = Command.make("start", { ...sharedServerCommandFlags 
 const { autoBootstrapProjectFromCwd: _, ...serveCommandFlags } = sharedServerCommandFlags;
 
 export const serveCommand = Command.make("serve", serveCommandFlags).pipe(
-  Command.withShortDescription("Run T3 Code in this terminal, with no browser."),
+  Command.withShortDescription("Run NagiCode in this terminal, with no browser."),
   Command.withDescription(
     "Run NagiCode in this terminal without opening a browser, and print pairing details. The background service runs this too, without printing them: pair with `nagic pair`. To set up access from your other devices, run `nagic up`.",
   ),

@@ -8,7 +8,7 @@ import { cases } from "./cases.ts";
 await runTextGenerationEval(cases, (service, fixture, input) => {
   if (fixture.id === "thank-teammate") {
     const peer = BUILT_IN_COMPANION_PROFILES.hare.name;
-    const identity = teammateProfile(DEFAULT_COMPANION_PROFILE, peer, "晴");
+    const identity = teammateProfile(DEFAULT_COMPANION_PROFILE, "晴");
     const prompt = teamSpeechPrompt(
       identity.name,
       "Thank your helper directly. Praise one concrete contribution from the completed work in your own voice. Combine related results.",

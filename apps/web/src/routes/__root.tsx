@@ -42,6 +42,7 @@ import { useCopyToClipboard } from "../hooks/useCopyToClipboard";
 import { Button } from "../components/ui/button";
 import { StandalonePage, StandalonePageHeader } from "../components/ui/standalone-page";
 import { SharedTooltipProvider } from "../components/ui/shared-tooltip";
+import { TouchControlsProvider } from "../hooks/useTouchMode";
 import { AnchoredToastProvider, ToastProvider } from "../components/ui/toast";
 import { isElectron } from "../env";
 import { useClientSettings } from "../hooks/useSettings";
@@ -157,7 +158,9 @@ function RootRouteView() {
         {/* One tooltip for every trigger in the app: mounting a tooltip per trigger made opening a
             thread, panel or message pay for tooltips nobody hovers. */}
         <SharedTooltipProvider>
-          <RootRouteBranch />
+          <TouchControlsProvider>
+            <RootRouteBranch />
+          </TouchControlsProvider>
         </SharedTooltipProvider>
       </AnchoredToastProvider>
     </ToastProvider>

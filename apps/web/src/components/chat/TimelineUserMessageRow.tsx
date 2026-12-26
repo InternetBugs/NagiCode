@@ -88,7 +88,7 @@ import { chatMarkdownClipboardPayload } from "../../markdown-clipboard";
 import type { ChatMarkdownContextReference } from "../ChatMarkdown";
 import { cn } from "~/lib/utils";
 import { markdownProseDirection } from "~/textDirection";
-import { useMediaQuery } from "~/hooks/useMediaQuery";
+import { useTouchControls } from "~/hooks/useTouchMode";
 import { formatChatTimestampTooltip, formatDayAwareTimestamp } from "../../timestampFormat";
 import { WorkflowOpeningBlock } from "./WorkflowOpeningBlock";
 import { useTallEnoughToFold } from "./useTallEnoughToFold";
@@ -570,7 +570,7 @@ function UserTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "message" 
   const gt = useGT();
   const m = useMessages();
   const { onImageExpand, onFileOpen } = ctx;
-  const coarsePointer = useMediaQuery({ pointer: "coarse" });
+  const touchControls = useTouchControls();
   // A linked environment's agent sent it from a thread there.
   const senderRef =
     row.message.linkedSender ??
@@ -975,7 +975,7 @@ function UserTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "message" 
 
   // Touch shows actions all the time, and narrow lanes have no room beside the
   // bubble, so both keep the actions on their own line.
-  const floatActions = row.groupedWithNext === true && !coarsePointer;
+  const floatActions = row.groupedWithNext === true && !touchControls;
   const messageActions = (
     <div
       className={cn(

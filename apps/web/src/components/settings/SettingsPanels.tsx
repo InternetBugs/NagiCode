@@ -4,6 +4,7 @@ import { useAtomValue } from "@effect/atom-react";
 import { NotificationSettings } from "./NotificationSettings";
 import { SidebarNavigationSettings } from "./SidebarNavigationSettings";
 import { useHiddenNavigationEntries } from "../../hooks/useHiddenNavigationEntries";
+import { useTouchMode } from "../../hooks/useTouchMode";
 import {
   DEFAULT_RESIZE_IMAGE_ATTACHMENTS,
   useResizeImageAttachments,
@@ -503,6 +504,7 @@ export function useSettingsRestore(onRestored?: () => void) {
   const messages = useMessages();
   const gt = useGT();
   const [hiddenNavigationEntries, setHiddenNavigationEntries] = useHiddenNavigationEntries();
+  const [touchMode, setTouchMode] = useTouchMode();
   const [resizeImageAttachments, setResizeImageAttachments] = useResizeImageAttachments();
   const {
     theme,
@@ -523,6 +525,7 @@ export function useSettingsRestore(onRestored?: () => void) {
   const isBackgroundActivityDirty = hasChangedBackgroundActivitySettings(settings);
 
   const changedSettingLabels = [
+    ...(touchMode !== "auto" ? [gt`Touch mode`] : []),
     ...(hiddenNavigationEntries.length > 0 ? [gt`Navigation entries`] : []),
     ...(theme !== DEFAULT_THEME_ID ? [gt`Theme`] : []),
     ...(!followSystem ? [gt`Follow system`] : []),
@@ -828,6 +831,7 @@ export function useSettingsRestore(onRestored?: () => void) {
     });
     setHiddenNavigationEntries([]);
     setResizeImageAttachments(DEFAULT_RESIZE_IMAGE_ATTACHMENTS);
+    setTouchMode("auto");
     onRestored?.();
   };
 

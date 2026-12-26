@@ -20,7 +20,7 @@ import {
 import { Badge } from "../ui/badge";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { cn } from "~/lib/utils";
-import { useMediaQuery } from "../../hooks/useMediaQuery";
+import { useTouchControls } from "../../hooks/useTouchMode";
 import { ModelPickerContent, resolveModelPickerSelectedModel } from "./ModelPickerContent";
 import { retainedModelWhileProviderLocked } from "./ProviderModelPicker.logic";
 import { ChatGptSharingControl } from "./ChatGptSharingControl";
@@ -155,7 +155,7 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
   const triggerRef = useRef<HTMLButtonElement>(null);
   const popupRef = useRef<HTMLDivElement | null>(null);
   // Touch opens on the popup itself so the on-screen keyboard stays down until the search is tapped.
-  const isCoarsePointer = useMediaQuery({ pointer: "coarse" });
+  const touchControls = useTouchControls();
   const size = props.size ?? "sm";
   const docked = props.effortColumn !== undefined;
 
@@ -480,7 +480,7 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
             unlock?.();
           };
         }}
-        initialFocus={isCoarsePointer ? popupRef : searchInputRef}
+        initialFocus={touchControls ? popupRef : searchInputRef}
         align={props.popupAlign ?? "start"}
         // Docked, the popup opens above the composer and slides over it when that space is short,
         // so a short window gets its full height (Floating UI sizes to the viewport) instead of a sliver.

@@ -25,10 +25,12 @@ import {
 import { useCustomThemes } from "../../hooks/useCustomThemes";
 import { useEnvironmentIdentificationMode } from "../../hooks/useSettings";
 import { useTheme } from "../../hooks/useTheme";
+import { useTouchMode } from "../../hooks/useTouchMode";
 import { useScopedSettings, useUpdateScopedSettings } from "./useScopedSettings";
 import { Button } from "../ui/button";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { Switch } from "../ui/switch";
+import { Toggle, ToggleGroup } from "../ui/toggle-group";
 import { ThemeLibrary } from "./ThemeSettings";
 import { useSettingsScope } from "./SettingsScopeContext";
 import {
@@ -113,6 +115,7 @@ export function AppearanceSettingsPanel() {
   const m = useMessages();
   const navigate = useNavigate();
   const customThemes = useCustomThemes();
+  const [touchMode, setTouchMode] = useTouchMode();
   const [isImportThemeOpen, setIsImportThemeOpen] = useState(false);
   const settings = useScopedSettings();
   const { target: companionEnvironment } = useSettingsScope();
@@ -182,6 +185,32 @@ export function AppearanceSettingsPanel() {
       </SettingsSection>
 
       <SettingsSection id="appearance-interface" title={gt`Interface`}>
+        <SettingsRow
+          {...searchableSetting("touch-mode")}
+          description={gt`Auto enlarges touch targets and shows extra actions on this device when a touchscreen is available.`}
+          resetAction={
+            touchMode !== "auto" ? (
+              <SettingResetButton
+                ariaLabel={gt`Reset touch mode to automatic`}
+                onClick={() => setTouchMode("auto")}
+              />
+            ) : null
+          }
+          control={
+            <ToggleGroup
+              aria-label={gt`Touch mode`}
+              value={[touchMode]}
+              size="lg"
+              onValueChange={([mode]) => {
+                if (mode === "auto" || mode === "standard" || mode === "touch") setTouchMode(mode);
+              }}
+            >
+              <Toggle value="auto">{gt`Auto`}</Toggle>
+              <Toggle value="standard">{gt`Standard`}</Toggle>
+              <Toggle value="touch">{gt`Touch enhanced`}</Toggle>
+            </ToggleGroup>
+          }
+        />
         {companionEnvironment && (
           <SettingsRow
             title={gt`Companion`}

@@ -441,6 +441,12 @@ const SETTINGS_SEARCH_ITEMS = [
     ],
   },
   {
+    id: "touch-mode",
+    title: msg("Touch mode"),
+    to: "/settings/appearance",
+    searchTerms: [msg("touchscreen tablet mouse larger buttons")],
+  },
+  {
     id: "chat-width",
     title: msg("Chat width"),
     to: "/settings/appearance",

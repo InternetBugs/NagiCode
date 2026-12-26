@@ -13,6 +13,13 @@
 /* Window Controls Overlay: active when Electron exposes native titlebar control geometry. */
 @custom-variant wco (&:is(.wco, .wco *));
 
+/* Control density follows the local preference even when a mouse is the primary pointer. */
+@custom-variant pointer-coarse (&:is([data-touch-controls] *));
+@custom-variant pointer-fine (&:not([data-touch-controls] *));
+:root[data-touch-controls] {
+  --context-menu-item-height: 2.75rem;
+}
+
 /* Secondary hovering pointers reveal sidebar actions on touch-primary devices. */
 @custom-variant any-hover {
   @media (any-hover: hover) {

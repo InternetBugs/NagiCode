@@ -572,6 +572,7 @@ export interface GhosttyTerminalSurfaceOptions {
   readonly onResize: (cols: number, rows: number) => void;
   readonly onSelectionChange: () => void;
   readonly beforeKey: (event: KeyboardEvent) => boolean;
+  readonly takeTouchModifiers?: () => Pick<KeyboardEventInit, "ctrlKey" | "altKey"> | null;
   readonly onLinkActivate: (text: string, event: MouseEvent) => void;
   readonly canActivateLink?: (text: string) => boolean;
   readonly validateLink?: (text: string) => Promise<boolean>;
@@ -1057,6 +1058,22 @@ export class GhosttyTerminalSurface {
     this.input.focus({ preventScroll: true });
   }
 
+  pressTouchKey(key: string, modifiers: KeyboardEventInit = {}): void {
+    if (this.disposed || !this.visible || this.input.readOnly) return;
+    const code = /^[a-z]$/i.test(key) ? `Key${key.toUpperCase()}` : key;
+    const event = new KeyboardEvent("keydown", { code, key, ...modifiers });
+    // Encode both halves, including application cursor mode and Kitty key releases.
+    const data = this.core.encodeKey(event) + this.core.encodeKey(event, "release");
+    if (data) this.options.onData(data);
+  }
+
+  private sendInputText(data: string) {
+    if (!data) return;
+    const modifiers = this.options.takeTouchModifiers?.();
+    if (modifiers && data.length === 1) this.pressTouchKey(data, modifiers);
+    else this.options.onData(data);
+  }
+
   /** Claims before reading; later shortcut or native pastes supersede the pending read. */
   async pasteFromClipboard(
     readText: () => Promise<string>,
@@ -1252,6 +1269,15 @@ export class GhosttyTerminalSurface {
     // a local shortcut. Safari signals the initial composition with code 229.
     if (isTerminalCompositionKey(event, this.composing)) {
       return;
+    }
+    if (!["Control", "Alt", "Shift", "Meta", "Unidentified", "Dead"].includes(event.key)) {
+      const modifiers = this.options.takeTouchModifiers?.();
+      if (modifiers) {
+        event.preventDefault();
+        event.stopPropagation();
+        this.pressTouchKey(event.key, { ...modifiers, code: event.code, shiftKey: event.shiftKey });
+        return;
+      }
     }
     const mac = isMacPlatform(navigator.platform);
     const primaryModifier = mac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey;
@@ -1509,7 +1535,7 @@ export class GhosttyTerminalSurface {
     this.input.style.width = "1px";
     this.input.style.transform = "";
     const data = this.input.value || event.data;
-    if (data.length > 0) this.options.onData(data);
+    this.sendInputText(data);
     this.input.value = "";
     this.compositionInputToSuppress = data;
     this.compositionSuppressionTimer = window.setTimeout(() => {
@@ -1532,7 +1558,7 @@ export class GhosttyTerminalSurface {
       return;
     }
     this.clearCompositionInputSuppression();
-    if (data.length > 0) this.options.onData(data);
+    this.sendInputText(data);
     this.input.value = "";
   };
 

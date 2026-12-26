@@ -17,6 +17,7 @@ import {
   type TerminalSessionState,
 } from "@t3tools/client-runtime/state/terminal";
 import {
+  ClipboardPaste,
   Plus,
   Square,
   SquareSplitHorizontal,
@@ -55,6 +56,8 @@ import { Button } from "~/components/ui/button";
 import { PanelTabCloseButton } from "~/components/ui/panel-tab-close-button";
 import { stackedThreadToast, toastManager } from "~/components/ui/toast";
 import { readTextFromClipboard, writeTextToClipboard } from "~/hooks/useCopyToClipboard";
+import { useTouchControls } from "~/hooks/useTouchMode";
+import { useStableCallback } from "~/hooks/useStableCallback";
 import { cn } from "~/lib/utils";
 import { type TerminalContextSelection } from "~/lib/terminalContext";
 import {
@@ -532,6 +535,17 @@ export function TerminalViewport(props: TerminalViewportProps) {
   return <TerminalSessionViewport key={sessionKey} {...props} />;
 }
 
+const terminalTouchKeys = [
+  ["Escape", "Esc"],
+  ["Tab", "Tab"],
+  ["ctrlKey", "Ctrl"],
+  ["altKey", "Alt"],
+  ["ArrowLeft", "←"],
+  ["ArrowUp", "↑"],
+  ["ArrowDown", "↓"],
+  ["ArrowRight", "→"],
+] as const;
+
 function TerminalSessionViewport({
   advancedTypography,
   threadRef,
@@ -554,6 +568,15 @@ function TerminalSessionViewport({
   const visibleRef = useRef(visible);
   const environmentId = threadRef.environmentId;
   const canOperateTerminal = useEnvironmentScope(environmentId, AuthTerminalOperateScope);
+  const touchControls = useTouchControls();
+  const [inputFocused, setInputFocused] = useState(false);
+  const [modifiers, setModifiers] = useState({ ctrlKey: false, altKey: false });
+  const showTouchKeys = touchControls && inputFocused && visible && canOperateTerminal;
+  const takeTouchModifiers = useStableCallback(() => {
+    if (!showTouchKeys || (!modifiers.ctrlKey && !modifiers.altKey)) return null;
+    setModifiers({ ctrlKey: false, altKey: false });
+    return modifiers;
+  });
   const hasTerminalWriteAccess = useEffectEvent(() =>
     readEnvironmentScope(environmentId, AuthTerminalOperateScope),
   );
@@ -645,6 +668,32 @@ function TerminalSessionViewport({
   });
   const hasHandledExitRef = useRef(false);
   const selectionActionRequestIdRef = useRef(0);
+  const pasteFromClipboard = useStableCallback(async (requestId: number) => {
+    const terminal = terminalRef.current;
+    if (!terminal || !readEnvironmentScope(environmentId, AuthTerminalOperateScope)) return;
+    const current = () =>
+      requestId === selectionActionRequestIdRef.current &&
+      terminal === terminalRef.current &&
+      readEnvironmentScope(environmentId, AuthTerminalOperateScope);
+    try {
+      await terminal.pasteFromClipboard(
+        () =>
+          readTextFromClipboard({
+            target: "terminal input",
+            unavailableMessage: msg("Clipboard API is unavailable while reading terminal input."),
+            failureMessage: msg("Failed to read terminal input from the clipboard."),
+          }),
+        current,
+      );
+      if (current()) terminal.focus();
+    } catch (error) {
+      if (current())
+        writeSystemMessage(
+          terminal,
+          thrownErrorMessage(error, m) ?? m(msg("Unable to read the clipboard")),
+        );
+    }
+  });
   const readKeybindings = useEffectEvent(() => keybindings);
   const readThreadShortcutContext = useEffectEvent(() => threadShortcutContext(threadRef));
   const handleSessionExited = useEffectEvent(() => {
@@ -793,6 +842,7 @@ function TerminalSessionViewport({
         onResize: (cols, rows) => void resizeTerminal(cols, rows),
         onSelectionChange: () => {},
         beforeKey: (event) => handleBeforeKey(event),
+        takeTouchModifiers,
         onLinkActivate: (text, event) => handleLinkActivate(text, event),
         canActivateLink: (text) => canActivateTerminalLink(text),
         validateLink: (text) => validateTerminalLink(text),
@@ -866,14 +916,6 @@ function TerminalSessionViewport({
           );
         }),
       );
-      if (
-        hasTerminalWriteAccess() &&
-        visibleRef.current &&
-        mount.contains(mount.ownerDocument.activeElement)
-      ) {
-        terminal.focus();
-      }
-
       const clearSelectionAction = () => {
         selectionActionRequestIdRef.current += 1;
       };
@@ -944,30 +986,6 @@ function TerminalSessionViewport({
           });
         } catch (error) {
           reportIfCurrent(requestId, error, m(msg("Unable to copy terminal selection")));
-        }
-        focusIfCurrent(requestId);
-      };
-
-      const pasteFromClipboard = async (requestId: number) => {
-        if (!hasTerminalWriteAccess()) return;
-        const activeTerminal = terminalRef.current;
-        if (!activeTerminal) return;
-        try {
-          // Let the surface own clipboard reads so paste shortcuts can supersede an in-flight menu paste.
-          await activeTerminal.pasteFromClipboard(
-            () =>
-              readTextFromClipboard({
-                target: "terminal input",
-                unavailableMessage: msg(
-                  "Clipboard API is unavailable while reading terminal input.",
-                ),
-                failureMessage: msg("Failed to read terminal input from the clipboard."),
-              }),
-            () => requestId === selectionActionRequestIdRef.current,
-          );
-        } catch (error) {
-          reportIfCurrent(requestId, error, m(msg("Unable to read the clipboard")));
-          return;
         }
         focusIfCurrent(requestId);
       };
@@ -1153,6 +1171,15 @@ function TerminalSessionViewport({
         );
       };
 
+      // A shell with focus reporting enabled sends data synchronously from focus().
+      if (
+        hasTerminalWriteAccess() &&
+        visibleRef.current &&
+        mount.contains(mount.ownerDocument.activeElement)
+      ) {
+        terminal.focus();
+      }
+
       function handleBeforeKey(event: KeyboardEvent): boolean {
         const currentKeybindings = readKeybindings();
         const options = { context: { ...readThreadShortcutContext(), terminalFocus: true } };
@@ -1323,7 +1350,15 @@ function TerminalSessionViewport({
         mount.focus({ preventScroll: true });
       }
     };
-  }, [cwd, environmentId, terminalId, terminalSessionAtom, threadId]);
+  }, [
+    cwd,
+    environmentId,
+    terminalId,
+    terminalSessionAtom,
+    threadId,
+    pasteFromClipboard,
+    takeTouchModifiers,
+  ]);
 
   const attachContainer = (mount: HTMLDivElement) => {
     containerRef.current = mount;
@@ -1391,12 +1426,63 @@ function TerminalSessionViewport({
   const findTotal = find.matches.length;
 
   return (
-    <div className="relative h-full w-full">
+    <div className="relative flex h-full w-full flex-col">
       <div
         ref={attachContainer}
         tabIndex={-1}
-        className="relative h-full w-full overflow-hidden bg-(--terminal-background)"
+        onFocus={(event) =>
+          setInputFocused(event.nativeEvent.target === terminalRef.current?.input)
+        }
+        onBlur={() => {
+          setInputFocused(false);
+          setModifiers({ ctrlKey: false, altKey: false });
+        }}
+        className="relative min-h-0 w-full flex-1 overflow-hidden bg-(--terminal-background)"
       />
+      {showTouchKeys && (
+        <div
+          role="group"
+          aria-label={gt`Terminal`}
+          className="flex shrink-0 touch-pan-x items-center gap-1 overflow-x-auto overscroll-x-contain border-t border-border bg-background px-1 select-none"
+          onMouseDown={(event) => event.preventDefault()}
+        >
+          {terminalTouchKeys.map(([key, label]) => {
+            const modifier = key === "ctrlKey" || key === "altKey";
+            const pressed = modifier ? modifiers[key] : undefined;
+            return (
+              <Button
+                key={key}
+                type="button"
+                size="icon-touch"
+                variant={pressed ? "default" : "ghost"}
+                aria-pressed={pressed}
+                onClick={() => {
+                  if (modifier) {
+                    setModifiers({ ...modifiers, [key]: !pressed });
+                  } else {
+                    terminalRef.current?.pressTouchKey(key, takeTouchModifiers() ?? {});
+                  }
+                }}
+              >
+                {label}
+              </Button>
+            );
+          })}
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-touch"
+            aria-label={m(msg("Paste"))}
+            onClick={() => {
+              takeTouchModifiers();
+              selectionActionRequestIdRef.current += 1;
+              void pasteFromClipboard(selectionActionRequestIdRef.current);
+            }}
+          >
+            <ClipboardPaste />
+          </Button>
+        </div>
+      )}
       {find.open ? (
         <FindBar
           label={gt`Find in terminal`}
@@ -1469,7 +1555,11 @@ function TerminalActionButton({
         render={
           <button
             type="button"
-            className={cn(className, disabled && "opacity-64 cursor-not-allowed")}
+            className={cn(
+              className,
+              "pointer-coarse:inline-flex pointer-coarse:size-10 pointer-coarse:items-center pointer-coarse:justify-center",
+              disabled && "opacity-64 cursor-not-allowed",
+            )}
             onClick={disabled ? undefined : onClick}
             aria-label={label}
             aria-disabled={disabled}
@@ -1619,7 +1709,7 @@ function TerminalSidebarGroup({
       {showHeader && (
         <button
           type="button"
-          className={`flex h-[22px] w-full cursor-pointer items-center gap-1 rounded px-1.5 text-2xs ${
+          className={`flex h-[22px] pointer-coarse:h-11 w-full cursor-pointer items-center gap-1 rounded px-1.5 text-2xs ${
             isGroupActive
               ? "bg-accent/50 text-foreground"
               : "text-muted-foreground hover:bg-accent/40 hover:text-foreground"
@@ -1647,7 +1737,7 @@ function TerminalSidebarGroup({
                 if (event.target === event.currentTarget) onActiveTerminalChange(terminalId);
               }}
               className={cn(
-                "group/tab flex h-6 w-full cursor-pointer items-center gap-0.5 rounded-md pl-1.5 text-xs",
+                "group/tab flex h-6 pointer-coarse:h-11 w-full cursor-pointer items-center gap-0.5 rounded-md pl-1.5 text-xs",
                 isActive
                   ? "bg-accent text-foreground"
                   : "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
@@ -2128,10 +2218,10 @@ export default function ThreadTerminalDrawer({
           </div>
 
           {hasTerminalSidebar && (
-            <aside className="flex w-36 min-w-36 flex-col border border-border/70 bg-muted/10">
-              <div className="flex h-[22px] items-stretch justify-end border-b border-border/70">
+            <aside className="flex w-36 min-w-36 pointer-coarse:min-w-42 flex-col border border-border/70 bg-muted/10">
+              <div className="flex h-[22px] pointer-coarse:h-10 items-stretch justify-end border-b border-border/70">
                 {/* Sits above the taller touch resize handle so its buttons keep their taps. */}
-                <div className="inline-flex h-full items-stretch any-pointer-coarse:relative any-pointer-coarse:z-30">
+                <div className="inline-flex h-full items-stretch pointer-coarse:relative pointer-coarse:z-30">
                   <TerminalActionButton
                     disabled={!canOperateTerminal}
                     className={`inline-flex h-full items-center px-1 text-foreground/90 transition-colors ${

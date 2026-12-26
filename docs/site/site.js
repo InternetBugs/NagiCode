@@ -14,7 +14,11 @@ const translations = {
     close: "Close",
     actualSize: "Actual size",
     tagline: "Code with your favorite character",
-    lead: "NagiCode is a free, open-source workspace for any agent that supports the Agent Client Protocol (ACP). Run agents in parallel, test in the built-in terminal and review changes on Android or iOS.",
+    lead: "Talk through a new idea with your AI companion and write the code together. She gets to know how you work. Open her diary to see the day through her eyes.",
+    description:
+      "NagiCode is a free, open-source coding workspace. Code with your favorite character, read her diary and pick up the conversation on your phone. Connect any agent that supports ACP.",
+    meet: "Meet your companion",
+    customization: "How do I customize my companion?",
     get: "Download NagiCode",
     getDesktop: "Desktop app",
     getMobile: "Mobile app",
@@ -23,11 +27,11 @@ const translations = {
     diary: "Diary",
     coding: "Parallel work",
     mobile: "Mobile app",
-    profileIntro:
-      "Your companion changes poses while reading code, running tests or waiting for your input. Turn on Desktop companion to keep an eye on the task when you minimize the window.",
-    chatCaption: "Your companion sits beside the chat as you review code and test results.",
-    desktopCaption: "On your desktop, she’s waiting for your reply.",
-    lineup: "Select the avatar at the top of a thread to choose a lead and invite teammates.",
+    profileIntro: "Deep in the code or waiting for your next move? You can tell at a glance.",
+    chatCaption: "Talk through an idea with your companion beside the chat.",
+    desktopCaption: "Minimize the window and she stays on your desktop.",
+    lineup:
+      "Need another pair of hands? Open the avatar at the top of the conversation and invite a teammate.",
     leadRole: "Lead companion",
     leadRoleText:
       "The lead works with you on the code, assigns tasks, checks the results and reports back to you.",
@@ -36,12 +40,12 @@ const translations = {
       "A subagent takes on a coding, testing or review task and reports back to the lead. You can inspect or stop each task.",
     profileSettings: "View profile settings",
     diaryIntro:
-      "Your companion can remember your coding preferences and project conventions, and keep a diary of your work and decisions.",
+      "What made you choose that approach? Look back at your companion’s diary to revisit the trade-offs you talked through.",
     codingIntro:
-      "Choose an agent and model for each thread. Combine any ACP-compatible coding agents to work in parallel and review each other’s changes.",
+      "One companion writes the code while another reviews it. Pick an agent and model for each thread, mixing in any ACP-compatible tools you like.",
     reviewCaption: "Compare versions side by side and select a line number to add a comment.",
     mobileIntro:
-      "Continue a thread in the native Android or iOS app. Check progress, review changes and handle approvals. Keep your computer awake while your agents run there.",
+      "Heading out while a task is running? Leave your computer awake and pick up the conversation in the Android or iOS app. Review changes and approve the next step on the go.",
     phoneCaption: "A thread in a mobile browser",
     relaySettings: "View desktop relay settings",
     team: "Invite teammates",
@@ -65,28 +69,19 @@ const translations = {
     privacy: "Choose what to keep",
     privacyText:
       "Private conversation pauses recall, learning and diary entries for that thread. Automatic memory and diary writing use your text model’s quota. Set limits or disable them in settings.",
-    workflow: "Coding workspace",
+    workflow: "From idea to pull request",
     workflowIntro:
-      "Work with multiple agents to write code, review changes, run tests and open pull requests in one workspace.",
+      "See the changes right beside your conversation. If a line needs another look, pick up the discussion right there.",
     workspaceCaption: "Workspace demo · Threads, test results and code changes",
-    context: "Project context",
-    contextText:
-      "Attach project files, screenshots and terminal output to give your agent context for the task.",
-    split: "Parallel development",
+    split: "Try both ideas",
     splitText:
-      "Give each agent a separate Git worktree so they can edit and test changes in parallel.",
-    review: "Code review",
-    reviewText:
-      "Review changes by turn, commit or branch. Select lines in the diff to send feedback directly to your agent.",
-    test: "Built-in terminal",
-    testText:
-      "Run commands, start development servers and test your project. Terminal history stays available across reconnects.",
-    browser: "Browser preview",
+      "Give each agent its own Git worktree. Let them try different approaches in parallel and decide once you’ve seen both.",
+    browser: "Show what you mean",
     browserText:
-      "Preview a site beside your chat. Mark an area for the agent to inspect or record an interaction.",
-    pullRequest: "Git and pull requests",
+      "Something look off? Circle it in the browser preview. Test failed? Share the error straight from the built-in terminal.",
+    pullRequest: "Stay with the PR",
     pullRequestText:
-      "Commit and push changes, open or review pull requests, and follow CI checks and reviewer feedback in the thread.",
+      "Follow CI checks and reviewer feedback in the same thread where you opened the pull request. Ask for another pass right there.",
     reference: "Reference another thread",
     referenceText:
       "Type @ to find a thread or drag one from the sidebar so your agent can refer to earlier discussions.",
@@ -153,7 +148,11 @@ const translations = {
     close: "閉じる",
     actualSize: "原寸表示",
     tagline: "好きなキャラと一緒にコードを書こう",
-    lead: "NagiCode は、ACP（Agent Client Protocol）対応のあらゆるエージェントを使える無料のオープンソース AI 開発環境です。複数のエージェントで並行開発し、内蔵ターミナルでテストを実行。外出先でも Android・iOS アプリで変更を確認できます。",
+    lead: "ふと思いついたことを、AI パートナーに話してみよう。一緒にコードを書くうちに、あなたの好みも覚えてくれます。日記を開けば、彼女の目に映った一日がそこに。",
+    description:
+      "NagiCode は無料のオープンソース AI 開発環境です。好きなキャラとコードを書き、日記を読んで、スマホでも会話の続きを。ACP 対応のあらゆるエージェントを接続できます。",
+    meet: "パートナーの紹介",
+    customization: "パートナーをカスタマイズするには？",
     get: "ダウンロード",
     getDesktop: "デスクトップ版",
     getMobile: "スマホ版",
@@ -163,11 +162,10 @@ const translations = {
     coding: "並行開発",
     mobile: "スマホ版",
     profileIntro:
-      "コードを読むとき、テストを実行するとき、返事を待つとき。作業に合わせてパートナーの仕草が変わります。「デスクトップの看板娘」をオンにすると、ウィンドウを最小化しても進み具合がわかります。",
-    chatCaption: "チャットの右側に座るパートナーと、コードやテスト結果を確認。",
-    desktopCaption: "最小化すると、デスクトップで返事を待ってくれます。",
-    lineup:
-      "メインパートナーはスレッドごとに選べます。上部のアイコンを開いて、ほかの仲間を招待しましょう。",
+      "コードを書いているのかな、それとも返事を待っているのかな。隣にいる彼女のしぐさでわかります。",
+    chatCaption: "アイデアを相談するときは、チャットのすぐ隣に。",
+    desktopCaption: "最小化しても、デスクトップでそばにいてくれます。",
+    lineup: "もうひとり手を借りたいときは、会話の上のアイコンから仲間を誘えます。",
     leadRole: "メインパートナー",
     leadRoleText:
       "直接あなたと話し、要望を確認してコードを書きます。必要に応じて仲間に作業を任せ、結果を確認して報告します。",
@@ -176,12 +174,12 @@ const translations = {
       "依頼を受けると、調査、実装、テスト、レビューなどを担当し、メインパートナーに報告します。タスクごとに進捗を確認したり、停止したりできます。",
     profileSettings: "プロフィールの設定画面を見る",
     diaryIntro:
-      "パートナーは開発の習慣やプロジェクトのルールを覚え、日々の作業や大切な決定を日記に残せます。",
+      "あのとき、どうしてこの方法に決めたんだっけ。パートナーの日記を開けば、ふたりで迷ったことも思い出せます。",
     codingIntro:
-      "スレッドごとにモデルとエージェントを選べます。ACP 対応のエージェントを自由に組み合わせて、開発やレビューを並行して進められます。",
+      "ひとりがコードを書いている間に、もうひとりがレビュー。スレッドごとにモデルとエージェントを選び、ACP 対応のツールも組み合わせられます。",
     reviewCaption: "変更前後のコードを左右に並べ、行番号を選んでコメントを付けられます。",
     mobileIntro:
-      "Android・iOS アプリで会話を続け、進捗や差分の確認、操作の承認ができます。エージェントが動いているパソコンはスリープしないようにしてください。",
+      "作業の途中で出かけることになっても、パソコンを起動したままにしておけば、Android や iOS のアプリで会話の続きや変更の確認、承認ができます。",
     phoneCaption: "スマホのブラウザーで開いたスレッド",
     relaySettings: "パソコンの中継設定を見る",
     team: "仲間を招待して分担する",
@@ -204,28 +202,18 @@ const translations = {
     privacy: "記録する会話を選ぶ",
     privacyText:
       "「プライベートな会話」では、その会話での記憶の参照、学習、日記への記録を一時停止します。自動記録にはテキストモデルの利用枠を使います。設定で上限を決めたり、オフにしたりできます。",
-    workflow: "開発ワークスペース",
-    workflowIntro:
-      "複数のエージェントと一緒に、コードの編集からレビュー、テスト、PR の作成までを一つの画面で進められます。",
+    workflow: "相談からコミットまで",
+    workflowIntro: "会話のすぐ横でコードの変更を確認。気になる行があれば、そこで話の続きを。",
     workspaceCaption: "開発画面の例 · スレッド一覧、テスト結果、コードの差分",
-    context: "作業に必要な情報を共有",
-    contextText:
-      "ファイルやスクリーンショット、ターミナルの出力を添付して、作業の背景を伝えられます。",
-    split: "並行開発",
+    split: "迷ったら、両方試す",
     splitText:
-      "Git ワークツリーで作業場所を分け、複数のエージェントが同時に編集やテストを行えます。",
-    review: "コードレビュー",
-    reviewText:
-      "ターン、コミット、ブランチごとに差分を確認し、行を選んでエージェントにコメントを送れます。",
-    test: "内蔵ターミナル",
-    testText:
-      "プロジェクト内でコマンドの実行や開発サーバーの起動、テストができます。再接続後も出力を見返せます。",
-    browser: "ブラウザープレビュー",
+      "エージェントごとに Git ワークツリーを分けて、ふたつの案を同時に試せます。選ぶのは結果を見てから。",
+    browser: "気になるところをそのまま見せる",
     browserText:
-      "会話の横で画面をプレビューし、気になる部分を囲んでエージェントに送ったり、操作を録画したりできます。",
-    pullRequest: "Git と PR",
+      "画面の違和感はプレビューで囲んで、テストのエラーは内蔵ターミナルから。そのまま相手に伝えられます。",
+    pullRequest: "PR の続きも同じ会話で",
     pullRequestText:
-      "変更のコミットやプッシュ、PR の作成とレビューができます。CI の結果やコメントも会話から確認できます。",
+      "PR を作成した会話で CI の結果やレビューを確認。直したいところがあれば、そのまま続きを頼めます。",
     reference: "別のスレッドを参照する",
     referenceText:
       "入力欄で @ を使ってスレッドを検索するか、サイドバーからドラッグすると、過去のやり取りを参照できます。",
@@ -308,8 +296,8 @@ actualSize.title = copy.actualSize;
 if (locale !== "zh-CN") {
   document.title = "NagiCode — " + copy.tagline;
   document.querySelector('meta[property="og:title"]').content = document.title;
-  document.querySelector('meta[name="description"]').content = copy.lead;
-  document.querySelector('meta[property="og:description"]').content = copy.lead;
+  document.querySelector('meta[name="description"]').content = copy.description;
+  document.querySelector('meta[property="og:description"]').content = copy.description;
   document.querySelectorAll("[data-copy]").forEach((element) => {
     element.textContent = copy[element.dataset.copy];
   });

@@ -365,7 +365,6 @@ h2::after {
   padding-bottom: 0;
 }
 
-#workspace-caption,
 #review-caption,
 #diary-caption {
   margin: 22px auto 0;
@@ -439,7 +438,7 @@ figcaption {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
   gap: 24px 40px;
   max-width: 880px;
-  margin: 0 auto 36px;
+  margin: 0 auto 46px;
   text-align: left;
 }
 
@@ -547,12 +546,23 @@ figcaption {
   text-align: left;
 }
 
-.profile .guide {
+.customization {
+  max-width: 1000px;
+  margin-inline: auto;
+  border-block: 1px solid #cfdeee;
+}
+
+.customization summary {
+  cursor: pointer;
+  padding: 16px 0;
+  font-weight: 650;
+  color: var(--blue);
+}
+
+.customization .guide {
   grid-template-columns: repeat(2, 1fr);
   row-gap: 24px;
-  border-top: 1px solid #cfdeee;
-  padding-top: 32px;
-  margin-bottom: 26px;
+  margin-block: 12px 26px;
 }
 
 .guide dt {
@@ -1041,9 +1051,6 @@ footer a:first-child {
   .guide dt {
     font-size: 17px;
     margin-bottom: 4px;
-  }
-  .profile .guide {
-    padding-top: 24px;
   }
   .phone-preview:not([hidden]) {
     grid-template-columns: 1fr;

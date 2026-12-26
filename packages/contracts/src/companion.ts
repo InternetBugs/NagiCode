@@ -391,3 +391,12 @@ export const CompanionPackSourceUpdate = Schema.Struct({
   baseUrl: Schema.NullOr(Schema.String.check(Schema.isMaxLength(512))),
 });
 export type CompanionPackSourceUpdate = typeof CompanionPackSourceUpdate.Type;
+
+export const MAX_COMPANION_BUNDLE_BYTES = 128 * 1024 * 1024;
+
+export const CompanionCharacterImportResult = Schema.Struct({
+  id: CompanionPortraitId,
+  name: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(60)),
+  portraitCount: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
+});
+export type CompanionCharacterImportResult = typeof CompanionCharacterImportResult.Type;

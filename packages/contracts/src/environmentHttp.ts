@@ -29,6 +29,7 @@ import {
   CompanionPackFileParams,
   CompanionPackParams,
   CompanionPackSourceUpdate,
+  CompanionCharacterImportResult,
   CompanionPreferences,
 } from "./companion.ts";
 import { CompanionTeam, CompanionTeamCommand } from "./companionTeam.ts";
@@ -303,6 +304,7 @@ export const EnvironmentResourceNotFoundReason = Schema.Literals([
   "thread_not_found",
   "portrait_not_found",
   "pack_not_found",
+  "companion_not_found",
 ]);
 export type EnvironmentResourceNotFoundReason = typeof EnvironmentResourceNotFoundReason.Type;
 
@@ -767,6 +769,11 @@ export class EnvironmentCompanionPackBodyLimit extends HttpApiMiddleware.Service
   { error: EnvironmentRequestInvalidError },
 ) {}
 
+export class EnvironmentCompanionBundleBodyLimit extends HttpApiMiddleware.Service<EnvironmentCompanionBundleBodyLimit>()(
+  "EnvironmentCompanionBundleBodyLimit",
+  { error: EnvironmentRequestInvalidError },
+) {}
+
 export class EnvironmentVoiceHttpApi extends HttpApiGroup.make("voice")
   .add(
     HttpApiEndpoint.get("synthesisModels", "/api/voice/synthesis/:provider/models", {
@@ -1191,6 +1198,28 @@ class EnvironmentCompanionHttpApi extends HttpApiGroup.make("companion")
       success: Schema.Uint8Array.pipe(HttpApiSchema.asUint8Array()),
       error: [...EnvironmentScopedOperationErrors, EnvironmentResourceNotFoundError],
     }).middleware(EnvironmentAuthenticatedAuth),
+  )
+  .add(
+    HttpApiEndpoint.get("exportCharacter", "/api/companion/characters/:companionId/export", {
+      headers: OptionalBearerHeaders,
+      params: CompanionPortraitCompanionParams,
+      success: Schema.Uint8Array.pipe(HttpApiSchema.asUint8Array()),
+      error: [
+        ...EnvironmentScopedOperationErrors,
+        EnvironmentRequestInvalidError,
+        EnvironmentResourceNotFoundError,
+      ],
+    }).middleware(EnvironmentAuthenticatedAuth),
+  )
+  .add(
+    HttpApiEndpoint.post("importCharacter", "/api/companion/characters/import", {
+      headers: OptionalBearerHeaders,
+      payload: Schema.Uint8Array.pipe(HttpApiSchema.asUint8Array()),
+      success: CompanionCharacterImportResult,
+      error: [...EnvironmentScopedOperationErrors, EnvironmentRequestInvalidError],
+    })
+      .middleware(EnvironmentAuthenticatedAuth)
+      .middleware(EnvironmentCompanionBundleBodyLimit),
   ) {}
 
 class EnvironmentSelfRelayHttpApi extends HttpApiGroup.make("selfRelay")

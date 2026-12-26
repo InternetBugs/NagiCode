@@ -2,9 +2,11 @@ import {
   AuthOrchestrationReadScope,
   AuthProvidersManageScope,
   AuthSettingsWriteScope,
+  EnvironmentCompanionBundleBodyLimit,
   EnvironmentCompanionPackBodyLimit,
   EnvironmentHttpApi,
   EnvironmentPortraitBodyLimit,
+  MAX_COMPANION_BUNDLE_BYTES,
 } from "@t3tools/contracts";
 import * as ByteSize from "effect/ByteSize";
 import * as Effect from "effect/Effect";
@@ -18,6 +20,7 @@ import {
   failEnvironmentNotFound,
   requireEnvironmentScope,
 } from "../auth/http.ts";
+import * as CharacterBundle from "./CharacterBundle.ts";
 import * as Memory from "./Memory.ts";
 import * as PackStore from "./PackStore.ts";
 import * as Portraits from "./Portraits.ts";
@@ -48,6 +51,20 @@ const packBodyLimit = Layer.succeed(EnvironmentCompanionPackBodyLimit, (effect) 
   }),
 );
 
+const bundleBodyLimit = Layer.succeed(EnvironmentCompanionBundleBodyLimit, (effect) =>
+  Effect.gen(function* () {
+    const request = yield* HttpServerRequest.HttpServerRequest;
+    if (Number(request.headers["content-length"]) > MAX_COMPANION_BUNDLE_BYTES)
+      return yield* failEnvironmentInvalidRequest("invalid_command");
+    return yield* effect.pipe(
+      Effect.provideService(
+        HttpServerRequest.MaxBodySize,
+        ByteSize.bytes(MAX_COMPANION_BUNDLE_BYTES),
+      ),
+    );
+  }),
+);
+
 const guard = Effect.fnUntraced(function* (name: string) {
   yield* annotateEnvironmentRequest(name);
   yield* requireEnvironmentScope(AuthSettingsWriteScope);
@@ -61,6 +78,7 @@ export const layer = HttpApiBuilder.group(
     const memory = yield* Memory.Memory;
     const portraits = yield* Portraits.Portraits;
     const packs = yield* PackStore.PackStore;
+    const bundles = yield* CharacterBundle.CharacterBundle;
     return handlers
       .handle(
         "team",
@@ -267,9 +285,39 @@ export const layer = HttpApiBuilder.group(
             }),
           );
         }),
+      )
+      .handle(
+        "exportCharacter",
+        Effect.fn("environment.companion.exportCharacter")(function* ({ endpoint, params }) {
+          yield* guard(endpoint.identifier);
+          return yield* bundles.exportCharacter(params.companionId).pipe(
+            Effect.catchTags({
+              CompanionCharacterNotFoundError: () => failEnvironmentNotFound("companion_not_found"),
+              CompanionCharacterBundleInvalidError: () =>
+                failEnvironmentInvalidRequest("invalid_command"),
+              CompanionCharacterBundleStorageError: (cause) =>
+                failEnvironmentInternal("internal_error", cause),
+            }),
+          );
+        }),
+      )
+      .handle(
+        "importCharacter",
+        Effect.fn("environment.companion.importCharacter")(function* ({ endpoint, payload }) {
+          yield* guard(endpoint.identifier);
+          return yield* bundles.importCharacter(payload).pipe(
+            Effect.catchTags({
+              CompanionCharacterBundleInvalidError: () =>
+                failEnvironmentInvalidRequest("invalid_command"),
+              CompanionCharacterBundleStorageError: (cause) =>
+                failEnvironmentInternal("internal_error", cause),
+            }),
+          );
+        }),
       );
   }),
 ).pipe(
+  Layer.provide(CharacterBundle.layer),
   Layer.provide(
     Layer.mergeAll(
       Memory.layer,
@@ -277,6 +325,7 @@ export const layer = HttpApiBuilder.group(
       PackStore.layer,
       portraitBodyLimit,
       packBodyLimit,
+      bundleBodyLimit,
     ),
   ),
 );

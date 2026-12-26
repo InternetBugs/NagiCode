@@ -33,11 +33,13 @@ export function companionApi(prepared: PreparedConnection) {
       name === "portraits" ||
       name === "portrait" ||
       name === "packs" ||
-      name === "packFile"
+      name === "packFile" ||
+      name === "exportCharacter"
         ? "GET"
         : name === "deletePortrait" || name === "deletePortraits" || name === "deletePack"
           ? "DELETE"
           : "POST";
+    const timeoutMs = name === "exportCharacter" || name === "importCharacter" ? 120_000 : 60_000;
     return yield* executeAuthenticatedEnvironmentHttpRequest({
       group: "companion",
       prepared,
@@ -48,7 +50,7 @@ export function companionApi(prepared: PreparedConnection) {
       ),
       url,
       requestInit: { redirect: "error" },
-      timeoutMs: 60_000,
+      timeoutMs,
       request: ({ client, headers }) => run(client, headers),
     });
   });
@@ -148,6 +150,18 @@ export function companionApi(prepared: PreparedConnection) {
         "packFile",
         (client, headers) => client.packFile({ headers, params: { companionId, tier, file } }),
         (urls) => urls.packFile({ params: { companionId, tier, file } }),
+      ),
+    exportCharacter: (companionId: string) =>
+      request(
+        "exportCharacter",
+        (client, headers) => client.exportCharacter({ headers, params: { companionId } }),
+        (urls) => urls.exportCharacter({ params: { companionId } }),
+      ),
+    importCharacter: (payload: Uint8Array) =>
+      request(
+        "importCharacter",
+        (client, headers) => client.importCharacter({ headers, payload }),
+        (urls) => urls.importCharacter(),
       ),
   };
 }

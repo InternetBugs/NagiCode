@@ -12,6 +12,8 @@ import { CompanionPortraitInvalidError, MAX_PORTRAIT_BYTES } from "./Portraits.t
 const invalid = (reason: string) => new CompanionPortraitInvalidError({ reason });
 const isSupported = Schema.is(CompanionPortraitContentType);
 
+export const MAX_PORTRAIT_POSTER_BYTES = 1_450_000;
+
 function videoType(bytes: Uint8Array) {
   const header = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   if (header.length < 32) return null;
@@ -27,6 +29,40 @@ function videoType(bytes: Uint8Array) {
   }
   return null;
 }
+
+export const validatePortraitBytes = Effect.fn("companion.portraits.validateBytes")(function* (
+  bytes: Uint8Array,
+  kind: "portrait" | "poster" | "sheet" | "preview",
+) {
+  const maxBytes =
+    kind === "poster"
+      ? 1024 * 1024
+      : kind === "preview"
+        ? MAX_PORTRAIT_POSTER_BYTES
+        : MAX_PORTRAIT_BYTES;
+  if (bytes.length === 0 || bytes.length > maxBytes) {
+    return yield* invalid(
+      kind === "poster" || kind === "preview"
+        ? "use a poster up to 1 MiB"
+        : "use a nonempty file up to 16 MiB",
+    );
+  }
+  const contentType = imageMimeTypeFromBytes(bytes);
+  if (!isSupported(contentType)) {
+    const video = kind === "portrait" ? videoType(bytes) : null;
+    if (video) return { bytes, contentType: video } as const;
+    return yield* invalid("expected PNG, JPEG, GIF, WebP or a playable MP4/WebM video");
+  }
+  const dimensions = readImageDimensions(bytes);
+  if (!dimensions || dimensions.width * dimensions.height > 16_777_216) {
+    return yield* invalid("expected a valid image up to 16 megapixels");
+  }
+  if (kind === "sheet" && (dimensions.width % 2 || dimensions.height % 2)) {
+    return yield* invalid("a 2×2 sheet needs even width and height");
+  }
+  if (kind === "poster" && contentType === "image/gif") return yield* invalid("use a still poster");
+  return { bytes, contentType };
+});
 
 const readLocalFile = Effect.fn("companion.portraits.readLocalFile")(
   function* (filePath: string, poster: boolean) {
@@ -62,21 +98,7 @@ const readArt = Effect.fn("companion.portraits.readArt")(function* (
   kind: "portrait" | "poster" | "sheet",
 ) {
   const bytes = yield* readLocalFile(filePath, kind === "poster");
-  const contentType = imageMimeTypeFromBytes(bytes);
-  if (!isSupported(contentType)) {
-    const video = kind === "portrait" ? videoType(bytes) : null;
-    if (video) return { bytes, contentType: video } as const;
-    return yield* invalid("expected PNG, JPEG, GIF, WebP or a playable MP4/WebM video");
-  }
-  const dimensions = readImageDimensions(bytes);
-  if (!dimensions || dimensions.width * dimensions.height > 16_777_216) {
-    return yield* invalid("expected a valid image up to 16 megapixels");
-  }
-  if (kind === "sheet" && (dimensions.width % 2 || dimensions.height % 2)) {
-    return yield* invalid("a 2×2 sheet needs even width and height");
-  }
-  if (kind === "poster" && contentType === "image/gif") return yield* invalid("use a still poster");
-  return { bytes, contentType };
+  return yield* validatePortraitBytes(bytes, kind);
 });
 
 export const readGeneratedPortrait = Effect.fn("companion.portraits.readGeneratedPortrait")(

@@ -256,14 +256,17 @@ Exclude a whole project or delete a memory and keep its diary entry. In the jour
 
 ## 📱 Pick up the same thread anywhere
 
-Keep the host awake. On the desktop, open **Settings → Sharing & access**, enable **Network access**, restart and create a pairing link. Open it on the same network from a phone or another computer. The paired client sees the same threads, so you can reply to an approval or check the diff without cloning the project again.
+1. **On your computer**, open **Settings → Sharing & access**, enable **Network access** and restart NagiCode.
+2. Select **Create pairing link**. Scan the QR code or open the link on a phone on the same network.
+3. **Open the same thread** to check a diff or handle an approval. Keep the computer awake while you work.
 
-- **Away from home** — Use Tailscale or [host your own relay](#relay). The client prefers direct connections when reachable.
-- **Multiple machines** — Add an SSH host in **Settings → Environments** or link hosts to delegate work and move a conversation. [Remote access](./docs/user/remote-access.md)
-- **Native iOS and Android clients** — Install the mobile app and pair it with your host. [Build from source](./apps/mobile/README.md)
+Away from home, connect with Tailscale or a [self-hosted relay](#relay). Clients try a direct connection first and fall back to your configured relay.
 
 <details>
-<summary>See the web client on a phone</summary>
+<summary>See the mobile web client, build the app or connect more hosts</summary>
+
+- **Multiple machines** — Add an SSH host in **Settings → Environments** or link hosts to delegate work and move a conversation. [Remote access](./docs/user/remote-access.md)
+- **Native iOS and Android clients** — Install the mobile app and pair it with your host. [Build from source](./apps/mobile/README.md)
 
 <p align="center">
   <img src="./assets/readme/phone-web.png" width="294" alt="Hare greeting you in Bookshelf" />
@@ -288,6 +291,9 @@ On your iPhone or iPad, tap the button below to add NagiCode to Feather. The sou
 
 For access outside your network, your computer can open an outbound tunnel to a relay you run. Your phone pairs with the computer. No NagiCode account or router port forwarding is required.
 
+<details>
+<summary>See how direct connections and relay tunnels work</summary>
+
 ```mermaid
 flowchart LR
     client["Phone or browser"] <-->|LAN / Tailscale| host["Computer with your repo and agents"]
@@ -296,11 +302,15 @@ flowchart LR
     host <--> model["Model provider"]
 ```
 
+</details>
+
 ### Cloudflare Workers
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/InternetBugs/NagiCode/tree/main/deploy/relay-worker)
 
-Set `NAGIC_RELAY_TOKEN` to a random secret of at least 32 characters. After deployment, enter the HTTPS URL and token under **Settings → Sharing & access → Self-hosted relay**, enable the tunnel and save. Choose **Create pairing link** for your other device. The host must serve the bundled web client for browser pairing. [Workers guide](./deploy/relay-worker/README.md)
+1. Set `NAGIC_RELAY_TOKEN` to a random secret of at least 32 characters during deployment.
+2. In **Settings → Sharing & access → Self-hosted relay**, enter the HTTPS URL and the same secret. Enable the tunnel and save.
+3. Create a pairing link for your other device. For browser pairing, the host needs to serve the bundled web client. [Workers guide](./deploy/relay-worker/README.md)
 
 <details>
 <summary>Docker Compose, a standalone Node.js bundle or the CLI</summary>
@@ -320,9 +330,14 @@ Keep the token for the host settings. The [Compose file](./deploy/relay/docker-c
 
 For a second computer that runs its own agents, open **Sharing & access → Cross-host companion sync**. Generate a sync key on one computer and enter it on the other using the same relay. Profiles, custom portraits, memories and diaries are encrypted on each computer before upload. The sync key is separate from the relay access token.
 
+<details>
+<summary>See relay and sync settings</summary>
+
 <p align="center">
   <img src="./assets/readme/self-hosted-relay.png" width="900" alt="NagiCode Sharing and access settings showing self-hosted relay and cross-host companion sync" />
 </p>
+
+</details>
 
 <a name="faq"></a>
 
@@ -351,22 +366,16 @@ Check that the CLI is signed in on the host. If the server cannot find it on `PA
 
 ## 📚 Documentation
 
-- [User guide & index](./docs/user/README.md)
-- [Install and first run](./docs/user/install.md)
-- [Remote access & self-hosted relay](./docs/user/remote-access.md)
-- [CLI reference (`nagic`)](./docs/user/cli.md)
-- [FAQ](./docs/user/faq.md)
-- [ACP providers](./docs/user/providers-acp.md)
-- [Self-hosted relay operations](./docs/operations/self-hosted-relay.md)
-- [All docs](./docs/README.md)
+- **Get started** &nbsp; [User guide & index](./docs/user/README.md) · [Install and first run](./docs/user/install.md)
+- **Configure** &nbsp; [CLI reference (`nagic`)](./docs/user/cli.md) · [ACP providers](./docs/user/providers-acp.md)
+- **Remote access** &nbsp; [Remote access & self-hosted relay](./docs/user/remote-access.md) · [Self-hosted relay operations](./docs/operations/self-hosted-relay.md)
+- **Find help** &nbsp; [FAQ](./docs/user/faq.md) · [All docs](./docs/README.md)
 
 ## 🤝 Contributing
 
-Issues and pull requests for NagiCode belong in [InternetBugs/NagiCode](https://github.com/InternetBugs/NagiCode).
+File issues and pull requests at [InternetBugs/NagiCode](https://github.com/InternetBugs/NagiCode). Read the [contribution guide](./CONTRIBUTING.md) before opening a pull request.
 
-- Read [CONTRIBUTING.md](./CONTRIBUTING.md) before opening a pull request.
-- Build and test locally with the [development runbook](./docs/operations/00_development.md#first-checkout).
-- Review the [architecture overview](./docs/internals/01_architecture.md) for how the server, clients, and providers fit together.
+[Local builds and tests](./docs/operations/00_development.md#first-checkout) · [Architecture overview](./docs/internals/01_architecture.md)
 
 ## ❤️ Acknowledgements
 
@@ -377,3 +386,7 @@ Thank you to the [T3 Code](https://github.com/pingdotgg/t3code) maintainers and 
 - **Source code:** Licensed under the [MIT License](./LICENSE).
 - **Trademarks & unofficial fork notice:** NagiCode is an unofficial fork based on the [T3 Code](https://github.com/pingdotgg/t3code) source code and is not affiliated with, endorsed by, or maintained by T3 Tools, Inc. The MIT License covers source code only and does not grant rights to T3 Tools, Inc.'s trademarks, names, logos, or branding. See [TRADEMARK.md](./TRADEMARK.md).
 - **Companion artwork** — Natsume Iroha and Omagari Hare are characters from _Blue Archive_ (© NEXON Games Co., Ltd. and respective rights holders). The fan-made portraits and animations are outside the MIT license. [Iroha](./apps/web/src/components/companion/iroha/NOTICE.md) · [Hare](./apps/web/src/components/companion/hare/NOTICE.md)
+
+<p align="center">
+  <a href="#nagicode">↑ Back to top</a>
+</p>

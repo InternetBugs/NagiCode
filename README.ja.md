@@ -257,14 +257,17 @@ Chrome や Edge でテスト中のページを開いたまま、サイドパネ�
 
 ## 📱 外出先で作業を続ける
 
-エージェントを動かすパソコンをスリープさせずに、デスクトップの **Settings → 共有とアクセス** で **ネットワークアクセス** を有効にします。再起動後にペアリングリンクを作り、同じネットワークのスマートフォンや別のパソコンで開きます。同じスレッドで承認依頼に応じたり、差分を確認したりできます。
+1. パソコンで **設定 → 共有とアクセス** を開き、**ネットワークアクセス** を有効にして NagiCode を再起動します。
+2. **ペアリングリンクを作成** を選び、同じネットワークのスマートフォンで QR コードを読み取るか、リンクを開きます。
+3. **同じスレッドを開き**、差分の確認や承認を行います。作業中はパソコンをスリープさせずにおきます。
 
-- **外出先から** Tailscale または[セルフホスト Relay](#relay) を利用できます。直接接続できる場合はそちらが優先されます。
-- **複数のマシン** は **設定 → 環境** で SSH ホストを追加したり、環境同士をリンクして作業の委任や会話の移動をしたりできます。[リモート接続](./docs/user/remote-access.ja.md)
-- **iOS・Android のネイティブ版** はインストール後にホストとペアリングします。[ソースからビルドする](./apps/mobile/README.md)
+外出先では Tailscale または[セルフホスト Relay](#relay) を使えます。クライアントは直接接続を優先し、接続できないときは設定済みの Relay を使います。
 
 <details>
-<summary>スマートフォンでの Web 版の表示を見る</summary>
+<summary>スマートフォンでの表示、アプリのビルド、複数のホストの接続</summary>
+
+- **複数のマシン** は **設定 → 環境** で SSH ホストを追加したり、環境同士をリンクして作業の委任や会話の移動をしたりできます。[リモート接続](./docs/user/remote-access.ja.md)
+- **iOS・Android のネイティブ版** はインストール後にホストとペアリングします。[ソースからビルドする](./apps/mobile/README.md)
 
 <p align="center">
   <img src="./assets/readme/phone-web.png" width="294" alt="Bookshelf であいさつするハレ" />
@@ -289,6 +292,9 @@ iPhone または iPad で下のボタンをタップすると、NagiCode のソ�
 
 外出先から接続するには、作業用パソコンから自分の Relay にトンネルを張ります。スマートフォンのペアリング先はパソコンです。NagiCode のアカウントやルーターのポート開放は不要です。
 
+<details>
+<summary>直接接続と Relay の仕組みを見る</summary>
+
 ```mermaid
 flowchart LR
     client["スマホ・ブラウザー"] <-->|LAN / Tailscale| host["コードとエージェントのある PC"]
@@ -297,11 +303,15 @@ flowchart LR
     host <--> model["モデル提供元"]
 ```
 
+</details>
+
 ### Cloudflare Workers
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/InternetBugs/NagiCode/tree/main/deploy/relay-worker)
 
-デプロイ時に `NAGIC_RELAY_TOKEN` に 32 文字以上のランダムな値を設定します。**Settings → Sharing & access → Self-hosted relay** に HTTPS の URL と同じトークンを入力し、トンネルを有効にして保存します。**Create pairing link** で別の端末を接続します。ブラウザーとのペアリングには、ホストからビルド済みの Web 版を配信できる環境が必要です。[Workers の手順](./deploy/relay-worker/README.md)
+1. デプロイ時に `NAGIC_RELAY_TOKEN` に 32 文字以上のランダムな値を設定します。
+2. **設定 → 共有とアクセス → Self-hosted relay** に HTTPS の URL と同じ値を入力し、トンネルを有効にして保存します。
+3. 別の端末用にペアリングリンクを作成します。ブラウザーとのペアリングには、ホストからビルド済みの Web 版を配信する必要があります。[Workers の手順](./deploy/relay-worker/README.md)
 
 <details>
 <summary>Docker Compose、単一ファイル版、CLI での構築</summary>
@@ -321,9 +331,14 @@ docker compose -f deploy/relay/docker-compose.yml up -d
 
 別のパソコンでもエージェントを動かす場合は、**共有とアクセス → Cross-host companion sync** を開きます。片方で同期キーを生成し、同じ Relay を使うもう一台に入力します。プロフィール、自作の立ち絵、記憶、日記は各パソコンで暗号化してから送信されます。同期キーと Relay のアクセストークンは別々に管理します。
 
+<details>
+<summary>Relay と同期の設定画面を見る</summary>
+
 <p align="center">
   <img src="./assets/readme/self-hosted-relay.png" width="900" alt="セルフホスト Relay とホスト間コンパニオン同期を示す NagiCode の Sharing and access 設定画面" />
 </p>
+
+</details>
 
 <a name="faq"></a>
 
@@ -352,22 +367,16 @@ NagiCode はオープンソースです。モデルの利用料金はお手持�
 
 ## 📚 ドキュメント
 
-- [ユーザーガイドと目次](./docs/user/README.ja.md)
-- [インストールと初回起動](./docs/user/install.ja.md)
-- [リモートアクセスとセルフホスト Relay](./docs/user/remote-access.ja.md)
-- [CLI リファレンス（`nagic`）](./docs/user/cli.ja.md)
-- [よくある質問（FAQ）](./docs/user/faq.ja.md)
-- [ACP プロバイダー](./docs/user/providers-acp.md)
-- [セルフホスト Relay 運用ガイド](./docs/operations/self-hosted-relay.md)
-- [ドキュメント一覧](./docs/README.ja.md)
+- **はじめに** &nbsp; [ユーザーガイドと目次](./docs/user/README.ja.md) · [インストールと初回起動](./docs/user/install.ja.md)
+- **設定** &nbsp; [CLI リファレンス（`nagic`）](./docs/user/cli.ja.md) · [ACP プロバイダー](./docs/user/providers-acp.md)
+- **リモート接続** &nbsp; [リモートアクセスとセルフホスト Relay](./docs/user/remote-access.ja.md) · [セルフホスト Relay 運用ガイド](./docs/operations/self-hosted-relay.md)
+- **ヘルプ** &nbsp; [よくある質問（FAQ）](./docs/user/faq.ja.md) · [ドキュメント一覧](./docs/README.ja.md)
 
 ## 🤝 コントリビューション
 
-NagiCode に関する Issue と Pull Request は [InternetBugs/NagiCode](https://github.com/InternetBugs/NagiCode) へお願いします。
+Issue とプルリクエストは [InternetBugs/NagiCode](https://github.com/InternetBugs/NagiCode) へお願いします。プルリクエストの作成前に[貢献ガイド](./CONTRIBUTING.md)をご覧ください。
 
-- Pull Request を作成する前に [CONTRIBUTING.md](./CONTRIBUTING.md) をお読みください。
-- ローカルビルドと検証手順は[開発ランブック](./docs/operations/00_development.md#first-checkout)を参照してください。
-- サーバー・クライアント・プロバイダーの構成は[アーキテクチャ概要](./docs/internals/01_architecture.md)で確認できます。
+[ローカルビルドと検証](./docs/operations/00_development.md#first-checkout) · [アーキテクチャの概要](./docs/internals/01_architecture.md)
 
 ## ❤️ 謝辞
 
@@ -378,3 +387,7 @@ NagiCode の基盤となるワークスペース、エージェント連携、�
 - **ソースコード:** [MIT License](./LICENSE) の下で提供されます。
 - **商標と非公式フォーク表記:** NagiCode は [T3 Code](https://github.com/pingdotgg/t3code) のソースコードに基づく非公式フォークであり、T3 Tools, Inc. との提携・承認・保守関係はありません。MIT ライセンスはソースコードのみを対象とし、T3 Tools, Inc. の商標、名称、ロゴ、ブランド資産への権利は付与されません。詳細は [TRADEMARK.md](./TRADEMARK.md) をご覧ください。
 - **コンパニオンの素材** — 棗イロハと小鈎ハレは『ブルーアーカイブ』（© NEXON Games Co., Ltd. および各権利者）のキャラクターです。二次創作の立ち絵とアニメーションは MIT ライセンスの対象外です。 [Iroha](./apps/web/src/components/companion/iroha/NOTICE.md) · [Hare](./apps/web/src/components/companion/hare/NOTICE.md)
+
+<p align="center">
+  <a href="#nagicode">↑ 先頭に戻る</a>
+</p>

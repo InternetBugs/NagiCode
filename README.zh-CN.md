@@ -257,14 +257,17 @@ vp run dev
 
 ## 📱 随时随地继续工作
 
-让运行 Agent 的电脑保持唤醒。在桌面端打开**设置 → 共享与访问**，开启网络访问，重启后创建配对链接。在同一网络下的手机或另一台电脑上打开链接，即可继续原来的会话、处理审批和查看 Diff。项目只需在主机上克隆一次。
+1. 在电脑上打开 **设置 → 共享与访问**，开启 **网络访问**，重启 NagiCode。
+2. 点击 **创建配对链接**，用同一网络下的手机扫码或打开链接。
+3. 打开原来的会话，**查看 Diff 或处理审批**。工作期间让电脑保持唤醒。
 
-- **出门后**，通过 Tailscale 或[自托管 Relay](#relay) 连接。直连可用时客户端会优先直连。
-- **多台主机**，可在 **设置 → 环境** 添加 SSH 主机，或互联多个环境，跨机器委派任务和迁移会话。[远程访问](./docs/user/remote-access.zh-CN.md)
-- **iOS 和 Android 原生客户端**，安装后与主机配对。[从源码构建移动端](./apps/mobile/README.md)
+外出时可以用 Tailscale 或[自托管 Relay](#relay)。客户端会优先直连，直连不可用时再通过已配置的中继连接。
 
 <details>
-<summary>查看手机上的 Web 界面</summary>
+<summary>查看手机界面、构建原生客户端或连接多台电脑</summary>
+
+- **多台主机**，可在 **设置 → 环境** 添加 SSH 主机，或互联多个环境，跨机器委派任务和迁移会话。[远程访问](./docs/user/remote-access.zh-CN.md)
+- **iOS 和 Android 原生客户端**，安装后与主机配对。[从源码构建移动端](./apps/mobile/README.md)
 
 <p align="center">
   <img src="./assets/readme/phone-web.png" width="294" alt="小钩晴在 Bookshelf 中问候你" />
@@ -289,6 +292,9 @@ vp run dev
 
 想在外网继续工作，可以让电脑主动连接你部署的 Relay，手机通过中继和电脑配对。无需注册 NagiCode 账号，也无需在家里的路由器上做端口转发。
 
+<details>
+<summary>查看直连和中继的连接方式</summary>
+
 ```mermaid
 flowchart LR
     client["手机或浏览器"] <-->|LAN / Tailscale| host["运行 Agent、存放代码的电脑"]
@@ -297,11 +303,15 @@ flowchart LR
     host <--> model["模型服务商"]
 ```
 
+</details>
+
 ### Cloudflare Workers
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/InternetBugs/NagiCode/tree/main/deploy/relay-worker)
 
-部署时把 `NAGIC_RELAY_TOKEN` 设为至少 32 个字符的随机密钥。部署后，在 **Settings → Sharing & access → Self-hosted relay** 填入 HTTPS 地址和同一密钥，启用隧道并保存，再为另一台设备创建配对链接。浏览器配对需要主机能提供已打包的 Web 客户端。[Workers 部署指南](./deploy/relay-worker/README.md)
+1. 部署时将 `NAGIC_RELAY_TOKEN` 设为至少 32 个字符的随机密钥。
+2. 在 **设置 → 共享与访问 → 自建中继（Relay）** 填入 HTTPS 地址和同一密钥，启用隧道并保存。
+3. 为另一台设备创建配对链接。浏览器配对需要主机提供已打包的 Web 客户端。[Workers 部署指南](./deploy/relay-worker/README.md)
 
 <details>
 <summary>使用 Docker Compose、Node.js 单文件或 CLI 部署</summary>
@@ -321,9 +331,14 @@ docker compose -f deploy/relay/docker-compose.yml up -d
 
 如果另一台电脑也独立运行 Agent，打开 **共享与访问 → 跨主机伙伴同步**，在第一台电脑生成同步密钥，再将它填入连接同一 Relay 的另一台电脑。角色资料、自定义立绘、记忆和日记会先在本机加密再上传。同步密钥和 Relay 访问令牌各自独立。
 
+<details>
+<summary>查看中继和跨主机同步设置</summary>
+
 <p align="center">
   <img src="./assets/readme/self-hosted-relay.png" width="900" alt="NagiCode Sharing and access 设置页，展示自托管 Relay 与跨主机 Companion 同步" />
 </p>
+
+</details>
 
 <a name="faq"></a>
 
@@ -352,22 +367,16 @@ Agent 在主机上运行，按需将代码上下文发送给你选择的模型�
 
 ## 📚 文档
 
-- [用户指南与索引](./docs/user/README.zh-CN.md)
-- [安装与首次运行](./docs/user/install.zh-CN.md)
-- [远程访问与自托管 Relay](./docs/user/remote-access.zh-CN.md)
-- [CLI 参考（`nagic`）](./docs/user/cli.zh-CN.md)
-- [常见问题（FAQ）](./docs/user/faq.zh-CN.md)
-- [ACP Agent 配置](./docs/user/providers-acp.md)
-- [自托管 Relay 运维指南](./docs/operations/self-hosted-relay.md)
-- [全部文档](./docs/README.zh-CN.md)
+- **入门** &nbsp; [用户指南与索引](./docs/user/README.zh-CN.md) · [安装与首次运行](./docs/user/install.zh-CN.md)
+- **工具** &nbsp; [CLI 参考（`nagic`）](./docs/user/cli.zh-CN.md) · [ACP Agent 配置](./docs/user/providers-acp.md)
+- **连接** &nbsp; [远程访问与自托管 Relay](./docs/user/remote-access.zh-CN.md) · [自托管 Relay 运维指南](./docs/operations/self-hosted-relay.md)
+- **帮助** &nbsp; [常见问题（FAQ）](./docs/user/faq.zh-CN.md) · [全部文档](./docs/README.zh-CN.md)
 
 ## 🤝 参与贡献
 
-NagiCode 的 Issue 与 Pull Request 请提交至 [InternetBugs/NagiCode](https://github.com/InternetBugs/NagiCode)。
+提交问题或 PR 请前往 [InternetBugs/NagiCode](https://github.com/InternetBugs/NagiCode)。提交 PR 前请阅读[贡献指南](./CONTRIBUTING.md)。
 
-- 提交 PR 前请阅读 [CONTRIBUTING.md](./CONTRIBUTING.md)。
-- 本地构建与验证流程见[开发手册](./docs/operations/00_development.md#first-checkout)。
-- 服务端、客户端与 Provider 的整体结构见[架构概览](./docs/internals/01_architecture.md)。
+[本地构建和验证](./docs/operations/00_development.md#first-checkout) · [架构概览](./docs/internals/01_architecture.md)
 
 ## ❤️ 致谢
 
@@ -378,3 +387,7 @@ NagiCode 的 Issue 与 Pull Request 请提交至 [InternetBugs/NagiCode](https:/
 - **源代码许可：** 本仓库源代码基于 [MIT License](./LICENSE) 开源。
 - **商标与非官方 Fork 声明：** NagiCode 是基于 [T3 Code](https://github.com/pingdotgg/t3code) 源代码的非官方 Fork，与 T3 Tools, Inc. 无任何隶属、赞助或维护关系。MIT 许可仅适用于源代码，不授予 T3 Tools, Inc. 的商标、名称、徽标或品牌资产权利。详见 [TRADEMARK.md](./TRADEMARK.md)。
 - **伙伴立绘** — 枣伊吕波和小钩晴出自《碧蓝档案》（_Blue Archive_，© NEXON Games Co., Ltd. 及相关权利方）。同人立绘和动画不在 MIT 许可范围内。 [Iroha](./apps/web/src/components/companion/iroha/NOTICE.md) · [Hare](./apps/web/src/components/companion/hare/NOTICE.md)
+
+<p align="center">
+  <a href="#nagicode">↑ 回到顶部</a>
+</p>

@@ -16,9 +16,9 @@
 
 ## Why NagiCode?
 
-**The [companion](#companion) you chat with can also write code in your project.** They can remember what to call you and how you like to work, right down to “Write a failing test before fixing a bug.”
+**The [companion](#companion) you chat with can also write code in your project.** You decide what they call you. They can also remember preferences like “Write a failing test before fixing a bug.”
 
-Next time you ask “I stopped on page 7. Why am I back on page 42?” your companion can use Codex or Claude Code to reproduce the bug, fix the code and run the test again. Days later, the [diary](#diary) tells the story of how you discovered two books with the same title were sharing a bookmark.
+NagiCode works with **any coding agent that supports the [Agent Client Protocol (ACP)](./docs/user/providers-acp.md)**. Next time you ask “I stopped on page 7. Why am I back on page 42?” your companion can write a test, find the cause, fix the code and run the test again. Days later, the [diary](#diary) tells the story of how you discovered two books with the same title were sharing a bookmark.
 
 <p align="center">
   <a href="#development">Development</a> · <a href="#companion">Companions</a> · <a href="#diary">Diary</a> · <a href="#mobile">Mobile</a> · <a href="#relay">Relay</a> · <a href="#faq">FAQ</a>
@@ -82,7 +82,9 @@ Open the **full pairing URL** printed in the terminal. For the desktop app, star
 
 </details>
 
-Sign in on the welcome page or in **Settings → Providers**. With the CLI installed, you can also use `codex login` or `claude auth login`. Open your project, select **New thread**, pick a model and try this question.
+Choose an agent and sign in on the welcome page or in **Settings → Providers**. To connect an [ACP agent](./docs/user/providers-acp.md), select **Add provider → Show more**, then search the registry or choose **Local ACP command**.
+
+Open your project, select **New thread**, pick a model and try this question.
 
 > Where does this project save user preferences? Find the code that reads and writes them and the tests that cover it.
 
@@ -116,8 +118,8 @@ In the Bookshelf reading app, two books with the same title both open on page 42
 <details>
 <summary>Walk through the fix, parallel work and pull request</summary>
 
-1. **Reproduce with Codex.** Save page 42 for one book and page 7 for the other. Ask for a failing test, then switch the bookmark lookup to `book.id`.
-2. **Check page limits with Claude Code.** Choose **New worktree** in a second thread to test page numbers beyond the end of a book. [Delegation guide](./docs/user/subagents.md)
+1. **Reproduce the bug.** Ask one agent to save page 42 for one book and page 7 for the other, write a failing test and switch the bookmark lookup to `book.id`.
+2. **Check page limits.** Choose **New worktree** in a second thread and ask another agent to test page numbers beyond the end of a book. [Delegation guide](./docs/user/subagents.md)
 3. **Review the patch.** In **Diff**, check that save and resume both use the book ID. Leave an inline comment about migrating older bookmarks. Run the tests in the terminal, try both books in the browser and [open a pull request](./docs/user/source-control.md).
 
 </details>

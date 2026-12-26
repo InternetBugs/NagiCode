@@ -6,14 +6,14 @@
     <title>NagiCode — 让喜欢的角色陪你写代码</title>
     <meta
       name="description"
-      content="NagiCode 是一款开源 AI 编程工作台，可接入任何支持 ACP 协议的 Agent 软件。和自定义伙伴一起并行开发、审查代码、记录项目日记，在手机上接着工作。"
+      content="NagiCode 是一款免费开源的 AI 编程工作台，可接入任何支持 ACP 协议的 Agent 软件。和伙伴一起并行开发、记录项目日记，用 Android 或 iOS 客户端继续对话、审查代码。"
     />
     <meta name="theme-color" content="#ffffff" />
     <meta property="og:type" content="website" />
     <meta property="og:title" content="NagiCode — 让喜欢的角色陪你写代码" />
     <meta
       property="og:description"
-      content="NagiCode 可接入任何支持 ACP 协议的 Agent 软件。和桌面伙伴一起写代码、审查改动，在手机上接着工作。"
+      content="NagiCode 可接入任何支持 ACP 协议的 Agent 软件。在电脑上和伙伴一起写代码，用 Android 或 iOS 客户端继续对话、审查改动。"
     />
     <meta property="og:image" content="https://internetbugs.github.io/NagiCode/assets/share.jpg" />
     <meta name="twitter:card" content="summary_large_image" />
@@ -77,21 +77,17 @@
             <h1>NagiCode</h1>
             <p class="tagline" data-copy="tagline">让喜欢的角色陪你写代码</p>
             <p class="lead" data-copy="lead">
-              NagiCode 是一款开源 AI 编程工作台，可接入任何支持 ACP 协议的 Agent
-              软件。和伙伴一起写代码、审查改动，把解决问题的过程写进日记。
+              NagiCode 是一款免费开源的 AI 编程工作台，可接入任何支持 ACP 协议的 Agent
+              软件。在电脑上和伙伴一起写代码，出门后用 Android 或 iOS 客户端继续对话、审查改动。
             </p>
             <div class="actions">
               <a class="button primary" href="#download">
                 <svg aria-hidden="true"><use href="assets/icons.svg#download" /></svg>
-                <span data-copy="get">下载 NagiCode</span>
+                <span data-copy="getDesktop">下载桌面端</span>
               </a>
-              <a
-                class="button"
-                href="https://github.com/InternetBugs/NagiCode/blob/main/README.zh-CN.md#quick-start"
-                data-doc
-              >
-                <svg aria-hidden="true"><use href="assets/icons.svg#book-2" /></svg>
-                <span data-copy="guide">快速开始</span>
+              <a class="button" href="#mobile-download">
+                <svg aria-hidden="true"><use href="assets/icons.svg#device-mobile" /></svg>
+                <span data-copy="getMobile">下载手机端</span>
               </a>
             </div>
             <ul class="platforms">
@@ -133,7 +129,7 @@
             </button>
             <button type="button" aria-pressed="false" data-screen="relay">
               <svg aria-hidden="true"><use href="assets/icons.svg#device-mobile" /></svg>
-              <span data-copy="mobile">手机接力</span>
+              <span data-copy="mobile">手机端</span>
             </button>
           </div>
           <figure>
@@ -150,7 +146,9 @@
                 检查保存的页码超过全书页数时会发生什么。
               </p>
               <p data-copy="mobileIntro" data-panel="relay" hidden>
-                书签测试还在跑，你已经准备出门了。让电脑保持唤醒，在手机上打开原来的会话，就能看测试结果、检查代码差异，或批准下一步操作。代码和编程助手都留在电脑上。
+                NagiCode 提供 Android 和 iOS
+                原生客户端。出门时书签测试还在跑？在手机上打开同一条会话，就能看测试结果、逐行检查改动、批准下一步操作。代码和
+                Agent 都在电脑上运行，记得让电脑保持唤醒。
               </p>
             </figcaption>
             <div class="profile" data-panel="profile">
@@ -198,15 +196,72 @@
                   </blockquote>
                 </li>
               </ul>
-              <div id="artwork-rights">
-                <p data-copy="rights">
-                  《碧蓝档案》角色版权所有 © NEXON Games Co., Ltd. 及相关权利方。
-                </p>
-                <p data-copy="independent">
-                  以上为非官方同人立绘，仅用于展示伙伴功能。NagiCode
-                  与原作及其权利方无关联，未获其赞助或背书。
-                </p>
+            </div>
+            <div class="phone-preview" data-panel="relay" hidden>
+              <div>
+                <a
+                  class="screenshot"
+                  href="assets/phone-web.png"
+                  data-zoom
+                  aria-labelledby="phone-caption"
+                  aria-describedby="artwork-rights"
+                >
+                  <img src="assets/phone-web.png" width="600" height="1113" alt="" loading="lazy" />
+                  <svg aria-hidden="true"><use href="assets/icons.svg#zoom-in" /></svg>
+                </a>
+                <span id="phone-caption" data-copy="phoneCaption">手机浏览器中的会话</span>
               </div>
+              <div>
+                <dl class="guide">
+                  <div>
+                    <dt data-copy="host">在电脑上开启访问</dt>
+                    <dd data-copy="hostText">
+                      打开桌面端的「设置 → 共享与访问」，启用网络访问并重启
+                      NagiCode。回到这里，点击「创建配对链接」。
+                    </dd>
+                  </div>
+                  <div>
+                    <dt data-copy="pair">用手机扫码配对</dt>
+                    <dd data-copy="pairText">
+                      让手机和电脑连到同一个网络。用手机端扫码或打开配对链接，选中原来的项目和会话，直接追问「旧书签的迁移测试通过了吗？」
+                    </dd>
+                  </div>
+                  <div>
+                    <dt data-copy="phoneTeam">在手机上给伙伴分工</dt>
+                    <dd data-copy="phoneTeamText">
+                      在会话菜单中打开「伙伴」，点立绘选主角色，再点玛丽旁边的「邀请」。回到聊天里说「请玛丽检查一下，升级后旧书签还能用吗？」
+                    </dd>
+                  </div>
+                  <div>
+                    <dt data-copy="away">在外面继续工作</dt>
+                    <dd data-copy="awayText">
+                      离开家里的网络前，先配置 Tailscale
+                      或自托管中继。使用中继时，电脑会主动连接你的服务器，无需在家用路由器上转发端口。
+                    </dd>
+                  </div>
+                </dl>
+                <div class="release-links">
+                  <a href="#mobile-download">
+                    <svg aria-hidden="true"><use href="assets/icons.svg#download" /></svg>
+                    <span data-copy="getMobile">下载手机端</span>
+                  </a>
+                  <a href="assets/relay.webp" data-zoom>
+                    <span data-copy="relaySettings">查看电脑端中继设置</span>
+                    <svg aria-hidden="true"><use href="assets/icons.svg#zoom-in" /></svg>
+                  </a>
+                </div>
+              </div>
+            </div>
+            <div id="artwork-rights" data-panel="profile relay">
+              <p data-copy="rights">
+                《碧蓝档案》角色版权所有 © NEXON Games Co., Ltd. 及相关权利方。
+              </p>
+              <p data-copy="independent">
+                以上为非官方同人立绘，仅用于展示伙伴功能。NagiCode
+                与原作及其权利方无关联，未获其赞助或背书。
+              </p>
+            </div>
+            <div class="profile" data-panel="profile">
               <dl class="guide">
                 <div>
                   <dt data-copy="team">邀请伙伴分工</dt>
@@ -286,7 +341,7 @@
                 </dd>
               </div>
               <div>
-                <dt data-copy="review">直接在改动处提问</dt>
+                <dt id="review-label" data-copy="review">直接在改动处提问</dt>
                 <dd data-copy="reviewText">
                   打开 Diff，检查保存和读取书签的代码是否都改用了书籍
                   ID。在改动那一行留言问「以前按书名存的书签怎么迁移？」
@@ -300,30 +355,21 @@
                 </dd>
               </div>
             </dl>
-            <dl class="guide" data-panel="relay" hidden>
-              <div>
-                <dt data-copy="host">在电脑上开启访问</dt>
-                <dd data-copy="hostText">
-                  打开桌面端的「设置 → 共享与访问」，启用网络访问并重启
-                  NagiCode。回到这里，点击「创建配对链接」。
-                </dd>
-              </div>
-              <div>
-                <dt data-copy="pair">用手机扫码接手</dt>
-                <dd data-copy="pairText">
-                  让手机和电脑连到同一个网络，扫码或打开配对链接。选中原来的项目和会话，直接追问「旧书签的迁移测试通过了吗？」
-                </dd>
-              </div>
-              <div>
-                <dt data-copy="away">在外面继续工作</dt>
-                <dd data-copy="awayText">
-                  离开家里的网络前，先配置 Tailscale
-                  或自托管中继。使用中继时，电脑会主动连接你的服务器，无需在家用路由器上转发端口。
-                </dd>
-              </div>
-            </dl>
-            <a class="screenshot" hidden>
-              <img loading="lazy" alt="" />
+            <a
+              class="screenshot"
+              href="assets/bookmark-diff.webp"
+              data-zoom
+              data-panel="bookmark-diff"
+              aria-labelledby="review-label"
+              hidden
+            >
+              <img
+                src="assets/bookmark-diff.webp"
+                width="1740"
+                height="780"
+                loading="lazy"
+                alt=""
+              />
               <svg aria-hidden="true"><use href="assets/icons.svg#zoom-in" /></svg>
             </a>
           </figure>
@@ -332,53 +378,86 @@
 
       <section id="download" class="wrap downloads">
         <h2 data-copy="get">下载 NagiCode</h2>
-        <p data-copy="setup">
-          在电脑上安装 NagiCode，打开「设置 → 智能体提供方 → 添加提供方 → 显示更多」。从 ACP
-          Registry 搜索并添加 Agent，或选择「本地 ACP
-          命令」，填写程序路径和启动参数。手机端与电脑配对后即可使用。
-        </p>
-        <div class="packages">
-          <a
-            href="https://github.com/InternetBugs/NagiCode/releases/download/v0.1.23/T3-Code-0.1.23-x64.exe"
-            data-suffix="-x64.exe"
-          >
-            <svg aria-hidden="true"><use href="assets/icons.svg#brand-windows" /></svg>
-            <b>Windows</b><span>x64 · .exe</span>
-          </a>
-          <a
-            href="https://github.com/InternetBugs/NagiCode/releases/download/v0.1.23/T3-Code-0.1.23-arm64.zip"
-            data-suffix="-arm64.zip"
-          >
-            <svg aria-hidden="true"><use href="assets/icons.svg#brand-apple" /></svg>
-            <b>macOS</b><span>Apple Silicon · .zip</span>
-          </a>
-          <a
-            href="https://github.com/InternetBugs/NagiCode/releases/download/v0.1.23/t3-0.1.23-linux-x64.tar.gz"
-            data-suffix="-linux-x64.tar.gz"
-          >
-            <svg aria-hidden="true"><use href="assets/icons.svg#linux" /></svg>
-            <b>Linux</b><span>x64 CLI · .tar.gz</span>
-          </a>
-          <a
-            href="https://github.com/InternetBugs/NagiCode/releases/download/v0.1.23/NagiCode-2.5.3-arm64.apk"
-            data-suffix="-arm64.apk"
-          >
-            <svg aria-hidden="true"><use href="assets/icons.svg#android" /></svg>
-            <b>Android</b><span>ARM64 · .apk</span>
-          </a>
-          <a
-            href="https://github.com/InternetBugs/NagiCode/releases/download/v0.1.23/NagiCode-2.5.3-unsigned.ipa"
-            data-suffix="-unsigned.ipa"
-          >
-            <svg aria-hidden="true"><use href="assets/icons.svg#device-mobile" /></svg>
-            <b>iOS</b><span data-copy="unsigned">需自行签名 · .ipa</span>
-          </a>
+        <div class="download-groups">
+          <div>
+            <h3 data-copy="desktopGroup">桌面端与命令行</h3>
+            <div class="packages">
+              <a
+                href="https://github.com/InternetBugs/NagiCode/releases/download/v0.1.23/T3-Code-0.1.23-x64.exe"
+                data-suffix="-x64.exe"
+              >
+                <svg aria-hidden="true"><use href="assets/icons.svg#brand-windows" /></svg>
+                <b>Windows</b><span>x64 · .exe</span>
+              </a>
+              <a
+                href="https://github.com/InternetBugs/NagiCode/releases/download/v0.1.23/T3-Code-0.1.23-arm64.zip"
+                data-suffix="-arm64.zip"
+              >
+                <svg aria-hidden="true"><use href="assets/icons.svg#brand-apple" /></svg>
+                <b>macOS</b><span>Apple Silicon · .zip</span>
+              </a>
+              <a
+                href="https://github.com/InternetBugs/NagiCode/releases/download/v0.1.23/t3-0.1.23-linux-x64.tar.gz"
+                data-suffix="-linux-x64.tar.gz"
+              >
+                <svg aria-hidden="true"><use href="assets/icons.svg#linux" /></svg>
+                <b>Linux</b><span>x64 CLI · .tar.gz</span>
+              </a>
+            </div>
+            <p data-copy="setup">
+              打开「设置 → 智能体提供方 → 添加提供方 → 显示更多」。从 ACP Registry 搜索并添加
+              Agent，或选择「本地 ACP 命令」，填写程序路径和启动参数。
+            </p>
+            <div class="release-links">
+              <a
+                href="https://github.com/InternetBugs/NagiCode/blob/main/README.zh-CN.md#quick-start"
+                data-doc
+              >
+                <span data-copy="guide">快速开始</span>
+                <svg aria-hidden="true"><use href="assets/icons.svg#arrow-up-right" /></svg>
+              </a>
+              <a
+                href="https://github.com/InternetBugs/NagiCode/blob/main/docs/user/providers-acp.md"
+              >
+                <span data-copy="acpGuide">ACP 接入指南</span>
+                <svg aria-hidden="true"><use href="assets/icons.svg#arrow-up-right" /></svg>
+              </a>
+            </div>
+          </div>
+          <div id="mobile-download">
+            <h3 data-copy="mobile">手机端</h3>
+            <div class="packages">
+              <a
+                href="https://github.com/InternetBugs/NagiCode/releases/download/v0.1.23/NagiCode-2.5.3-arm64.apk"
+                data-suffix="-arm64.apk"
+              >
+                <svg aria-hidden="true"><use href="assets/icons.svg#android" /></svg>
+                <b>Android</b><span>ARM64 · .apk</span>
+              </a>
+              <a
+                href="https://github.com/InternetBugs/NagiCode/releases/download/v0.1.23/NagiCode-2.5.3-unsigned.ipa"
+                data-suffix="-unsigned.ipa"
+              >
+                <svg aria-hidden="true"><use href="assets/icons.svg#device-mobile" /></svg>
+                <b>iOS</b><span data-copy="unsigned">需自行签名 · .ipa</span>
+              </a>
+            </div>
+            <p data-copy="mobileSetup">
+              在手机上安装客户端，用电脑端「设置 → 共享与访问」里的二维码配对。外出时可通过
+              Tailscale 或自托管中继连接。
+            </p>
+            <div class="release-links">
+              <a
+                href="https://github.com/InternetBugs/NagiCode/blob/main/docs/user/remote-access.zh-CN.md"
+                data-doc
+              >
+                <span data-copy="pairingGuide">配对与远程访问指南</span>
+                <svg aria-hidden="true"><use href="assets/icons.svg#arrow-up-right" /></svg>
+              </a>
+            </div>
+          </div>
         </div>
         <div class="release-links">
-          <a href="https://github.com/InternetBugs/NagiCode/blob/main/docs/user/providers-acp.md">
-            <span data-copy="acpGuide">ACP 接入指南</span>
-            <svg aria-hidden="true"><use href="assets/icons.svg#arrow-up-right" /></svg>
-          </a>
           <span data-copy="preview">下载包含预发布版</span>
           <a href="https://github.com/InternetBugs/NagiCode/releases">
             <span data-copy="releases">所有版本与更新记录</span>

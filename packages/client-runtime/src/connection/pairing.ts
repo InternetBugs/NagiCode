@@ -87,8 +87,8 @@ export interface PairingDraft {
   readonly review: boolean;
 }
 
-export function emptyPairingDraft(server = ""): PairingDraft {
-  return { mode: "relay", address: server, route: "", code: "", review: false };
+export function emptyPairingDraft(server = "", mode: PairingDraft["mode"] = "relay"): PairingDraft {
+  return { mode, address: mode === "relay" ? server : "", route: "", code: "", review: false };
 }
 
 function routeId(value: string) {
@@ -119,12 +119,11 @@ export function readPairingInput(value: string, server = ""): PairingDraft | nul
 }
 
 export function needsRelayPath(draft: PairingDraft) {
-  return (
-    draft.mode === "relay" &&
-    !isSelfRelayEndpointUrl(
-      draft.address.includes("://") ? draft.address : `https://${draft.address}`,
-    )
-  );
+  if (draft.mode === "direct") return false;
+  const address = draft.address.trim();
+  const host = address.replace(/^(?:https?|wss?):\/\//i, "");
+  const dot = host.indexOf(".");
+  return dot < 0 || !RELAY_ROUTE_ID_PATTERN.test(host.slice(0, dot).toLowerCase());
 }
 
 export function changePairingField(
@@ -132,22 +131,26 @@ export function changePairingField(
   field: "address" | "route" | "code",
   value: string,
 ): PairingDraft {
-  const pasted =
-    value.length > draft[field].length + 1 || value.includes("/r/") || value.includes("token=");
-  if (field !== "code" && pasted) {
-    const next = readPairingInput(value, draft.mode === "relay" ? draft.address : "");
-    if (next?.review) return next;
-    if (
-      next?.mode === "relay" &&
-      (field === "address" || value.includes("://") || value.includes("."))
-    ) {
-      return { ...next, code: draft.code };
-    }
-    if (field === "address" && !draft.route && next && isIpLiteral(new URL(next.address).host)) {
-      return { ...next, address: value, code: draft.code };
-    }
+  if (field === "code") return { ...draft, code: value };
+  if (field === "route" && !value.includes(".") && !value.includes("://")) {
+    return { ...draft, route: routeId(value) };
   }
-  return { ...draft, [field]: field === "route" ? routeId(value) : value };
+  const pasted = Math.abs(value.length - draft[field].length) > 1;
+  if (pasted || value.includes("/r/") || value.includes("token=")) {
+    const server = needsRelayPath(draft) && !draft.address.startsWith("rt-") ? draft.address : "";
+    const next = readPairingInput(value, server);
+    if (next?.review) return next;
+    if (next?.mode === "relay") return { ...next, code: draft.code };
+  }
+  if (
+    field === "address" &&
+    !draft.route &&
+    /^(?:\d{1,3}\.){3}\d{1,3}(:\d+)?$/.test(value) &&
+    isIpLiteral(value)
+  ) {
+    return { ...draft, mode: "direct", address: value };
+  }
+  return { ...draft, [field]: value };
 }
 
 export function pairingTarget(draft: PairingDraft) {

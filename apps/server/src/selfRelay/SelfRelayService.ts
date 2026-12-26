@@ -26,6 +26,7 @@ import * as Deferred from "effect/Deferred";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
+import * as FiberHandle from "effect/FiberHandle";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as PubSub from "effect/PubSub";
@@ -55,6 +56,8 @@ const RECONNECT_BASE_MS = 1_000;
 const RECONNECT_MAX_MS = 30_000;
 const HEALTHY_SESSION_RESET_MS = 10_000;
 const LOCAL_SYNC_DEBOUNCE = Duration.millis(400);
+const VAULT_RETRY_DELAYS = [Duration.seconds(1), Duration.seconds(3), Duration.seconds(5)];
+const VAULT_RECOVERY_DELAY = Duration.seconds(30);
 
 function jitteredDelayMs(baseMs: number): number {
   const sample = new Uint32Array(1);
@@ -94,6 +97,7 @@ interface RuntimeState {
   readonly connectedAt: string | null;
   readonly lastError: string | null;
   readonly syncPhase: SelfRelayCompanionSyncPhase;
+  readonly syncRetrying: boolean;
   readonly vaultId: string | null;
   readonly lastSyncedAt: string | null;
   readonly syncError: string | null;
@@ -105,6 +109,7 @@ const INITIAL_RUNTIME_STATE: RuntimeState = {
   connectedAt: null,
   lastError: null,
   syncPhase: "disabled",
+  syncRetrying: false,
   vaultId: null,
   lastSyncedAt: null,
   syncError: null,
@@ -181,7 +186,8 @@ const make = Effect.gen(function* () {
   const activeTunnelSendRef = yield* Ref.make<
     ((message: SelfRelayTunnelControlMessage) => Effect.Effect<void>) | null
   >(null);
-  const syncTriggerPubSub = yield* PubSub.sliding<void>(1);
+  const syncTriggerPubSub = yield* PubSub.sliding<"change" | "retry">(1);
+  const recoveryTimer = yield* FiberHandle.make<void>();
   const phasePubSub = yield* PubSub.unbounded<SelfRelayTunnelPhase>();
   const routeChangesPubSub = yield* PubSub.unbounded<void>();
 
@@ -274,18 +280,25 @@ const make = Effect.gen(function* () {
         hasSyncKey: config.companionSyncKey.length > 0,
         vaultId,
         phase: runtime.syncPhase,
+        retrying: runtime.syncRetrying,
         lastSyncedAt: runtime.lastSyncedAt,
         lastError: runtime.syncError,
       },
     } satisfies SelfRelayStatus;
   });
 
-  const runVaultSync = Effect.fn("selfRelay.runVaultSync")(function* () {
+  const runVaultSync = Effect.fn("selfRelay.runVaultSync")(function* (
+    trigger: "manual" | "change" | "retry",
+  ) {
     const config = yield* Ref.get(configRef);
+    const recovering = trigger !== "manual" && (yield* Ref.get(runtimeRef)).syncRetrying;
+    if (trigger === "retry" && !recovering) return;
+    yield* FiberHandle.clear(recoveryTimer);
     if (!config.syncCompanion || !config.companionSyncKey || !config.relayUrl) {
       yield* Ref.update(runtimeRef, (state): RuntimeState => ({
         ...state,
         syncPhase: "disabled",
+        syncRetrying: false,
         syncError: null,
       }));
       return;
@@ -294,11 +307,12 @@ const make = Effect.gen(function* () {
     yield* Ref.update(runtimeRef, (state): RuntimeState => ({
       ...state,
       syncPhase: "syncing",
+      syncRetrying: recovering,
       syncError: null,
     }));
 
     const descriptor = yield* serverEnvironment.getDescriptor;
-    const result = yield* reconcileCompanionVault({
+    const sync = reconcileCompanionVault({
       relayUrl: config.relayUrl,
       accessToken: config.accessToken || undefined,
       syncKey: config.companionSyncKey,
@@ -315,27 +329,59 @@ const make = Effect.gen(function* () {
       Effect.result,
     );
 
+    const configChanged = Ref.get(configRef).pipe(
+      Effect.map(
+        (current) =>
+          current.syncCompanion !== config.syncCompanion ||
+          current.companionSyncKey !== config.companionSyncKey ||
+          current.relayUrl !== config.relayUrl ||
+          current.accessToken !== config.accessToken,
+      ),
+    );
+    let result = yield* sync;
+    for (const delay of recovering ? [] : VAULT_RETRY_DELAYS) {
+      if (Result.isSuccess(result) || result.failure._tag !== "CompanionVaultUnavailable") break;
+      if (yield* configChanged) return;
+      yield* Ref.update(runtimeRef, (state) => ({ ...state, syncRetrying: true }));
+      yield* Effect.sleep(delay);
+      if (yield* configChanged) return;
+      result = yield* sync;
+    }
+    if (yield* configChanged) return;
+
     if (Result.isSuccess(result)) {
+      const { vaultId } = result.success;
       const now = yield* DateTime.now;
       yield* Ref.update(runtimeRef, (state): RuntimeState => ({
         ...state,
-        vaultId: result.success.vaultId,
+        vaultId,
         syncPhase: "synced",
+        syncRetrying: false,
         lastSyncedAt: DateTime.formatIso(now),
         syncError: null,
       }));
     } else {
-      const errorMessage =
-        result.failure instanceof Error ? result.failure.message : "Companion sync failed.";
+      const retrying = result.failure._tag === "CompanionVaultUnavailable";
+      const errorMessage = result.failure.message;
       yield* Ref.update(runtimeRef, (state): RuntimeState => ({
         ...state,
         syncPhase: "error",
+        syncRetrying: retrying,
         syncError: errorMessage,
       }));
+      if (retrying) {
+        yield* FiberHandle.run(
+          recoveryTimer,
+          PubSub.publish(syncTriggerPubSub, "retry").pipe(
+            Effect.delay(VAULT_RECOVERY_DELAY),
+            Effect.asVoid,
+          ),
+        );
+      }
     }
   }, syncLock.withPermits(1));
 
-  const requestVaultSync = () => PubSub.publish(syncTriggerPubSub, undefined).pipe(Effect.asVoid);
+  const requestVaultSync = () => PubSub.publish(syncTriggerPubSub, "change").pipe(Effect.asVoid);
 
   const subscribeVault = Effect.fn("selfRelay.subscribeVault")(function* (
     sendControl: (message: SelfRelayTunnelControlMessage) => Effect.Effect<void>,
@@ -790,7 +836,7 @@ const make = Effect.gen(function* () {
 
   yield* Stream.fromPubSub(syncTriggerPubSub).pipe(
     Stream.debounce(LOCAL_SYNC_DEBOUNCE),
-    Stream.runForEach(() => runVaultSync().pipe(Effect.ignore)),
+    Stream.runForEach((trigger) => runVaultSync(trigger).pipe(Effect.ignore)),
     Effect.ignore,
     Effect.forkIn(scope),
   );
@@ -910,15 +956,7 @@ const make = Effect.gen(function* () {
     if (next.enabled) {
       yield* awaitSettled;
     }
-    if (next.syncCompanion && next.companionSyncKey && next.relayUrl) {
-      yield* runVaultSync();
-    } else {
-      yield* Ref.update(runtimeRef, (state): RuntimeState => ({
-        ...state,
-        syncPhase: "disabled",
-        syncError: null,
-      }));
-    }
+    yield* runVaultSync("manual");
     return yield* computeStatus;
   }, configLock.withPermits(1));
 
@@ -937,7 +975,7 @@ const make = Effect.gen(function* () {
       yield* subscribeVault(sendControl, next);
     }
     if (next.relayUrl) {
-      yield* runVaultSync();
+      yield* runVaultSync("manual");
     }
     return { syncKey, status: yield* computeStatus };
   }, configLock.withPermits(1));
@@ -965,7 +1003,7 @@ const make = Effect.gen(function* () {
         reason: "Configure both a relay server URL and a companion sync key before syncing.",
       });
     }
-    yield* runVaultSync();
+    yield* runVaultSync("manual");
     return yield* computeStatus;
   });
 

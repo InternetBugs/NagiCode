@@ -55,6 +55,16 @@ export class CompanionVaultSyncError extends Schema.TaggedError<CompanionVaultSy
   { message: Schema.String, cause: Schema.optional(Schema.Defect()) },
 ) {}
 
+// Only the initial read can restart reconciliation before any local or remote writes.
+export class CompanionVaultUnavailable extends Schema.TaggedError<CompanionVaultUnavailable>()(
+  "CompanionVaultUnavailable",
+  { cause: Schema.Defect() },
+) {
+  override get message(): string {
+    return "Could not reach relay vault.";
+  }
+}
+
 type SyncedCharacterEntry =
   | { readonly deleted: false; readonly profile: CompanionCharacter; readonly updatedAt: number }
   | { readonly deleted: true; readonly deletedAt: number };
@@ -500,24 +510,22 @@ export const reconcileCompanionVault = Effect.fn("selfRelay.reconcileCompanionVa
     const req = HttpClientRequest.get(`${ctx.relayUrl}/relay/vault/${vaultId}/state`).pipe(
       HttpClientRequest.setHeaders(headers),
     );
-    const res = yield* httpClient
+    const text = yield* HttpClient.filterStatusOk(httpClient)
       .execute(req)
       .pipe(
-        Effect.mapError(
-          (cause) =>
-            new CompanionVaultSyncError({ message: "Could not reach relay vault.", cause }),
-        ),
+        Effect.flatMap((res) => res.text),
+        Effect.mapError((cause) => {
+          if (HttpClient.isTransientError(cause) || cause.reason._tag === "DecodeError") {
+            return new CompanionVaultUnavailable({ cause });
+          }
+          return new CompanionVaultSyncError({
+            message: cause.response
+              ? `Relay vault read failed (${cause.response.status}).`
+              : "Could not read relay vault.",
+            cause,
+          });
+        }),
       );
-    if (res.status < 200 || res.status >= 300) {
-      return yield* new CompanionVaultSyncError({
-        message: `Relay vault read failed (${res.status}).`,
-      });
-    }
-    const text = yield* res.text.pipe(
-      Effect.mapError(
-        (cause) => new CompanionVaultSyncError({ message: "Could not read relay vault.", cause }),
-      ),
-    );
     const parsed = decodeUnknownJson(text);
     if (Option.isNone(parsed)) {
       return yield* new CompanionVaultSyncError({ message: "Invalid relay vault response." });

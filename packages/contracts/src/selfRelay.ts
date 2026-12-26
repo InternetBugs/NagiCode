@@ -22,6 +22,7 @@ export const SelfRelayCompanionSyncStatus = Schema.Struct({
   hasSyncKey: Schema.Boolean,
   vaultId: Schema.NullOr(Schema.String),
   phase: SelfRelayCompanionSyncPhase,
+  retrying: Schema.optionalKey(Schema.Boolean),
   lastSyncedAt: Schema.NullOr(Schema.String),
   lastError: Schema.NullOr(Schema.String),
 });

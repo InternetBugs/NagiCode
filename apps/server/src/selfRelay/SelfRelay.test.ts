@@ -25,17 +25,22 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as NodeSocket from "@effect/platform-node/NodeSocket";
 import { assert, describe, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as PubSub from "effect/PubSub";
+import * as Queue from "effect/Queue";
 import * as Ref from "effect/Ref";
 import * as Stream from "effect/Stream";
+import * as TestClock from "effect/testing/TestClock";
 import {
   FetchHttpClient,
   HttpClient,
+  HttpClientError,
   HttpClientRequest,
+  HttpClientResponse,
   HttpRouter,
   HttpServer,
   HttpServerRequest,
@@ -377,6 +382,68 @@ describe("SelfRelayServer and SelfRelayService integration", () => {
         assert.equal(badVault.status, 403);
       }),
     ).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, FetchHttpClient.layer))),
+  );
+
+  it.effect("recovers a disconnected vault without another change and stops on access denial", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const tempDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-vault-recovery-" });
+      const reads = yield* Queue.unbounded<number>();
+      let attempts = 0;
+      const client = HttpClient.make((request) =>
+        Effect.gen(function* () {
+          if (request.method === "PUT") {
+            return HttpClientResponse.fromWeb(request, Response.json({ revision: 1 }));
+          }
+          yield* Queue.offer(reads, ++attempts);
+          if (attempts <= 4) {
+            return yield* new HttpClientError.HttpClientError({
+              reason: new HttpClientError.TransportError({ request, cause: "ECONNRESET" }),
+            });
+          }
+          return HttpClientResponse.fromWeb(
+            request,
+            attempts === 5
+              ? Response.json({ profiles: null, journal: null, portraitsManifest: null })
+              : new Response(null, { status: 403 }),
+          );
+        }),
+      );
+      const { relayService } = yield* makeHostHarness({ environmentId: "env-retry", tempDir }).pipe(
+        Effect.provideService(HttpClient.HttpClient, client),
+      );
+      const first = yield* relayService
+        .configure({
+          enabled: false,
+          relayUrl: "https://relay.test",
+          syncCompanion: true,
+          companionSyncKey: generateRandomSecret(32),
+        })
+        .pipe(Effect.forkScoped);
+      assert.equal(yield* Queue.take(reads), 1);
+      yield* TestClock.adjust("500 millis");
+      const pending = (yield* relayService.getStatus).companionSync;
+      assert.equal(pending.phase, "syncing");
+      assert.isTrue(pending.retrying);
+      assert.isNull(pending.lastError);
+      for (const delay of ["500 millis", "3 seconds", "5 seconds"] as const) {
+        yield* TestClock.adjust(delay);
+        yield* Queue.take(reads);
+      }
+      const failed = (yield* Fiber.join(first)).companionSync;
+      assert.equal(failed.phase, "error");
+      assert.isTrue(failed.retrying);
+      yield* TestClock.adjust("31 seconds");
+      assert.equal(yield* Queue.take(reads), 5);
+
+      // syncNow queues behind recovery, so its timestamp proves recovery completed.
+      const denied = (yield* relayService.syncNow()).companionSync;
+      assert.isNotNull(denied.lastSyncedAt);
+      assert.equal(denied.lastError, "Relay vault read failed (403).");
+      assert.isFalse(denied.retrying);
+      yield* TestClock.adjust("1 minute");
+      assert.equal(attempts, 6);
+    }).pipe(Effect.provide(NodeServices.layer)),
   );
 
   it.live(

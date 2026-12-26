@@ -16,17 +16,20 @@
 
 ## 为什么选择 NagiCode？
 
-测试跑到一半，你切到别的窗口查资料。桌面上的伙伴伸出手，提示 Agent 正在等你确认。点回工作台，在 Diff 里给要改的那一行加上评论，出门后再用手机看测试结果。代码和 Agent 都留在运行项目的电脑上。
+你可以让 Codex 修复问题，同时让 Claude Code 在独立的工作目录里写测试。离开电脑后，用手机就能查看改动、处理审批。伙伴会在 Agent 等你确认时提醒你，也能把项目里的决定写进[日记](#diary)。
 
-你可以继续用已经登录的 Codex 或 Claude Code，选一位内置伙伴或[自己创建角色](#create-a-character)。想知道上次为什么这样改，翻开[记忆与日记](#diary)就能回顾当时的讨论。
+<p align="center">
+  <a href="#development">开发</a> · <a href="#companion">伙伴</a> · <a href="#diary">日记</a> · <a href="#mobile">手机配对</a> · <a href="#relay">Relay</a> · <a href="#faq">常见问题</a>
+</p>
+
+<details>
+<summary>查看工作台和聊天界面</summary>
 
 <p align="center">
   <img src="./assets/readme/chat-companion.png" width="960" alt="NagiCode 主对话界面与伊吕波陪伴立绘" />
 </p>
 
-<p align="center">
-  <a href="#companion">伙伴</a> · <a href="#diary">日记</a> · <a href="#development">开发</a> · <a href="#mobile">手机配对</a> · <a href="#relay">Relay</a>
-</p>
+</details>
 
 <a name="和-t3-code-有什么不同"></a>
 
@@ -50,13 +53,14 @@ NagiCode 是社区独立维护的非官方 Fork。下表对照的是 [2026 年 1
 
 ## 🚀 快速开始
 
-1. **在电脑上启动 NagiCode。** Windows 用户从[发布页](https://github.com/InternetBugs/NagiCode/releases)下载 `.exe` 安装包。macOS、Linux 和 Web 版可按下方步骤从源码启动。
-2. **连接 Agent。** 在欢迎页或 **设置 → 智能体提供方** 中登录。已安装 CLI 时，可用 `codex login` 或 `claude auth login`。
-3. **打开项目。** 点击 **新建会话**，选好模型，试着问「这个项目在哪里保存用户偏好？」点击立绘就能[切换伙伴](#companion)或[创建角色](#create-a-character)。
+先在存放项目的电脑上启动 NagiCode。手机和平板通过[配对链接](#mobile)连接这台电脑。
 
-**在手机上继续工作。** 下载 [Android APK](https://github.com/InternetBugs/NagiCode/releases) 或[通过 Feather 安装 iOS 版](#feather)，然后[与电脑配对](#mobile)。
-
-界面支持简体中文、日语、英语等 11 种语言。[外观设置](./docs/user/appearance.md)
+| 设备                    | 安装方式                                                                  |
+| ----------------------- | ------------------------------------------------------------------------- |
+| **Windows**             | [下载安装包](https://github.com/InternetBugs/NagiCode/releases)（`.exe`） |
+| **macOS · Linux · Web** | [从源码启动](./docs/user/install.zh-CN.md#从源码运行)                     |
+| **Android**             | [下载 APK](https://github.com/InternetBugs/NagiCode/releases)             |
+| **iPhone · iPad**       | [用 Feather 安装](#feather)，需自备签名证书                               |
 
 <details>
 <summary>从源码启动 Web 版或桌面端</summary>
@@ -76,8 +80,12 @@ vp run dev
 
 </details>
 
+在欢迎页或 **设置 → 智能体提供方** 登录。已安装 CLI 时，也可用 `codex login` 或 `claude auth login` 登录。打开项目，点击 **新建会话**，选好模型，试着问问它。
+
+> 这个项目把用户偏好保存在哪里？找出负责读写的代码和对应的测试。
+
 <details>
-<summary>打包桌面端和使用 CLI</summary>
+<summary>打包桌面端、使用 CLI 和切换界面语言</summary>
 
 未签名的本地桌面构建产物（`NagiCode (Beta)`）会输出到 `release/`。
 
@@ -91,6 +99,55 @@ vp run dev
 
 本 Fork 的服务端命令行工具为 **`nagic`**（例如 `nagic`、`nagic serve`、`nagic pair`、`nagic relay`）。为保持兼容，部分内部路径、配置文件和环境变量仍沿用上游命名（如 `~/.t3/userdata`、`t3.json`、`T3CODE_*`）。完整子命令见 [CLI 参考](./docs/user/cli.zh-CN.md)。
 
+界面支持简体中文、日语、英语等 11 种语言。[外观设置](./docs/user/appearance.md)
+
+</details>
+
+<a name="development"></a>
+
+## 💻 日常开发工作台
+
+在 Bookshelf 阅读器里，两本同名书都跳到了第 42 页。让 Codex 修复书签串页的问题，同时让 Claude Code 检查页码越界。
+
+![两个 Bookshelf 任务及从书名切换到图书 ID 的代码差异](./assets/readme/bookmark-diff.png)
+
+<details>
+<summary>复现、并行开发和提交 PR 的步骤</summary>
+
+1. **Codex 复现问题。** 给两本书分别保存第 42 页和第 7 页，写一个会失败的测试，再把书签的查找键改为 `book.id`。
+2. **Claude Code 检查边界。** 在另一条会话选择 **新工作树**，让它检查页码超出书本长度时的行为。[任务委派](./docs/user/subagents.md)
+3. **审查改动。** 在 Diff 里确认保存和读取都用了书籍 ID，行内留言问一句「旧书签怎么迁移？」用终端跑测试，在浏览器里重新打开两本书，确认页码正确后[提交 PR](./docs/user/source-control.md)。
+
+</details>
+
+### Agent 与开发工具
+
+用已有的订阅或 API Key 登录。**设置 → 智能体提供方** 支持多个账号，切换服务时可以[交接会话](./docs/user/portable-handoffs.md)。
+
+[Claude Code](./docs/user/providers-claude.md) · [Codex](./docs/user/providers-codex.md) · [OpenCode](./docs/user/providers-opencode.md) · [Grok Build](./docs/user/providers-grok.md) · [Google Antigravity](./docs/user/providers-antigravity.md) · [Kiro](./docs/user/providers-kiro.md) · [Pi](./docs/user/providers-pi.md) · [Muse Code](./docs/user/providers-muse.md) · [fx](./docs/user/providers-fx.md) · [Oh My Pi / ACP](./docs/user/providers-acp.md)
+
+| 想做什么                        | 从这里开始                                                                                        |
+| ------------------------------- | ------------------------------------------------------------------------------------------------- |
+| 审查补丁，运行测试              | [Diff](./docs/user/diffs.md) · [终端](./docs/user/terminal.md) · [浏览器](./docs/user/browser.md) |
+| 为 Agent 添加工具和可复用的指令 | [MCP / Skills](./docs/user/tools.md) · [权限模式](./docs/user/permission-modes.md)                |
+| 定时检查项目，编排多步任务      | [项目设置](./docs/user/project-settings.md) · [Workflows (Labs)](./docs/user/workflows.md)        |
+| 查看 Token 消耗和订阅额度       | [用量统计](./docs/user/usage.md)                                                                  |
+
+### 🌐 Nagi Browser
+
+在 Chrome 或 Edge 打开要测试的页面，在侧栏和 Agent 对话。标签页组会显示伙伴名字和任务状态。需要亲自操作时，可以跳到对应标签页，手动接管，完成后再交还控制权。
+
+<details>
+<summary>安装扩展并查看侧栏</summary>
+
+1. 在桌面端打开**设置 → 浏览器**，开启**外部浏览器访问**，点击**打开扩展目录**。
+2. 在 `chrome://extensions` 或 `edge://extensions` 开启开发者模式，选择「加载已解压的扩展程序」，选中包含 `manifest.json` 的文件夹。
+3. 点击扩展图标，侧栏会自动连接本机 NagiCode。一次可连接一个浏览器。关闭「外部浏览器访问」即可断开。
+
+<p align="center">
+  <img src="./assets/readme/browser-panel.png" width="246" alt="已连接的侧栏中的伊吕波" />
+</p>
+
 </details>
 
 <a name="companion"></a>
@@ -98,7 +155,10 @@ vp run dev
 
 ## 🌸 认识你的伙伴
 
-点击聊天里的立绘就能切换伙伴。每位伙伴都有自己的说话习惯和开场白。
+点击聊天里的立绘，切换内置伙伴或[创建自己的角色](#create-a-character)。你可以设置称呼、开场白和说话方式。最小化工作台后，桌面看板娘还能显示任务状态。
+
+<details>
+<summary>查看内置伙伴和不同状态的立绘</summary>
 
 <table align="center">
   <tr>
@@ -120,9 +180,6 @@ vp run dev
 </table>
 
 你可以为 12 种状态分别设置立绘。先上传一张待机图就能开始，其他动作会暂时沿用这张图。
-
-<details>
-<summary>看看她们思考、开心和睡着的样子</summary>
 
 <p align="center">
   <img src="./apps/web/src/components/companion/iroha/thinking.webp" width="19%" alt="Iroha · 思考" />
@@ -153,11 +210,11 @@ vp run dev
 
 ### 在对话里生成自己的角色
 
-选择能使用 NagiCode MCP 工具的 Agent，新建会话后可以直接发送这段话。
+新建会话，选择能使用 NagiCode MCP 工具的 Agent，让它用[角色创建技能](./skills/nagicode-persona/SKILL.md)保存人设。你可以直接试试下面的提示词。
 
 > 请用 `nagicode-persona` 技能创建并启用一位叫「澪」的夜班图书管理员，称呼我为「馆长」。讲技术时先说结论，再举一个简短例子。为打开 Bookshelf 项目和测试通过各写一句台词。生成并应用一张透明背景的待机立绘，穿蓝色开衫，身边有一盏黄铜台灯和一本摊开的书。
 
-[角色创建技能](./skills/nagicode-persona/SKILL.md)会引导 Agent 设计和保存人设。生成立绘或动画需要相应的图像或视频工具。你也可以提供自己的图片，再让 Agent 单独补一张 `waiting` 状态的立绘。
+生成立绘或动画需要相应的图像或视频工具。也可以上传自己的图片，只用一张待机图就能开始。
 
 <details>
 <summary>手动编辑人设和上传立绘</summary>
@@ -176,63 +233,23 @@ vp run dev
 
 ## 📖 记忆与日记
 
-「上周为什么要改书签的存储方式？」点击伙伴立绘，打开**记忆与日记**。在这个阅读器示例里，小钩晴记下了同名书要分别保存进度的规则。翻开伊吕波的日记，还能读到两本书一起跳到第 42 页的排查经过。
+> 上周为什么要改书签的存储方式？
 
-<p align="center"><img src="./assets/readme/diary.png" width="780" alt="书签故障的示例日记" /></p>
+点击立绘，打开 **记忆与日记**。在 Bookshelf 的例子里，记忆保存了「同名书要分别记录进度」这条规则。日记里还能读到两本书都跳到第 42 页的原因和修复经过。
+
+<p align="center"><img src="./assets/readme/diary.png" width="640" alt="书签故障的示例日记" /></p>
+
+**私密对话** 会暂停当前会话的回忆、学习和日记记录。自动整理记忆和写日记会使用[文本生成模型](./docs/user/text-generation.md)的额度，默认每天最多 **20 次请求、40,000 Token**。
+
+<details>
+<summary>管理记忆来源、日记和用量上限</summary>
 
 - **让伙伴记住偏好。** 选择「记住」，写下「修 bug 前先写一个能复现问题的测试」。记忆支持按日期和分类查找，可以查看来源、纠正错误、归档和恢复。
 - **回顾某一天。** 用日历、作者或收藏筛选日记。在设置里指定写日记的时间，选择要从哪些历史对话中学习，以及伙伴什么时候可以主动开口。
-- **保留自己的私人空间。** 开启「私密对话」可以暂停当前会话的回忆、学习和日记记录，也可以排除整个项目。删除某条记忆时，还可以保留相关日记。
 
-自动整理记忆和写日记会消耗[文本生成模型](./docs/user/text-generation.md)的额度。默认每日上限为 **20 次请求、40,000 Token**。将某一项设为 `0` 会取消该项限制。要暂停自动记录，请在「记忆与日记 → 设置」里关闭「自动记忆」。
-
-<details>
-<summary>查看记忆编辑和来源管理界面</summary>
+你可以排除整个项目，也可以删除记忆并保留相关日记。在 **记忆与日记 → 设置** 中把某项上限设为 `0` 可取消该项限制。关闭 **自动记忆** 可暂停自动记录。
 
 ![Bookshelf 示例中的个人偏好与工作记忆](./assets/readme/memories.png)
-
-</details>
-
-<a name="development"></a>
-
-## 💻 日常开发工作台
-
-拿上面的书签问题举例。打开一个 Git 项目，给两个 Agent 分配不同的任务，然后在同一个工作台里审查结果。
-
-1. **复现问题。** 让 Codex 给两本同名书分别保存第 42 页和第 7 页，先写一个会失败的测试，再修复读取进度的逻辑。
-2. **并行开发。** 新建会话，选择 **New worktree**，让 Claude Code 同时检查页码越界的问题。两个 Agent 各自在独立的工作目录修改文件。[任务委派](./docs/user/subagents.md)
-3. **审查改动。** 打开 **Diff**，确认保存和恢复进度都改用了 `book.id`。在对应行留言询问旧书签怎么迁移，用内置终端运行测试，再用内置浏览器打开两本书验证。
-4. **提交 PR。** 检查暂存文件、提交并推送分支，连接代码托管平台后就能在工作台创建 PR。[源代码管理](./docs/user/source-control.md)
-
-![两个 Bookshelf 任务及从书名切换到图书 ID 的代码差异](./assets/readme/bookmark-diff.png)
-
-### Agent 与开发工具
-
-在主机上用自己的订阅或 API Key 登录，在 **Settings → Providers** 中添加多个账号。想换另一个 Provider 继续任务，可以[交接对话上下文](./docs/user/portable-handoffs.md)。
-
-[Claude Code](./docs/user/providers-claude.md) · [Codex](./docs/user/providers-codex.md) · [OpenCode](./docs/user/providers-opencode.md) · [Grok Build](./docs/user/providers-grok.md) · [Google Antigravity](./docs/user/providers-antigravity.md) · [Kiro](./docs/user/providers-kiro.md) · [Pi](./docs/user/providers-pi.md) · [Muse Code](./docs/user/providers-muse.md) · [fx](./docs/user/providers-fx.md) · [Oh My Pi / ACP](./docs/user/providers-acp.md)
-
-| 想做什么                        | 从这里开始                                                                                        |
-| ------------------------------- | ------------------------------------------------------------------------------------------------- |
-| 审查补丁，运行测试              | [Diff](./docs/user/diffs.md) · [终端](./docs/user/terminal.md) · [浏览器](./docs/user/browser.md) |
-| 为 Agent 添加工具和可复用的指令 | [MCP / Skills](./docs/user/tools.md) · [权限模式](./docs/user/permission-modes.md)                |
-| 定时检查项目，编排多步任务      | [项目设置](./docs/user/project-settings.md) · [Workflows (Labs)](./docs/user/workflows.md)        |
-| 查看 Token 消耗和订阅额度       | [用量统计](./docs/user/usage.md)                                                                  |
-
-## 🌐 Nagi Browser
-
-在 Chrome 或 Edge 打开要测试的页面，在侧栏和 Agent 对话。标签页组会显示伙伴名字和任务状态。需要亲自操作时，可以跳到对应标签页，手动接管，完成后再交还控制权。
-
-1. 在桌面端打开**设置 → 浏览器**，开启**外部浏览器访问**，点击**打开扩展目录**。
-2. 在 `chrome://extensions` 或 `edge://extensions` 开启开发者模式，选择「加载已解压的扩展程序」，选中包含 `manifest.json` 的文件夹。
-3. 点击扩展图标，侧栏会自动连接本机 NagiCode。一次可连接一个浏览器。关闭「外部浏览器访问」即可断开。
-
-<details>
-<summary>查看 Chrome 和 Edge 侧栏</summary>
-
-<p align="center">
-  <img src="./assets/readme/browser-panel.png" width="246" alt="已连接的侧栏中的伊吕波" />
-</p>
 
 </details>
 
@@ -243,7 +260,7 @@ vp run dev
 让运行 Agent 的电脑保持唤醒。在桌面端打开**设置 → 共享与访问**，开启网络访问，重启后创建配对链接。在同一网络下的手机或另一台电脑上打开链接，即可继续原来的会话、处理审批和查看 Diff。项目只需在主机上克隆一次。
 
 - **出门后**，通过 Tailscale 或[自托管 Relay](#relay) 连接。直连可用时客户端会优先直连。
-- **多台主机**，可在 **Settings → Environments** 添加 SSH 主机，或互联多个环境，跨机器委派任务和迁移会话。[远程访问](./docs/user/remote-access.zh-CN.md)
+- **多台主机**，可在 **设置 → 环境** 添加 SSH 主机，或互联多个环境，跨机器委派任务和迁移会话。[远程访问](./docs/user/remote-access.zh-CN.md)
 - **iOS 和 Android 原生客户端**，安装后与主机配对。[从源码构建移动端](./apps/mobile/README.md)
 
 <details>
@@ -302,11 +319,13 @@ docker compose -f deploy/relay/docker-compose.yml up -d
 
 ### 在多台电脑之间同步伙伴
 
-如果另一台电脑也独立运行 Agent，打开 **Sharing & access → Cross-host companion sync**，在第一台电脑生成同步密钥，再将它填入连接同一 Relay 的另一台电脑。角色资料、自定义立绘、记忆和日记会先在本机加密再上传。同步密钥和 Relay 访问令牌各自独立。
+如果另一台电脑也独立运行 Agent，打开 **共享与访问 → 跨主机伙伴同步**，在第一台电脑生成同步密钥，再将它填入连接同一 Relay 的另一台电脑。角色资料、自定义立绘、记忆和日记会先在本机加密再上传。同步密钥和 Relay 访问令牌各自独立。
 
 <p align="center">
   <img src="./assets/readme/self-hosted-relay.png" width="900" alt="NagiCode Sharing and access 设置页，展示自托管 Relay 与跨主机 Companion 同步" />
 </p>
+
+<a name="faq"></a>
 
 ## ❓ 常见问题
 

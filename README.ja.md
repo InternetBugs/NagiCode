@@ -16,17 +16,20 @@
 
 ## NagiCode でできること
 
-テストを走らせて別のウィンドウで資料を読んでいると、デスクトップの片隅でコンパニオンが手を差し出します。エージェントが確認を待っている合図です。差分を開いて気になる行にコメントし、外出先ではスマートフォンからテスト結果を確認できます。リポジトリもエージェントも作業用のパソコンに置いたままです。
+Codex に修正を頼み、別のワークツリーで Claude Code にテストを書いてもらえます。外出先でもスマートフォンから変更の確認や承認ができます。コンパニオンが承認のタイミングを知らせたり、一緒に決めたことを[日記](#diary)に残したりします。
 
-いつもの Codex や Claude Code を使いながら、[チャットでキャラクターを作れます](#create-a-character)。一緒に決めたことは、後から[記憶と日記](#diary)で振り返れます。
+<p align="center">
+  <a href="#development">開発</a> · <a href="#companion">キャラ</a> · <a href="#diary">日記</a> · <a href="#mobile">スマホ</a> · <a href="#relay">Relay</a> · <a href="#faq">FAQ</a>
+</p>
+
+<details>
+<summary>ワークスペースとチャット画面を見る</summary>
 
 <p align="center">
   <img src="./assets/readme/chat-companion.png" width="960" alt="イロハのコンパニオンを表示した NagiCode のチャット画面" />
 </p>
 
-<p align="center">
-  <a href="#companion">キャラ</a> · <a href="#diary">日記</a> · <a href="#development">開発</a> · <a href="#mobile">スマホ</a> · <a href="#relay">Relay</a>
-</p>
+</details>
 
 <a name="t3-code-との違い"></a>
 
@@ -50,13 +53,14 @@ NagiCode は独自に開発を続けている非公式フォークです。[2026
 
 ## 🚀 クイックスタート
 
-1. **パソコンで起動する。** Windows では[リリースページ](https://github.com/InternetBugs/NagiCode/releases)から `.exe` を入手します。macOS、Linux、Web 版は下の手順でソースから起動できます。
-2. **エージェントに接続する。** ようこそ画面か **設定 → プロバイダー** からログインします。CLI を導入済みなら `codex login` や `claude auth login` も使えます。
-3. **プロジェクトを開く。** **新しいスレッド** でモデルを選び、「ユーザー設定はどこに保存される？」と聞いてみましょう。立ち絵から[コンパニオンの切り替え](#companion)や[キャラクターの作成](#create-a-character)ができます。
+プロジェクトがあるパソコンで NagiCode を起動します。スマートフォンやタブレットは[ペアリングリンク](#mobile)で接続します。
 
-**スマートフォンやタブレット**では、[Android 版の APK](https://github.com/InternetBugs/NagiCode/releases) をダウンロードするか、[Feather で iOS 版をインストール](#feather)して、[パソコンとペアリング](#mobile)します。
-
-画面表示は日本語、簡体字中国語、英語を含む 11 言語に対応しています。[外観の設定](./docs/user/appearance.md)
+| 端末                    | インストール方法                                                            |
+| ----------------------- | --------------------------------------------------------------------------- |
+| **Windows**             | [ダウンロード](https://github.com/InternetBugs/NagiCode/releases)（`.exe`） |
+| **macOS · Linux · Web** | [ソースから起動](./docs/user/install.ja.md#ソースから起動)                  |
+| **Android**             | [APK をダウンロード](https://github.com/InternetBugs/NagiCode/releases)     |
+| **iPhone · iPad**       | [Feather でインストール](#feather)（ご自身の署名用証明書が必要です）        |
 
 <details>
 <summary>Web 版またはデスクトップ版をソースから起動する</summary>
@@ -76,8 +80,12 @@ vp run dev
 
 </details>
 
+ようこそ画面か **設定 → プロバイダー** でログインします。CLI を導入済みなら `codex login` や `claude auth login` も使えます。プロジェクトを開き、**新しいスレッド** でモデルを選んだら、次のように聞いてみましょう。
+
+> このプロジェクトのユーザー設定はどこに保存される？ 読み書きするコードと対応するテストを探して。
+
 <details>
-<summary>デスクトップ版のビルドと CLI</summary>
+<summary>デスクトップ版のビルド、CLI、表示言語</summary>
 
 未署名のローカルデスクトップビルド（`NagiCode (Beta)`）は `release/` に出力されます。
 
@@ -91,6 +99,55 @@ vp run dev
 
 このフォークのサーバー CLI コマンド名は **`nagic`** です（例: `nagic`、`nagic serve`、`nagic pair`、`nagic relay`）。互換性のため、一部の内部パス・設定ファイル・環境変数には `~/.t3/userdata`、`t3.json`、`T3CODE_*` など上流の名称が残っています。詳細は [CLI リファレンス](./docs/user/cli.ja.md)をご覧ください。
 
+画面表示は日本語、簡体字中国語、英語を含む 11 言語に対応しています。[外観の設定](./docs/user/appearance.md)
+
+</details>
+
+<a name="development"></a>
+
+## 💻 普段の開発に使う
+
+読書アプリ Bookshelf で、同じ題名の本がどちらも 42 ページ目で開いてしまいます。修正とページ範囲のチェックを別々のエージェントに任せてみましょう。
+
+![Bookshelf の二つのタスクと、しおりのキーを題名から ID に変更した差分](./assets/readme/bookmark-diff.png)
+
+<details>
+<summary>再現から並行作業、PR 作成までの手順</summary>
+
+1. **Codex で再現する。** 片方は 42 ページ、もう片方は 7 ページで保存します。失敗するテストを先に書き、しおりの検索に `book.id` を使うよう修正します。
+2. **Claude Code で範囲を確認する。** 別のスレッドで **新しいワークツリー** を選び、最終ページを超えた場合の動作を確認します。[タスクの委任](./docs/user/subagents.md)
+3. **変更をレビューする。** **Diff** で保存と再開の両方に本の ID が使われているか確認し、既存のしおりの移行について行コメントを残します。ターミナルでテストを実行し、ブラウザーで 2 冊を開いてから [PR を作成](./docs/user/source-control.md)します。
+
+</details>
+
+### エージェントと開発ツール
+
+お持ちの契約や API キーでログインします。**設定 → プロバイダー** で複数のアカウントを追加でき、別のプロバイダーに[会話を引き継ぐ](./docs/user/portable-handoffs.md)こともできます。
+
+[Claude Code](./docs/user/providers-claude.md) · [Codex](./docs/user/providers-codex.md) · [OpenCode](./docs/user/providers-opencode.md) · [Grok Build](./docs/user/providers-grok.md) · [Google Antigravity](./docs/user/providers-antigravity.md) · [Kiro](./docs/user/providers-kiro.md) · [Pi](./docs/user/providers-pi.md) · [Muse Code](./docs/user/providers-muse.md) · [fx](./docs/user/providers-fx.md) · [Oh My Pi / ACP](./docs/user/providers-acp.md)
+
+| やりたいこと                     | 使う機能                                                                                                    |
+| -------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| 変更を確認してテストを実行       | [Diff](./docs/user/diffs.md) · [ターミナル](./docs/user/terminal.md) · [ブラウザー](./docs/user/browser.md) |
+| ツールや手順をエージェントに追加 | [MCP / Skills](./docs/user/tools.md) · [権限モード](./docs/user/permission-modes.md)                        |
+| 定期チェックや複数の作業を自動化 | [プロジェクト設定](./docs/user/project-settings.md) · [Workflows (Labs)](./docs/user/workflows.md)          |
+| トークン使用量と契約の上限を確認 | [使用状況](./docs/user/usage.md)                                                                            |
+
+### 🌐 Nagi Browser
+
+Chrome や Edge でテスト中のページを開いたまま、サイドパネルからエージェントと話せます。タブグループにはコンパニオンの名前と作業状況が表示されます。対象タブに移動して自分で操作し、終わったらエージェントに操作を戻せます。
+
+<details>
+<summary>拡張機能の導入手順とサイドパネルを見る</summary>
+
+1. デスクトップアプリの **設定 → Browser** で **外部ブラウザーへのアクセス** をオンにし、**拡張機能のフォルダーを開く** を選びます。
+2. `chrome://extensions` または `edge://extensions` でデベロッパーモードを有効にし、展開済みの拡張機能として `manifest.json` のあるフォルダーを読み込みます。
+3. 拡張機能のアイコンを押すと、同じパソコンの NagiCode に自動接続します。同時に接続できるブラウザーは一つです。切断するには **外部ブラウザーへのアクセス** をオフにします。
+
+<p align="center">
+  <img src="./assets/readme/browser-panel.png" width="246" alt="接続済みのサイドパネルにいるイロハ" />
+</p>
+
 </details>
 
 <a name="companion"></a>
@@ -98,7 +155,10 @@ vp run dev
 
 ## 🌸 コンパニオンの紹介
 
-チャットの立ち絵からコンパニオンを切り替えられます。イロハとハレのあいさつを見てみましょう。
+チャットの立ち絵からコンパニオンを切り替えたり、[自分のキャラクターを作成](#create-a-character)したりできます。呼び方やあいさつ、口調も設定できます。最小化するとデスクトップの看板娘が作業状況を知らせてくれます。
+
+<details>
+<summary>プリセットと状態ごとの立ち絵を見る</summary>
 
 <table align="center">
   <tr>
@@ -121,9 +181,6 @@ vp run dev
 
 12 種類の状態に立ち絵を設定できます。待機中の立ち絵が 1 枚あれば、未設定のポーズにも使われます。
 
-<details>
-<summary>考えているとき、喜んでいるとき、眠っているときの立ち絵</summary>
-
 <p align="center">
   <img src="./apps/web/src/components/companion/iroha/thinking.webp" width="19%" alt="Iroha · 考え中" />
   <img src="./apps/web/src/components/companion/iroha/happy.webp" width="19%" alt="Iroha · 喜び" />
@@ -141,7 +198,7 @@ vp run dev
 <details>
 <summary>デスクトップ表示と 12 種類の状態</summary>
 
-デスクトップアプリの **Settings → Companion → Portraits and layout → デスクトップの看板娘** をオンにします。メインウィンドウを最小化すると、立ち絵とタスクの状態が表示されます。ドラッグで移動でき、高さは設定で変更できます。
+デスクトップアプリの **設定 → Companion → Portraits and layout → デスクトップの看板娘** をオンにします。メインウィンドウを最小化すると、立ち絵とタスクの状態が表示されます。ドラッグで移動でき、高さは設定で変更できます。
 
 <p align="center"><img src="./assets/readme/desktop-companion.png" width="180" alt="デスクトップで返事を待つイロハ" /></p>
 
@@ -153,16 +210,16 @@ vp run dev
 
 ### チャットで自分だけのキャラクターを作る
 
-NagiCode の MCP ツールを使えるエージェントを選び、新しいスレッドで次のように頼んでみましょう。
+新しいスレッドで NagiCode の MCP ツールを使えるエージェントを選び、[キャラクター作成スキル](./skills/nagicode-persona/SKILL.md)でプロフィールの保存を頼みます。次の例を試してみましょう。
 
 > `nagicode-persona` スキルで、夜勤の司書「ミオ」を作って有効にしてください。私の呼び方は「館長」。技術の話は結論を先に、短い例を一つ添えて。Bookshelf を開いたときとテストが通ったときの台詞を一つずつ用意して。青いカーディガンを着て、真鍮のランプと開いた本をそばに置いた、背景が透明な待機用の立ち絵も生成して設定してください。
 
-[キャラクター作成スキル](./skills/nagicode-persona/SKILL.md)に沿って、エージェントがプロフィールを作成・保存します。立ち絵やアニメーションの生成には画像・動画ツールが必要です。手持ちの画像を渡したり、後から `waiting` のポーズだけ追加したりすることもできます。
+立ち絵やアニメーションの生成には画像・動画ツールが必要です。手元の画像を使うなら、待機中の立ち絵が 1 枚あれば始められます。
 
 <details>
 <summary>プロフィールの編集と立ち絵のアップロード</summary>
 
-**Settings → Companion → 新しいキャラクター** で名前、あなたの呼び方、性格、口調、背景、追加の指示を設定します。あいさつとリアクションを書いたら、**Portraits and layout** で画像を登録します。
+**設定 → Companion → 新しいキャラクター** で名前、あなたの呼び方、性格、口調、背景、追加の指示を設定します。あいさつとリアクションを書いたら、**Portraits and layout** で画像を登録します。
 
 各ポーズには 16 MiB までの PNG、JPEG、WebP、GIF、MP4、WebM を使えます。1 MiB までの PNG、JPEG、WebP の表紙画像を添えたり、2×2 のスプライトシートを読み込んだりできます。
 
@@ -176,63 +233,23 @@ NagiCode の MCP ツールを使えるエージェントを選び、新しいス
 
 ## 📖 記憶と日記
 
-「先週、しおりの保存方法を変えたのはどうしてだっけ？」立ち絵のメニューから **Memories and diary** を開いてみましょう。読書アプリの作例では、同じ題名の本でも別々に進捗を保存するという決まりをハレが覚えています。イロハの日記には、両方の本が 42 ページ目で開いてしまった日のことが書かれています。
+> 「先週、しおりの保存方法を変えたのはどうしてだっけ？」
 
-<p align="center"><img src="./assets/readme/diary.png" width="780" alt="しおりの不具合を振り返る日記の例" /></p>
+立ち絵のメニューから **Memories and diary** を開きます。Bookshelf の記憶には、同じ題名の本でも進捗を別々に保存するという決まりが残ります。日記を開くと、どちらも 42 ページ目で開いた原因と修正の経緯が読めます。
 
-- **好みを覚えてもらう。** メニューの **Remember** から「修正前にまず再現テストを書く」と登録します。日付や分類で検索し、出典の確認、訂正、アーカイブ、復元ができます。
-- **一日を振り返る。** カレンダー、書き手、お気に入りで日記を絞り込めます。設定で日記を書く時刻や過去の会話から学ぶ範囲、話しかけてほしいタイミングを選べます。
-- **会話ごとに管理する。** 「プライベートな会話」をオンにして特定のスレッドで記憶の参照・学習・日記への記録を一時停止したり、プロジェクト全体を除外したりできます。記憶を削除しても、関連する日記は残せます。
+<p align="center"><img src="./assets/readme/diary.png" width="640" alt="しおりの不具合を振り返る日記の例" /></p>
 
-記憶の自動抽出と日記の作成には、設定した[テキスト生成モデル](./docs/user/text-generation.md)を使います。既定の上限は **1 日 20 リクエスト、40,000 トークン** です。`0` にした項目は無制限になります。自動記録を止めるには、日記の設定で **Automatic memory** をオフにします。
+**プライベートな会話** では、そのスレッドでの記憶の参照、学習、日記への記録が一時停止します。記憶の自動抽出と日記には[テキスト生成モデル](./docs/user/text-generation.md)を使います。上限の初期値は **1 日 20 リクエスト、40,000 トークン** です。
 
 <details>
-<summary>記憶の編集画面と出典の表示を見る</summary>
+<summary>記憶の出典、日記、利用上限を管理する</summary>
+
+- **好みを覚えてもらう。** メニューの **記憶する** から「修正前にまず再現テストを書く」と登録します。日付や分類で検索し、出典の確認、訂正、アーカイブ、復元ができます。
+- **一日を振り返る。** カレンダー、書き手、お気に入りで日記を絞り込めます。設定で日記を書く時刻や過去の会話から学ぶ範囲、話しかけてほしいタイミングを選べます。
+
+プロジェクト全体を対象外にしたり、記憶を削除して日記だけを残したりできます。日記の設定で上限を `0` にすると、その項目は無制限になります。自動記録を止めるには **Automatic memory** をオフにします。
 
 ![Bookshelf の作例にある個人の好みと仕事の記憶](./assets/readme/memories.png)
-
-</details>
-
-<a name="development"></a>
-
-## 💻 普段の開発に使う
-
-先ほどのしおりの不具合を例に、Git プロジェクトで二つの作業を並行して進めてみましょう。
-
-1. **不具合を再現する。** 同じ題名の本を 2 冊用意し、片方は 42 ページ、もう片方は 7 ページで保存します。Codex に再現テストを書いてから読み込み処理を直すよう頼みます。
-2. **別の作業も進める。** 新しいスレッドで **New worktree** を選び、Claude Code にページ番号が範囲外のときの挙動を調べてもらいます。作業ディレクトリが分かれるので同時に編集できます。[タスクの委任](./docs/user/subagents.md)
-3. **変更をレビューする。** **Diff** を開き、保存と再開の両方が `book.id` を使うことを確認します。既存のしおりの移行について行コメントを付け、ターミナルでテストを実行し、内蔵ブラウザーで 2 冊を開いてみます。
-4. **PR を作る。** ステージしたファイルを確認し、コミットしてブランチをプッシュします。連携した Git ホスティングサービスにプルリクエストを作成できます。[ソース管理](./docs/user/source-control.md)
-
-![Bookshelf の二つのタスクと、しおりのキーを題名から ID に変更した差分](./assets/readme/bookmark-diff.png)
-
-### エージェントと開発ツール
-
-ホストで契約中のサービスや API キーを使ってログインします。**Settings → Providers** で複数のアカウントを追加できます。別のプロバイダーで作業を続けるには[会話の引き継ぎ](./docs/user/portable-handoffs.md)を使います。
-
-[Claude Code](./docs/user/providers-claude.md) · [Codex](./docs/user/providers-codex.md) · [OpenCode](./docs/user/providers-opencode.md) · [Grok Build](./docs/user/providers-grok.md) · [Google Antigravity](./docs/user/providers-antigravity.md) · [Kiro](./docs/user/providers-kiro.md) · [Pi](./docs/user/providers-pi.md) · [Muse Code](./docs/user/providers-muse.md) · [fx](./docs/user/providers-fx.md) · [Oh My Pi / ACP](./docs/user/providers-acp.md)
-
-| やりたいこと                     | 使う機能                                                                                                    |
-| -------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| 変更を確認してテストを実行       | [Diff](./docs/user/diffs.md) · [ターミナル](./docs/user/terminal.md) · [ブラウザー](./docs/user/browser.md) |
-| ツールや手順をエージェントに追加 | [MCP / Skills](./docs/user/tools.md) · [権限モード](./docs/user/permission-modes.md)                        |
-| 定期チェックや複数の作業を自動化 | [プロジェクト設定](./docs/user/project-settings.md) · [Workflows (Labs)](./docs/user/workflows.md)          |
-| トークン使用量と契約の上限を確認 | [使用状況](./docs/user/usage.md)                                                                            |
-
-## 🌐 Nagi Browser
-
-Chrome や Edge でテスト中のページを開いたまま、サイドパネルからエージェントと話せます。タブグループにはコンパニオンの名前と作業状況が表示されます。対象タブに移動して自分で操作し、終わったらエージェントに操作を戻せます。
-
-1. デスクトップアプリの **Settings → Browser** で **外部ブラウザーへのアクセス** をオンにし、**拡張機能のフォルダーを開く** を選びます。
-2. `chrome://extensions` または `edge://extensions` でデベロッパーモードを有効にし、展開済みの拡張機能として `manifest.json` のあるフォルダーを読み込みます。
-3. 拡張機能のアイコンを押すと、同じパソコンの NagiCode に自動接続します。同時に接続できるブラウザーは一つです。切断するには **外部ブラウザーへのアクセス** をオフにします。
-
-<details>
-<summary>Chrome と Edge のサイドパネルを見る</summary>
-
-<p align="center">
-  <img src="./assets/readme/browser-panel.png" width="246" alt="接続済みのサイドパネルにいるイロハ" />
-</p>
 
 </details>
 
@@ -243,7 +260,7 @@ Chrome や Edge でテスト中のページを開いたまま、サイドパネ�
 エージェントを動かすパソコンをスリープさせずに、デスクトップの **Settings → 共有とアクセス** で **ネットワークアクセス** を有効にします。再起動後にペアリングリンクを作り、同じネットワークのスマートフォンや別のパソコンで開きます。同じスレッドで承認依頼に応じたり、差分を確認したりできます。
 
 - **外出先から** Tailscale または[セルフホスト Relay](#relay) を利用できます。直接接続できる場合はそちらが優先されます。
-- **複数のマシン** は **Settings → Environments** で SSH ホストを追加したり、環境同士をリンクして作業の委任や会話の移動をしたりできます。[リモート接続](./docs/user/remote-access.ja.md)
+- **複数のマシン** は **設定 → 環境** で SSH ホストを追加したり、環境同士をリンクして作業の委任や会話の移動をしたりできます。[リモート接続](./docs/user/remote-access.ja.md)
 - **iOS・Android のネイティブ版** はインストール後にホストとペアリングします。[ソースからビルドする](./apps/mobile/README.md)
 
 <details>
@@ -302,11 +319,13 @@ docker compose -f deploy/relay/docker-compose.yml up -d
 
 ### 複数のパソコンでコンパニオンを同期する
 
-別のパソコンでもエージェントを動かす場合は、**Sharing & access → Cross-host companion sync** を開きます。片方で同期キーを生成し、同じ Relay を使うもう一台に入力します。プロフィール、自作の立ち絵、記憶、日記は各パソコンで暗号化してから送信されます。同期キーと Relay のアクセストークンは別々に管理します。
+別のパソコンでもエージェントを動かす場合は、**共有とアクセス → Cross-host companion sync** を開きます。片方で同期キーを生成し、同じ Relay を使うもう一台に入力します。プロフィール、自作の立ち絵、記憶、日記は各パソコンで暗号化してから送信されます。同期キーと Relay のアクセストークンは別々に管理します。
 
 <p align="center">
   <img src="./assets/readme/self-hosted-relay.png" width="900" alt="セルフホスト Relay とホスト間コンパニオン同期を示す NagiCode の Sharing and access 設定画面" />
 </p>
+
+<a name="faq"></a>
 
 ## ❓ よくある質問
 

@@ -74,6 +74,7 @@ import { buildThreadRouteParams } from "~/threadRoutes";
 
 import { ThreadHoverCardPopup } from "../ThreadHoverCard";
 import { useOpenThreadFamily } from "../ThreadRouteView";
+import { companionTaskTitle, TeamFace, useTeamAssignments } from "../companion/Team";
 import { Button } from "../ui/button";
 import { MiddleTruncate } from "../ui/middle-truncate";
 import { ScrollArea } from "../ui/scroll-area";
@@ -436,6 +437,14 @@ function SubagentRowItem(props: {
   const trigger = useSideThreadTrigger();
   const { row } = props;
   const { subagent, rawSubagent, childShell, childThreadId, workflowGroup, status, active } = row;
+  const assignments = useTeamAssignments(
+    {
+      environmentId: ctx.threadRef.environmentId,
+      threadId: subagent?.threadId ?? ctx.threadRef.threadId,
+    },
+    !!subagent && !subagent.remoteChild && !workflowGroup,
+  );
+  const helper = assignments.find((task) => task.id === subagent?.id)?.helper;
   const depth = props.depthOverride ?? row.depth;
   const [workflowExpanded, setWorkflowExpanded] = useState(
     workflowGroup !== null && row.subtreeActive,
@@ -609,7 +618,14 @@ function SubagentRowItem(props: {
         rowId={childThreadId ?? row.key}
         depth={depth}
         avatar={
-          providerInstanceId ? (
+          helper ? (
+            <ThreadRelationshipIcon
+              avatar={
+                <TeamFace environmentId={ctx.threadRef.environmentId} author={helper} size={20} />
+              }
+              status={status}
+            />
+          ) : providerInstanceId ? (
             <EnvironmentSubagentAvatar
               environmentId={ctx.threadRef.environmentId}
               providerInstanceId={providerInstanceId}
@@ -627,7 +643,7 @@ function SubagentRowItem(props: {
             </span>
           )
         }
-        title={title}
+        title={companionTaskTitle(title, helper)}
         titleBadge={
           <>
             {openDot(childThreadId)}

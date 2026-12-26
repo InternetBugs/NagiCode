@@ -86,6 +86,7 @@ import { threadEnvironment } from "../../state/threads";
 import { orchestrationEnvironment, threadTitlesRead } from "../../state/orchestration";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useEnvironmentQuery } from "../../state/query";
+import { companionTaskTitle, TeamFace, useTeamAssignments } from "../companion/Team";
 import { AgentElapsed } from "./AgentElapsed";
 import { ThreadRelationshipIcon, threadRelationshipStatusLabel } from "./ThreadRelationshipIcon";
 import { ThreadLineageWorkflowRow } from "./ThreadLineageWorkflowRow";
@@ -580,6 +581,8 @@ export function ThreadRelationshipsPanel(props: {
     ? deriveProviderSubagentStatus(parentProjection)?.status
     : undefined;
   const projected = projection?.subagents ?? [];
+  const assignments = useTeamAssignments(ref, projected.length > 0);
+  const helpers = new Map(assignments.map((task) => [task.id, task.helper]));
   const runtimeSubagents = projectedSubagentsToRuntime(projected);
   const byId = new Map(runtimeSubagents.map((agent) => [agent.id, agent]));
   const subagentsByThreadId = new Map(
@@ -893,6 +896,7 @@ export function ThreadRelationshipsPanel(props: {
           : GitForkIcon;
 
     const projectedAgent = isSubagent && !isParent ? subagentsByThreadId.get(threadId) : undefined;
+    const helper = projectedAgent && helpers.get(projectedAgent.id);
     const workflowGroup =
       projectedAgent === undefined ? undefined : workflowGroupsById.get(projectedAgent.id);
     const agent = workflowGroup
@@ -968,6 +972,9 @@ export function ThreadRelationshipsPanel(props: {
     const relationshipContent = (
       <>
         <ThreadRelationshipIcon
+          avatar={
+            helper && <TeamFace environmentId={props.environmentId} author={helper} size={20} />
+          }
           driver={isSubagent && !isParent ? providerDriver : undefined}
           provider={provider}
           providerEntries={providerEntries}
@@ -979,7 +986,7 @@ export function ThreadRelationshipsPanel(props: {
             className="block truncate text-left text-sm font-medium leading-4 text-foreground/85"
             dir={textDirection(threadTitle)}
           >
-            {threadTitle}
+            {companionTaskTitle(threadTitle, helper)}
           </span>
         </span>
         {agent ? null : (

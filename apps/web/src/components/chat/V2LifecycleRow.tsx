@@ -74,7 +74,7 @@ import { ProviderInstanceIcon, providerTextColor } from "./ProviderInstanceIcon"
 import { cn } from "~/lib/utils";
 import { TimelineSystemDivider } from "./TimelineSystemDivider";
 import { subagentResumedSince } from "./V2LifecycleRow.logic";
-import { TeamHistory } from "../companion/Team";
+import { companionTaskTitle, TeamFace, TeamHistory, useTeamAssignments } from "../companion/Team";
 import { Button, InlineButton } from "../ui/button";
 import { T3Wordmark } from "../T3Wordmark";
 
@@ -195,29 +195,23 @@ export function V2LifecycleRow(props: {
   }
   if (item.type === "subagent") {
     return (
-      <>
-        <SubagentTimelineLink
-          parentRef={scopeThreadRef(props.environmentId, item.threadId)}
-          subagentId={item.subagentId}
-          providerInstanceId={item.providerInstanceId}
-          origin={item.origin}
-          status={item.status}
-          driver={item.driver}
-          title={formatSubagentDisplayTitle(item.title ?? gt`Subagent`)}
-          result={item.result}
-          progress={item.progress}
-          startedAt={item.startedAt}
-          completedAt={item.completedAt}
-          threadId={item.childThreadId}
-          remote={item.remoteChild}
-          onOpenThread={props.onOpenThread}
-        />
-        <TeamHistory
-          environmentId={props.environmentId}
-          threadId={item.threadId}
-          taskId={item.subagentId}
-        />
-      </>
+      <SubagentTimelineLink
+        showHistory
+        parentRef={scopeThreadRef(props.environmentId, item.threadId)}
+        subagentId={item.subagentId}
+        providerInstanceId={item.providerInstanceId}
+        origin={item.origin}
+        status={item.status}
+        driver={item.driver}
+        title={formatSubagentDisplayTitle(item.title ?? gt`Subagent`)}
+        result={item.result}
+        progress={item.progress}
+        startedAt={item.startedAt}
+        completedAt={item.completedAt}
+        threadId={item.childThreadId}
+        remote={item.remoteChild}
+        onOpenThread={props.onOpenThread}
+      />
     );
   }
   return null;
@@ -460,6 +454,7 @@ const SUBAGENT_DETAIL_PREVIEW_MAX_LENGTH = 2_048;
 
 function SubagentTimelineLink(props: {
   readonly parentRef: ScopedThreadRef;
+  readonly showHistory?: boolean;
   readonly subagentId: NodeId;
   readonly providerInstanceId: ProviderInstanceId;
   readonly origin: OrchestrationV2Subagent["origin"];
@@ -489,6 +484,9 @@ function SubagentTimelineLink(props: {
     (thread) => thread?.projection.subagents.find((agent) => agent.id === props.subagentId) ?? null,
   );
   const remote = props.remote ?? agent?.remoteChild;
+  const assignments = useTeamAssignments(props.parentRef, !remote && !agent?.workflow);
+  const task = assignments.find((item) => item.id === props.subagentId);
+  const title = companionTaskTitle(props.title, task?.helper);
   const gt = useGT();
   const m = useMessages();
   const threadId = props.threadId;
@@ -523,7 +521,9 @@ function SubagentTimelineLink(props: {
   const row = {
     "data-v2-item-type": "subagent",
     "aria-description": statusLabel,
-    icon: (
+    icon: task ? (
+      <TeamFace environmentId={props.parentRef.environmentId} author={task.helper} size={22} />
+    ) : (
       <EnvironmentSubagentAvatar
         environmentId={props.parentRef.environmentId}
         providerInstanceId={props.providerInstanceId}
@@ -534,7 +534,7 @@ function SubagentTimelineLink(props: {
     ),
     label: (
       <span className="flex min-w-0 items-baseline gap-2">
-        <span className="min-w-0 truncate font-medium text-foreground">{props.title}</span>
+        <span className="min-w-0 truncate font-medium text-foreground">{title}</span>
         {remote !== undefined ? (
           <span className="max-w-1/3 truncate text-muted-foreground">
             {gt`on ${{ environment: remote.label }}`}
@@ -589,7 +589,7 @@ function SubagentTimelineLink(props: {
       </span>
     ),
   };
-  return (
+  const link = (
     <Tooltip>
       <TooltipTrigger
         delay={200}
@@ -599,7 +599,7 @@ function SubagentTimelineLink(props: {
           ) : (
             <WorkLogButton
               {...row}
-              aria-label={gt`Open ${{ title: props.title }}`}
+              aria-label={gt`Open ${{ title }}`}
               {...trigger(open, { panel })}
             />
           )
@@ -618,6 +618,13 @@ function SubagentTimelineLink(props: {
         />
       </ThreadHoverCardPopup>
     </Tooltip>
+  );
+  if (!props.showHistory || !task) return link;
+  return (
+    <>
+      {link}
+      <TeamHistory environmentId={props.parentRef.environmentId} task={task} />
+    </>
   );
 }
 

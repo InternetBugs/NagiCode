@@ -1,6 +1,7 @@
 import type { ProviderDriverKind, ServerProvider } from "@t3tools/contracts";
 import { msg } from "gt-react";
 import { BotIcon, type LucideIcon } from "lucide-react";
+import type { ReactNode } from "react";
 import { m, type MessageResolver } from "../../i18n/messages";
 import { cn } from "../../lib/utils";
 import {
@@ -53,6 +54,7 @@ export function threadRelationshipStatusLabel(
 }
 
 export function ThreadRelationshipIcon({
+  avatar,
   driver,
   provider,
   providerEntries = [],
@@ -60,6 +62,7 @@ export function ThreadRelationshipIcon({
   status,
   fallbackIcon: FallbackIcon = BotIcon,
 }: {
+  avatar?: ReactNode;
   driver?: ProviderDriverKind | undefined;
   provider?: ServerProvider | undefined;
   providerEntries?: ReadonlyArray<ProviderInstanceEntry>;
@@ -74,22 +77,28 @@ export function ThreadRelationshipIcon({
     : undefined;
   const showInstanceBadge = entry !== undefined && shouldShowInstanceBadge(entry, providerEntries);
   return (
-    <span className="relative inline-flex size-4 shrink-0 items-center justify-center">
-      {driver ? (
-        <ProviderInstanceIcon
-          driverKind={driver}
-          displayName={entry?.displayName ?? provider?.displayName ?? driver}
-          accentColor={entry?.accentColor}
-          acpRegistryAgentId={entry?.acpRegistryAgentId}
-          acpRegistryIconUrl={entry?.acpRegistryIconUrl ?? provider?.iconUrl}
-          showBadge={showInstanceBadge}
-          size="compact"
-          iconClassName={iconClassName}
-          className="z-auto"
-        />
-      ) : (
-        <FallbackIcon className={iconClassName} />
+    <span
+      className={cn(
+        "relative inline-flex shrink-0 items-center justify-center",
+        avatar ? "size-5" : "size-4",
       )}
+    >
+      {avatar ??
+        (driver ? (
+          <ProviderInstanceIcon
+            driverKind={driver}
+            displayName={entry?.displayName ?? provider?.displayName ?? driver}
+            accentColor={entry?.accentColor}
+            acpRegistryAgentId={entry?.acpRegistryAgentId}
+            acpRegistryIconUrl={entry?.acpRegistryIconUrl ?? provider?.iconUrl}
+            showBadge={showInstanceBadge}
+            size="compact"
+            iconClassName={iconClassName}
+            className="z-auto"
+          />
+        ) : (
+          <FallbackIcon className={iconClassName} />
+        ))}
       <span
         className={cn(
           "absolute -right-1 size-2 rounded-full border-2 border-card",

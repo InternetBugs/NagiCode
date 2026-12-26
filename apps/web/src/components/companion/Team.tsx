@@ -231,8 +231,6 @@ function Stage({ environmentId, threadId, companions }: StageProps) {
   const portraitSize = usePortraits((state) => state.display.size);
   const figures = useTeamFigures(environmentId, threadId, companions);
   const gutters = teamGutters(canvas, portraitSize);
-  const height =
-    gutters === null ? 0 : figures.length > 1 ? Math.min(gutters.height, 184) : gutters.height;
   const stageRef = useRef<HTMLDivElement | null>(null);
   const setTeamGutter = canvas?.setTeamGutter;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- keeps the canvas store's helper band in step with where this stage sits in the DOM after each commit
@@ -252,6 +250,12 @@ function Stage({ environmentId, threadId, companions }: StageProps) {
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- releases the helper band this stage reported to the canvas store when it unmounts
   useEffect(() => () => setTeamGutter?.(null), [setTeamGutter]);
   if (!gutters || !companions.leadId || !figures.length) return null;
+  // Allow for the gap and button padding, then scroll once portraits reach their minimum size.
+  const slot = Math.floor((gutters.width + 8) / figures.length) - 16;
+  const height =
+    figures.length === 1
+      ? gutters.height
+      : Math.min(gutters.height, 184, Math.max(108, Math.floor((slot * 544) / 360)));
   return (
     <div
       ref={stageRef}
@@ -497,7 +501,7 @@ function HelperFigure({
         <button
           type="button"
           aria-label={gt`Message ${{ name: author.name }}`}
-          className="group flex max-w-full flex-col items-center rounded-2xl px-1"
+          className="group flex max-w-full shrink-0 flex-col items-center rounded-2xl px-1"
         >
           <TeamFace environmentId={environmentId} author={author} action={action} height={height} />
           <span className="mt-1 max-w-full truncate rounded-full bg-background px-3 py-1 text-sm font-medium shadow-xs group-hover:bg-primary group-hover:text-primary-foreground">
@@ -545,15 +549,26 @@ function TeamBubble({
   );
 }
 
-export function TeamHistory(props: ThreadProps & { taskId: string }) {
-  const enabled = useTeamAccess(props.environmentId);
-  return enabled ? <TaskDialogue {...props} /> : null;
-}
-function TaskDialogue({ environmentId, threadId, taskId }: ThreadProps & { taskId: string }) {
-  const task = useAtomValue(serverEnvironment.companionTeam(environmentId)(threadId), (result) =>
-    AsyncResult.getOrElse(result, () => null)?.assignments.find((a) => a.id === taskId),
+export function useTeamAssignments({ environmentId, threadId }: ThreadProps, enabled = true) {
+  const canManage = useTeamAccess(environmentId);
+  const team = useEnvironmentQuerySelector(
+    enabled && canManage ? serverEnvironment.companionTeam(environmentId)(threadId) : null,
+    selectAsyncData,
   );
-  if (!task) return null;
+  return team?.assignments ?? [];
+}
+
+export function companionTaskTitle(title: string, helper: CompanionAuthor | undefined) {
+  return helper ? `${helper.name} · ${title}` : title;
+}
+
+export function TeamHistory({
+  environmentId,
+  task,
+}: {
+  environmentId: EnvironmentId;
+  task: CompanionAssignment;
+}) {
   const { lines } = companionDialogue([task]);
   return (
     <div className="my-2 space-y-2 border-l border-border/70 pl-3 text-sm">
@@ -566,7 +581,7 @@ function TaskDialogue({ environmentId, threadId, taskId }: ThreadProps & { taskI
         />
       ))}
       {task.settled && task.status !== "cancelled" && (
-        <KeepHelper environmentId={environmentId} threadId={threadId} helper={task.helper} />
+        <KeepHelper environmentId={environmentId} threadId={task.threadId} helper={task.helper} />
       )}
     </div>
   );

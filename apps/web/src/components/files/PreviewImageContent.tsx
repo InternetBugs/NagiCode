@@ -1,5 +1,7 @@
 import { useGT } from "gt-react";
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
+import { useImageTouchGestures } from "~/hooks/useImageTouchGestures";
 import { MaximizeIcon, MinusIcon, PlusIcon, ScanIcon } from "lucide-react";
 import { ExpandedImageDialog } from "~/components/chat/ExpandedImageDialog";
 import { useFormattingLocale } from "~/i18n/I18nProvider";
@@ -57,6 +59,20 @@ export default function PreviewImageContent(props: {
   // Several pinch events can land before a render, so each one scales the pending zoom.
   const changeZoom = (factor: number) =>
     setZoom((current) => Math.max(0.05, Math.min(8, (current ?? fit) * factor)));
+  const touch = useImageTouchGestures((factor, anchor) => {
+    const node = ref.current;
+    const image = node?.querySelector("img");
+    if (!node || !image) return;
+    const before = image.getBoundingClientRect();
+    if (!before.width || !before.height) return;
+    const x = (anchor.x - before.left) / before.width;
+    const y = (anchor.y - before.top) / before.height;
+    // The image is centered until it overflows the pane, so its origin can move on both axes.
+    flushSync(() => changeZoom(factor));
+    const after = image.getBoundingClientRect();
+    node.scrollLeft += after.left + x * after.width - anchor.x;
+    node.scrollTop += after.top + y * after.height - anchor.y;
+  });
   // A trackpad pinch arrives as a ctrl wheel (Chromium, Electron) or as gesture events with a
   // cumulative scale (Safari). Without these the browser zooms the whole app instead of the image.
   const gestureScale = useRef(1);
@@ -68,6 +84,7 @@ export default function PreviewImageContent(props: {
   const gestureZoom = useEffectEvent((event: Event) => {
     if (!natural.width) return;
     event.preventDefault();
+    if (touch.isPinching()) return;
     const next = (event as Event & { scale?: number }).scale;
     if (typeof next !== "number" || !Number.isFinite(next) || next <= 0) return;
     if (event.type === "gesturechange") changeZoom(next / gestureScale.current);
@@ -145,7 +162,11 @@ export default function PreviewImageContent(props: {
           </FileSurfaceAction>
         </div>
       </div>
-      <div ref={ref} className="min-h-0 flex-1 overflow-auto">
+      <div
+        ref={ref}
+        {...touch.handlers}
+        className="min-h-0 flex-1 overflow-auto pointer-coarse:touch-none pointer-coarse:overscroll-contain"
+      >
         <div
           className="flex min-h-full min-w-full items-center justify-center p-4"
           style={{

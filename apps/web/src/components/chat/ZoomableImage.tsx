@@ -16,6 +16,7 @@ import {
 } from "../../lib/windowControlsOverlay";
 
 import { cn } from "~/lib/utils";
+import { useImageTouchGestures } from "~/hooks/useImageTouchGestures";
 import { AttachmentImage } from "../media/AttachmentImage";
 
 const MAX_ZOOM = 8;
@@ -155,6 +156,10 @@ export function ZoomableImage({
     viewport.scrollTop = anchorY * clamped - (clientY - resized.top);
   };
 
+  const touch = useImageTouchGestures(
+    (factor, anchor) => changeZoom(zoom * factor, anchor),
+    !!overlay,
+  );
   const attachViewport = (viewport: HTMLDivElement) => {
     viewportRef.current = viewport;
     // Trackpad pinch arrives as a ctrlKey wheel; plain wheels pan through native overflow scrolling.
@@ -181,6 +186,7 @@ export function ZoomableImage({
     <div className={cn("min-w-0", overlay && "relative")} style={{ marginTop: toolbarOffset }}>
       <div
         ref={attachViewport}
+        {...touch.handlers}
         role="region"
         aria-label={gt`${{ name }}, zoomable image`}
         aria-description={gt`Click to zoom in or return to fit. Pinch or Ctrl+scroll to zoom, scroll or drag to pan. Use Enter to toggle zoom, plus or minus to zoom, and 0 to fit.`}
@@ -190,6 +196,7 @@ export function ZoomableImage({
           width: width || undefined,
           height: height || undefined,
           maxHeight,
+          touchAction: touch.handlers ? "none" : undefined,
           cursor: zoom > 1 ? (dragging ? "grabbing" : "grab") : "zoom-in",
         }}
         onClick={(event) => {

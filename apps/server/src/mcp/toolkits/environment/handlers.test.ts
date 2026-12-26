@@ -126,7 +126,7 @@ it.effect(
     const profile = { ...previous, name: "Lin", style: "Explain each change with an example." };
     let settings: ServerSettings = {
       ...DEFAULT_SERVER_SETTINGS,
-      companion: { ...previous, enabled: false },
+      companion: { ...previous, enabled: false, subagentPersonaEnabled: true },
     };
     let supervised = true;
     return Effect.gen(function* () {
@@ -147,7 +147,11 @@ it.effect(
         name: "Lin",
         enabled: false,
       });
-      expect(settings.companion).toEqual({ ...profile, enabled: false });
+      expect(settings.companion).toEqual({
+        ...profile,
+        enabled: false,
+        subagentPersonaEnabled: true,
+      });
       expect(settings.companionLibrary?.inactive).toEqual([{ id: "legacy", profile: previous }]);
     }).pipe(
       Effect.provide(
@@ -250,6 +254,7 @@ it.effect(
                 ...DEFAULT_SERVER_SETTINGS,
                 companion: {
                   enabled: false,
+                  subagentPersonaEnabled: false,
                   name: "Nova",
                   address: "",
                   personality: "Gentle",

@@ -49,6 +49,8 @@ import { FILE_PREVIEW_SCROLL_SCRIPT } from "@t3tools/shared/htmlRender";
 
 import { openMediaFile } from "./assets/MediaFile.ts";
 import * as EnvironmentAuth from "./auth/EnvironmentAuth.ts";
+import * as CompanionMemory from "./companion/Memory.ts";
+import * as CompanionPortraits from "./companion/Portraits.ts";
 import * as ServerConfig from "./config.ts";
 import * as BrowserExtension from "./preview/BrowserExtension.ts";
 import * as BrowserTraceCollector from "./observability/BrowserTraceCollector.ts";
@@ -483,6 +485,8 @@ const makeStaticRequest = Effect.fn("HttpTest.makeStaticRequest")(function* (
       connected,
     })),
     Layer.provide(BrowserExtension.layer),
+    Layer.provide(Layer.mock(CompanionMemory.Memory)({})),
+    Layer.provide(Layer.mock(CompanionPortraits.Portraits)({})),
     Layer.provideMerge(NodeHttpPlatform.layer),
   );
   // HttpRouter.serve prefers outer services; inject the test FileSystem between it and NodeHttpServer.layerTest.

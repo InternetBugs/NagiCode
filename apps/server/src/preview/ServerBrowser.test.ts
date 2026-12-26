@@ -34,6 +34,8 @@ import * as TestClock from "effect/testing/TestClock";
 import { chromium, type BrowserContext, type Page } from "playwright-core";
 import { beforeEach, expect, vi } from "vite-plus/test";
 
+import * as CompanionMemory from "../companion/Memory.ts";
+import * as CompanionPortraits from "../companion/Portraits.ts";
 import * as ServerConfig from "../config.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as Broker from "../mcp/PreviewAutomationBroker.ts";
@@ -476,7 +478,10 @@ const asSession = (providerSessionId: string) => ({
   thread: { ...testThread, providerSessionId },
 });
 const dependencies = Layer.mergeAll(
-  BrowserExtension.layer,
+  BrowserExtension.layer.pipe(
+    Layer.provide(Layer.mock(CompanionMemory.Memory)({})),
+    Layer.provide(Layer.mock(CompanionPortraits.Portraits)({})),
+  ),
   Broker.layer,
   Manager.layer,
   Layer.succeed(ServerEnvironment.ServerEnvironment, {

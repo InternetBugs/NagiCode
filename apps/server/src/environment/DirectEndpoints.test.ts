@@ -442,6 +442,7 @@ describe("DirectEndpoints Tailscale Serve", () => {
                 hasSyncKey: false,
                 vaultId: null,
                 phase: "disabled" as const,
+                retrying: false,
                 lastSyncedAt: null,
                 lastError: null,
               },
@@ -451,6 +452,7 @@ describe("DirectEndpoints Tailscale Serve", () => {
           awaitConnected: Effect.die("unused"),
           configure: () => Effect.die("unused"),
           syncNow: () => Effect.die("unused"),
+          getSyncKey: Effect.die("unused"),
           generateSyncKey: () => Effect.die("unused"),
           rotateRoute: () => Effect.die("unused"),
         } satisfies SelfRelayService.SelfRelayService["Service"];

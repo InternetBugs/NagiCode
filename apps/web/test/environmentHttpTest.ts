@@ -3,6 +3,8 @@ import {
   AuthSessionId,
   EnvironmentAuthenticatedAuth,
   EnvironmentAuthenticatedPrincipal,
+  EnvironmentCompanionBundleBodyLimit,
+  EnvironmentCompanionPackBodyLimit,
   EnvironmentHttpApi,
   EnvironmentPortraitBodyLimit,
   EnvironmentVoiceBodyLimit,
@@ -76,6 +78,8 @@ export async function installEnvironmentHttpTest(scenario: EnvironmentHttpTestSc
         NodeHttpServer.layerHttpServices,
         Layer.succeed(EnvironmentVoiceBodyLimit, () => unexpectedEndpoint("voice")),
         Layer.succeed(EnvironmentPortraitBodyLimit, () => unexpectedEndpoint("portrait")),
+        Layer.succeed(EnvironmentCompanionBundleBodyLimit, () => unexpectedEndpoint("bundle")),
+        Layer.succeed(EnvironmentCompanionPackBodyLimit, () => unexpectedEndpoint("pack")),
         HttpApiBuilder.group(EnvironmentHttpApi, "metadata", (handlers) =>
           handlers.handle(
             "descriptor",

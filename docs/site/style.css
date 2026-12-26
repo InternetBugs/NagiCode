@@ -1401,7 +1401,7 @@ body:has(dialog[open]) {
 }
 
 .agent-card {
-  padding: 20px;
+  padding: 18px 20px;
   border-radius: 18px;
   background: #ffffff;
   box-shadow:
@@ -1412,15 +1412,14 @@ body:has(dialog[open]) {
 .agent-head {
   display: flex;
   align-items: center;
-  gap: 12px;
-  margin-bottom: 10px;
+  gap: 14px;
 }
 
 .agent-icon {
   display: grid;
   place-items: center;
-  width: 42px;
-  height: 42px;
+  width: 44px;
+  height: 44px;
   border-radius: 12px;
   background: #f2f8ff;
   border: 1px solid #d9e9f9;
@@ -1430,8 +1429,8 @@ body:has(dialog[open]) {
 
 .agent-icon svg,
 .agent-icon img {
-  width: 22px;
-  height: 22px;
+  width: 23px;
+  height: 23px;
 }
 
 .agent-card h3 {
@@ -1444,18 +1443,10 @@ body:has(dialog[open]) {
 
 .agent-card small {
   display: block;
-  margin-top: 2px;
-  font-size: 12px;
+  margin-top: 3px;
+  font-size: 13px;
   font-weight: 560;
   color: var(--body);
-}
-
-.agent-card p {
-  margin: 0;
-  color: var(--body);
-  font-size: 14px;
-  line-height: 1.65;
-  text-wrap: pretty;
 }
 
 .orch-more {

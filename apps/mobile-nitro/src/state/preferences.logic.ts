@@ -1,4 +1,5 @@
 import { HostPressureDismissal } from "@t3tools/client-runtime/host-pressure-dismissals";
+import { SYSTEM_LANGUAGE } from "@t3tools/client-runtime/locales";
 import {
   PullRequestListControls,
   PullRequestSavedView,
@@ -309,7 +310,8 @@ export type Preferences = typeof Preferences.Type;
 
 /** The RN app's defaults, so both clients start out alike. */
 export const DEFAULT_PREFERENCES: Preferences = {
-  language: "en",
+  // Until the user picks a language, the device's own order decides.
+  language: SYSTEM_LANGUAGE,
   theme: "auto",
   lightThemeId: INITIAL_MOBILE_THEME_ID,
   darkThemeId: INITIAL_MOBILE_THEME_ID,

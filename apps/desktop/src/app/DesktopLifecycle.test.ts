@@ -106,6 +106,7 @@ function layerDesktopWindow(
     zoomMain: () => Effect.void,
     allowThreadPopout: () => Effect.void,
     revealThreadPopout: () => Effect.void,
+    resizeCompanionWindow: () => Effect.succeed(null),
     threadPopout: () => Effect.succeedNone,
     runMainContentsCommand: () => Effect.void,
     syncAppearance: Effect.void,

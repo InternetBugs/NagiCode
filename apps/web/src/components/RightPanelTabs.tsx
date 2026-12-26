@@ -94,6 +94,7 @@ import {
   type ShortcutMatchContext,
 } from "~/keybindings";
 import { readLocalApi } from "~/localApi";
+import { useTouchControls } from "~/hooks/useTouchMode";
 import { useStableCallback } from "~/hooks/useStableCallback";
 import { Button } from "~/components/ui/button";
 import { AndroidIcon, AppleIcon } from "~/components/Icons";
@@ -1108,6 +1109,7 @@ function RightPanelTab(
     onStartRename,
     onFinishRename,
   } = props;
+  const touchControls = useTouchControls();
   const { listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: surface.id,
     disabled: props.dragDisabled,
@@ -1275,11 +1277,13 @@ function RightPanelTab(
       onMouseUp={preventTabMiddleButtonDefault}
       onAuxClick={(event) => onAuxClick(event, surface)}
       onContextMenu={(event) => onContextMenu(event, surface)}
-      {...listeners}
+      onPointerDown={(event) => {
+        if (!touchControls || event.pointerType !== "touch") listeners?.onPointerDown?.(event);
+      }}
       ref={setNodeRef}
       style={{ transform: translation, transition }}
       className={cn(
-        "cursor-pointer group/tab relative isolate flex h-6 max-w-36 shrink-0 items-center gap-0.5 rounded-md pr-2 pl-1.5 text-xs",
+        "cursor-pointer group/tab relative isolate flex h-6 max-w-36 shrink-0 items-center gap-0.5 rounded-md pr-2 pl-1.5 text-xs pointer-coarse:h-10 pointer-coarse:max-w-48 pointer-coarse:pr-0 pointer-coarse:touch-pan-x",
         props.ownsDesktopTitleBar && "[-webkit-app-region:no-drag]",
         props.active
           ? "bg-accent text-foreground"

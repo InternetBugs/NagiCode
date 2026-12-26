@@ -238,6 +238,8 @@ import {
   restrictCarriedRowsToScrollContent,
 } from "./Sidebar.drag";
 import { SidebarPointerSensor } from "./Sidebar.pointer";
+import { useTouchControls } from "~/hooks/useTouchMode";
+import { startTouchContextMenu } from "../lib/touchContextMenu";
 import { createSidebarListMotion } from "./Sidebar.motion";
 import { createSidebarShiftGuard } from "./Sidebar.shiftGuard";
 import {
@@ -2083,9 +2085,11 @@ function SidebarContents({ routeReveal }: { routeReveal: SidebarRouteReveal }) {
     dropThreadContext(point, contextDragThreads());
     return true;
   };
+  const touchControls = useTouchControls();
   // useSensor memoizes options identity; fresh options rebuild DndContext and every sortable row.
   const pointerSensorOptions = {
     distance: SIDEBAR_DRAG_DISTANCE,
+    touchHandleOnly: touchControls,
     onAttach: attachDragSensor,
     onFinish: finishThreadDrag,
     onMove: moveThreadContextDrag,
@@ -3631,6 +3635,11 @@ function SidebarContents({ routeReveal }: { routeReveal: SidebarRouteReveal }) {
                 <ul
                   ref={searchResultsListRef}
                   id="sidebar-thread-search-results"
+                  onPointerDownCapture={
+                    touchControls
+                      ? (event) => startTouchContextMenu(event, '[role="option"]')
+                      : undefined
+                  }
                   role="listbox"
                   aria-label={gt`Thread search results`}
                   className="flex flex-col gap-px"
@@ -3767,6 +3776,11 @@ function SidebarContents({ routeReveal }: { routeReveal: SidebarRouteReveal }) {
               >
                 <ul
                   ref={attachTreeRef}
+                  onPointerDownCapture={
+                    touchControls
+                      ? (event) => startTouchContextMenu(event, "[data-sidebar-row]")
+                      : undefined
+                  }
                   // Presentation flattens VoiceOver's list interaction boundary while preserving descendant
                   // controls.
                   role="presentation"

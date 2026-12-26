@@ -9,6 +9,7 @@ import { formatWorktreePathForDisplay } from "../../worktreeCleanup";
 import { contextMenuSourceOf } from "../../contextMenuSource";
 import { requestCustomSnooze } from "../customSnoozeDialogStore";
 import { useSupportsMultiplePullRequests } from "~/hooks/useSupportsMultiplePullRequests";
+import { useTouchControls } from "~/hooks/useTouchMode";
 import { useDeadlinePassed } from "~/hooks/useDeadline";
 import { resolveThreadCurrentPullRequestLink } from "@t3tools/client-runtime/thread-pull-requests";
 import { useDraggable } from "@dnd-kit/core";
@@ -51,6 +52,7 @@ import {
   CircleDashedIcon,
   CircleDotDashedIcon,
   ClockIcon,
+  EllipsisIcon,
   FolderGit2Icon,
   GitBranchIcon,
   MessageCircleQuestionIcon,
@@ -139,7 +141,7 @@ import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
 import { getTriggerDisplayModelName } from "../chat/providerIconUtils";
 import { shouldShowInstanceBadge, type ProviderInstanceEntry } from "../../providerInstances";
 import { useThreadRunningTerminalIds } from "../../state/terminalSessions";
-import { InlineButton } from "../ui/button";
+import { Button, InlineButton } from "../ui/button";
 import { Kbd } from "../ui/kbd";
 import { Menu, MenuItem, MenuItemDetail, MenuPopup, MenuSeparator, MenuTrigger } from "../ui/menu";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
@@ -821,6 +823,52 @@ const NO_INTENT_PREFETCH = {
   onPointerDown: undefined,
 } as const;
 
+export function SidebarTouchMenu({
+  rowId,
+  title,
+  onOpen,
+  draggable = false,
+}: {
+  rowId: string;
+  title: string;
+  onOpen: (position: { x: number; y: number }, source: ContextMenuSource) => void;
+  draggable?: boolean;
+}) {
+  const gt = useGT();
+  return (
+    <span
+      className={cn("absolute inset-y-0 end-0 z-20 flex items-center", draggable && "touch-none")}
+    >
+      <Button
+        size="icon-touch"
+        variant="ghost-muted"
+        data-sidebar-action-for={rowId}
+        data-sidebar-drag-handle={draggable ? "" : undefined}
+        aria-label={gt`Thread actions for ${{ title }}`}
+        onPointerDown={(event) => {
+          if (!draggable || event.pointerType !== "touch") event.stopPropagation();
+        }}
+        onContextMenu={(event) => {
+          if (
+            event.nativeEvent instanceof PointerEvent &&
+            event.nativeEvent.pointerType === "touch"
+          ) {
+            event.preventDefault();
+            event.stopPropagation();
+          }
+        }}
+        onClick={(event) => {
+          event.stopPropagation();
+          const rect = event.currentTarget.getBoundingClientRect();
+          onOpen({ x: rect.left, y: rect.bottom }, contextMenuSourceOf(event));
+        }}
+      >
+        <EllipsisIcon />
+      </Button>
+    </span>
+  );
+}
+
 export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThreadRowProps) {
   const gt = useGT();
   const messages = useMessages();
@@ -1132,6 +1180,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   const handleActionPointerDown = (event: ReactPointerEvent) => {
     if (!event.isPrimary || event.button !== 0) return;
     event.stopPropagation();
+    if (event.pointerType === "touch") return;
     onActionSweepStart(threadRef, variantAction, event.nativeEvent);
   };
   const handleUnsettleClick = (event: ReactMouseEvent) => {
@@ -1218,6 +1267,15 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       "bg-sidebar bg-linear-to-b from-sidebar-row-active to-sidebar-row-active text-sidebar-foreground opacity-100 shadow-lg",
   );
   const sortable = props.sortable;
+  const touchControls = useTouchControls();
+  const touchMenu = touchControls && !isRenaming && !props.preview && (
+    <SidebarTouchMenu
+      rowId={threadKey}
+      title={thread.title}
+      draggable={!!sortable?.listeners}
+      onOpen={(position, source) => onContextMenu(threadRef, position, source)}
+    />
+  );
   const sortableRootProps = sortable
     ? {
         ref: sortable.setNodeRef,
@@ -1797,8 +1855,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           ? "[contain-intrinsic-size:auto_--spacing(10.5)]"
           : "[contain-intrinsic-size:auto_--spacing(13.5)]"
         : outline
-          ? "[contain-intrinsic-size:auto_--spacing(6)]"
-          : "[contain-intrinsic-size:auto_--spacing(9)]",
+          ? "[contain-intrinsic-size:auto_--spacing(6)] pointer-coarse:[contain-intrinsic-size:auto_--spacing(8)]"
+          : "[contain-intrinsic-size:auto_--spacing(9)] pointer-coarse:[contain-intrinsic-size:auto_--spacing(11)]",
     );
     // Outline rows show no time, so the hover controls take their own room instead of covering
     // the traits at the end of the line.
@@ -1866,6 +1924,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                   : "flex h-9 items-center gap-2.5 px-2.5",
                 // Lines titles up with the folder name, past its chevron and icon.
                 outline ? "ps-3" : inFolder && "ps-9",
+                touchMenu && "min-h-11 pe-11",
               )}
               onClick={handleClick}
               onPointerEnter={intentPrefetch.onPointerEnter}
@@ -2088,6 +2147,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             {props.sweepAction !== null ? dragDestination : null}
           </div>
           {multiline ? metaLine : null}
+          {touchMenu}
         </ThreadHoverCardTrigger>
       </li>
     );
@@ -2139,6 +2199,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         <div
           className={cn(
             "relative z-10 px-(--sidebar-row-content-inset) py-(--sidebar-content-inset)",
+            touchMenu && "min-h-11 pe-11",
             titleGrows ? "min-h-(--sidebar-card-height)" : "h-(--sidebar-card-height)",
           )}
           style={{ "--sidebar-card-height": cardHeight } as CSSProperties}
@@ -2281,6 +2342,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           )}
           {metaLine}
         </div>
+        {touchMenu}
       </ThreadHoverCardTrigger>
     </li>
   );
@@ -2451,7 +2513,7 @@ export const SidebarSearchResultRow = memo(function SidebarSearchResultRow(props
               );
             }}
             className={cn(
-              "group/sidebar-row group/v2-row flex min-h-9 w-full cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-1 text-left text-sm outline-none",
+              "group/sidebar-row group/v2-row flex min-h-9 w-full cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-1 text-left text-sm outline-none pointer-coarse:min-h-11",
               props.isHighlighted || props.isRouteActive
                 ? "bg-sidebar-row-active text-sidebar-foreground"
                 : "text-sidebar-muted-foreground/75 hover:bg-sidebar-row-hover hover:text-sidebar-foreground",

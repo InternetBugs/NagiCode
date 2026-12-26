@@ -5,6 +5,7 @@ import { getOwnerDocument, getWindow } from "@dnd-kit/utilities";
 
 type Options = {
   distance: number;
+  touchHandleOnly?: boolean;
   onAttach: (sensor: SidebarPointerSensor) => void;
   onFinish: (started: boolean) => void;
   /** Return true to claim the move and hide this position from sorting. */
@@ -18,8 +19,12 @@ export class SidebarPointerSensor {
   static activators = [
     {
       eventName: "onPointerDown" as const,
-      handler: ({ nativeEvent }: ReactPointerEvent) =>
-        nativeEvent.isPrimary && nativeEvent.button === 0,
+      handler: ({ nativeEvent, target }: ReactPointerEvent, options: Options) =>
+        nativeEvent.isPrimary &&
+        nativeEvent.button === 0 &&
+        (!options.touchHandleOnly ||
+          nativeEvent.pointerType !== "touch" ||
+          (target instanceof Element && target.closest("[data-sidebar-drag-handle]") !== null)),
     },
   ];
   autoScrollEnabled = true;
@@ -81,6 +86,14 @@ export class SidebarPointerSensor {
           offset,
         );
         return;
+      }
+      // Tapping the handle opens its menu. A quick swipe must never reorder threads.
+      if (
+        this.props.options.touchHandleOnly &&
+        this.pointer.pointerType === "touch" &&
+        event.timeStamp - this.pointer.timeStamp < 350
+      ) {
+        return this.cancel();
       }
       this.phase = "dragging";
       this.document.addEventListener("click", this.suppressClick, { capture: true });

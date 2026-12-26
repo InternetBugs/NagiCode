@@ -8,6 +8,8 @@ import type {
 } from "@pierre/trees";
 import type { ContextMenuSource, EnvironmentId, ProjectEntry } from "@t3tools/contracts";
 import { FileTree, useFileTree, useFileTreeSearch, useFileTreeSelector } from "@pierre/trees/react";
+import { useTouchControls } from "~/hooks/useTouchMode";
+import { startTouchContextMenu } from "~/lib/touchContextMenu";
 import { settlePromise } from "@t3tools/client-runtime/state/runtime";
 import { serializeComposerFileLink } from "@t3tools/shared/composerTrigger";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
@@ -172,7 +174,20 @@ function buildTreeEntries(
 // A symlink to its own parent lists itself as an only child without end.
 const MAX_FOLDERS_OPENED_WITH_PARENT = 16;
 
-export default function FileBrowserPanel({
+export default function FileBrowserPanel(props: FileBrowserPanelProps) {
+  const touchControls = useTouchControls();
+  // Pierre captures item height and menu triggers when it constructs the virtualized tree.
+  return (
+    <FileBrowserTree
+      key={touchControls ? "touch" : "standard"}
+      {...props}
+      touchControls={touchControls}
+    />
+  );
+}
+
+function FileBrowserTree({
+  touchControls,
   environmentId,
   cwd,
   projectName,
@@ -184,7 +199,7 @@ export default function FileBrowserPanel({
   workspaceMutationId,
   hostFolder = false,
   answersPanelFind = false,
-}: FileBrowserPanelProps) {
+}: FileBrowserPanelProps & { touchControls: boolean }) {
   const panelPath = (relativePath: string) =>
     hostFolder ? joinHostPath(cwd, relativePath) : relativePath;
   const gt = useGT();
@@ -336,7 +351,8 @@ export default function FileBrowserPanel({
   const { model } = useFileTree({
     composition: {
       contextMenu: {
-        triggerMode: "right-click",
+        triggerMode: touchControls ? "both" : "right-click",
+        buttonVisibility: touchControls ? "always" : "when-needed",
         onOpen: (item, context) => {
           showEntryContextMenu(item, context);
         },
@@ -344,6 +360,7 @@ export default function FileBrowserPanel({
     },
     dragAndDrop: { canDrop: () => false },
     density: "compact",
+    ...(touchControls ? { itemHeight: 44 } : {}),
     fileTreeSearchMode: "hide-non-matches",
     flattenEmptyDirectories: true,
     initialExpansion: "closed",
@@ -661,6 +678,9 @@ export default function FileBrowserPanel({
       onDragEnd={() => dragMention.handleDragEnd((path) => model.getItem(path)?.deselect())}
       onWheel={stopFollowingReveal}
       onPointerDown={stopFollowingReveal}
+      onPointerDownCapture={
+        touchControls ? (event) => startTouchContextMenu(event, "[data-item-path]") : undefined
+      }
       onTouchStart={stopFollowingReveal}
       onKeyDown={(event) => {
         stopFollowingReveal();

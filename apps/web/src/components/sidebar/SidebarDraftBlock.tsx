@@ -1,3 +1,4 @@
+import { useTouchControls } from "~/hooks/useTouchMode";
 import { discardComposerDraft } from "../../lib/discardComposerDraft";
 import type { ContextMenuSource } from "@t3tools/contracts";
 import { contextMenuSourceOf } from "../../contextMenuSource";
@@ -34,6 +35,7 @@ import {
   draftSurfaceClassName,
   JUMP_HINT_SLOT_CLASS_NAME,
   JumpHintBadge,
+  SidebarTouchMenu,
   sidebarCardHeightRem,
 } from "./SidebarThreadRow";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
@@ -145,6 +147,7 @@ const SidebarDraftRow = memo(function SidebarDraftRow(props: {
   ) => void;
 }) {
   const { draftId, onContextMenu, onDiscard, onNavigate } = props;
+  const touchControls = useTouchControls();
   const [inviting, setInviting] = useState(false);
   const composer = props.composer ?? EMPTY_COMPOSER_PARTS;
   const gt = useGT();
@@ -236,7 +239,7 @@ const SidebarDraftRow = memo(function SidebarDraftRow(props: {
         onKeyDown={handleKeyDown}
       >
         <div
-          className="relative z-10 h-(--sidebar-card-height) px-(--sidebar-row-content-inset) py-(--sidebar-content-inset)"
+          className="relative z-10 h-(--sidebar-card-height) px-(--sidebar-row-content-inset) py-(--sidebar-content-inset) pointer-coarse:min-h-11 pointer-coarse:pe-11"
           style={{ "--sidebar-card-height": props.cardHeight } as CSSProperties}
         >
           <div className="flex h-5 min-w-0 items-center gap-1.5">
@@ -291,6 +294,13 @@ const SidebarDraftRow = memo(function SidebarDraftRow(props: {
             {preview}
           </div>
         </div>
+        {touchControls && (
+          <SidebarTouchMenu
+            rowId={`draft:${draftId}`}
+            title={preview}
+            onOpen={(position, source) => onContextMenu(draftId, position, source)}
+          />
+        )}
       </div>
     </li>
   );

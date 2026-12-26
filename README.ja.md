@@ -14,28 +14,86 @@
   <strong><a href="https://github.com/InternetBugs/NagiCode/releases">ダウンロード</a></strong> &nbsp; · &nbsp; <a href="#quick-start">はじめ方</a> &nbsp; · &nbsp; <a href="./docs/README.ja.md">ガイド</a>
 </p>
 
-<p align="center">
-  <img src="./assets/readme/chat-companion.png" width="960" alt="イロハのコンパニオンを表示した NagiCode のチャット画面" />
-</p>
-
 ## NagiCode でできること
 
 テストを走らせて別のウィンドウで資料を読んでいると、デスクトップの片隅でコンパニオンが手を差し出します。エージェントが確認を待っている合図です。差分を開いて気になる行にコメントし、外出先ではスマートフォンからテスト結果を確認できます。リポジトリもエージェントも作業用のパソコンに置いたままです。
 
-いつもの Codex や Claude Code に、好きなコンパニオンを組み合わせてみましょう。プリセットのほか、口調や立ち絵を指定して[チャットで自分だけのキャラクターを作る](#create-a-character)こともできます。
+いつもの Codex や Claude Code を使いながら、[チャットでキャラクターを作れます](#create-a-character)。一緒に決めたことは、後から[記憶と日記](#diary)で振り返れます。
 
-### T3 Code との違い
+<p align="center">
+  <img src="./assets/readme/chat-companion.png" width="960" alt="イロハのコンパニオンを表示した NagiCode のチャット画面" />
+</p>
+
+<p align="center">
+  <a href="#companion">キャラ</a> · <a href="#diary">日記</a> · <a href="#development">開発</a> · <a href="#mobile">スマホ</a> · <a href="#relay">Relay</a>
+</p>
+
+<a name="t3-code-との違い"></a>
+
+<details>
+<summary>T3 Code との違い</summary>
 
 NagiCode は独自に開発を続けている非公式フォークです。[2026 年 12 月 13 日のフォーク元](https://github.com/pingdotgg/t3code/commit/96c6ba208955336e6b230b75474db45d8db8ac05)と比較しています。
 
-| 機能           | フォーク時点の T3 Code                                 | NagiCode                                                                     |
-| -------------- | ------------------------------------------------------ | ---------------------------------------------------------------------------- |
-| 開発           | エージェントの並列実行、Worktree、ターミナル、差分、PR | 同じ開発機能に加え、コンパニオンも進捗を表示                                 |
-| コンパニオン   | ワークスペースでエージェントの動作を確認               | 自作キャラクター、デスクトップ表示、記憶、日記                               |
-| ブラウザー     | 内蔵ブラウザー                                         | 内蔵ブラウザーと Chrome・Edge 用の Nagi Browser サイドパネル                 |
-| リモート接続   | 直接接続とホスト型の T3 Connect                        | 直接接続と任意のセルフホスト Relay。コンパニオンのデータを暗号化して同期可能 |
-| 利用状況の分析 | プロダクト分析を内蔵                                   | ローカル診断を残し、内蔵のプロダクト分析を削除                               |
+| フォーク時点の T3 Code                                               | NagiCode                                                                     |
+| -------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| **開発**<br />エージェントの並列実行、Worktree、ターミナル、差分、PR | 同じ開発機能に加え、コンパニオンも進捗を表示                                 |
+| **コンパニオン**<br />ワークスペースでエージェントの動作を確認       | 自作キャラクター、デスクトップ表示、記憶、日記                               |
+| **ブラウザー**<br />内蔵ブラウザー                                   | 内蔵ブラウザーと Chrome・Edge 用の Nagi Browser サイドパネル                 |
+| **リモート接続**<br />直接接続とホスト型の T3 Connect                | 直接接続と任意のセルフホスト Relay。コンパニオンのデータを暗号化して同期可能 |
+| **利用状況の分析**<br />プロダクト分析を内蔵                         | ローカル診断を残し、内蔵のプロダクト分析を削除                               |
 
+</details>
+
+<a name="quick-start"></a>
+<a name="インストール"></a>
+
+## 🚀 クイックスタート
+
+1. **パソコンで起動する。** Windows では[リリースページ](https://github.com/InternetBugs/NagiCode/releases)から `.exe` を入手します。macOS、Linux、Web 版は下の手順でソースから起動できます。
+2. **エージェントに接続する。** ようこそ画面か **設定 → プロバイダー** からログインします。CLI を導入済みなら `codex login` や `claude auth login` も使えます。
+3. **プロジェクトを開く。** **新しいスレッド** でモデルを選び、「ユーザー設定はどこに保存される？」と聞いてみましょう。立ち絵から[コンパニオンの切り替え](#companion)や[キャラクターの作成](#create-a-character)ができます。
+
+**スマートフォンやタブレット**では、[Android 版の APK](https://github.com/InternetBugs/NagiCode/releases) をダウンロードするか、[Feather で iOS 版をインストール](#feather)して、[パソコンとペアリング](#mobile)します。
+
+画面表示は日本語、簡体字中国語、英語を含む 11 言語に対応しています。[外観の設定](./docs/user/appearance.md)
+
+<details>
+<summary>Web 版またはデスクトップ版をソースから起動する</summary>
+
+エージェントを動かすパソコンでソースから起動します。Git と [Vite+](https://viteplus.dev/guide/) をインストールしてください。Vite+ が [package.json](./package.json) 指定の Node.js を用意します。
+
+Windows では先頭のコマンドを `git clone -c core.longpaths=true https://github.com/InternetBugs/NagiCode.git` に置き換え、長いパスを有効にしてください。
+
+```sh
+git clone https://github.com/InternetBugs/NagiCode.git
+cd NagiCode
+vp i
+vp run dev
+```
+
+ターミナルに表示された**ペアリング URL 全体**を開きます。デスクトップ版なら最後のコマンドを `vp run dev:desktop` に置き換えます。
+
+</details>
+
+<details>
+<summary>デスクトップ版のビルドと CLI</summary>
+
+未署名のローカルデスクトップビルド（`NagiCode (Beta)`）は `release/` に出力されます。
+
+- **macOS（DMG）** — `vp run dist:desktop:dmg`
+- **Linux（AppImage）** — `vp run dist:desktop:linux`
+- **Windows（NSIS）** — `vp run dist:desktop:win`
+
+各プラットフォームのビルド要件（Rust、ネイティブツールチェーン、Linux の `libsecret` ヘッダーなど）は[開発ランブック](./docs/operations/00_development.md#desktop-artifacts)を参照してください。
+
+### CLI コマンド名について
+
+このフォークのサーバー CLI コマンド名は **`nagic`** です（例: `nagic`、`nagic serve`、`nagic pair`、`nagic relay`）。互換性のため、一部の内部パス・設定ファイル・環境変数には `~/.t3/userdata`、`t3.json`、`T3CODE_*` など上流の名称が残っています。詳細は [CLI リファレンス](./docs/user/cli.ja.md)をご覧ください。
+
+</details>
+
+<a name="companion"></a>
 <a name="コンパニオン機能companion"></a>
 
 ## 🌸 コンパニオンの紹介
@@ -85,6 +143,8 @@ NagiCode の MCP ツールを使えるエージェントを選び、新しいス
 
 </details>
 
+<a name="diary"></a>
+
 ## 📖 記憶と日記
 
 「先週、しおりの保存方法を変えたのはどうしてだっけ？」立ち絵のメニューから **Memories and diary** を開いてみましょう。読書アプリの作例では、同じ題名の本でも別々に進捗を保存するという決まりをハレが覚えています。イロハの日記には、両方の本が 42 ページ目で開いてしまった日のことが書かれています。
@@ -103,6 +163,8 @@ NagiCode の MCP ツールを使えるエージェントを選び、新しいス
 ![Bookshelf の作例にある個人の好みと仕事の記憶](./assets/readme/memories.png)
 
 </details>
+
+<a name="development"></a>
 
 ## 💻 普段の開発に使う
 
@@ -136,9 +198,16 @@ Chrome や Edge でテスト中のページを開いたまま、サイドパネ�
 2. `chrome://extensions` または `edge://extensions` でデベロッパーモードを有効にし、展開済みの拡張機能として `manifest.json` のあるフォルダーを読み込みます。
 3. 拡張機能のアイコンを押すと、同じパソコンの NagiCode に自動接続します。同時に接続できるブラウザーは一つです。切断するには **外部ブラウザーへのアクセス** をオフにします。
 
-|                                     Nagi Browser のサイドパネル                                      |                                 スマートフォン幅の Web 版                                  |
-| :--------------------------------------------------------------------------------------------------: | :----------------------------------------------------------------------------------------: |
-| <img src="./assets/readme/browser-panel.png" width="246" alt="接続済みのサイドパネルにいるイロハ" /> | <img src="./assets/readme/phone-web.png" width="294" alt="Bookshelf であいさつするハレ" /> |
+<details>
+<summary>Chrome と Edge のサイドパネルを見る</summary>
+
+<p align="center">
+  <img src="./assets/readme/browser-panel.png" width="246" alt="接続済みのサイドパネルにいるイロハ" />
+</p>
+
+</details>
+
+<a name="mobile"></a>
 
 ## 📱 外出先で作業を続ける
 
@@ -147,6 +216,19 @@ Chrome や Edge でテスト中のページを開いたまま、サイドパネ�
 - **外出先から** Tailscale または[セルフホスト Relay](#relay) を利用できます。直接接続できる場合はそちらが優先されます。
 - **複数のマシン** は **Settings → Environments** で SSH ホストを追加したり、環境同士をリンクして作業の委任や会話の移動をしたりできます。[リモート接続](./docs/user/remote-access.ja.md)
 - **iOS・Android のネイティブ版** はインストール後にホストとペアリングします。[ソースからビルドする](./apps/mobile/README.md)
+
+<details>
+<summary>スマートフォンでの Web 版の表示を見る</summary>
+
+<p align="center">
+  <img src="./assets/readme/phone-web.png" width="294" alt="Bookshelf であいさつするハレ" />
+</p>
+
+</details>
+
+<a name="feather"></a>
+
+### iPhone・iPad にインストールする
 
 iPhone または iPad で下のボタンをタップすると、NagiCode のソースを Feather に追加できます。プレリリース版も含まれます。インストール時はご自身の証明書で IPA に署名してください。[ソースの URL](https://raw.githubusercontent.com/InternetBugs/NagiCode/feather/AltSource.json) をコピーして手動で追加することもできます。
 
@@ -196,47 +278,6 @@ docker compose -f deploy/relay/docker-compose.yml up -d
 <p align="center">
   <img src="./assets/readme/self-hosted-relay.png" width="900" alt="セルフホスト Relay とホスト間コンパニオン同期を示す NagiCode の Sharing and access 設定画面" />
 </p>
-
-<a name="quick-start"></a>
-<a name="インストール"></a>
-
-## 🚀 クイックスタート
-
-エージェントを動かすパソコンでソースから起動します。Git と [Vite+](https://viteplus.dev/guide/) をインストールしてください。Vite+ が [package.json](./package.json) 指定の Node.js を用意します。
-
-Windows では先頭のコマンドを `git clone -c core.longpaths=true https://github.com/InternetBugs/NagiCode.git` に置き換え、長いパスを有効にしてください。
-
-```sh
-git clone https://github.com/InternetBugs/NagiCode.git
-cd NagiCode
-vp i
-vp run dev
-```
-
-1. ターミナルに表示された**ペアリング URL 全体**を開きます。デスクトップ版なら最後のコマンドを `vp run dev:desktop` に置き換えます。
-2. ようこそ画面か **Settings → Providers** からホスト上のエージェントを設定します。CLI をインストール済みなら `codex login` または `claude auth login` でログインできます。
-3. プロジェクトを開き、**New thread** でモデルを選んで「このプロジェクトはユーザー設定をどこに保存する？ テスト方法も教えて」と聞いてみましょう。立ち絵のメニューで[コンパニオンを選択・作成](#コンパニオン機能companion)できます。
-
-画面表示は日本語、簡体字中国語、英語を含む 11 言語に対応しています。[外観の設定](./docs/user/appearance.md)
-
-<details>
-<summary>デスクトップ版のビルドと CLI</summary>
-
-未署名のローカルデスクトップビルド（`NagiCode (Beta)`）は `release/` に出力されます。
-
-| プラットフォーム  | コマンド                    |
-| ----------------- | --------------------------- |
-| macOS（DMG）      | `vp run dist:desktop:dmg`   |
-| Linux（AppImage） | `vp run dist:desktop:linux` |
-| Windows（NSIS）   | `vp run dist:desktop:win`   |
-
-各プラットフォームのビルド要件（Rust、ネイティブツールチェーン、Linux の `libsecret` ヘッダーなど）は[開発ランブック](./docs/operations/00_development.md#desktop-artifacts)を参照してください。
-
-### CLI コマンド名について
-
-このフォークのサーバー CLI コマンド名は **`nagic`** です（例: `nagic`、`nagic serve`、`nagic pair`、`nagic relay`）。互換性のため、一部の内部パス・設定ファイル・環境変数には `~/.t3/userdata`、`t3.json`、`T3CODE_*` など上流の名称が残っています。詳細は [CLI リファレンス](./docs/user/cli.ja.md)をご覧ください。
-
-</details>
 
 ## ❓ よくある質問
 

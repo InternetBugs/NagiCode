@@ -14,28 +14,86 @@
   <strong><a href="https://github.com/InternetBugs/NagiCode/releases">下载安装</a></strong> &nbsp; · &nbsp; <a href="#quick-start">快速开始</a> &nbsp; · &nbsp; <a href="./docs/README.zh-CN.md">使用文档</a>
 </p>
 
-<p align="center">
-  <img src="./assets/readme/chat-companion.png" width="960" alt="NagiCode 主对话界面与伊吕波陪伴立绘" />
-</p>
-
 ## 为什么选择 NagiCode？
 
 测试跑到一半，你切到别的窗口查资料。桌面上的伙伴伸出手，提示 Agent 正在等你确认。点回工作台，在 Diff 里给要改的那一行加上评论，出门后再用手机看测试结果。代码和 Agent 都留在运行项目的电脑上。
 
-你可以继续用已经登录的 Codex 或 Claude Code，选一位内置伙伴，也可以[在对话里生成自己的角色](#create-a-character)，从说话习惯到立绘都由你决定。
+你可以继续用已经登录的 Codex 或 Claude Code，选一位内置伙伴或[自己创建角色](#create-a-character)。想知道上次为什么这样改，翻开[记忆与日记](#diary)就能回顾当时的讨论。
 
-### 和 T3 Code 有什么不同？
+<p align="center">
+  <img src="./assets/readme/chat-companion.png" width="960" alt="NagiCode 主对话界面与伊吕波陪伴立绘" />
+</p>
+
+<p align="center">
+  <a href="#companion">伙伴</a> · <a href="#diary">日记</a> · <a href="#development">开发</a> · <a href="#mobile">手机配对</a> · <a href="#relay">Relay</a>
+</p>
+
+<a name="和-t3-code-有什么不同"></a>
+
+<details>
+<summary>和 T3 Code 有什么不同？</summary>
 
 NagiCode 是社区独立维护的非官方 Fork。下表对照的是 [2026 年 12 月 13 日分叉时的 T3 Code](https://github.com/pingdotgg/t3code/commit/96c6ba208955336e6b230b75474db45d8db8ac05)。
 
-| 功能       | 分叉时的 T3 Code                          | NagiCode                                             |
-| ---------- | ----------------------------------------- | ---------------------------------------------------- |
-| 开发工作流 | 多 Agent 并行、Worktree、终端、Diff 和 PR | 沿用整套工作流，伙伴也会显示任务状态                 |
-| 角色陪伴   | 工作台内查看 Agent 活动                   | 自定义角色、桌面悬浮伙伴、记忆和日记                 |
-| 浏览器     | 内置浏览器                                | 内置浏览器，以及 Chrome 和 Edge 的 Nagi Browser 侧栏 |
-| 远程访问   | 直连和托管的 T3 Connect                   | 直连和可选的自托管 Relay，支持加密同步伙伴数据       |
-| 产品分析   | 内置产品遥测                              | 保留本地诊断，移除内置产品遥测                       |
+| 分叉时的 T3 Code                                              | NagiCode                                             |
+| ------------------------------------------------------------- | ---------------------------------------------------- |
+| **开发工作流**<br />多 Agent 并行、Worktree、终端、Diff 和 PR | 沿用整套工作流，伙伴也会显示任务状态                 |
+| **角色陪伴**<br />工作台内查看 Agent 活动                     | 自定义角色、桌面悬浮伙伴、记忆和日记                 |
+| **浏览器**<br />内置浏览器                                    | 内置浏览器，以及 Chrome 和 Edge 的 Nagi Browser 侧栏 |
+| **远程访问**<br />直连和托管的 T3 Connect                     | 直连和可选的自托管 Relay，支持加密同步伙伴数据       |
+| **产品分析**<br />内置产品遥测                                | 保留本地诊断，移除内置产品遥测                       |
 
+</details>
+
+<a name="quick-start"></a>
+<a name="安装"></a>
+
+## 🚀 快速开始
+
+1. **在电脑上启动 NagiCode。** Windows 用户从[发布页](https://github.com/InternetBugs/NagiCode/releases)下载 `.exe` 安装包。macOS、Linux 和 Web 版可按下方步骤从源码启动。
+2. **连接 Agent。** 在欢迎页或 **设置 → 智能体提供方** 中登录。已安装 CLI 时，可用 `codex login` 或 `claude auth login`。
+3. **打开项目。** 点击 **新建会话**，选好模型，试着问「这个项目在哪里保存用户偏好？」点击立绘就能[切换伙伴](#companion)或[创建角色](#create-a-character)。
+
+**在手机上继续工作。** 下载 [Android APK](https://github.com/InternetBugs/NagiCode/releases) 或[通过 Feather 安装 iOS 版](#feather)，然后[与电脑配对](#mobile)。
+
+界面支持简体中文、日语、英语等 11 种语言。[外观设置](./docs/user/appearance.md)
+
+<details>
+<summary>从源码启动 Web 版或桌面端</summary>
+
+要从源码启动主机，请在运行 Agent 的电脑上安装 Git 和 [Vite+](https://viteplus.dev/guide/)，Vite+ 会提供 [package.json](./package.json) 指定的 Node.js 版本。
+
+Windows 用户将下面第一行替换为 `git clone -c core.longpaths=true https://github.com/InternetBugs/NagiCode.git`，以启用长路径支持。
+
+```sh
+git clone https://github.com/InternetBugs/NagiCode.git
+cd NagiCode
+vp i
+vp run dev
+```
+
+打开终端打印的**完整配对链接**。想启动桌面端，把最后一条命令换成 `vp run dev:desktop`。
+
+</details>
+
+<details>
+<summary>打包桌面端和使用 CLI</summary>
+
+未签名的本地桌面构建产物（`NagiCode (Beta)`）会输出到 `release/`。
+
+- **macOS（DMG）** — `vp run dist:desktop:dmg`
+- **Linux（AppImage）** — `vp run dist:desktop:linux`
+- **Windows（NSIS）** — `vp run dist:desktop:win`
+
+各平台构建依赖（Rust、原生工具链、Linux `libsecret` 开发头文件等）见[开发手册](./docs/operations/00_development.md#desktop-artifacts)。
+
+### CLI 命令名说明
+
+本 Fork 的服务端命令行工具为 **`nagic`**（例如 `nagic`、`nagic serve`、`nagic pair`、`nagic relay`）。为保持兼容，部分内部路径、配置文件和环境变量仍沿用上游命名（如 `~/.t3/userdata`、`t3.json`、`T3CODE_*`）。完整子命令见 [CLI 参考](./docs/user/cli.zh-CN.md)。
+
+</details>
+
+<a name="companion"></a>
 <a name="陪伴功能companion"></a>
 
 ## 🌸 认识你的伙伴
@@ -85,6 +143,8 @@ NagiCode 是社区独立维护的非官方 Fork。下表对照的是 [2026 年 1
 
 </details>
 
+<a name="diary"></a>
+
 ## 📖 记忆与日记
 
 「上周为什么要改书签的存储方式？」点击伙伴立绘，打开**记忆与日记**。在这个阅读器示例里，小钩晴记下了同名书要分别保存进度的规则。翻开伊吕波的日记，还能读到两本书一起跳到第 42 页的排查经过。
@@ -103,6 +163,8 @@ NagiCode 是社区独立维护的非官方 Fork。下表对照的是 [2026 年 1
 ![Bookshelf 示例中的个人偏好与工作记忆](./assets/readme/memories.png)
 
 </details>
+
+<a name="development"></a>
 
 ## 💻 日常开发工作台
 
@@ -136,9 +198,16 @@ NagiCode 是社区独立维护的非官方 Fork。下表对照的是 [2026 年 1
 2. 在 `chrome://extensions` 或 `edge://extensions` 开启开发者模式，选择「加载已解压的扩展程序」，选中包含 `manifest.json` 的文件夹。
 3. 点击扩展图标，侧栏会自动连接本机 NagiCode。一次可连接一个浏览器。关闭「外部浏览器访问」即可断开。
 
-|                                    Nagi Browser 侧栏                                     |                                  手机宽度下的 Web 客户端                                  |
-| :--------------------------------------------------------------------------------------: | :---------------------------------------------------------------------------------------: |
-| <img src="./assets/readme/browser-panel.png" width="246" alt="已连接的侧栏中的伊吕波" /> | <img src="./assets/readme/phone-web.png" width="294" alt="小钩晴在 Bookshelf 中问候你" /> |
+<details>
+<summary>查看 Chrome 和 Edge 侧栏</summary>
+
+<p align="center">
+  <img src="./assets/readme/browser-panel.png" width="246" alt="已连接的侧栏中的伊吕波" />
+</p>
+
+</details>
+
+<a name="mobile"></a>
 
 ## 📱 随时随地继续工作
 
@@ -147,6 +216,19 @@ NagiCode 是社区独立维护的非官方 Fork。下表对照的是 [2026 年 1
 - **出门后**，通过 Tailscale 或[自托管 Relay](#relay) 连接。直连可用时客户端会优先直连。
 - **多台主机**，可在 **Settings → Environments** 添加 SSH 主机，或互联多个环境，跨机器委派任务和迁移会话。[远程访问](./docs/user/remote-access.zh-CN.md)
 - **iOS 和 Android 原生客户端**，安装后与主机配对。[从源码构建移动端](./apps/mobile/README.md)
+
+<details>
+<summary>查看手机上的 Web 界面</summary>
+
+<p align="center">
+  <img src="./assets/readme/phone-web.png" width="294" alt="小钩晴在 Bookshelf 中问候你" />
+</p>
+
+</details>
+
+<a name="feather"></a>
+
+### 在 iPhone 或 iPad 上安装
 
 在 iPhone 或 iPad 上点下方按钮，将 NagiCode 添加到 Feather。源包含预发布版，安装时需用自己的证书签名。也可以复制[源地址](https://raw.githubusercontent.com/InternetBugs/NagiCode/feather/AltSource.json)手动添加。
 
@@ -196,47 +278,6 @@ docker compose -f deploy/relay/docker-compose.yml up -d
 <p align="center">
   <img src="./assets/readme/self-hosted-relay.png" width="900" alt="NagiCode Sharing and access 设置页，展示自托管 Relay 与跨主机 Companion 同步" />
 </p>
-
-<a name="quick-start"></a>
-<a name="安装"></a>
-
-## 🚀 快速开始
-
-要从源码启动主机，请在运行 Agent 的电脑上安装 Git 和 [Vite+](https://viteplus.dev/guide/)，Vite+ 会提供 [package.json](./package.json) 指定的 Node.js 版本。
-
-Windows 用户将下面第一行替换为 `git clone -c core.longpaths=true https://github.com/InternetBugs/NagiCode.git`，以启用长路径支持。
-
-```sh
-git clone https://github.com/InternetBugs/NagiCode.git
-cd NagiCode
-vp i
-vp run dev
-```
-
-1. 打开终端打印的**完整配对链接**。想启动桌面端，把最后一条命令换成 `vp run dev:desktop`。
-2. 在欢迎页或 **Settings → Providers** 配置主机上的编码 Agent。已安装 CLI 时，可运行 `codex login` 或 `claude auth login` 登录。
-3. 打开项目，新建会话并选择模型。试着问「这个项目在哪里保存用户偏好？怎么测试？」点击立绘菜单就能[选择或创建伙伴](#陪伴功能companion)。
-
-界面支持简体中文、日语、英语等 11 种语言。[外观设置](./docs/user/appearance.md)
-
-<details>
-<summary>打包桌面端和使用 CLI</summary>
-
-未签名的本地桌面构建产物（`NagiCode (Beta)`）会输出到 `release/`：
-
-| 平台              | 命令                        |
-| ----------------- | --------------------------- |
-| macOS（DMG）      | `vp run dist:desktop:dmg`   |
-| Linux（AppImage） | `vp run dist:desktop:linux` |
-| Windows（NSIS）   | `vp run dist:desktop:win`   |
-
-各平台构建依赖（Rust、原生工具链、Linux `libsecret` 开发头文件等）见[开发手册](./docs/operations/00_development.md#desktop-artifacts)。
-
-### CLI 命令名说明
-
-本 Fork 的服务端命令行工具为 **`nagic`**（例如 `nagic`、`nagic serve`、`nagic pair`、`nagic relay`）。为保持兼容，部分内部路径、配置文件和环境变量仍沿用上游命名（如 `~/.t3/userdata`、`t3.json`、`T3CODE_*`）。完整子命令见 [CLI 参考](./docs/user/cli.zh-CN.md)。
-
-</details>
 
 ## ❓ 常见问题
 

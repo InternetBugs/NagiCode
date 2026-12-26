@@ -14,27 +14,84 @@
   <strong><a href="https://github.com/InternetBugs/NagiCode/releases">Download</a></strong> &nbsp; · &nbsp; <a href="#quick-start">Quick start</a> &nbsp; · &nbsp; <a href="./docs/README.md">Docs</a>
 </p>
 
-<p align="center">
-  <img src="./assets/readme/chat-companion.png" width="960" alt="NagiCode chat view with the Iroha companion" />
-</p>
-
 ## Why NagiCode?
 
 When an agent asks you to review a change, your companion reaches out from the corner of the desktop. Open the diff, leave a comment on the line that needs work, then take your phone with you while the tests run. The agent and the repository stay on your computer.
 
-You bring an agent you already use, such as Codex or Claude Code. Pick a built-in companion or [create one in chat](#create-a-character) with her own voice, greetings and artwork.
+Use an agent you already have, like Codex or Claude Code. Choose a built-in companion or [create your own](#create-a-character), then revisit past decisions in the [shared diary](#diary).
 
-### What changed from T3 Code?
+<p align="center">
+  <img src="./assets/readme/chat-companion.png" width="960" alt="NagiCode chat view with the Iroha companion" />
+</p>
+
+<p align="center">
+  <a href="#companion">Companions</a> · <a href="#diary">Diary</a> · <a href="#development">Tools</a> · <a href="#mobile">Mobile</a> · <a href="#relay">Relay</a>
+</p>
+
+<a name="what-changed-from-t3-code"></a>
+
+<details>
+<summary>What changed from T3 Code?</summary>
 
 NagiCode is an independently maintained fork. This comparison uses [the upstream revision we forked](https://github.com/pingdotgg/t3code/commit/96c6ba208955336e6b230b75474db45d8db8ac05) from December 13, 2026.
 
-| Feature           | T3 Code at the fork                                 | NagiCode                                                                               |
-| ----------------- | --------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| Development       | Parallel agents, worktrees, terminal, diffs and PRs | The same workflow, with task status on your companion                                  |
-| Companions        | Agent activity in the workspace                     | Custom characters, desktop portraits, memories and diaries                             |
-| Browser           | Built-in browser                                    | Built-in browser and the Nagi Browser side panel in Chrome and Edge                    |
-| Remote access     | Direct connections and hosted T3 Connect            | Direct connections and an optional self-hosted relay with an encrypted companion vault |
-| Product analytics | Built-in analytics                                  | Local diagnostics, with built-in product analytics removed                             |
+| T3 Code at the fork                                                      | NagiCode                                                                               |
+| ------------------------------------------------------------------------ | -------------------------------------------------------------------------------------- |
+| **Development**<br />Parallel agents, worktrees, terminal, diffs and PRs | The same workflow, with task status on your companion                                  |
+| **Companions**<br />Agent activity in the workspace                      | Custom characters, desktop portraits, memories and diaries                             |
+| **Browser**<br />Built-in browser                                        | Built-in browser and the Nagi Browser side panel in Chrome and Edge                    |
+| **Remote access**<br />Direct connections and hosted T3 Connect          | Direct connections and an optional self-hosted relay with an encrypted companion vault |
+| **Product analytics**<br />Built-in analytics                            | Local diagnostics, with built-in product analytics removed                             |
+
+</details>
+
+<a name="quick-start"></a>
+<a name="install"></a>
+
+## 🚀 Quick start
+
+1. **Start the host.** On Windows, download the `.exe` from [Releases](https://github.com/InternetBugs/NagiCode/releases). For macOS, Linux or the web app, use the source instructions below.
+2. **Connect an agent.** Sign in on the welcome page or in **Settings → Providers**. Already have the CLI? Run `codex login` or `claude auth login`.
+3. **Open a project.** Pick a model in **New thread** and ask “Where does this project save user preferences?” Select the portrait to [switch companions](#companion) or [create your own](#create-a-character).
+
+**On mobile**, install the [Android APK](https://github.com/InternetBugs/NagiCode/releases) or [use Feather on iOS](#feather), then [pair with your computer](#mobile).
+
+The interface supports 11 languages, including English, Simplified Chinese and Japanese. [Appearance settings](./docs/user/appearance.md)
+
+<details>
+<summary>Run the web or desktop app from source</summary>
+
+Build from source on the computer that will run your agents. Install Git and [Vite+](https://viteplus.dev/guide/) first. Vite+ provides the Node.js version pinned in [package.json](./package.json).
+
+On Windows, replace the first command with `git clone -c core.longpaths=true https://github.com/InternetBugs/NagiCode.git`.
+
+```sh
+git clone https://github.com/InternetBugs/NagiCode.git
+cd NagiCode
+vp i
+vp run dev
+```
+
+Open the **full pairing URL** printed in the terminal. For the desktop app, start with `vp run dev:desktop` in place of `vp run dev`.
+
+</details>
+
+<details>
+<summary>Build desktop installers and use the CLI</summary>
+
+Unsigned local desktop builds (`NagiCode (Beta)`) write to `release/`.
+
+- **macOS (DMG)** — `vp run dist:desktop:dmg`
+- **Linux (AppImage)** — `vp run dist:desktop:linux`
+- **Windows (NSIS)** — `vp run dist:desktop:win`
+
+Platform build prerequisites (Rust, native toolchains, and Linux `libsecret` headers) are documented in [Development runbook](./docs/operations/00_development.md#desktop-artifacts).
+
+### CLI naming note
+
+The server CLI command in this fork is **`nagic`** (for example `nagic`, `nagic serve`, `nagic pair`, `nagic relay`). Some internal paths, config files, and environment variables keep upstream names such as `~/.t3/userdata`, `t3.json`, and `T3CODE_*` for compatibility. See [CLI reference](./docs/user/cli.md).
+
+</details>
 
 <a name="companion"></a>
 
@@ -85,6 +142,8 @@ Each pose accepts PNG, JPEG, WebP, GIF, MP4 or WebM up to 16 MiB. You can add a 
 
 </details>
 
+<a name="diary"></a>
+
 ## 📖 Memories and diaries
 
 “Why did we change the bookmark key last week?” Open **Memories and diary** from the portrait menu. In this sample reading app, Hare remembers that two books can share a title. Iroha’s diary tells the story of how both books ended up on page 42.
@@ -103,6 +162,8 @@ Automatic extraction and diary writing use your configured [text generation mode
 ![Personal preferences and project memories from the Bookshelf example](./assets/readme/memories.png)
 
 </details>
+
+<a name="development"></a>
 
 ## 💻 Everyday development
 
@@ -136,9 +197,16 @@ Keep the page you are testing open in Chrome or Edge and chat in the side panel.
 2. In `chrome://extensions` or `edge://extensions`, enable **Developer mode**, choose **Load unpacked** and select the folder containing `manifest.json`.
 3. Click the extension icon. The panel connects to NagiCode on this computer. One browser can connect at a time. Disable **External browser access** to disconnect.
 
-|                                      Nagi Browser side panel                                      |                                  Web client at phone width                                   |
-| :-----------------------------------------------------------------------------------------------: | :------------------------------------------------------------------------------------------: |
-| <img src="./assets/readme/browser-panel.png" width="246" alt="Iroha in a connected side panel" /> | <img src="./assets/readme/phone-web.png" width="294" alt="Hare greeting you in Bookshelf" /> |
+<details>
+<summary>See the Chrome and Edge side panel</summary>
+
+<p align="center">
+  <img src="./assets/readme/browser-panel.png" width="246" alt="Iroha in a connected side panel" />
+</p>
+
+</details>
+
+<a name="mobile"></a>
 
 ## 📱 Pick up the same thread anywhere
 
@@ -147,6 +215,19 @@ Keep the host awake. On the desktop, open **Settings → Sharing & access**, ena
 - **Away from home** — Use Tailscale or [host your own relay](#relay). The client prefers direct connections when reachable.
 - **Multiple machines** — Add an SSH host in **Settings → Environments** or link hosts to delegate work and move a conversation. [Remote access](./docs/user/remote-access.md)
 - **Native iOS and Android clients** — Install the mobile app and pair it with your host. [Build from source](./apps/mobile/README.md)
+
+<details>
+<summary>See the web client on a phone</summary>
+
+<p align="center">
+  <img src="./assets/readme/phone-web.png" width="294" alt="Hare greeting you in Bookshelf" />
+</p>
+
+</details>
+
+<a name="feather"></a>
+
+### Install on iPhone or iPad
 
 On your iPhone or iPad, tap the button below to add NagiCode to Feather. The source includes pre-releases. Sign the IPA with your own certificate to install it. You can also copy the [source URL](https://raw.githubusercontent.com/InternetBugs/NagiCode/feather/AltSource.json) to add it manually.
 
@@ -196,47 +277,6 @@ For a second computer that runs its own agents, open **Sharing & access → Cros
 <p align="center">
   <img src="./assets/readme/self-hosted-relay.png" width="900" alt="NagiCode Sharing and access settings showing self-hosted relay and cross-host companion sync" />
 </p>
-
-<a name="quick-start"></a>
-<a name="install"></a>
-
-## 🚀 Quick start
-
-Build from source on the computer that will run your agents. Install Git and [Vite+](https://viteplus.dev/guide/) first. Vite+ provides the Node.js version pinned in [package.json](./package.json).
-
-On Windows, replace the first command with `git clone -c core.longpaths=true https://github.com/InternetBugs/NagiCode.git`.
-
-```sh
-git clone https://github.com/InternetBugs/NagiCode.git
-cd NagiCode
-vp i
-vp run dev
-```
-
-1. Open the **full pairing URL** printed in the terminal. For the desktop app, start with `vp run dev:desktop` in place of `vp run dev`.
-2. On the welcome page or in **Settings → Providers**, set up a coding agent on the host. For an installed CLI, use `codex login` or `claude auth login`.
-3. Open a project, select **New thread** and pick a model. Try “Find where this project saves user preferences and explain how to test it.” Open the portrait menu to [choose or create a companion](#companion).
-
-The interface supports 11 languages, including English, Simplified Chinese and Japanese. [Appearance settings](./docs/user/appearance.md)
-
-<details>
-<summary>Build desktop installers and use the CLI</summary>
-
-Unsigned local desktop builds (`NagiCode (Beta)`) write to `release/`:
-
-| Platform         | Command                     |
-| ---------------- | --------------------------- |
-| macOS (DMG)      | `vp run dist:desktop:dmg`   |
-| Linux (AppImage) | `vp run dist:desktop:linux` |
-| Windows (NSIS)   | `vp run dist:desktop:win`   |
-
-Platform build prerequisites (Rust, native toolchains, and Linux `libsecret` headers) are documented in [Development runbook](./docs/operations/00_development.md#desktop-artifacts).
-
-### CLI naming note
-
-The server CLI command in this fork is **`nagic`** (for example `nagic`, `nagic serve`, `nagic pair`, `nagic relay`). Some internal paths, config files, and environment variables keep upstream names such as `~/.t3/userdata`, `t3.json`, and `T3CODE_*` for compatibility. See [CLI reference](./docs/user/cli.md).
-
-</details>
 
 ## ❓ Frequently asked questions
 

@@ -3,6 +3,7 @@ import {
   CompanionTeam,
   DEFAULT_COMPANION_TEAM,
   companionAddress,
+  companionRole,
   companionRelationship,
   type CompanionTeamCommand,
   type CompanionTeamLine,
@@ -92,6 +93,7 @@ const Pending = Schema.Struct({
   runId: Schema.NullOr(RunId),
   history: Schema.Boolean,
   diary: Schema.Boolean,
+  roleChat: Schema.optionalKey(Schema.Boolean),
   urgent: Schema.Boolean,
 });
 type Pending = typeof Pending.Type;
@@ -440,16 +442,28 @@ const make = Effect.gen(function* () {
       return { ...state, team: { ...team, members } };
     });
   });
+  const sideChatRole = Effect.fn("CompanionMemory.sideChatRole")(function* (
+    threadId: ThreadId,
+    companionId: string,
+  ) {
+    yield* ensureLoaded;
+    const settings = yield* serverSettings.getSettings;
+    const { profile, invited, active } = threadCompanions(settings, current.team, threadId);
+    if (!profile || !(invited.includes(companionId) || active.includes(companionId))) return;
+    return companionRole(current.team, companionId);
+  });
   const beginTurn = Effect.fn("CompanionMemory.beginTurn")(function* (
     settings: ServerSettingsData,
     threadId: ThreadId,
     runId: RunId,
+    companionId?: string,
   ) {
     const saved = yield* update((state) => {
       const team = state.team;
       if (companionRunAuthor(team, threadId, runId) !== undefined) return state;
-      const { leadId, profile } = threadCompanions(settings, team, threadId);
-      const author = leadId && profile ? { id: leadId, name: profile.name } : null;
+      const id = companionId ?? threadCompanions(settings, team, threadId).leadId;
+      const profile = id && character(settings, id);
+      const author = id && profile ? { id, name: profile.name } : null;
       const authors = {
         ...team.authors,
         [threadId]: { ...team.authors?.[threadId], [runId]: author },
@@ -459,13 +473,14 @@ const make = Effect.gen(function* () {
     const author = companionRunAuthor(saved.team, threadId, runId);
     const profile = author && character(settings, author.id);
     if (!profile || !author || !settings.companion?.enabled) return null;
+    if (companionId && author.id !== companionId) return null;
     return {
       author,
       profile: {
         ...profile,
         name: author.name,
         enabled: true,
-        subagentPersonaEnabled: settings.companion.subagentPersonaEnabled,
+        subagentPersonaEnabled: !companionId && settings.companion.subagentPersonaEnabled,
       },
     };
   });
@@ -477,6 +492,7 @@ const make = Effect.gen(function* () {
   ) {
     if (!settings.companion?.enabled || current.preferences.privateThreads.includes(threadId))
       return;
+    if ((yield* projections.findThread(threadId))?.lineage.companionId) return;
     const parent = current.team.assignments.findLast((a) => a.childThreadId === threadId);
     if (parent) return parent.status === "cancelled" ? undefined : parent.helper;
     if (!runId) return;
@@ -519,6 +535,7 @@ const make = Effect.gen(function* () {
   ) {
     yield* ensureLoaded;
     if (
+      thread.lineage.companionId ||
       !settings.companion?.enabled ||
       !settings.companion.subagentPersonaEnabled ||
       !allowed(current.preferences, { projectId: thread.projectId, threadId: thread.id })
@@ -1008,6 +1025,7 @@ const make = Effect.gen(function* () {
     projectId: ProjectId,
     runId: RunId,
     author: CompanionAuthor,
+    lineage?: OrchestrationV2AppThread["lineage"],
   ) {
     yield* ensureLoaded;
     const now = yield* Clock.currentTimeMillis;
@@ -1019,7 +1037,13 @@ const make = Effect.gen(function* () {
       author,
       date: DateTime.formatIso(message.createdAt),
     };
-    const hidden = !allowed(current.preferences, source) || privateText(message.text);
+    const roleChat = !!lineage?.companionId;
+    const hidden =
+      !allowed(current.preferences, source) ||
+      privateText(message.text) ||
+      (roleChat &&
+        lineage.parentThreadId &&
+        current.preferences.privateThreads.includes(lineage.parentThreadId));
     let urgent = false;
     yield* update((state) => {
       if (
@@ -1034,7 +1058,10 @@ const make = Effect.gen(function* () {
       urgent = /(?:记住|记一下|记下来|記住|remember (?:that|this|my)|覚えて)/iu.test(message.text);
       return {
         ...state,
-        queue: [...state.queue, { source, runId, history: false, diary: true, urgent }],
+        queue: [
+          ...state.queue,
+          { source, runId, history: false, diary: !roleChat, roleChat, urgent },
+        ],
       };
     });
     if (
@@ -1048,7 +1075,10 @@ const make = Effect.gen(function* () {
       .search(current.notes, message.text, now)
       .pipe(Effect.orElseSucceed(() => new Map<string, number>()));
     if (!allowed(current.preferences, source)) return null;
-    return recall(current.notes, message.text, author, now, similarities, current.preferences);
+    const notes = roleChat
+      ? current.notes.filter((note) => note.author?.id === author.id)
+      : current.notes;
+    return recall(notes, message.text, author, now, similarities, current.preferences);
   });
   const history = Effect.fn("CompanionMemory.history")(function* (
     command: Extract<CompanionJournalCommand, { type: "history" }>,
@@ -1068,6 +1098,7 @@ const make = Effect.gen(function* () {
       ...current.queue.map((item) => item.source.messageId),
     ]);
     for (const thread of threads) {
+      if (thread.lineage.companionId) continue;
       if (projectId && thread.projectId !== projectId) continue;
       if (!allowed(current.preferences, { threadId: thread.id, projectId: thread.projectId }))
         continue;
@@ -1197,6 +1228,7 @@ const make = Effect.gen(function* () {
       .filter(
         (n) =>
           !n.archived &&
+          (!first.roleChat || n.author?.id === author?.id) &&
           n.kind !== "impression" &&
           n.kind !== "experience" &&
           safeNote(n) &&
@@ -1214,7 +1246,7 @@ const make = Effect.gen(function* () {
       (first.history && current.paused)
     )
       return;
-    if (turns.length && (yield* reserve(prompt, 1000)) !== "reserved") return;
+    if (turns.length && !first.roleChat && (yield* reserve(prompt, 1000)) !== "reserved") return;
     const generated = turns.length
       ? yield* generate(prompt, settings.textGenerationModelSelection)
       : { notes: [] };
@@ -1232,7 +1264,8 @@ const make = Effect.gen(function* () {
             : fact.kind === "work"
               ? source.projectId
               : "user";
-      const id = fact.kind + "/" + scopeId + "/" + (fact.topic.trim() || source.messageId);
+      const owner = first.roleChat && author ? author.id + "/" : "";
+      const id = owner + fact.kind + "/" + scopeId + "/" + (fact.topic.trim() || source.messageId);
       return [
         {
           id: id.slice(0, 160),
@@ -1444,6 +1477,15 @@ const make = Effect.gen(function* () {
     const target =
       current.diaries.find((d) => current.writeNow.includes(d.id) && eligible(d, true)) ??
       current.diaries.find((d) => eligible(d, false));
+    // A diary or regular batch waiting for tomorrow's allowance must not block a role chat.
+    const roleBatch = [...batches.values()].find((group) => group[0]?.roleChat);
+    if (
+      roleBatch &&
+      (roleBatch.some((item) => item.urgent) ||
+        now - Date.parse(roleBatch.at(-1)!.source.date) >= prefs.idleMinutes * 60000)
+    ) {
+      return yield* processBatch(roleBatch, settings, now);
+    }
     if (target) {
       if (progress?.id === target.id && blockedDay === clock.day) return;
       return yield* writeDiary(target, settings).pipe(
@@ -1959,6 +2001,7 @@ const make = Effect.gen(function* () {
   return {
     ensureLoaded,
     observeThread,
+    sideChatRole,
     beginTurn,
     context,
     delegation,

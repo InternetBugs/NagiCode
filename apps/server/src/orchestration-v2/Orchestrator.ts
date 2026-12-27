@@ -249,6 +249,7 @@ import { newGroupFor } from "./threadGroups.ts";
 import { planThreadDeletion } from "./ThreadDeletion.ts";
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import * as ServerSettings from "../serverSettings.ts";
+import * as CompanionMemory from "../companion/Memory.ts";
 import { limitRecoveryCommand } from "./usageLimitRecovery.ts";
 
 const isMessageQuestionAnswer = Schema.is(
@@ -1864,6 +1865,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
   const providerSessions = yield* ProviderSessionManagerV2;
   const providerSwitchService = yield* ProviderSwitchServiceV2;
   const serverSettings = yield* ServerSettings.ServerSettingsService;
+  const companionMemory = Option.getOrNull(yield* Effect.serviceOption(CompanionMemory.Memory));
   const runtimePolicy = yield* RuntimePolicyV2;
   const threadForkService = yield* ThreadForkServiceV2;
   const threadDispatch = yield* ThreadCommandExecutor.ThreadCommandExecutor;
@@ -2136,7 +2138,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
 
   /** Side chats live inside their parent, so deleting or archiving the parent takes them too. */
   const liveSideChatIds = Effect.fn("Orchestrator.liveSideChatIds")(
-    function* (threadId: ThreadId) {
+    function* (threadId: ThreadId, companionId?: string) {
       const { contextTransfers } = yield* projectionStore
         .getThreadRecords(threadId, ["contextTransfers"])
         .pipe(
@@ -2148,13 +2150,17 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       for (const transfer of contextTransfers) {
         if (transfer.type !== "fork" || transfer.sourceThreadId !== threadId) continue;
         const child = yield* projectionStore.findThread(transfer.targetThreadId);
-        if (child?.lineage.sideChat === true && child.deletedAt === null) {
+        if (
+          child?.lineage.sideChat === true &&
+          child.deletedAt === null &&
+          (companionId === undefined || child.lineage.companionId === companionId)
+        ) {
           sideChatIds.push(child.id);
         }
       }
       return sideChatIds;
     },
-    (effect, threadId) =>
+    (effect, threadId, _companionId?: string) =>
       effect.pipe(Effect.mapError((cause) => new OrchestratorProjectionError({ threadId, cause }))),
   );
 
@@ -6897,6 +6903,30 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       });
     }
 
+    let companionModel;
+    if (command.companionId !== undefined) {
+      const role =
+        companionMemory && command.sideChat && command.sourcePoint.type === "latest_stable"
+          ? yield* mapDispatchError(command)(
+              companionMemory.sideChatRole(command.sourceThreadId, command.companionId),
+            )
+          : undefined;
+      if (!role) {
+        return yield* new OrchestratorDispatchError({
+          commandId: command.commandId,
+          commandType: command.type,
+          cause: "Invite this companion before starting a side chat.",
+        });
+      }
+      const existing = yield* liveSideChatIds(command.sourceThreadId, role.id);
+      if (existing.length) {
+        return yield* new OrchestratorThreadAlreadyExistsError({
+          commandId: command.commandId,
+          threadId: existing[0]!,
+        });
+      }
+      companionModel = role.model;
+    }
     const sourceRun = runForSourcePoint(sourceProjection, command.sourcePoint);
 
     // A side chat may open during the parent's first turn; it starts from a digest instead.
@@ -6954,6 +6984,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         targetThreadId: command.targetThreadId,
         ...(command.title === undefined ? {} : { title: command.title }),
         ...(command.sideChat ? { sideChat: true } : {}),
+        ...(command.companionId === undefined ? {} : { companionId: command.companionId }),
+        ...(companionModel && { modelSelection: companionModel }),
         ...(group === undefined ? {} : { group }),
         createdBy: command.createdBy,
         creationSource: command.creationSource,

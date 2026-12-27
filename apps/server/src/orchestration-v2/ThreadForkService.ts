@@ -61,6 +61,10 @@ export interface ThreadForkServiceV2Shape {
     readonly targetThreadId: ThreadId;
     readonly title?: string;
     readonly sideChat?: boolean;
+    /** The companion the side chat speaks as. Only a side chat has one. */
+    readonly companionId?: string;
+    /** The companion role's model; omitted keeps the source thread's. */
+    readonly modelSelection?: OrchestrationV2AppThread["modelSelection"];
     /** The group the fork joins: its source's, or one made for both. Not for a side chat. */
     readonly group?: ThreadGroup;
     readonly createdBy: OrchestrationV2Actor;
@@ -95,6 +99,13 @@ export const layer: Layer.Layer<ThreadForkServiceV2> = Layer.succeed(
             : "A subagent cannot start a side chat.",
         });
       }
+      if (input.companionId !== undefined && input.sideChat !== true) {
+        return yield* new ThreadForkPlanError({
+          sourceThreadId: input.sourceProjection.thread.id,
+          targetThreadId: input.targetThreadId,
+          cause: "Only a side chat can run as a companion.",
+        });
+      }
       if (sourceRun !== null && !isForkableSourceRunStatus(sourceRun.status)) {
         return yield* new ThreadForkPlanError({
           sourceThreadId: input.sourceProjection.thread.id,
@@ -119,6 +130,10 @@ export const layer: Layer.Layer<ThreadForkServiceV2> = Layer.succeed(
         pullRequests: input.sourceProjection.thread.pullRequests?.map(
           ({ watch: _watch, ...link }) => link,
         ),
+        ...(input.modelSelection && {
+          modelSelection: input.modelSelection,
+          providerInstanceId: input.modelSelection.instanceId,
+        }),
         createdBy: input.createdBy,
         creationSource: input.creationSource,
         id: input.targetThreadId,
@@ -132,6 +147,7 @@ export const layer: Layer.Layer<ThreadForkServiceV2> = Layer.succeed(
           relationshipToParent: "fork",
           rootThreadId: input.sourceProjection.thread.lineage.rootThreadId,
           ...(input.sideChat ? { sideChat: true } : {}),
+          ...(input.companionId === undefined ? {} : { companionId: input.companionId }),
         },
         forkedFrom:
           sourceRun === null

@@ -540,6 +540,15 @@ it.effect(
       const next = yield* memory.beginTurn(DEFAULT_SERVER_SETTINGS, threadId, nextRun);
       assert.equal(next?.author.id, "hare");
       yield* memory.team({ ...members, action: "invite", companionId: "ibuki" });
+      assert.equal((yield* memory.sideChatRole(threadId, "ibuki"))?.id, "ibuki");
+      assert.isUndefined(yield* memory.sideChatRole(threadId, "hare"));
+      const sideId = ThreadId.make("thread:side");
+      const side = yield* memory.beginTurn(DEFAULT_SERVER_SETTINGS, sideId, nextRun, "ibuki");
+      assert.equal(side?.author.id, "ibuki");
+      assert.isFalse(side?.profile.subagentPersonaEnabled);
+      assert.isNull(
+        yield* memory.beginTurn(DEFAULT_SERVER_SETTINGS, sideId, RunId.make("gone"), "removed"),
+      );
       const directory = (yield* memory.team({ type: "directory" }))!;
       assert.isEmpty(directory.assignments);
       assert.isUndefined(directory.authors);

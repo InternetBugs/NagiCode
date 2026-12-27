@@ -1766,7 +1766,9 @@ export const layer: Layer.Layer<
         } else if (!manualResume && !slashCommand) {
           const settings = yield* serverSettings.getSettings.pipe(Effect.orElseSucceed(() => null));
           const directInput = isCompanionInput(projection.thread, providerMessage, promptText);
+          const companionId = projection.thread.lineage.companionId;
           if (
+            !companionId &&
             directInput &&
             settings &&
             invokesPersonaSkill(promptText, settings, projection.thread)
@@ -1781,12 +1783,14 @@ export const layer: Layer.Layer<
           } else if (directInput && settings?.companion?.enabled) {
             const participant = memory
               ? yield* memory
-                  .beginTurn(settings, projection.thread.id, run.id)
+                  .beginTurn(settings, projection.thread.id, run.id, companionId)
                   .pipe(Effect.orElseSucceed(() => null))
-              : {
-                  profile: settings.companion,
-                  author: { id: activeCompanionId(settings), name: settings.companion.name },
-                };
+              : companionId
+                ? null
+                : {
+                    profile: settings.companion,
+                    author: { id: activeCompanionId(settings), name: settings.companion.name },
+                  };
             const history =
               memory && participant
                 ? yield* memory
@@ -1795,6 +1799,7 @@ export const layer: Layer.Layer<
                       projection.thread.projectId,
                       run.id,
                       participant.author,
+                      projection.thread.lineage,
                     )
                     .pipe(Effect.orElseSucceed(() => null))
                 : null;
@@ -1809,6 +1814,7 @@ export const layer: Layer.Layer<
           }
           if (
             memory &&
+            !companionId &&
             settings?.companion?.enabled &&
             !providerMessage.context?.guest &&
             (directInput || projection.thread.lineage.relationshipToParent === "subagent")

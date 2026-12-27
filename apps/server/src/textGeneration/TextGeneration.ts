@@ -53,6 +53,7 @@ const resolveInstance = (
         : Effect.fail(
             new TextGenerationError({
               operation,
+              modelUnavailable: true,
               detail: `No provider instance registered for id '${instanceId}'.`,
             }),
           ),
@@ -116,6 +117,7 @@ export const make = Effect.gen(function* () {
       ) {
         return yield* new TextGenerationError({
           operation,
+          modelUnavailable: true,
           detail: "The selected text generation model is unavailable for this companion request.",
         });
       }

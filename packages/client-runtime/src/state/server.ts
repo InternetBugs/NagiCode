@@ -2003,6 +2003,19 @@ export function createServerEnvironmentAtoms<R, E>(
     ),
   );
   // Atom.family holds weak references. A nested family can be collected while its thread is mounted.
+  const companionRosterByThread = Atom.family(
+    ([environmentId, threadId]: readonly [EnvironmentId, ThreadId | null]) =>
+      runtime
+        .atom((get) => {
+          const session = options.preparedConnectionValueAtom?.(environmentId);
+          const prepared = session ? Option.getOrNull(get(session)) : null;
+          if (!prepared || !threadId) return Effect.succeed(DEFAULT_COMPANION_TEAM);
+          return companionApi(prepared)
+            .roster(threadId)
+            .pipe(Effect.map((roster) => ({ ...DEFAULT_COMPANION_TEAM, ...roster })));
+        })
+        .pipe(Atom.setIdleTTL(0)),
+  );
   const companionTeamByThread = Atom.family(
     ([environmentId, threadId]: readonly [EnvironmentId, ThreadId | null | undefined]) =>
       runtime
@@ -2045,6 +2058,8 @@ export function createServerEnvironmentAtoms<R, E>(
       concurrency: { mode: "singleFlight", key: ({ environmentId }) => environmentId },
     }),
     companionJournal,
+    companionRoster: (environmentId: EnvironmentId) => (threadId: ThreadId | null) =>
+      companionRosterByThread([environmentId, threadId]),
     companionDirectory: (environmentId: EnvironmentId) =>
       companionTeamByThread([environmentId, undefined]),
     companionTeam: (environmentId: EnvironmentId) => (threadId: ThreadId | null) =>

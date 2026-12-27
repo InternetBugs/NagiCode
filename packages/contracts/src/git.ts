@@ -427,6 +427,7 @@ export class TextGenerationError extends Schema.TaggedError<TextGenerationError>
   {
     operation: Schema.String,
     detail: Schema.String,
+    modelUnavailable: Schema.optionalKey(Schema.Boolean),
     cause: Schema.optional(Schema.Defect()),
   },
 ) {

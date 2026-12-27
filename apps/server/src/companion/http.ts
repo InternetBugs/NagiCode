@@ -81,6 +81,26 @@ export const layer = HttpApiBuilder.group(
     const bundles = yield* CharacterBundle.CharacterBundle;
     return handlers
       .handle(
+        "roster",
+        Effect.fn("environment.companion.roster")(function* ({ endpoint, payload }) {
+          yield* annotateEnvironmentRequest(endpoint.identifier);
+          yield* requireEnvironmentScope(AuthOrchestrationReadScope);
+          return yield* memory
+            .roster(payload.threadId)
+            .pipe(Effect.catch((cause) => failEnvironmentInternal("internal_error", cause)));
+        }),
+      )
+      .handle(
+        "mention",
+        Effect.fn("environment.companion.mention")(function* ({ endpoint, payload }) {
+          yield* guard(endpoint.identifier);
+          yield* requireEnvironmentScope(AuthOrchestrationReadScope);
+          return yield* memory
+            .mention(payload)
+            .pipe(Effect.catch((cause) => failEnvironmentInternal("internal_error", cause)));
+        }),
+      )
+      .handle(
         "team",
         Effect.fn("environment.companion.team")(function* ({ endpoint, payload }) {
           yield* guard(endpoint.identifier);

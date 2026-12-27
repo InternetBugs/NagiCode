@@ -32,7 +32,12 @@ import {
   CompanionCharacterImportResult,
   CompanionPreferences,
 } from "./companion.ts";
-import { CompanionTeam, CompanionTeamCommand } from "./companionTeam.ts";
+import {
+  CompanionTeam,
+  CompanionTeamCommand,
+  CompanionMention,
+  CompanionMentionResult,
+} from "./companionTeam.ts";
 import {
   SelfRelayConfigureRequest,
   SelfRelayGenerateSyncKeyResult,
@@ -1066,6 +1071,22 @@ class EnvironmentWebhooksHttpApi extends HttpApiGroup.make("webhooks")
   .annotate(HttpApi.RedactedNames, { params: ["token"] }) {}
 
 class EnvironmentCompanionHttpApi extends HttpApiGroup.make("companion")
+  .add(
+    HttpApiEndpoint.post("roster", "/api/companion/roster", {
+      headers: OptionalBearerHeaders,
+      payload: Schema.Struct({ threadId: ThreadId }),
+      success: Schema.Struct({ members: CompanionTeam.fields.members }),
+      error: EnvironmentScopedOperationErrors,
+    }).middleware(EnvironmentAuthenticatedAuth),
+  )
+  .add(
+    HttpApiEndpoint.post("mention", "/api/companion/mention", {
+      headers: OptionalBearerHeaders,
+      payload: CompanionMention,
+      success: CompanionMentionResult,
+      error: EnvironmentScopedOperationErrors,
+    }).middleware(EnvironmentAuthenticatedAuth),
+  )
   .add(
     HttpApiEndpoint.post("team", "/api/companion/team", {
       headers: OptionalBearerHeaders,

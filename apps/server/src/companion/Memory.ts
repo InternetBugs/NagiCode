@@ -6,6 +6,8 @@ import {
   companionRole,
   companionRelationship,
   type CompanionTeamCommand,
+  type CompanionMention,
+  type CompanionMentionResult,
   type CompanionTeamLine,
   type CompanionAssignment,
   type OrchestrationV2Subagent,
@@ -442,14 +444,22 @@ const make = Effect.gen(function* () {
       return { ...state, team: { ...team, members } };
     });
   });
+  const roster = Effect.fn("CompanionMemory.roster")(function* (threadId: ThreadId) {
+    yield* ensureLoaded;
+    const settings = yield* serverSettings.getSettings;
+    const { leadId, invited, active } = threadCompanions(settings, current.team, threadId);
+    return {
+      members: {
+        [threadId]: { leadId, invited: leadId ? [...new Set([...invited, ...active])] : [] },
+      },
+    };
+  });
   const sideChatRole = Effect.fn("CompanionMemory.sideChatRole")(function* (
     threadId: ThreadId,
     companionId: string,
   ) {
-    yield* ensureLoaded;
-    const settings = yield* serverSettings.getSettings;
-    const { profile, invited, active } = threadCompanions(settings, current.team, threadId);
-    if (!profile || !(invited.includes(companionId) || active.includes(companionId))) return;
+    const { members } = yield* roster(threadId);
+    if (!members[threadId]?.invited.includes(companionId)) return;
     return companionRole(current.team, companionId);
   });
   const beginTurn = Effect.fn("CompanionMemory.beginTurn")(function* (
@@ -613,6 +623,7 @@ const make = Effect.gen(function* () {
   ) {
     const settings = yield* serverSettings.getSettings;
     const thread = yield* projections.findThread(threadId);
+    if (thread?.lineage.companionId) return;
     const projectId = thread?.projectId ?? ProjectId.make("draft:" + threadId);
     const at = yield* Clock.currentTimeMillis;
     let task: CompanionAssignment | undefined;
@@ -624,6 +635,7 @@ const make = Effect.gen(function* () {
           item.threadId === threadId &&
           item.helper.id === helperId &&
           item.lead.id === leadId &&
+          (item.runId !== null || item.childThreadId !== null || invited.includes(helperId)) &&
           item.status !== "cancelled",
       );
       if (task || !invited.includes(helperId)) return state;
@@ -648,7 +660,7 @@ const make = Effect.gen(function* () {
     });
     return task;
   });
-  const speak = Effect.fn("CompanionMemory.speak")(
+  const trySpeak = Effect.fn("CompanionMemory.trySpeak")(
     function* (
       task: CompanionAssignment,
       author: CompanionAuthor,
@@ -726,7 +738,8 @@ const make = Effect.gen(function* () {
         withImpression,
         !!question,
       );
-      if ((yield* reserve(prompt, withImpression ? 320 : 160)) !== "reserved") return;
+      if ((yield* reserve(prompt, withImpression ? 320 : 160)) !== "reserved")
+        return { reason: "budget" } as const;
       const cwd = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-team-" });
       const modelSelection =
         state.team.roles.find((role) => role.id === author.id)?.model ??
@@ -766,8 +779,48 @@ const make = Effect.gen(function* () {
     },
     Effect.scoped,
     Effect.timeout("40 seconds"),
-    Effect.orElseSucceed(() => undefined),
   );
+  const speak = Effect.fn("CompanionMemory.speak")(function* (
+    ...args: Parameters<typeof trySpeak>
+  ) {
+    const result = yield* trySpeak(...args).pipe(Effect.orElseSucceed(() => undefined));
+    return result && "impression" in result ? result : undefined;
+  });
+  const mention = Effect.fn("CompanionMemory.mention")(function* (command: CompanionMention) {
+    yield* ensureLoaded;
+    const { threadId, helperId } = command;
+    const question = command.text.trim();
+    if (!question || privateText(question)) return { reason: "failed" } as const;
+    const settings = yield* serverSettings.getSettings;
+    const members = threadCompanions(settings, current.team, threadId);
+    if (!members.leadId) return { reason: "disabled" } as const;
+    if (!character(settings, helperId)) return { reason: "removed" } as const;
+    const task = yield* conversation(threadId, helperId);
+    if (!task)
+      return { reason: members.invited.includes(helperId) ? "failed" : "not_invited" } as const;
+    return yield* trySpeak(
+      task,
+      task.helper,
+      "answer",
+      "Answer the user's question directly. Use your tasks and recent conversation only when relevant.",
+      question,
+    ).pipe(
+      Effect.match({
+        onFailure: (error): CompanionMentionResult => {
+          if (Cause.isTimeoutError(error)) return { reason: "timeout" };
+          if (error._tag === "TextGenerationError" && error.modelUnavailable)
+            return { reason: "no_model" };
+          return { reason: "failed" };
+        },
+        onSuccess: (result): CompanionMentionResult => {
+          if (!result) return { reason: "failed" };
+          return result.reason
+            ? { reason: result.reason }
+            : { team: threadTeam(current.team, threadId) };
+        },
+      }),
+    );
+  });
   const team = Effect.fn("CompanionMemory.team")(function* (command: CompanionTeamCommand) {
     yield* ensureLoaded;
     if (command.type === "read")
@@ -785,18 +838,8 @@ const make = Effect.gen(function* () {
       return accepted ? threadTeam(saved.team, command.threadId) : undefined;
     }
     if (command.type === "mention") {
-      if (!command.text.trim() || privateText(command.text)) return;
-      const task = yield* conversation(command.threadId, command.helperId);
-      if (!task) return;
-      const sent = yield* speak(
-        task,
-        task.helper,
-        "answer",
-        "Answer the user's question based on your own tasks. Summarize progress across them unless one is specified.",
-        command.text.trim(),
-      );
-      if (sent) return threadTeam(current.team, command.threadId);
-      return;
+      const result = yield* mention(command);
+      return "team" in result ? result.team : undefined;
     }
     const settings = yield* serverSettings.getSettings;
     const now = yield* Clock.currentTimeMillis;
@@ -2006,6 +2049,8 @@ const make = Effect.gen(function* () {
     context,
     delegation,
     preferredModel,
+    roster,
+    mention,
     team,
     observeTask,
     journal,

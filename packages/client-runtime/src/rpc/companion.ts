@@ -1,4 +1,6 @@
 import type {
+  CompanionMention,
+  ThreadId,
   CompanionTeamCommand,
   CompanionReactionRequest,
   CompanionGreetingsRequest,
@@ -55,6 +57,18 @@ export function companionApi(prepared: PreparedConnection) {
     });
   });
   return {
+    roster: (threadId: ThreadId) =>
+      request(
+        "roster",
+        (client, headers) => client.roster({ headers, payload: { threadId } }),
+        (urls) => urls.roster(),
+      ),
+    mention: (payload: CompanionMention) =>
+      request(
+        "mention",
+        (client, headers) => client.mention({ headers, payload }),
+        (urls) => urls.mention(),
+      ),
     team: (payload: CompanionTeamCommand) =>
       request(
         "team",

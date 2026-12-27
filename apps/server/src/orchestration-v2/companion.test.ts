@@ -542,6 +542,13 @@ it.effect(
       yield* memory.team({ ...members, action: "invite", companionId: "ibuki" });
       assert.equal((yield* memory.sideChatRole(threadId, "ibuki"))?.id, "ibuki");
       assert.isUndefined(yield* memory.sideChatRole(threadId, "hare"));
+      assert.deepEqual(yield* memory.roster(threadId), {
+        members: { [threadId]: { leadId: "hare", invited: ["ibuki"] } },
+      });
+      const question = { threadId, helperId: "ibuki", text: "Hello" };
+      assert.deepEqual(yield* memory.mention({ ...question, helperId: "missing" }), {
+        reason: "removed",
+      });
       const sideId = ThreadId.make("thread:side");
       const side = yield* memory.beginTurn(DEFAULT_SERVER_SETTINGS, sideId, nextRun, "ibuki");
       assert.equal(side?.author.id, "ibuki");
@@ -570,6 +577,7 @@ it.effect(
       });
       assert.equal(answer?.assignments.at(-1)?.lines.at(-1)?.author?.id, "ibuki");
       const disabled = yield* memory.team({ ...members, action: "disable" });
+      assert.deepEqual(yield* memory.mention(question), { reason: "disabled" });
       assert.isNull(threadCompanions(DEFAULT_SERVER_SETTINGS, disabled, threadId).profile);
       assert.isNull(yield* memory.beginTurn(DEFAULT_SERVER_SETTINGS, threadId, RunId.make("off")));
       assert.equal(companionRunAuthor(disabled, threadId, nextRun)?.id, "hare");
@@ -577,6 +585,7 @@ it.effect(
       assert.deepEqual(again, next);
       yield* memory.team({ ...members, action: "lead" });
       const cleared = yield* memory.team({ ...members, action: "remove", companionId: "ibuki" });
+      assert.deepEqual(yield* memory.mention(question), { reason: "not_invited" });
       assert.equal(
         chooseHelper(DEFAULT_SERVER_SETTINGS, cleared!, "hare", "[companion:iroha] test", threadId),
         "iroha",

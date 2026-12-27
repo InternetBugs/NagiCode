@@ -119,6 +119,28 @@ export const DEFAULT_COMPANION_TEAM: CompanionTeam = {
   history: [],
   assignments: [],
 };
+export const CompanionMention = Schema.Struct({
+  threadId: ThreadId,
+  helperId: Id,
+  text: ShortText.check(Schema.isMinLength(1)),
+});
+export type CompanionMention = typeof CompanionMention.Type;
+export const CompanionMentionFailure = Schema.Literals([
+  "not_invited",
+  "budget",
+  "removed",
+  "disabled",
+  "timeout",
+  "no_model",
+  "failed",
+]);
+export type CompanionMentionFailure = typeof CompanionMentionFailure.Type;
+export const CompanionMentionResult = Schema.Union([
+  Schema.Struct({ team: CompanionTeam }),
+  Schema.Struct({ reason: CompanionMentionFailure }),
+]);
+export type CompanionMentionResult = typeof CompanionMentionResult.Type;
+
 export const CompanionTeamCommand = Schema.Union([
   Schema.Struct({ type: Schema.Literal("read"), threadId: Schema.optionalKey(ThreadId) }),
   Schema.Struct({ type: Schema.Literal("directory") }),
@@ -144,9 +166,7 @@ export const CompanionTeamCommand = Schema.Union([
   }),
   Schema.Struct({
     type: Schema.Literal("mention"),
-    threadId: ThreadId,
-    helperId: Id,
-    text: ShortText.check(Schema.isMinLength(1)),
+    ...CompanionMention.fields,
   }),
 ]);
 export type CompanionTeamCommand = typeof CompanionTeamCommand.Type;

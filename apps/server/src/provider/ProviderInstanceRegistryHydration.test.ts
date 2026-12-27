@@ -28,6 +28,21 @@ function settingsWith(overrides: Partial<ServerSettings>): ServerSettings {
 }
 
 describe("deriveProviderInstanceConfigMap", () => {
+  it("skips removed defaults even with a stale project override", () => {
+    const codex = ProviderInstanceId.make("codex");
+    const claude = ProviderInstanceId.make("claudeAgent");
+    const merged = deriveProviderInstanceConfigMap(
+      settingsWith({
+        removedDefaultProviderInstances: [codex, claude],
+        projectSettingsOverrides: {
+          [projectId]: { providerInstances: { [claude]: { enabled: true } } },
+        },
+      }),
+    );
+    expect(merged[codex]).toBeUndefined();
+    expect(merged[claude]).toBeUndefined();
+  });
+
   it("turns a machine-disabled instance on when a project enables it", () => {
     const settings = settingsWith({
       providerInstances: {

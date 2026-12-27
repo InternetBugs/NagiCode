@@ -14,6 +14,7 @@ import {
   type ProviderInstanceConfig,
   type ProviderInstanceMutation,
   defaultInstanceIdForDriver,
+  resolveProjectProviderInstanceEnabled,
   isProviderDriverKind,
   ProviderDriverKind,
   ProviderInstanceId,
@@ -66,6 +67,7 @@ import {
 } from "@t3tools/shared/serverSettings";
 import * as ServerSecretStore from "./auth/ServerSecretStore.ts";
 import * as ManagedPolicy from "./policy/ManagedPolicy.ts";
+import { isDefaultProviderInstanceId } from "./policy/managedProviders.ts";
 import { secretProviderDefinitions } from "./secrets/secretProviderDefinitions.ts";
 import { watchDirectoryReplacements } from "./watchDirectoryReplacements.ts";
 import {
@@ -266,16 +268,18 @@ export function applyProviderInstanceMutation(
   mutation: ProviderInstanceMutation,
 ): ServerSettings {
   const providerInstances = { ...settings.providerInstances };
+  const removed = settings.removedDefaultProviderInstances ?? [];
   if (mutation.operation === "upsert" || mutation.operation === "create") {
     providerInstances[mutation.instanceId] = mutation.instance;
-    return { ...settings, providerInstances };
+    return {
+      ...settings,
+      providerInstances,
+      ...(removed.includes(mutation.instanceId)
+        ? { removedDefaultProviderInstances: removed.filter((id) => id !== mutation.instanceId) }
+        : {}),
+    };
   }
-  const driver = providerInstances[mutation.instanceId]?.driver;
   delete providerInstances[mutation.instanceId];
-  // Resetting a built-in default keeps its per-project switches; a custom id may be reused.
-  if (driver === undefined || mutation.instanceId === defaultInstanceIdForDriver(driver)) {
-    return { ...settings, providerInstances };
-  }
   // A new instance given the same id must not inherit the removed one's per-project switch.
   const projectSettingsOverrides = { ...settings.projectSettingsOverrides };
   for (const [projectId, entry] of Object.entries(settings.projectSettingsOverrides)) {
@@ -283,7 +287,14 @@ export function applyProviderInstanceMutation(
     const { [mutation.instanceId]: _removed, ...others } = entry.providerInstances;
     projectSettingsOverrides[ProjectId.make(projectId)] = { ...entry, providerInstances: others };
   }
-  return { ...settings, providerInstances, projectSettingsOverrides };
+  return {
+    ...settings,
+    providerInstances,
+    projectSettingsOverrides,
+    ...(isDefaultProviderInstanceId(mutation.instanceId) && !removed.includes(mutation.instanceId)
+      ? { removedDefaultProviderInstances: [...removed, mutation.instanceId] }
+      : {}),
+  };
 }
 
 const secretProviderConfigGuards = new Map(
@@ -805,9 +816,7 @@ function fallbackTextGenerationProvider(
     (instanceId, driver) =>
       // A default instance id can be configured with another driver.
       isDriverAllowed(settings.providerInstances[instanceId]?.driver ?? driver) &&
-      resolveProviderInstanceEnabled(
-        settings.providerInstances[instanceId] ?? { driver, config: {} },
-      ),
+      resolveProjectProviderInstanceEnabled(settings, null, instanceId),
     { defaultModelSelection: settings.defaultModelSelection },
   );
   return fallback === null ? settings : { ...settings, textGenerationModelSelection: fallback };

@@ -4,6 +4,7 @@ import {
   CodexSettings,
   defaultInstanceIdForDriver,
   disallowedProviderMessage,
+  isDefaultProviderInstanceRemoved,
   type ManagedProviderInstance,
   type ManagedProviderLimits,
   type ManagedPolicySummary,
@@ -78,6 +79,9 @@ const KNOWN_DRIVERS: ReadonlyMap<ProviderDriverKind, KnownDriver> = new Map([
 /** Each driver a policy may name, with the label users see. */
 export const knownDriverLabels = () =>
   Array.from(KNOWN_DRIVERS, ([driver, { label }]) => ({ driver, label }));
+
+export const isDefaultProviderInstanceId = (id: ProviderInstanceId) =>
+  KNOWN_DRIVERS.get(ProviderDriverKind.make(id))?.hasDefaultInstance === true;
 
 const PINNED_CONFIG_FIELDS = ["binaryPath", "launchArgs"] as const;
 type PinnedConfigField = (typeof PINNED_CONFIG_FIELDS)[number];
@@ -394,7 +398,12 @@ export function makeManagedProviders(
     // Default instances exist without a settings entry until the user edits one; pin them too.
     for (const driver of pins.keys()) {
       const instanceId = defaultInstanceIdForDriver(driver);
-      if (KNOWN_DRIVERS.get(driver)?.hasDefaultInstance === false) continue;
+      if (
+        !isDefaultProviderInstanceId(instanceId) ||
+        isDefaultProviderInstanceRemoved(settings, instanceId)
+      ) {
+        continue;
+      }
       if (providerInstances[instanceId] === undefined) providerInstances[instanceId] = { driver };
     }
     for (const [instanceId, instance] of Object.entries(providerInstances)) {
@@ -542,7 +551,8 @@ export function makeManagedProviders(
       const wasEnabled =
         stored !== undefined
           ? stored.driver === instance.driver && resolveProviderInstanceEnabled(stored)
-          : instanceId === defaultInstanceIdForDriver(instance.driver);
+          : instanceId === defaultInstanceIdForDriver(instance.driver) &&
+            !isDefaultProviderInstanceRemoved(current, instanceId as ProviderInstanceId);
       if (
         !isDriverAllowed(instance.driver) &&
         resolveProviderInstanceEnabled(instance) &&

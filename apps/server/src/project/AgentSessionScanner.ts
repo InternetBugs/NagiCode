@@ -9,6 +9,7 @@ import {
   CodexSettings,
   ProviderDriverKind,
   ProviderInstanceId,
+  resolveProjectProviderInstanceEnabled,
   resolveProviderInstanceEnabled,
   trimAsciiWhitespace,
   type AgentSessionProjectCandidate,
@@ -1997,14 +1998,15 @@ export const make = Effect.gen(function* () {
           instanceId: ProviderInstanceId.make(instanceId),
           config,
         }));
-      if (!Object.hasOwn(settings.providerInstances, source)) {
-        const defaultInstance = {
-          instanceId: ProviderInstanceId.make(source),
+      const defaultId = ProviderInstanceId.make(source);
+      if (
+        !Object.hasOwn(settings.providerInstances, source) &&
+        resolveProjectProviderInstanceEnabled(settings, null, defaultId)
+      ) {
+        instances.push({
+          instanceId: defaultId,
           config: { driver: ProviderDriverKind.make(source) },
-        };
-        if (resolveProviderInstanceEnabled(defaultInstance.config)) {
-          instances.push(defaultInstance);
-        }
+        });
       }
 
       instances.sort((left, right) => {

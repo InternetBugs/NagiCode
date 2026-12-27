@@ -225,6 +225,23 @@ describe("provider enabled defaults", () => {
       resolveProviderInstanceEnabled({ driver: codex, enabled: false, config: { enabled: true } }),
     ).toBe(false);
   });
+
+  it.each(["codex", "claudeAgent"])("keeps a deleted %s out of project selections", (id) => {
+    const instanceId = ProviderInstanceId.make(id);
+    const projectId = ProjectId.make("project");
+    const settings = {
+      ...DEFAULT_SERVER_SETTINGS,
+      removedDefaultProviderInstances: [instanceId],
+      projectSettingsOverrides: {
+        [projectId]: { providerInstances: { [instanceId]: { enabled: true } } },
+      },
+    };
+    expect(resolveProjectProviderInstanceEnabled(DEFAULT_SERVER_SETTINGS, null, instanceId)).toBe(
+      true,
+    );
+    expect(resolveProjectProviderInstanceEnabled(settings, null, instanceId)).toBe(false);
+    expect(resolveProjectProviderInstanceEnabled(settings, projectId, instanceId)).toBe(false);
+  });
 });
 
 describe("ServerSettings.sourceControlWritingStyle", () => {

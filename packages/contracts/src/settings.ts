@@ -1904,6 +1904,8 @@ export const ServerSettings = Schema.Struct({
   providerInstances: Schema.Record(ProviderInstanceId, ProviderInstanceConfig).pipe(
     Schema.withDecodingDefault(Effect.succeed({})),
   ),
+  /** A removed driver slot must stay absent even when there is no saved config to delete. */
+  removedDefaultProviderInstances: Schema.optionalKey(Schema.Array(ProviderInstanceId)),
   observability: ObservabilitySettings.pipe(Schema.withDecodingDefault(Effect.succeed({}))),
   sourceControlHosts: Schema.Record(Schema.String, SourceControlHostSettings).pipe(
     Schema.withDecodingDefault(Effect.succeed({})),
@@ -2211,12 +2213,17 @@ const DEFAULT_DISABLED_PROVIDER_DRIVERS: ReadonlySet<ProviderDriverKind> = new S
   ),
 );
 
-const DEFAULT_ENABLED_DEFAULT_INSTANCES: ReadonlySet<ProviderInstanceId> = new Set(
-  ["codex", "claudeAgent"].map((instanceId) => ProviderInstanceId.make(instanceId)),
-);
+export const DEFAULT_ENABLED_PROVIDER_INSTANCE_IDS: ReadonlyArray<ProviderInstanceId> = [
+  "codex",
+  "claudeAgent",
+].map((id) => ProviderInstanceId.make(id));
 
-const isUnconfiguredDefaultInstanceEnabled = (instanceId: ProviderInstanceId): boolean =>
-  DEFAULT_ENABLED_DEFAULT_INSTANCES.has(instanceId);
+export const isDefaultProviderInstanceRemoved = (
+  settings: Pick<ServerSettings, "providerInstances" | "removedDefaultProviderInstances">,
+  instanceId: ProviderInstanceId,
+): boolean =>
+  !Object.hasOwn(settings.providerInstances, instanceId) &&
+  settings.removedDefaultProviderInstances?.includes(instanceId) === true;
 
 const defaultEnabledForDriver = (driver: ProviderDriverKind): boolean =>
   !DEFAULT_DISABLED_PROVIDER_DRIVERS.has(driver);
@@ -2233,14 +2240,19 @@ export const resolveProviderInstanceEnabled = (
 };
 
 export const resolveProjectProviderInstanceEnabled = (
-  settings: Pick<ServerSettings, "providerInstances" | "projectSettingsOverrides">,
+  settings: Pick<
+    ServerSettings,
+    "providerInstances" | "projectSettingsOverrides" | "removedDefaultProviderInstances"
+  >,
   projectId: ProjectId | null,
   instanceId: ProviderInstanceId,
 ): boolean => {
   const instanceConfig = Object.hasOwn(settings.providerInstances, instanceId)
     ? settings.providerInstances[instanceId]
     : undefined;
-  if (instanceConfig?.driver === "grok") return false;
+  if (instanceConfig?.driver === "grok" || isDefaultProviderInstanceRemoved(settings, instanceId)) {
+    return false;
+  }
   const override =
     projectId === null
       ? undefined
@@ -2248,7 +2260,7 @@ export const resolveProjectProviderInstanceEnabled = (
   if (override !== undefined) return override;
   return instanceConfig !== undefined
     ? resolveProviderInstanceEnabled(instanceConfig)
-    : isUnconfiguredDefaultInstanceEnabled(instanceId);
+    : DEFAULT_ENABLED_PROVIDER_INSTANCE_IDS.includes(instanceId);
 };
 
 /** The text generator a selection names, if any; it takes precedence over a provider instance. */
@@ -2264,7 +2276,10 @@ export const textGeneratorForSelection = (
 export const resolveTextGenerationSelectionEnabled = (
   settings: Pick<
     ServerSettings,
-    "providerInstances" | "projectSettingsOverrides" | "textGenerators"
+    | "providerInstances"
+    | "projectSettingsOverrides"
+    | "removedDefaultProviderInstances"
+    | "textGenerators"
   >,
   projectId: ProjectId | null,
   instanceId: ProviderInstanceId,

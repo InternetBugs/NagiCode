@@ -556,6 +556,38 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
       ).pipe(Effect.provide(layerServerSettings())),
   );
 
+  it.effect("persists removal of implicit and configured defaults and allows a clean re-add", () =>
+    Effect.gen(function* () {
+      const service = yield* ServerSettingsModule.ServerSettingsService;
+      const config = yield* ServerConfig.ServerConfig;
+      const fs = yield* FileSystem.FileSystem;
+      const project = ProjectId.make("project");
+      const codex = ProviderInstanceId.make("codex");
+      const claude = ProviderInstanceId.make("claudeAgent");
+      const instance = { driver: ProviderDriverKind.make("claudeAgent"), enabled: false };
+      yield* service.updateSettings({
+        providerInstances: { [claude]: instance },
+        projectSettingsOverrides: {
+          [project]: { providerInstances: { [claude]: { enabled: true } } },
+        },
+      });
+      for (const instanceId of [codex, claude, claude]) {
+        yield* service.updateProviderInstance({ operation: "remove", instanceId });
+      }
+      const saved = yield* decodeServerSettingsJson(yield* fs.readFileString(config.settingsPath));
+      assert.deepEqual(saved.removedDefaultProviderInstances, [codex, claude]);
+      assert.deepEqual(saved.providerInstances, {});
+      assert.isUndefined(saved.projectSettingsOverrides[project]?.providerInstances?.[claude]);
+      const restored = yield* service.updateProviderInstance({
+        operation: "create",
+        instanceId: claude,
+        instance: { ...instance, enabled: true },
+      });
+      assert.deepEqual(restored.removedDefaultProviderInstances, [codex]);
+      assert.equal(restored.textGenerationModelSelection.instanceId, claude);
+    }).pipe(Effect.provide(layerServerSettings())),
+  );
+
   it.effect("skips explicitly disabled default instances when choosing a fallback", () =>
     Effect.gen(function* () {
       const serverSettings = yield* ServerSettingsModule.ServerSettingsService;

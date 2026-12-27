@@ -165,6 +165,49 @@ export const AgentTeamAction = Schema.Union([
 ]);
 export type AgentTeamAction = typeof AgentTeamAction.Type;
 
+const PlannedTask = Schema.Struct({
+  id: Id,
+  title: Label,
+  description: Description,
+  role: Schema.optionalKey(Role),
+  paths: Schema.optionalKey(Schema.Array(Id)),
+  dependencies: Schema.optionalKey(Schema.Array(Id)),
+  priority: Schema.optionalKey(Schema.Int),
+});
+
+export const AgentTeamToolInput = Schema.Union([
+  Schema.Struct({
+    action: Schema.Literal("plan"),
+    goal: Label,
+    tasks: Schema.Array(PlannedTask),
+  }),
+  Schema.Struct({
+    action: Schema.Literal("progress"),
+    taskId: Schema.optionalKey(Id),
+    text: Schema.optionalKey(Description),
+    verification: Schema.optionalKey(Description),
+  }),
+]);
+export type AgentTeamToolInput = typeof AgentTeamToolInput.Type;
+
+export const AgentTeamToolResult = Schema.Struct({
+  goal: Schema.String,
+  status: AgentTeamState.fields.status,
+  branch: Schema.NullOr(Schema.String),
+  /** Free concurrency slots, so the main window knows how many tasks it may start. */
+  available: Schema.Int,
+  tasks: Schema.Array(
+    Schema.Struct({
+      id: Id,
+      title: Label,
+      status: AgentTeamTask.fields.status,
+      childThreadId: Schema.NullOr(ThreadId),
+      progress: Schema.String,
+    }),
+  ),
+});
+export type AgentTeamToolResult = typeof AgentTeamToolResult.Type;
+
 export class AgentTeamError extends Schema.TaggedError<AgentTeamError>()("AgentTeamError", {
   reason: Schema.Literals([
     "unavailable",

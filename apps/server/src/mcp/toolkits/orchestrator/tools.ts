@@ -1,4 +1,6 @@
 import {
+  AgentTeamToolInput,
+  AgentTeamToolResult,
   OrchestratorMcpCapabilitiesInput,
   OrchestratorMcpCapabilitiesResult,
   OrchestrationV2StopWorkflowInput,
@@ -131,6 +133,20 @@ const TaskCancelTool = Tool.make("task_cancel", {
 })
   .annotate(Tool.Title, "Cancel delegated task")
   .annotate(Tool.Destructive, true)
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
+
+const AgentTeamTool = Tool.make("agent_team", {
+  description:
+    "Orchestration mode only (the switch in the chat input); ignore it in an ordinary chat. Main window, action `plan`: set `goal` and the task list; submit the whole plan again to add tasks, and tasks already started stay. Then dispatch each ready task with `delegate_task` (`isolation:'worktree'`, the task's id as `clientRequestId`). You are the coordinator: plan, dispatch, review, merge. Do not edit code, commit, or start work yourself. Task agent, action `progress`: report what was done, verified, or is blocking; no `taskId` needed, and never for another task.",
+  parameters: AgentTeamToolInput,
+  success: AgentTeamToolResult,
+  failure: OrchestratorMcpFailure,
+  failureMode: "return",
+  dependencies,
+})
+  .annotate(Tool.Title, "Plan and report on the agent team")
+  .annotate(Tool.Destructive, false)
+  .annotate(Tool.Idempotent, false)
   .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
 
 const WorkflowStopTool = Tool.make("t3_workflow_stop", {
@@ -402,6 +418,7 @@ export const OrchestratorToolkit = Toolkit.make(
   DelegateTaskTool,
   TaskStatusTool,
   TaskCancelTool,
+  AgentTeamTool,
   WorkflowStopTool,
   BackgroundWaitTool,
   ScheduleTaskTool,

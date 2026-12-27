@@ -830,16 +830,16 @@ const layerRuntimeCoreDependencies = layerRuntimeCoreDependenciesBase.pipe(
   Layer.provideMerge(ServerSecretStore.layer),
 );
 
-const layerAgentTeams = AgentTeams.layer.pipe(
-  Layer.provide(TeamStore.layer),
-  Layer.provide(
-    AgentOrchestrationGit.layer.pipe(
-      Layer.provide(GitVcsDriver.layer),
-      Layer.provide(VcsProcess.layer),
-      Layer.provide(layerServerSettings),
-    ),
+const layerAgentOrchestration = Layer.merge(
+  TeamStore.layer,
+  AgentOrchestrationGit.layer.pipe(
+    Layer.provide(GitVcsDriver.layer),
+    Layer.provide(VcsProcess.layer),
+    Layer.provide(layerServerSettings),
   ),
 );
+
+const layerAgentTeams = AgentTeams.layer.pipe(Layer.provide(layerAgentOrchestration));
 
 const layerSelfRelay = SelfRelayService.layer.pipe(
   Layer.provide(layerRuntimeCoreDependencies),
@@ -933,6 +933,7 @@ const layerMakeRoutes = Layer.mergeAll(
     Layer.provide(ProviderAdapterRegistry.layerFromProviderInstanceRegistry),
     Layer.provide(McpOAuth.layerMcpClientAuthenticator),
     Layer.provide(ProjectionStoreV2.layer),
+    Layer.provide(layerAgentOrchestration),
   ),
   // Follows delegated tasks running in linked environments, including after a restart.
   Layer.effectDiscard(

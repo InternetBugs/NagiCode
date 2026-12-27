@@ -1,0 +1,151 @@
+import {
+  AgentTeamError,
+  type AgentTeamToolInput,
+  type AgentTeamToolResult,
+  type ThreadId,
+} from "@t3tools/contracts";
+import { type Job, type Ledger, newJob, occupying, type Team, validatePlan } from "./team.ts";
+
+type PlanInput = Extract<AgentTeamToolInput, { readonly action: "plan" }>;
+type ProgressInput = Extract<AgentTeamToolInput, { readonly action: "progress" }>;
+
+export interface TeamToolRefusal {
+  readonly reason: AgentTeamError["reason"];
+  readonly message: string;
+}
+
+const isTeamToolRefusal = (value: Team | TeamToolRefusal): value is TeamToolRefusal =>
+  "reason" in value;
+
+export const OFF_MESSAGE =
+  "Orchestration is off for this chat. Turn the orchestration switch on in the chat input first; for a one-off child task, use delegate_task on its own.";
+
+const OFF: TeamToolRefusal = { reason: "blocked", message: OFF_MESSAGE };
+
+const PROGRESS_MAX = 32_000;
+const PROGRESS_TAIL = 600;
+
+/** The team a thread belongs to: its own, or the one whose task it runs. */
+export function locateTeam(
+  ledger: Ledger,
+  threadId: ThreadId,
+): { readonly team: Team; readonly task: Job | undefined } | undefined {
+  const own = ledger.teams.find((team) => team.threadId === threadId);
+  if (own !== undefined) return { team: own, task: undefined };
+  for (const team of ledger.teams) {
+    const task = team.tasks.find((job) => job.childThreadId === threadId);
+    if (task !== undefined) return { team, task };
+  }
+  return undefined;
+}
+
+export function applyPlan(
+  team: Team,
+  callerThreadId: ThreadId,
+  input: PlanInput,
+  now: number,
+): Team | TeamToolRefusal {
+  if (!team.enabled) return OFF;
+  if (team.tasks.some((job) => job.childThreadId === callerThreadId)) {
+    return {
+      reason: "permission",
+      message: 'Only the main window plans the team. A task reports with action "progress".',
+    };
+  }
+  const started = team.tasks.filter((job) => job.status !== "queued");
+  const startedIds = new Set(started.map((job) => job.id));
+  const tasks = [
+    ...started,
+    ...input.tasks.filter((task) => !startedIds.has(task.id)).map((task) => newJob(task, now)),
+  ];
+  if (!validatePlan(tasks)) {
+    return {
+      reason: "invalid",
+      message:
+        "The plan has duplicate task ids, or a task depends on an unknown task or on a cycle of tasks. Fix the plan and submit it again.",
+    };
+  }
+  return {
+    ...team,
+    goal: input.goal,
+    tasks,
+    status: team.status === "ready" ? "running" : team.status,
+  };
+}
+
+/** Records what a task's own agent or the main window reports on a task. */
+export function applyProgress(
+  team: Team,
+  callerThreadId: ThreadId,
+  input: ProgressInput,
+  now: number,
+): Team | TeamToolRefusal {
+  if (!team.enabled) return OFF;
+  const own = team.tasks.find((job) => job.childThreadId === callerThreadId);
+  const task = input.taskId === undefined ? own : team.tasks.find((job) => job.id === input.taskId);
+  if (task === undefined) {
+    return input.taskId === undefined
+      ? { reason: "invalid", message: "Pass the task's id." }
+      : { reason: "missing", message: `The team has no task "${input.taskId}".` };
+  }
+  if (own !== undefined && own.id !== task.id) {
+    return {
+      reason: "permission",
+      message: "A task can only report on itself. The main window reports for other tasks.",
+    };
+  }
+  const text = input.text?.trim();
+  const updated: Job = {
+    ...task,
+    progress:
+      text === undefined || text.length === 0 ? task.progress : appendProgress(task.progress, text),
+    verification: input.verification ?? task.verification,
+    eventAt: now,
+    updatedAt: now,
+  };
+  return { ...team, tasks: team.tasks.with(team.tasks.indexOf(task), updated) };
+}
+
+function appendProgress(existing: string, text: string): string {
+  const next = existing.length === 0 ? text : `${existing}\n${text}`;
+  return next.length > PROGRESS_MAX ? next.slice(next.length - PROGRESS_MAX) : next;
+}
+
+export function toolResult(team: Team): AgentTeamToolResult {
+  return {
+    goal: team.goal,
+    status: team.status,
+    branch: team.branch,
+    available: Math.max(0, team.concurrency - team.tasks.filter(occupying).length),
+    tasks: team.tasks
+      .toSorted((left, right) => right.priority - left.priority)
+      .map((job) => ({
+        id: job.id,
+        title: job.title,
+        status: job.status,
+        childThreadId: job.childThreadId,
+        progress: job.progress.slice(-PROGRESS_TAIL),
+      })),
+  };
+}
+
+/** The store fails with AgentTeamError alone, so a refusal's code and message must survive in its reason and cause. */
+export const teamToolError = (refusal: TeamToolRefusal): AgentTeamError =>
+  new AgentTeamError({ reason: refusal.reason, cause: refusal.message });
+
+export const decided = (result: Team | TeamToolRefusal): Team | AgentTeamError =>
+  isTeamToolRefusal(result) ? teamToolError(result) : result;
+
+export function refusalFailureCode(
+  error: AgentTeamError,
+): "capability_denied" | "invalid_request" | "task_not_found" | "orchestration_error" {
+  if (error.reason === "persistence") return "orchestration_error";
+  return error.reason === "invalid"
+    ? "invalid_request"
+    : error.reason === "missing"
+      ? "task_not_found"
+      : "capability_denied";
+}
+
+export const refusalMessage = (error: AgentTeamError): string =>
+  typeof error.cause === "string" ? error.cause : `Agent orchestration: ${error.reason}`;

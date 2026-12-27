@@ -1,4 +1,6 @@
 import {
+  AgentTeamToolResult,
+  type AgentTeamToolInput,
   CommandId,
   ProviderDriverKind,
   type RunId,
@@ -133,6 +135,17 @@ import * as ScheduledTaskService from "../scheduledTasks/ScheduledTaskService.ts
 import * as ServerSettings from "../serverSettings.ts";
 import * as CompanionMemory from "../companion/Memory.ts";
 import {
+  decided,
+  applyPlan,
+  applyProgress,
+  locateTeam,
+  OFF_MESSAGE,
+  refusalFailureCode,
+  refusalMessage,
+  toolResult,
+} from "../agentOrchestration/plan.ts";
+import * as TeamStore from "../agentOrchestration/TeamStore.ts";
+import {
   clientModeCeiling,
   type McpInvocationScope,
   type McpThreadInvocationScope,
@@ -228,6 +241,10 @@ export interface OrchestratorMcpServiceShape {
     scope: McpInvocationScope,
     input: OrchestratorMcpTaskCancelInput,
   ) => Effect.Effect<OrchestratorMcpTaskCancelResult, OrchestratorMcpFailure>;
+  readonly agentTeam: (
+    scope: McpInvocationScope,
+    input: AgentTeamToolInput,
+  ) => Effect.Effect<AgentTeamToolResult, OrchestratorMcpFailure>;
   readonly createThreads: (
     scope: McpInvocationScope,
     input: OrchestratorMcpCreateThreadsInput,
@@ -1532,6 +1549,7 @@ const make = Effect.gen(function* () {
   const gitDriver = yield* GitVcsDriver.GitVcsDriver;
   const serverSettings = yield* ServerSettings.ServerSettingsService;
   const companionMemory = Option.getOrNull(yield* Effect.serviceOption(CompanionMemory.Memory));
+  const teamStore = yield* Effect.serviceOption(TeamStore.TeamStore);
   const remoteDelegation = yield* RemoteDelegation.RemoteDelegation;
 
   const requireProject = (projectId: ProjectId) =>
@@ -3690,6 +3708,34 @@ const make = Effect.gen(function* () {
         taskId: input.taskId,
         status: "cancel_requested",
       };
+    }),
+    agentTeam: Effect.fn("OrchestratorMcpService.agentTeam")(function* (callerScope, input) {
+      const scope = yield* requireThreadScope(callerScope, "agent_team");
+      if (Option.isNone(teamStore)) {
+        return yield* failure("capability_denied", OFF_MESSAGE);
+      }
+      const ledger = yield* teamStore.value.read.pipe(
+        Effect.mapError((error) =>
+          failure("orchestration_error", `Unable to read the agent team: ${error.reason}`),
+        ),
+      );
+      const located = locateTeam(ledger, scope.thread.threadId);
+      if (located === undefined || !located.team.enabled) {
+        return yield* failure("capability_denied", OFF_MESSAGE);
+      }
+      const now = yield* Clock.currentTimeMillis;
+      const team = yield* teamStore.value
+        .change(located.team.threadId, (current) =>
+          decided(
+            input.action === "plan"
+              ? applyPlan(current, scope.thread.threadId, input, now)
+              : applyProgress(current, scope.thread.threadId, input, now),
+          ),
+        )
+        .pipe(
+          Effect.mapError((error) => failure(refusalFailureCode(error), refusalMessage(error))),
+        );
+      return toolResult(team);
     }),
     createThreads: Effect.fn("OrchestratorMcpService.createThreads")(
       function* (callerScope, input) {

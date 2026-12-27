@@ -1,0 +1,263 @@
+import {
+  type AgentTeamError,
+  AgentTeamSettings,
+  AgentTeamState,
+  AgentTeamStrategy,
+  AgentTeamTask,
+  type OrchestratorMcpTarget,
+  ThreadId,
+} from "@t3tools/contracts";
+import * as Schema from "effect/Schema";
+
+const Receipt = Schema.Struct({
+  branch: Schema.String,
+  beforeSha: Schema.String,
+  afterSha: Schema.String,
+  deliverySha: Schema.String,
+  strategy: AgentTeamStrategy,
+});
+const Integration = Schema.Struct({
+  cwd: Schema.String,
+  branch: Schema.String,
+  baseSha: Schema.String,
+  sourceCwd: Schema.String,
+  sourceBranch: Schema.NullOr(Schema.String),
+  sourceSha: Schema.String,
+});
+const Job = Schema.Struct({
+  ...AgentTeamTask.fields,
+  key: Schema.optionalKey(Schema.String),
+  delegateId: Schema.optionalKey(Schema.String),
+  baseSha: Schema.optionalKey(Schema.String),
+  receipt: Schema.optionalKey(Receipt),
+  previousStatus: Schema.optionalKey(AgentTeamTask.fields.status),
+  eventAt: Schema.optionalKey(Schema.Number),
+});
+export type Job = typeof Job.Type;
+export const Team = Schema.Struct({
+  ...AgentTeamState.fields,
+  threadId: ThreadId,
+  tasks: Schema.Array(Job),
+  integration: Schema.optionalKey(Integration),
+  includeChanges: Schema.optionalKey(Schema.Boolean),
+  usage: Schema.Record(
+    Schema.String,
+    Schema.Struct({ tokens: Schema.Number, cost: Schema.NullOr(Schema.Number) }),
+  ),
+  delivered: Schema.optionalKey(Receipt),
+});
+export type Team = typeof Team.Type;
+export const Ledger = Schema.Struct({
+  settings: AgentTeamSettings,
+  teams: Schema.Array(Team),
+});
+export type Ledger = typeof Ledger.Type;
+export interface Reservation {
+  readonly threadId: ThreadId;
+  readonly key: string;
+  readonly clientRequestId?: string | undefined;
+  readonly task: string;
+  readonly title?: string | undefined;
+  readonly role?: string | undefined;
+  readonly target?: OrchestratorMcpTarget | undefined;
+  readonly planMode: boolean;
+  readonly paths?: readonly string[] | undefined;
+  readonly dependencies?: readonly string[] | undefined;
+}
+
+export interface PlannedJob {
+  readonly id: string;
+  readonly title: string;
+  readonly description: string;
+  readonly role?: Job["role"] | undefined;
+  readonly paths?: readonly string[] | undefined;
+  readonly dependencies?: readonly string[] | undefined;
+  readonly priority?: number | undefined;
+}
+
+export function initialTeam(threadId: ThreadId, settings: AgentTeamSettings): Team {
+  return {
+    threadId,
+    settings,
+    revision: 0,
+    enabled: false,
+    status: "off",
+    goal: "",
+    concurrency: settings.concurrency,
+    preset: null,
+    branch: null,
+    worktreePath: null,
+    sourceBranch: null,
+    startedAt: null,
+    tokens: 0,
+    cost: null,
+    message: "",
+    tasks: [],
+    usage: {},
+  };
+}
+
+export function newJob(plan: PlannedJob, now: number): Job {
+  return {
+    id: plan.id,
+    title: plan.title,
+    description: plan.description,
+    role: plan.role ?? "implementation",
+    paths: plan.paths ?? [],
+    dependencies: plan.dependencies ?? [],
+    priority: plan.priority ?? 0,
+    status: "queued",
+    attempts: 0,
+    progress: "",
+    verification: "",
+    updatedAt: now,
+    childThreadId: null,
+    environmentId: null,
+    companionId: null,
+    model: null,
+    branch: null,
+    worktreePath: null,
+    commits: [],
+    changedPaths: [],
+  };
+}
+
+export function occupying(task: Job) {
+  return task.status === "working" || task.status === "starting" || task.status === "waiting";
+}
+
+export function done(task: Job) {
+  return task.status === "merged" || task.status === "skipped" || task.status === "completed";
+}
+
+export function replaceJob(team: Team, job: Job): Team {
+  const tasks = team.tasks.some((item) => item.id === job.id)
+    ? team.tasks.map((item) => (item.id === job.id ? job : item))
+    : [...team.tasks, job];
+  const drained =
+    team.status === "draining" &&
+    tasks.every(
+      (task) => !occupying(task) && task.status !== "review" && task.status !== "merging",
+    );
+  return { ...team, tasks, status: drained ? "off" : team.status };
+}
+
+export function validatePlan(tasks: readonly Job[]) {
+  const byId = new Map(tasks.map((job) => [job.id, job]));
+  if (tasks.length !== byId.size) return false;
+  const finished = new Set<string>();
+  const visiting = new Set<string>();
+  function visit(id: string): boolean {
+    if (finished.has(id)) return true;
+    const job = byId.get(id);
+    if (!job || visiting.has(id)) return false;
+    visiting.add(id);
+    if (!job.dependencies.every(visit)) return false;
+    visiting.delete(id);
+    finished.add(id);
+    return true;
+  }
+  return tasks.every((job) => visit(job.id));
+}
+
+export function budgetReached(team: Team, now: number) {
+  const { maxCost, maxTokens, maxMinutes } = team.settings;
+  return (
+    (maxCost !== null && team.cost !== null && team.cost >= maxCost) ||
+    (maxTokens !== null && team.tokens >= maxTokens) ||
+    (maxMinutes !== null && team.startedAt !== null && now - team.startedAt >= maxMinutes * 60_000)
+  );
+}
+
+function normalizePath(path: string) {
+  return path
+    .replaceAll("\\", "/")
+    .replace(/^\.\//, "")
+    .replace(/\/(?:\*\*?)?$/, "");
+}
+
+export function withinScope(file: string, paths: readonly string[]) {
+  const name = normalizePath(file);
+  return (
+    paths.length === 0 ||
+    paths.some((path) => {
+      const parent = normalizePath(path);
+      return parent === "." || name === parent || name.startsWith(parent + "/");
+    })
+  );
+}
+
+export function canReserve(
+  ledger: Ledger,
+  team: Team,
+  task: Job,
+  now: number,
+): AgentTeamError["reason"] | null {
+  if (!team.enabled || (team.status !== "running" && team.status !== "ready")) return "blocked";
+  const { environmentLimit, maxTasks, remoteEnvironments } = ledger.settings;
+  if (task.environmentId && !remoteEnvironments.includes(task.environmentId)) return "permission";
+  if (budgetReached(team, now)) return "capacity";
+  const active = team.tasks.filter(occupying);
+  if (
+    active.length >= team.concurrency ||
+    (environmentLimit !== null &&
+      ledger.teams.reduce((n, t) => n + t.tasks.filter(occupying).length, 0) >= environmentLimit) ||
+    (maxTasks !== null &&
+      !team.tasks.some((item) => item.id === task.id) &&
+      team.tasks.length >= maxTasks)
+  )
+    return "capacity";
+  if (task.status !== "queued" && task.status !== "failed") return "busy";
+  if (!task.dependencies.every((id) => team.tasks.some((item) => item.id === id && done(item))))
+    return "blocked";
+  if (
+    task.paths.length &&
+    active.some(
+      (item) =>
+        item.paths.length &&
+        (item.paths.some((path) => withinScope(path, task.paths)) ||
+          task.paths.some((path) => withinScope(path, item.paths))),
+    )
+  )
+    return "conflict";
+  return null;
+}
+
+export function applicableModel(team: Team, job: Job) {
+  const preset = team.settings.presets.find(({ name }) => name === team.preset);
+  const preferred = preset?.models[job.role];
+  const fallback =
+    job.attempts > 0 ? team.settings.fallbacks[job.role]?.[job.attempts - 1] : undefined;
+  return fallback ?? preferred ?? (job.companionId ? undefined : team.settings.models[job.role]);
+}
+
+export function teamContext(team: Team) {
+  const preset = team.settings.presets.find(({ name }) => name === team.preset);
+  return JSON.stringify({
+    status: team.status,
+    goal: team.goal,
+    branch: team.branch,
+    cwd: team.worktreePath,
+    concurrency: team.concurrency,
+    available: Math.max(0, team.concurrency - team.tasks.filter(occupying).length),
+    message: team.message,
+    members: preset?.members,
+    roles: preset?.roles,
+    allowedEnvironments: team.settings.remoteEnvironments,
+    tasks: team.tasks
+      .toSorted((a, b) => b.priority - a.priority)
+      .map((job) => ({
+        id: job.id,
+        title: job.title,
+        role: job.role,
+        status: job.status,
+        dependencies: job.dependencies,
+        paths: job.paths,
+        branch: job.branch,
+        child: job.childThreadId,
+        progress: job.progress.slice(-600),
+        attempts: job.attempts,
+        ...(job.status === "queued" ? { description: job.description.slice(0, 1200) } : {}),
+      })),
+  });
+}

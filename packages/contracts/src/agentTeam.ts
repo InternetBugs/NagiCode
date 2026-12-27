@@ -180,6 +180,7 @@ export class AgentTeamError extends Schema.TaggedError<AgentTeamError>()("AgentT
     "persistence",
     "validation",
   ]),
+  cause: Schema.optional(Schema.Defect()),
 }) {
   override get message() {
     return `Agent orchestration: ${this.reason}`;

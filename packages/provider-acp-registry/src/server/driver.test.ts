@@ -31,6 +31,7 @@ import {
   updateAcpRegistryEnrichmentCache,
 } from "./driver.ts";
 import { normalizeAcpRegistryLiveConfiguration } from "./probe.ts";
+import { ompProgressArgs } from "./ompProgress.ts";
 
 const decodeSettings = Schema.decodeSync(AcpRegistrySettings);
 const identity = {
@@ -656,6 +657,57 @@ const driverLayer = TestProviderHost.layer({ runBackgroundWork: false }).pipe(
 );
 
 it.layer(driverLayer, { excludeTestServices: true })("AcpRegistryDriver", (it) => {
+  it.effect("loads the OMP extension once and resets silent rounds only on visible text", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const directory = yield* fs.makeTempDirectoryScoped();
+      const environment = { HOME: directory, USERPROFILE: directory };
+      const args = yield* ompProgressArgs(["acp"], environment);
+      expect(args.slice(0, 2)).toEqual(["acp", "--extension"]);
+      expect(yield* ompProgressArgs(args, environment)).toEqual(args);
+      const legacy = path.join(directory, ".omp", "agent", "extensions");
+      yield* fs.makeDirectory(legacy, { recursive: true });
+      yield* fs.writeFileString(path.join(legacy, "nagicode-progress.ts"), "");
+      expect(yield* ompProgressArgs(["acp"], environment)).toEqual(["acp"]);
+      expect(yield* ompProgressArgs(["acp"], { ...environment, OMP_PROFILE: "new" })).toEqual(args);
+      const optOut = ["acp", "--no-extensions"];
+      expect(yield* ompProgressArgs(optOut, environment)).toEqual(optOut);
+
+      const source = yield* fs.readFileString(args[2]!);
+      const url = `data:text/javascript,${encodeURIComponent(source)}`;
+      const ctx = { agent: { kind: "main" } };
+      type Handler = (
+        event: object,
+        context: typeof ctx,
+      ) => { systemPrompt?: string[]; additionalContext?: string } | undefined;
+      const hooks = new Map<string, Handler>();
+      const extension = yield* Effect.promise<{
+        default: (pi: { on: (name: string, handler: Handler) => void }) => void;
+      }>(() => import(/* @vite-ignore */ url));
+      extension.default({ on: (name, handler) => hooks.set(name, handler) });
+      const start = (prompt: string) =>
+        hooks.get("before_agent_start")!({ prompt, systemPrompt: ["base"] }, ctx);
+      const step = (text = "") => {
+        hooks.get("assistant_message")!({ message: { content: [{ type: "text", text }] } }, ctx);
+        return hooks.get("tool_result")!({ toolName: "read" }, ctx)?.additionalContext;
+      };
+      expect(
+        start("Return only JSON\n\n<user_request>Fix the palette</user_request>")?.systemPrompt,
+      ).toHaveLength(2);
+      expect(step()).toBeUndefined();
+      expect(step()).toContain("[NagiCode check-in]");
+      expect(step()).toBeUndefined();
+      expect(step()).toContain("[NagiCode check-in]");
+      expect(step("Colors found.")).toBeUndefined();
+      for (let round = 1; round < 6; round++) expect(step()).toBeUndefined();
+      expect(step()).toContain("[NagiCode check-in]");
+      expect(start("Check the files. Final answer only.")).toBeUndefined();
+      expect(step()).toBeUndefined();
+      expect(step()).toBeUndefined();
+    }),
+  );
+
   it.effect("creates without inspecting the agent, which may fetch the registry", () =>
     Effect.gen(function* () {
       const instance = yield* AcpRegistryDriver.create({

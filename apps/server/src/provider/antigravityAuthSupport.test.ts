@@ -7,8 +7,11 @@ import * as Path from "effect/Path";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
+import * as ChildProcess from "effect/process/ChildProcess";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as AcpErrors from "effect-acp/errors";
 import { symlinksSupported } from "@t3tools/shared/testing/symlinks";
+import { installAntigravityProgress } from "./antigravityProgress.ts";
 
 import {
   ANTIGRAVITY_AUTH_BROWSER_MARKER,
@@ -315,6 +318,72 @@ describe("Antigravity stderr compatibility", () => {
 });
 
 it.layer(NodeServices.layer)("Antigravity profile preparation", (it) => {
+  it.effect(
+    "replays silent AGY rounds and yields to a local progress hook in either install order",
+    () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+        const directory = yield* fs.makeTempDirectoryScoped();
+        const profile = yield* prepareAntigravityProfile({
+          profileDirectory: path.join(directory, "profile"),
+          userHome: path.join(directory, "home"),
+          runtimeExecutablePath: process.execPath,
+        });
+        const { geminiHome } = profile;
+        const config = path.join(geminiHome, "config");
+        const script = path.join(config, "plugins", "nagicode-progress", "progress.cjs");
+        const legacy = path.join(config, "hooks.json");
+        const localHook = '{"nagicode-progress":{"PreInvocation":[]}}';
+        yield* fs.makeDirectory(config, { recursive: true });
+        yield* fs.writeFileString(legacy, localHook);
+        yield* installAntigravityProgress(profile);
+        expect(yield* fs.exists(script)).toBe(false);
+        expect(yield* fs.readFileString(legacy)).toBe(localHook);
+
+        yield* fs.remove(legacy);
+        yield* installAntigravityProgress(profile);
+        const transcriptPath = path.join(geminiHome, "steps.jsonl");
+        const invoke = (invocationNum: number, lastUserInput = "Fix the palette", enabled = "1") =>
+          spawner.string(
+            ChildProcess.make(process.execPath, [script], {
+              env: { NAGICODE_AGY_PROGRESS: enabled },
+              extendEnv: true,
+              stdin: Stream.make(
+                encode(
+                  encodeUnknownJson({
+                    hookEventName: "PreInvocation",
+                    invocationNum,
+                    transcriptPath,
+                    lastUserInput,
+                  }),
+                ),
+              ),
+            }),
+          );
+        expect(yield* invoke(0)).toContain("[NagiCode progress]");
+        expect(yield* invoke(0, "Name the thread", "0")).toBe("{}");
+        expect(yield* invoke(0, "只给最终结果")).toBe("{}");
+        const silent = { type: "PLANNER_RESPONSE", tool_calls: [{ name: "read" }] };
+        const steps = [
+          { type: "PLANNER_RESPONSE", content: "I checked the palette." },
+          ...Array.from({ length: 6 }, () => silent),
+          { type: "SYSTEM_MESSAGE", content: "[NagiCode check-in]" },
+          silent,
+          silent,
+        ].map((step) => encodeUnknownJson(step));
+        for (const count of [6, 7, 9, 10]) {
+          yield* fs.writeFileString(transcriptPath, steps.slice(0, count).join("\n"));
+          expect((yield* invoke(count)).includes("[NagiCode check-in]")).toBe(
+            count === 7 || count === 10,
+          );
+        }
+        yield* fs.writeFileString(legacy, localHook);
+        expect(yield* invoke(0)).toBe("{}");
+      }),
+  );
+
   const prepareSpawn = Effect.fn(function* (
     bundles: ReadonlyArray<string>,
     baseEnv: NodeJS.ProcessEnv = {},
@@ -479,7 +548,14 @@ it.layer(NodeServices.layer)("Antigravity profile preparation", (it) => {
           JSON.stringify({ entries: [{ path: "/tmp/shared-skills" }] }),
         );
 
-        yield* prepareAntigravityProfile({ profileDirectory, userHome });
+        // Exercise POSIX file links even on Windows hosts that support symlinks.
+        const prepare = prepareAntigravityProfile({
+          profileDirectory,
+          userHome,
+          platform: "linux",
+          runtimeExecutablePath: "node",
+        });
+        yield* prepare;
         expect(yield* fs.readLink(path.join(profileDirectory, "AGENTS.md"))).toBe(
           path.join(userGemini, "AGENTS.md"),
         );
@@ -494,7 +570,7 @@ it.layer(NodeServices.layer)("Antigravity profile preparation", (it) => {
         yield* fs.remove(path.join(userGemini, "config", "skills.json"));
         yield* fs.remove(path.join(profileDirectory, "GEMINI.md"));
         yield* fs.writeFileString(path.join(profileDirectory, "GEMINI.md"), "profile's own rule");
-        yield* prepareAntigravityProfile({ profileDirectory, userHome });
+        yield* prepare;
         expect(yield* fs.exists(path.join(profileDirectory, "AGENTS.md"))).toBe(false);
         expect(yield* fs.exists(path.join(profileDirectory, "config", "skills.json"))).toBe(false);
         expect(yield* fs.readFileString(path.join(profileDirectory, "GEMINI.md"))).toBe(

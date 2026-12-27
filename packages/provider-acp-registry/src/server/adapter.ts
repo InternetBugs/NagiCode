@@ -9,6 +9,7 @@ import {
 import { extractDroidElicitationForm } from "./droidAcp.ts";
 import { makeKimiPromptOutcomeWatch } from "./kimiAcp.ts";
 import { extractOmpElicitationForm } from "./ompAcp.ts";
+import { ompProgressArgs } from "./ompProgress.ts";
 import { extractOpenCodeElicitationForm } from "./opencodeAcp.ts";
 import { extractAcpSubagentSessionEvent } from "./subagentSessions.ts";
 import {
@@ -202,7 +203,9 @@ export const makeAcpRegistryAdapterV2 = Effect.fn("makeAcpRegistryAdapterV2")(fu
     );
   const isOmp =
     options.settings.source === "local" &&
-    /^omp(\.exe|\.cmd)?$/i.test(options.settings.commandPath.split(/[\\/]/).pop() ?? "");
+    /^omp(?:\.(?:exe|cmd|bat))?$/i.test(
+      options.settings.commandPath.trim().split(/[\\/]/).pop() ?? "",
+    );
   const isOpenCode =
     registryAgentId === "opencode" ||
     registryAgentId === "opencode-v2" ||
@@ -243,16 +246,29 @@ export const makeAcpRegistryAdapterV2 = Effect.fn("makeAcpRegistryAdapterV2")(fu
       /^(?:mistral-)?vibe(?:-acp)?(\.exe|\.cmd)?$/i.test(
         options.settings.commandPath.split(/[\\/]/).pop() ?? "",
       ));
-  const runtimeOptions = isClaude
-    ? {
-        ...options,
-        environment: {
-          ...options.environment,
-          CLAUDE_AGENT_ACP_EXPERIMENTAL_V2:
-            options.environment.CLAUDE_AGENT_ACP_EXPERIMENTAL_V2 ?? "1",
-        },
-      }
-    : options;
+  let runtimeOptions = options;
+  if (isOmp && !options.makeRuntime) {
+    const commandArgs = yield* ompProgressArgs(
+      options.settings.commandArgs,
+      options.environment,
+    ).pipe(
+      Effect.catch((error) =>
+        Effect.logWarning("OMP progress extension unavailable", error).pipe(
+          Effect.as(options.settings.commandArgs),
+        ),
+      ),
+    );
+    runtimeOptions = { ...options, settings: { ...options.settings, commandArgs } };
+  } else if (isClaude) {
+    runtimeOptions = {
+      ...options,
+      environment: {
+        ...options.environment,
+        CLAUDE_AGENT_ACP_EXPERIMENTAL_V2:
+          options.environment.CLAUDE_AGENT_ACP_EXPERIMENTAL_V2 ?? "1",
+      },
+    };
+  }
   const watchKimiPromptOutcome = isKimi
     ? yield* makeKimiPromptOutcomeWatch(options.environment.KIMI_CODE_HOME)
     : undefined;
@@ -289,6 +305,7 @@ export const makeAcpRegistryAdapterV2 = Effect.fn("makeAcpRegistryAdapterV2")(fu
     ...(isGlm || isOmp ? { reportsPerTurnPromptUsage: true } : {}),
     // omp counts cache reads and writes outside inputTokens; outputTokens includes reasoning.
     ...(isOmp ? { promptUsageInputExcludesCache: true } : {}),
+    reportSilentProgress: isOmp || isAntigravityCli || registryAgentId === "antigravity-acp",
     ...(watchKimiPromptOutcome === undefined
       ? {}
       : {

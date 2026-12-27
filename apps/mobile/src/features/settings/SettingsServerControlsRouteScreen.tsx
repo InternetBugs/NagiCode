@@ -75,6 +75,12 @@ const PAGE_PROJECT_KEYS: Record<SettingsPage, readonly ProjectScopedServerSettin
   maintenance: ["continueThreadsAfterServerUpdate"],
 };
 
+const PROGRESS_FREQUENCIES = [
+  { value: 3, label: msg("3 rounds or 30 seconds") },
+  { value: 6, label: msg("6 rounds or 60 seconds") },
+  { value: 12, label: msg("12 rounds or 120 seconds") },
+] as const;
+
 const SUBMODULE_CHOICES: ReadonlyArray<{
   readonly mode: WorktreeSubmodules | null;
   readonly label: string | Msg;
@@ -394,6 +400,33 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
                     />
                   ))}
                 </SettingsSection>
+                {!projectSelected ? (
+                  <SettingsSection title={gt`OMP & AGY`} footer={managed("agentProgressFrequency")}>
+                    <SettingsSwitchRow
+                      label={gt`Agent progress updates`}
+                      subtitle={managedSubtitle(
+                        "agentProgressEnabled",
+                        gt`Ask OMP and AGY for updates and show tool activity if they stay quiet. Changes apply from the next turn.`,
+                      )}
+                      value={uniform("agentProgressEnabled")}
+                      disabled={disabledFor("agentProgressEnabled")}
+                      onValueChange={(value) => write({ agentProgressEnabled: value })}
+                    />
+                    {PROGRESS_FREQUENCIES.map((option) => (
+                      <SettingsChoiceRow
+                        key={option.value}
+                        label={m(option.label)}
+                        selected={uniform("agentProgressFrequency") === option.value}
+                        separated
+                        disabled={
+                          uniform("agentProgressEnabled") === false ||
+                          disabledFor("agentProgressFrequency")
+                        }
+                        onPress={() => write({ agentProgressFrequency: option.value })}
+                      />
+                    ))}
+                  </SettingsSection>
+                ) : null}
                 <SettingsSection title={gt`Preview browser`}>
                   <SettingsSwitchRow
                     icon="globe"

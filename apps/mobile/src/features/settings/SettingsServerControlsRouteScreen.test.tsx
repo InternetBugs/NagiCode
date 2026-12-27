@@ -96,7 +96,23 @@ vi.mock("./components/SettingsEnvironmentFilterHeader", () => ({
 }));
 vi.mock("./components/DatabaseStorageNotice", () => ({ DatabaseStorageNotice: () => null }));
 vi.mock("./components/SettingsSection", () => ({ SettingsSection: Children }));
-vi.mock("../../components/ui/ListChoiceRow", () => ({ ListChoiceRow: () => null }));
+vi.mock("../../components/ui/ListChoiceRow", () => ({
+  ListChoiceRow: ({
+    label,
+    selected,
+    disabled,
+    onPress,
+  }: {
+    label: string;
+    selected: boolean;
+    disabled?: boolean;
+    onPress: () => void;
+  }) => (
+    <button role="radio" aria-checked={selected} disabled={disabled} onClick={onPress}>
+      {label}
+    </button>
+  ),
+}));
 vi.mock("./components/SettingsSwitchRow", () => ({
   SettingsSwitchRow: ({
     label,
@@ -185,6 +201,41 @@ afterEach(() => {
 });
 
 describe("SettingsServerControlsRouteScreen", () => {
+  it("keeps the saved progress frequency selected while updates are disabled", async () => {
+    const local = environment("local", "Local");
+    mocks.targets = [local];
+    const button = (name: string) =>
+      [...container.querySelectorAll("button")].find((element) => element.textContent === name)!;
+    act(() => root.render(<SettingsThreadsRouteScreen />));
+    expect(button("6 rounds or 60 seconds").getAttribute("aria-checked")).toBe("true");
+    await act(async () => button("3 rounds or 30 seconds").click());
+    expect(mocks.updateSettings).toHaveBeenLastCalledWith({
+      environmentId: "local",
+      input: { patch: { agentProgressFrequency: 3 } },
+    });
+    await act(async () => button("Agent progress updates").click());
+    expect(mocks.updateSettings).toHaveBeenLastCalledWith({
+      environmentId: "local",
+      input: { patch: { agentProgressEnabled: false } },
+    });
+    mocks.targets = [
+      {
+        ...local,
+        serverConfig: {
+          ...local.serverConfig,
+          settings: {
+            ...local.serverConfig.settings,
+            agentProgressFrequency: 3,
+            agentProgressEnabled: false,
+          },
+        },
+      },
+    ];
+    act(() => root.render(<SettingsThreadsRouteScreen key="reopened" />));
+    expect(button("3 rounds or 30 seconds").getAttribute("aria-checked")).toBe("true");
+    expect(button("12 rounds or 120 seconds").disabled).toBe(true);
+  });
+
   it("sends a draft saved during a pending write once that write settles", async () => {
     const pending = Promise.withResolvers<AsyncResult.Success<void>>();
     mocks.updateSettings.mockReturnValueOnce(pending.promise);

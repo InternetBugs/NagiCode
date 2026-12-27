@@ -1,28 +1,18 @@
 import { useAtomValue } from "@effect/atom-react";
-import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-import { isAtomCommandInterrupted, settlePromise } from "@t3tools/client-runtime/state/runtime";
-import { resolveSubagentStopTarget } from "@t3tools/client-runtime/state/thread-subagents";
+import { settlePromise } from "@t3tools/client-runtime/state/runtime";
 import {
-  AuthOrchestrationOperateScope,
   companionRoster,
-  NodeId,
+  isActiveCompanionTask,
   threadCompanions,
-  type CompanionAssignment,
   type CompanionTeamCommand,
   type EnvironmentId,
   type ThreadId,
 } from "@t3tools/contracts";
 import { AsyncResult } from "effect/reactivity";
 import { T, useGT } from "gt-react";
-import { SquareIcon } from "lucide-react";
 import { createContext, type ReactElement, type ReactNode, use, useState } from "react";
 import { useEnvironmentSettings } from "~/hooks/useSettings";
-import { useQuietThreadProjection } from "~/state/entities";
-import { orchestrationEnvironment } from "~/state/orchestration";
 import { serverEnvironment } from "~/state/server";
-import { useEnvironmentScope } from "~/state/session";
-import { threadEnvironment } from "~/state/threads";
-import { useAtomCommand } from "~/state/use-atom-command";
 import { Button } from "../ui/button";
 import {
   Popover,
@@ -32,6 +22,7 @@ import {
   PopoverTrigger,
 } from "../ui/popover";
 import { toastManager } from "../ui/toast";
+import { CompanionTask } from "./CompanionTask";
 import { CompanionAvatar } from "./CompanionAvatar";
 import { sendTeamCommand, useTeamAccess } from "./Team";
 
@@ -135,10 +126,7 @@ function ThreadCompanionOptions({ environmentId, threadId }: ThreadProps) {
         const working = active.includes(id);
         const tasks = team.assignments.filter(
           (task) =>
-            task.threadId === threadId &&
-            task.helper.id === id &&
-            !task.settled &&
-            (task.status === "working" || task.status === "waiting"),
+            task.threadId === threadId && task.helper.id === id && isActiveCompanionTask(task),
         );
         return (
           <div key={id} className="flex flex-col gap-1 py-1">
@@ -150,7 +138,9 @@ function ThreadCompanionOptions({ environmentId, threadId }: ThreadProps) {
                 size={24}
                 action={working ? "coding" : "idle"}
               />
-              <span className="min-w-0 flex-1 break-words text-sm">{name}</span>
+              <span className="min-w-0 flex-1 break-words text-sm">
+                {tasks.length > 1 ? name + " · " + tasks.length : name}
+              </span>
               {isLead ? (
                 <span className="text-xs font-medium text-primary">
                   <T>Lead companion</T>
@@ -187,69 +177,13 @@ function ThreadCompanionOptions({ environmentId, threadId }: ThreadProps) {
               )}
             </div>
             {tasks.map((task) => (
-              <CompanionTask key={task.id} environmentId={environmentId} task={task} />
+              <div key={task.id} className="ps-8">
+                <CompanionTask environmentId={environmentId} task={task} />
+              </div>
             ))}
           </div>
         );
       })}
-    </div>
-  );
-}
-
-function CompanionTask({
-  environmentId,
-  task,
-}: {
-  environmentId: EnvironmentId;
-  task: CompanionAssignment;
-}) {
-  const gt = useGT();
-  const [stopping, setStopping] = useState(false);
-  const parent = useQuietThreadProjection(scopeThreadRef(environmentId, task.threadId));
-  const subagent = parent?.projection.subagents.find((candidate) => candidate.id === task.id);
-  // The sidebar can open on an unloaded parent. Assignment ids are the parent's subagent node ids.
-  const target = subagent
-    ? resolveSubagentStopTarget(subagent)
-    : {
-        kind: "subagent" as const,
-        input: { threadId: task.threadId, subagentId: NodeId.make(task.id) },
-      };
-  const canOperate = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
-  const canStopWorkflow = useAtomValue(
-    orchestrationEnvironment.stopWorkflow.permissionAtom(environmentId),
-  );
-  const interrupt = useAtomCommand(threadEnvironment.interruptTurn, { reportFailure: false });
-  const stopWorkflow = useAtomCommand(orchestrationEnvironment.stopWorkflow, {
-    reportFailure: false,
-  });
-  const stop = async () => {
-    if (!target || stopping) return;
-    setStopping(true);
-    const command = target.kind === "workflow" ? stopWorkflow : interrupt;
-    const result = await command({ environmentId, input: target.input });
-    setStopping(false);
-    if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
-      toastManager.add({
-        type: "error",
-        title:
-          target.kind === "workflow" ? gt`Could not stop workflow` : gt`Could not stop subagent`,
-      });
-    }
-  };
-  return (
-    <div className="flex items-center gap-2 ps-8 text-xs text-muted-foreground">
-      <span className="min-w-0 flex-1 break-words">{task.title || task.helper.name}</span>
-      {target && (target.kind === "workflow" ? canStopWorkflow : canOperate) && (
-        <Button
-          variant="ghost-destructive"
-          size="compact"
-          disabled={stopping}
-          onClick={() => void stop()}
-        >
-          <SquareIcon />
-          {target.kind === "workflow" ? <T>Stop workflow</T> : <T>Stop subagent</T>}
-        </Button>
-      )}
     </div>
   );
 }

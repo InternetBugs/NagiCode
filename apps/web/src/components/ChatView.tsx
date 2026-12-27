@@ -3462,6 +3462,7 @@ export default function ChatView(props: ChatViewProps) {
     settings,
     !embedded && !isSubagentThread && activeThread?.lineage.sideChat !== true,
     isServerThread ? openCompanionChat : null,
+    onOpenRelatedThreadStable,
   );
   const openSideChatStable = useStableCallback(() => void sideChat.open());
   // The citation goes to the side chat's own draft, unsent; this thread's draft stays as it is.

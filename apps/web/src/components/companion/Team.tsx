@@ -3,6 +3,8 @@ import { companionApi } from "@t3tools/client-runtime/companion";
 import { settlePromise } from "@t3tools/client-runtime/state/runtime";
 import {
   companionDialogue,
+  companionTaskTarget,
+  isActiveCompanionTask,
   companionRoster,
   threadCompanions,
   AuthOrchestrationReadScope,
@@ -36,6 +38,7 @@ import { Input } from "../ui/input";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { toastManager } from "../ui/toast";
+import { CompanionTask } from "./CompanionTask";
 import { Face } from "./Face";
 import {
   actions,
@@ -58,6 +61,7 @@ export function useChatCompanions(
   settings: Pick<ServerSettings, "companion" | "companionLibrary">,
   enabled: boolean,
   openChat: ((author: CompanionAuthor) => void) | null,
+  openTask: (threadId: ThreadId) => void,
 ) {
   const canManage = useTeamAccess(environmentId);
   const canRead = useEnvironmentScope(environmentId, AuthOrchestrationReadScope);
@@ -85,6 +89,7 @@ export function useChatCompanions(
     helpers,
     invited,
     openChat,
+    openTask,
   };
 }
 
@@ -177,9 +182,8 @@ const selectAsyncData = <A,>(result: AsyncResult.AsyncResult<A, unknown>): A | n
   AsyncResult.getOrElse(result, () => null);
 
 function helperAction(tasks: readonly CompanionAssignment[]): Action {
-  const latest = tasks.findLast((task) => !task.settled) ?? tasks.at(-1);
-  if (!latest || latest.settled) return "idle";
-  return latest.status === "waiting" ? "waiting" : "thinking";
+  if (tasks.some((task) => !task.settled && task.status === "waiting")) return "waiting";
+  return tasks.some((task) => !task.settled) ? "thinking" : "idle";
 }
 
 function forwardHelperWheel(node: HTMLDivElement | null) {
@@ -360,7 +364,7 @@ export function TeamFloatHelpers({
     >
       {figures.map((figure) => (
         <HelperPortrait
-          key={figure.author.id}
+          key={JSON.stringify([environmentId, threadId, figure.author.id])}
           environmentId={environmentId}
           threadId={threadId}
           companions={companions}
@@ -376,30 +380,53 @@ export function TeamFloatHelpers({
 function HelperChatPopover({
   environmentId,
   threadId,
-  figure: { author, tasks },
+  author,
+  leadId,
+  invited,
+  assignmentId,
+  openTask,
+  open,
+  setOpen,
   side,
   openChat,
 }: ThreadProps & {
-  figure: TeamFigure;
+  author: CompanionAuthor;
+  leadId: string;
+  invited: boolean;
+  assignmentId?: string;
+  openTask?: (threadId: ThreadId) => void;
+  open: boolean;
+  setOpen: (open: boolean) => void;
   side: "top" | "bottom";
-  openChat: (() => void) | undefined;
+  openChat?: (() => void) | undefined;
 }) {
   const gt = useGT();
   const m = useMessages();
-  const [open, setOpen] = useState(false);
+  const assignments = useTeamAssignments({ environmentId, threadId }, open);
+  const [selected, setSelected] = useState<string | null>();
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<CompanionMentionFailure | null>(null);
-  const lines = companionDialogue(tasks).lines.filter(
+  const { choices, task, reason } = companionTaskTarget(assignments, {
+    threadId,
+    leadId,
+    helperId: author.id,
+    invited,
+    assignmentId: assignmentId ?? selected,
+  });
+  const choose =
+    !assignmentId && choices.length > 0 && (choices.length > 1 || choices[0]?.id !== task?.id);
+  const lines = companionDialogue(task ? [task] : []).lines.filter(
     (line) => line.kind === "mention" || line.kind === "answer",
   );
   const ask = async () => {
-    if (!message.trim() || busy) return;
+    if (!message.trim() || busy || reason) return;
     setBusy(true);
     setError(null);
     const failure = await sendCompanionMention(environmentId, {
       threadId,
       helperId: author.id,
+      assignmentId: task?.id ?? null,
       text: message.trim(),
     });
     setBusy(false);
@@ -408,7 +435,17 @@ function HelperChatPopover({
   };
   const label = gt`Ask ${{ name: author.name }} a quick question`;
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover
+      open={open}
+      onOpenChange={(next) => {
+        if (!next && (!message || reason)) {
+          setSelected(undefined);
+          setMessage("");
+          setError(null);
+        }
+        setOpen(next);
+      }}
+    >
       <SharedTooltipTrigger
         label={label}
         render={
@@ -430,7 +467,7 @@ function HelperChatPopover({
         <div className="flex flex-col gap-2 p-3">
           <div className="flex items-center justify-between gap-2">
             <span className="truncate text-xs font-medium">@{author.name}</span>
-            {openChat && (
+            {openChat && !reason && choices.length <= 1 && (
               <Button
                 type="button"
                 variant="ghost"
@@ -444,6 +481,56 @@ function HelperChatPopover({
               </Button>
             )}
           </div>
+          {reason && (
+            <p role="status" className="text-xs text-muted-foreground">
+              {m(mentionFailures[reason])}
+            </p>
+          )}
+          {choose ? (
+            <div className="flex max-h-32 flex-col gap-1 overflow-y-auto">
+              {choices.map((choice) => (
+                <Button
+                  key={choice.id}
+                  type="button"
+                  size="sm"
+                  variant={task?.id === choice.id ? "secondary" : "ghost"}
+                  aria-pressed={task?.id === choice.id}
+                  disabled={busy}
+                  onClick={() => {
+                    if (task?.id === choice.id) return;
+                    setSelected(choice.id);
+                    setMessage("");
+                    setError(null);
+                  }}
+                >
+                  <SharedTooltipTrigger
+                    label={choice.title || choice.id}
+                    render={
+                      <span className="min-w-0 flex-1 truncate text-start">
+                        {choice.title || choice.id}
+                      </span>
+                    }
+                  />
+                </Button>
+              ))}
+            </div>
+          ) : null}
+          {task && openTask && (task.runId || task.childThreadId) && (
+            <>
+              <CompanionTask
+                key={task.id}
+                environmentId={environmentId}
+                task={task}
+                onOpen={(id) => {
+                  setOpen(false);
+                  openTask(id);
+                }}
+              />
+              {task.progress && (
+                <p className="line-clamp-3 wrap-anywhere text-xs">{task.progress}</p>
+              )}
+            </>
+          )}
           {lines.length > 0 && (
             <div className="flex max-h-48 flex-col-reverse overflow-y-auto rounded-xl bg-muted/40 p-2">
               <div className="space-y-2" role="log">
@@ -458,25 +545,30 @@ function HelperChatPopover({
               </div>
             </div>
           )}
-          <form
-            className="flex items-center gap-2"
-            onSubmit={(event) => {
-              event.preventDefault();
-              void ask();
-            }}
-          >
-            <Input
-              autoFocus
-              maxLength={500}
-              disabled={busy}
-              placeholder={gt`Message ${{ name: author.name }}`}
-              value={message}
-              onChange={(event) => setMessage(event.target.value)}
-            />
-            <Button size="sm" disabled={busy || !message.trim()} type="submit">
-              <T>Send</T>
-            </Button>
-          </form>
+          {!reason && (
+            <form
+              className="flex items-center gap-2"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void ask();
+              }}
+            >
+              <Input
+                autoFocus
+                maxLength={500}
+                disabled={busy}
+                placeholder={gt`Message ${{ name: author.name }}`}
+                value={message}
+                onChange={(event) => {
+                  setSelected(task?.id ?? null);
+                  setMessage(event.target.value);
+                }}
+              />
+              <Button size="sm" disabled={busy || !message.trim()} type="submit">
+                <T>Send</T>
+              </Button>
+            </form>
+          )}
           {error && (
             <p role="alert" className="text-xs text-destructive">
               {m(mentionFailures[error])}
@@ -503,23 +595,26 @@ function HelperPortrait({
   const gt = useGT();
   const m = useMessages();
   const { author, tasks } = figure;
+  const [open, setOpen] = useState(false);
   const action = helperAction(tasks);
   const StatusIcon = action === "waiting" ? MessageCircleIcon : BrainIcon;
   const narrow = placement === "narrow";
   const available =
-    companions.helpers.some(({ id }) => id === author.id) ||
-    tasks.some((task) => !task.settled && (task.status === "working" || task.status === "waiting"));
+    companions.helpers.some(({ id }) => id === author.id) || tasks.some(isActiveCompanionTask);
   const openChat = available ? () => companions.openChat?.(author) : undefined;
   const label = gt`Chat with ${{ name: author.name }}`;
-  const name = tasks.length > 1 ? `${author.name} · ${tasks.length}` : author.name;
+  const count = tasks.filter(isActiveCompanionTask).length;
+  const multiple = count > 1 && companions.canManage;
+  const name = count > 1 ? `${author.name} · ${count}` : author.name;
   return (
     <div className="relative max-w-full shrink-0 [-webkit-app-region:no-drag]">
       <button
         type="button"
         data-companion-float-trigger={narrow ? "" : undefined}
-        aria-label={openChat ? label : author.name}
+        aria-label={multiple ? name : openChat ? label : author.name}
+        aria-expanded={multiple ? open : undefined}
         disabled={!openChat}
-        onClick={openChat}
+        onClick={multiple ? () => setOpen(!open) : openChat}
         className="group flex max-w-full flex-col items-center rounded-3xl text-foreground -outline-offset-2 enabled:cursor-pointer focus-visible:outline-2 focus-visible:outline-ring"
       >
         {narrow ? (
@@ -565,12 +660,17 @@ function HelperPortrait({
           </>
         )}
       </button>
-      {companions.canManage && (
+      {companions.canManage && companions.leadId && (
         <div className="absolute top-0 right-0 z-2">
           <HelperChatPopover
             environmentId={environmentId}
             threadId={threadId}
-            figure={figure}
+            author={author}
+            leadId={companions.leadId}
+            invited={companions.invited.some((helper) => helper.id === author.id)}
+            openTask={companions.openTask}
+            open={open}
+            setOpen={setOpen}
             side={narrow ? "bottom" : "top"}
             openChat={openChat}
           />
@@ -636,6 +736,7 @@ export function TeamHistory({
   task: CompanionAssignment;
 }) {
   const { lines } = companionDialogue([task]);
+  const [open, setOpen] = useState(false);
   return (
     <div className="my-2 space-y-2 border-l border-border/70 pl-3 text-sm">
       {lines.map((line) => (
@@ -646,6 +747,19 @@ export function TeamHistory({
           active={line === lines.at(-1)}
         />
       ))}
+      {task.status !== "cancelled" && (
+        <HelperChatPopover
+          environmentId={environmentId}
+          threadId={task.threadId}
+          author={task.helper}
+          leadId={task.lead.id}
+          invited={false}
+          assignmentId={task.id}
+          open={open}
+          setOpen={setOpen}
+          side="top"
+        />
+      )}
       {task.settled && task.status !== "cancelled" && (
         <KeepHelper environmentId={environmentId} threadId={task.threadId} helper={task.helper} />
       )}

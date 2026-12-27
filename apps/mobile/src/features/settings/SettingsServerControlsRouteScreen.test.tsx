@@ -45,6 +45,7 @@ vi.mock("../../state/preferences", () => ({
   saveMobilePreferences: {},
 }));
 vi.mock("./components/AutoSettleDaysField", () => ({ AutoSettleDaysField: () => null }));
+vi.mock("./SettingsProviderAccountsRouteScreen", () => ({ ProviderAccountSections: () => null }));
 vi.mock("./components/IssueTrackerSection", () => ({ IssueTrackerSection: () => null }));
 vi.mock("./components/SourceControlProvidersSection", () => ({
   SourceControlProvidersSection: () => null,
@@ -159,6 +160,7 @@ vi.mock("./settings-environment-filter", () => ({
 }));
 
 import {
+  SettingsProviderAccountsRouteScreen,
   SettingsThreadsRouteScreen,
   SettingsWorktreesRouteScreen,
 } from "./SettingsServerControlsRouteScreen";
@@ -201,12 +203,14 @@ afterEach(() => {
 });
 
 describe("SettingsServerControlsRouteScreen", () => {
-  it("keeps the saved progress frequency selected while updates are disabled", async () => {
+  it("keeps the saved progress frequency on Providers while updates are disabled", async () => {
     const local = environment("local", "Local");
     mocks.targets = [local];
     const button = (name: string) =>
       [...container.querySelectorAll("button")].find((element) => element.textContent === name)!;
     act(() => root.render(<SettingsThreadsRouteScreen />));
+    expect(button("Agent progress updates")).toBeUndefined();
+    act(() => root.render(<SettingsProviderAccountsRouteScreen />));
     expect(button("6 rounds or 60 seconds").getAttribute("aria-checked")).toBe("true");
     await act(async () => button("3 rounds or 30 seconds").click());
     expect(mocks.updateSettings).toHaveBeenLastCalledWith({
@@ -231,7 +235,7 @@ describe("SettingsServerControlsRouteScreen", () => {
         },
       },
     ];
-    act(() => root.render(<SettingsThreadsRouteScreen key="reopened" />));
+    act(() => root.render(<SettingsProviderAccountsRouteScreen key="reopened" />));
     expect(button("3 rounds or 30 seconds").getAttribute("aria-checked")).toBe("true");
     expect(button("12 rounds or 120 seconds").disabled).toBe(true);
   });

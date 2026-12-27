@@ -49,16 +49,21 @@ import {
   type ScopedMobileSettingsTarget,
   uniformMobileSetting,
 } from "./scopedServerSettings.ts";
+import { ProviderAccountSections } from "./ProvidersScreen.tsx";
 import { SourceControlSections } from "./SourceControlScreens.tsx";
 
-export const SERVER_SETTINGS_TITLES: Record<ServerSettingsPage, string | Msg> = {
+type SettingsPage = ServerSettingsPage | "providers";
+
+export const SERVER_SETTINGS_TITLES: Record<SettingsPage, string | Msg> = {
+  providers: msg("Providers"),
   threads: msg({ context: "settings page title" })`Threads`,
   "source-control": msg("Source control & issues"),
   worktrees: msg("Worktrees"),
   maintenance: msg("Maintenance"),
 };
 
-const PAGE_PROJECT_KEYS: Record<ServerSettingsPage, readonly ProjectScopedServerSettingKey[]> = {
+const PAGE_PROJECT_KEYS: Record<SettingsPage, readonly ProjectScopedServerSettingKey[]> = {
+  providers: [],
   threads: [
     "defaultThreadEnvMode",
     "defaultRuntimeMode",
@@ -434,13 +439,21 @@ function BranchNamingSettings(props: {
 
 export function ServerSettingsScreen() {
   const { page } = useRoute().params as SettingsRoutes["ServerSettings"];
+  return <ServerSettingsDetail page={page} />;
+}
+
+export function ProvidersScreen() {
+  return <ServerSettingsDetail page="providers" />;
+}
+
+function ServerSettingsDetail({ page }: { readonly page: SettingsPage }) {
   const navigation = useNavigation<StackNavigationProp<SettingsRoutes>>();
   const theme = useTheme();
   const m = useMessages();
   const environmentMenu = useSettingsEnvironmentMenu();
   const { selectedTargets, projectGroups, selectedProjectKey } = useSettingsScopeFilter();
   const selectedProject = projectGroups.find((group) => group.key === selectedProjectKey);
-  const projectSelected = selectedProjectKey !== null;
+  const projectSelected = page !== "providers" && selectedProjectKey !== null;
   const projectMembers = projectSelected
     ? (selectedProject?.members.map((member) => member.project) ?? [])
     : null;
@@ -552,9 +565,11 @@ export function ServerSettingsScreen() {
         {navBar}
         <SettingsPage>
           <Note>
-            {projectSelected
-              ? m(msg("Select a project with a checkout on a connected environment."))
-              : m(msg("Connect an environment to change its settings."))}
+            {page === "providers"
+              ? m(msg("Select a connected environment."))
+              : projectSelected
+                ? m(msg("Select a project with a checkout on a connected environment."))
+                : m(msg("Connect an environment to change its settings."))}
           </Note>
         </SettingsPage>
       </View>
@@ -709,12 +724,10 @@ export function ServerSettingsScreen() {
           </GroupedSection>
         ) : null}
 
-        {page === "threads" ? (
+        {page === "providers" ? (
           <>
-            {choices("defaultThreadEnvMode", m(msg("Default workspace")), WORKSPACE_CHOICES, true)}
-            {choices("defaultRuntimeMode", m(msg("Default permissions")), RUNTIME_MODE_CHOICES)}
-            {choices("responseStreamingMode", m(msg("Response streaming")), STREAMING_CHOICES)}
-            {!projectSelected ? (
+            <ProviderAccountSections targets={selectedTargets} />
+            {selectedProjectKey === null ? (
               <GroupedSection
                 title={m(msg("OMP & AGY"))}
                 {...footerOf(managed("agentProgressFrequency"))}
@@ -742,6 +755,14 @@ export function ServerSettingsScreen() {
                 ))}
               </GroupedSection>
             ) : null}
+          </>
+        ) : null}
+
+        {page === "threads" ? (
+          <>
+            {choices("defaultThreadEnvMode", m(msg("Default workspace")), WORKSPACE_CHOICES, true)}
+            {choices("defaultRuntimeMode", m(msg("Default permissions")), RUNTIME_MODE_CHOICES)}
+            {choices("responseStreamingMode", m(msg("Response streaming")), STREAMING_CHOICES)}
             <GroupedSection title={m(msg("Preview browser"))}>
               {toggle(
                 "enableAgentBrowserAccess",

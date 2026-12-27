@@ -362,6 +362,10 @@ function settingsSections(input: {
           disabled: noServer,
           terms: [
             msg({ context: "settings search keyword" })`provider accounts`,
+            msg("Agent progress updates"),
+            "omp",
+            "agy",
+            "antigravity",
             "codex",
             "claude",
             "cursor",

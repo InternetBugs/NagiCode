@@ -1,11 +1,15 @@
 import {
   isExplicitRelativePath,
+  isSameOrInsideProjectPath,
   isUncPath,
   isWindowsAbsolutePath,
   isWindowsDrivePath,
   normalizeProjectPathForComparison,
   normalizeProjectPathForDispatch,
 } from "@t3tools/shared/path";
+
+import type { ProjectId } from "@t3tools/contracts";
+import type { EnvironmentProject } from "./models.ts";
 
 export { normalizeProjectPathForComparison };
 
@@ -174,6 +178,42 @@ export function isScratchProject(
     (scratchWorkspaceRoot != null &&
       findProjectByPath([project], scratchWorkspaceRoot) !== undefined)
   );
+}
+
+/** A thread can include projects on its own machine. Keep stale selections removable. */
+export function threadProjectChoices(
+  projects: ReadonlyArray<EnvironmentProject>,
+  primary: EnvironmentProject,
+  additionalProjectIds: ReadonlyArray<ProjectId> = [],
+  scratchRoot?: string | null,
+) {
+  const selected = new Set(additionalProjectIds);
+  const tracked = new Set(
+    primary.trackedFolders?.map((folder) => normalizeProjectPathForComparison(folder.path)),
+  );
+  const choices = projects
+    .filter(
+      (project) =>
+        project.environmentId === primary.environmentId &&
+        project.id !== primary.id &&
+        (selected.has(project.id) ||
+          (!project.archivedAt &&
+            !isScratchProject(project, scratchRoot) &&
+            !isSameOrInsideProjectPath(project.workspaceRoot, primary.workspaceRoot) &&
+            !isSameOrInsideProjectPath(primary.workspaceRoot, project.workspaceRoot) &&
+            !tracked.has(normalizeProjectPathForComparison(project.workspaceRoot)))),
+    )
+    .map((project) => ({
+      id: project.id,
+      title: project.title,
+      path: project.workspaceRoot,
+      selected: selected.has(project.id),
+    }));
+  const availableIds = new Set(choices.map((choice) => choice.id));
+  for (const id of selected) {
+    if (!availableIds.has(id)) choices.push({ id, title: id, path: "", selected: true });
+  }
+  return choices;
 }
 
 export function inferProjectTitleFromPath(value: string): string {

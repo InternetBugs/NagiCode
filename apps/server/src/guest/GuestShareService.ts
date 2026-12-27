@@ -60,6 +60,7 @@ import {
 import * as DocumentText from "../provider/DocumentText.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as ServerSettings from "../serverSettings.ts";
+import * as CompanionMemory from "../companion/Memory.ts";
 import * as SelfRelayService from "../selfRelay/SelfRelayService.ts";
 import { guestShareView, guestThreadModel } from "./guestView.ts";
 import {
@@ -240,6 +241,7 @@ const make = Effect.gen(function* () {
   const commandOutputs = yield* CommandOutputHub.CommandOutputHub;
   const providerRegistry = yield* ProviderRegistry.ProviderRegistry;
   const serverSettings = yield* ServerSettings.ServerSettingsService;
+  const companionMemory = Option.getOrNull(yield* Effect.serviceOption(CompanionMemory.Memory));
   const { attachmentsDir } = yield* ServerConfig.ServerConfig;
   const fileSystem = yield* FileSystem.FileSystem;
   const random = yield* SecureRandom.SecureRandom;
@@ -573,8 +575,11 @@ const make = Effect.gen(function* () {
     }
     // Read once; a provider configured mid-share shows after the guest reconnects.
     const providers = yield* providerRegistry.getProviders;
+    const companions = companionMemory
+      ? yield* companionMemory.guestCompanions(thread).pipe(Effect.orElseSucceed(() => []))
+      : [];
     const viewOf = (current: OrchestrationV2AppThread) =>
-      guestShareView(current, guestThreadModel(current.modelSelection, providers));
+      guestShareView(current, guestThreadModel(current.modelSelection, providers), companions);
     const initialView = viewOf(snapshot.projection.thread);
     if (initialView === null) return yield* inactive;
 

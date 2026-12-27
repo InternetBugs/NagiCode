@@ -6,6 +6,7 @@ import {
   DEFAULT_SERVER_SETTINGS,
   companionAddress,
   companionRelationship,
+  companionRoster,
   companionRunAuthor,
   threadCompanions,
   type CompanionAssignment,
@@ -545,6 +546,10 @@ it.effect(
       assert.deepEqual(yield* memory.roster(threadId), {
         members: { [threadId]: { leadId: "hare", invited: ["ibuki"] } },
       });
+      assert.deepEqual(yield* memory.guestCompanions(parent), [
+        { id: "hare", name: next!.author.name },
+        { id: "ibuki", name: companionRoster(DEFAULT_SERVER_SETTINGS).get("ibuki")!.name },
+      ]);
       const question = { threadId, helperId: "ibuki", text: "Hello" };
       assert.deepEqual(yield* memory.mention({ ...question, helperId: "missing" }), {
         reason: "removed",

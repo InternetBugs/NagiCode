@@ -1,4 +1,5 @@
 import type {
+  CompanionAuthor,
   GuestShareView,
   GuestThreadModel,
   OrchestrationV2AppThread,
@@ -24,6 +25,7 @@ export function guestThreadModel(
 export function guestShareView(
   thread: OrchestrationV2AppThread,
   model: GuestThreadModel,
+  companions?: readonly CompanionAuthor[],
 ): GuestShareView | null {
   const share = thread.guestShare;
   if (!share || share.guestName === null) return null;
@@ -34,5 +36,6 @@ export function guestShareView(
     expiresAt: share.expiresAt,
     messages: share.messages,
     model,
+    ...(companions?.length && { companions }),
   };
 }

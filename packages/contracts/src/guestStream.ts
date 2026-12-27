@@ -2,6 +2,7 @@ import * as Schema from "effect/Schema";
 
 import { GuestShareId, IsoDateTime, TrimmedNonEmptyString } from "./baseSchemas.ts";
 import { ThreadGuestMessage } from "./guestShare.ts";
+import { CompanionAuthor } from "./companion.ts";
 import { OrchestrationV2ThreadStreamItem } from "./orchestrationV2.ts";
 import { ProviderDriverKind } from "./providerInstance.ts";
 
@@ -26,6 +27,7 @@ export const GuestShareView = Schema.Struct({
   expiresAt: IsoDateTime,
   messages: Schema.Array(ThreadGuestMessage),
   model: GuestThreadModel,
+  companions: Schema.optionalKey(Schema.Array(CompanionAuthor)),
 });
 export type GuestShareView = typeof GuestShareView.Type;
 

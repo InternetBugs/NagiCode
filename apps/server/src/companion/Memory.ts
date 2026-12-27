@@ -454,6 +454,23 @@ const make = Effect.gen(function* () {
       },
     };
   });
+  const guestCompanions = Effect.fn("CompanionMemory.guestCompanions")(function* (
+    thread: Pick<OrchestrationV2AppThread, "id" | "lineage">,
+  ) {
+    yield* ensureLoaded;
+    const settings = yield* serverSettings.getSettings;
+    if (!settings.companion?.enabled) return [];
+    const { leadId, invited, active } = threadCompanions(settings, current.team, thread.id);
+    const ids = thread.lineage.companionId
+      ? [thread.lineage.companionId]
+      : leadId
+        ? [leadId, ...invited, ...active]
+        : [];
+    return [...new Set(ids)].flatMap((id) => {
+      const profile = character(settings, id);
+      return profile ? [{ id, name: profile.name }] : [];
+    });
+  });
   const sideChatRole = Effect.fn("CompanionMemory.sideChatRole")(function* (
     threadId: ThreadId,
     companionId: string,
@@ -2044,6 +2061,7 @@ const make = Effect.gen(function* () {
   return {
     ensureLoaded,
     observeThread,
+    guestCompanions,
     sideChatRole,
     beginTurn,
     context,

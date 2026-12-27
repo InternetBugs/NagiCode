@@ -110,7 +110,11 @@ function makeSourceProjection(sourceRun: OrchestrationV2Run): OrchestrationV2Thr
 const planFork = (
   sourceRun: OrchestrationV2Run,
   sourceProjection = makeSourceProjection(sourceRun),
-  options: { readonly sideChat?: boolean } = {},
+  options: {
+    readonly sideChat?: boolean;
+    readonly companionId?: string;
+    readonly modelSelection?: ModelSelection;
+  } = {},
 ) =>
   Effect.gen(function* () {
     const service = yield* ThreadForkService.ThreadForkServiceV2;
@@ -217,6 +221,16 @@ it.effect("marks only requested forks as side chats and inherits parent permissi
       sideChat: true,
     });
     assert.isTrue(sideChat.targetThread.lineage.sideChat);
+    const roleModel = { instanceId: ProviderInstanceId.make("local"), model: "other" };
+    const roleChat = yield* planFork(sourceRun, undefined, {
+      sideChat: true,
+      companionId: "hare",
+      modelSelection: roleModel,
+    });
+    assert.equal(roleChat.targetThread.lineage.companionId, "hare");
+    assert.equal(roleChat.targetThread.providerInstanceId, roleModel.instanceId);
+    assert.deepEqual(roleChat.targetThread.modelSelection, roleModel);
+    assert.equal(roleChat.transfer.sourceProviderInstanceId, providerInstanceId);
     assert.equal(sideChat.targetThread.runtimeMode, "full-access");
     for (const runtimeMode of [
       "approval-required",

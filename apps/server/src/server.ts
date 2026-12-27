@@ -835,6 +835,7 @@ const layerSelfRelay = SelfRelayService.layer.pipe(
 );
 
 const layerRuntimeDependencies = GuestShareService.layer.pipe(
+  Layer.provide(CompanionMemory.layer),
   Layer.provideMerge(layerRuntimeCoreDependencies),
   Layer.provideMerge(layerUsage),
   Layer.provideMerge(layerBackground),

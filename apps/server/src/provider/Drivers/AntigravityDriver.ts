@@ -52,6 +52,7 @@ import {
 } from "../../textGeneration/AntigravityTextGeneration.ts";
 import { makeAntigravityAuth, type AntigravityAuth } from "../AntigravityAuth.ts";
 import * as AntigravityInstallation from "../AntigravityInstallation.ts";
+import { installAntigravityProgress } from "../antigravityProgress.ts";
 import { isLauncherExecutable } from "../localBinaryProbe.ts";
 import { brokenRuntimeError } from "../providerCompatibility.ts";
 import * as AntigravityUsage from "./AntigravityUsage.ts";
@@ -606,7 +607,7 @@ export const AntigravityDriver: ProviderDriver<
     const prepareSpawn = Effect.fn("AntigravityDriver.prepareSpawn")(function* (
       cwd: string,
       baseEnv: NodeJS.ProcessEnv,
-      profileMcpLogFile?: string,
+      chat?: { readonly profileMcpLogFile: string | undefined },
     ): Effect.fn.Return<
       {
         readonly executable: AntigravityInstallation.AntigravityExecutable;
@@ -655,12 +656,22 @@ export const AntigravityDriver: ProviderDriver<
             : cause,
         ),
       );
+      if (chat) {
+        yield* installAntigravityProgress(profile).pipe(
+          Effect.provideService(FileSystem.FileSystem, fileSystem),
+          Effect.provideService(Path.Path, path),
+          Effect.catch((error) =>
+            Effect.logWarning("Antigravity progress plugin unavailable", error),
+          ),
+        );
+      }
       // Read after the profile is prepared: on Windows that copies the user's current mcp_config.json.
       const profileMcpNames = yield* readAntigravityProfileMcpNames(profileDirectory).pipe(
         Effect.provideService(FileSystem.FileSystem, fileSystem),
         Effect.provideService(Path.Path, path),
         Effect.orElseSucceed((): ReadonlyArray<string> => []),
       );
+      const profileMcpLogFile = chat?.profileMcpLogFile;
       const logFile =
         profileMcpLogFile === undefined || profileMcpNames.length === 0
           ? undefined
@@ -677,7 +688,7 @@ export const AntigravityDriver: ProviderDriver<
           installation: executable,
           profile,
           cwd,
-          baseEnv,
+          baseEnv: { ...baseEnv, NAGICODE_AGY_PROGRESS: chat ? "1" : "0" },
           auth,
           logFile,
         }),
@@ -737,6 +748,7 @@ export const AntigravityDriver: ProviderDriver<
 
     const makeRuntime = Effect.fn("AntigravityDriver.makeRuntime")(function* (
       input: AntigravityAdapterV2RuntimeInput,
+      purpose: "chat" | "utility" = "utility",
     ): Effect.fn.Return<
       AcpSessionRuntime.AcpSessionRuntime["Service"],
       AcpErrors.AcpError | ProviderSetupError,
@@ -750,7 +762,7 @@ export const AntigravityDriver: ProviderDriver<
         threadEnvironment === undefined
           ? processEnvironment
           : { ...processEnvironment, ...threadEnvironment },
-        profileMcpLogFile,
+        purpose === "chat" ? { profileMcpLogFile } : undefined,
       );
       const runtime = yield* makeAntigravityAcpRuntime({
         ...runtimeInput,
@@ -1175,7 +1187,7 @@ export const AntigravityDriver: ProviderDriver<
     const orchestrationAdapter = yield* makeAntigravityAdapterV2({
       instanceId,
       selfInvocation,
-      makeRuntime,
+      makeRuntime: (input) => makeRuntime(input, "chat"),
       withProcess: authFlow.withProcess,
       defaultModel,
       supportsNativeGoals: provider.snapshot.getSnapshot.pipe(

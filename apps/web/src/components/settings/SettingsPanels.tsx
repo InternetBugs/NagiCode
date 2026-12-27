@@ -1925,6 +1925,18 @@ const PROGRESS_FREQUENCIES = [
   { value: 12, label: msg("12 rounds or 120 seconds") },
 ] as const;
 
+export function AgentProgressSettings() {
+  const context = useOptionalSettingsScope();
+  const gt = useGT();
+  if (!context || context.scope.kind === "project" || context.scope.kind === "checkout")
+    return null;
+  return (
+    <SettingsSection id="progress-updates" title={gt`OMP & AGY`}>
+      <AgentProgressRows />
+    </SettingsSection>
+  );
+}
+
 function AgentProgressRows() {
   const setting = useSearchableSetting();
   const settings = useScopedSettings();
@@ -2396,11 +2408,6 @@ export function ThreadsSettingsPanel() {
         </SettingsSection>
       ) : null}
 
-      {!isProjectScope ? (
-        <SettingsSection id="progress-updates" title={gt`OMP & AGY`}>
-          <AgentProgressRows />
-        </SettingsSection>
-      ) : null}
       <SettingsSection id="text-generation" title={gt`Text generation`}>
         <SettingsRow
           serverScoped

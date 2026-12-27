@@ -3,6 +3,7 @@ import {
   CompanionTeam,
   DEFAULT_COMPANION_TEAM,
   companionAddress,
+  companionTaskTarget,
   companionRole,
   companionRelationship,
   type CompanionTeamCommand,
@@ -637,24 +638,25 @@ const make = Effect.gen(function* () {
   const conversation = Effect.fn("CompanionMemory.conversation")(function* (
     threadId: ThreadId,
     helperId: string,
+    assignmentId?: string | null,
   ) {
     const settings = yield* serverSettings.getSettings;
     const thread = yield* projections.findThread(threadId);
     if (thread?.lineage.companionId) return;
     const projectId = thread?.projectId ?? ProjectId.make("draft:" + threadId);
     const at = yield* Clock.currentTimeMillis;
-    let task: CompanionAssignment | undefined;
+    let task: CompanionAssignment | "choose_task" | "task_unavailable" | undefined;
     yield* update((state) => {
       const { leadId, invited, profile } = threadCompanions(settings, state.team, threadId);
       if (!leadId || !profile || !allowed(state.preferences, { projectId, threadId })) return state;
-      task = state.team.assignments.findLast(
-        (item) =>
-          item.threadId === threadId &&
-          item.helper.id === helperId &&
-          item.lead.id === leadId &&
-          (item.runId !== null || item.childThreadId !== null || invited.includes(helperId)) &&
-          item.status !== "cancelled",
-      );
+      const target = companionTaskTarget(state.team.assignments, {
+        threadId,
+        leadId,
+        helperId,
+        invited: invited.includes(helperId),
+        assignmentId,
+      });
+      task = target.reason ?? target.task;
       if (task || !invited.includes(helperId)) return state;
       const helper = character(settings, helperId);
       if (!helper) return state;
@@ -689,33 +691,43 @@ const make = Effect.gen(function* () {
       const profile = character(settings, author.id);
       const state = current;
       const peer = task.lead.id === author.id ? task.helper : task.lead;
-      const visible = (store: Store) =>
-        store.team.members?.[task.threadId]?.leadId !== null &&
-        allowed(store.preferences, task) &&
-        (question || store.preferences.automatic) &&
-        store.team.assignments.some(
-          (a) =>
-            a.id === task.id &&
-            a.threadId === task.threadId &&
-            a.runId === task.runId &&
-            a.status !== "cancelled" &&
-            (question ||
-              (kind === "reply" &&
-                task.settled &&
-                store.team.members?.[task.threadId]?.invited.includes(author.id)) ||
-              (!a.settled && a.status === task.status)),
-        ) &&
-        (kind !== "private" ||
-          (store.team.privateChat &&
-            companionRelationship(store.team, author.id, peer.id).privateChat));
+      const matches = (item: CompanionAssignment) =>
+        item.id === task.id &&
+        item.threadId === task.threadId &&
+        item.runId === task.runId &&
+        item.helper.id === task.helper.id &&
+        item.lead.id === task.lead.id;
+      const visible = (store: Store) => {
+        const members = store.team.members?.[task.threadId];
+        if (members?.leadId === null || !allowed(store.preferences, task)) return false;
+        const selected = store.team.assignments.find(matches);
+        if (!selected || selected.status === "cancelled") return false;
+        if (question) {
+          return (
+            (members?.leadId ?? activeCompanionId(settings)) === task.lead.id &&
+            (selected.runId !== null ||
+              selected.childThreadId !== null ||
+              members?.invited.includes(author.id))
+          );
+        }
+        return (
+          store.preferences.automatic &&
+          ((kind === "reply" && task.settled && members?.invited.includes(author.id)) ||
+            (!selected.settled && selected.status === task.status)) &&
+          (kind !== "private" ||
+            (store.team.privateChat &&
+              companionRelationship(store.team, author.id, peer.id).privateChat))
+        );
+      };
       if (!settings.companion?.enabled || !profile || !visible(state)) return;
       const { greetings: _greetings, ...userProfile } = profile;
-      const perspective = teamPerspective(state.team, author.id, peer.id);
+      const context = question ? { ...state.team, assignments: [task] } : state.team;
+      const perspective = teamPerspective(context, author.id, peer.id);
       const finishing = task.status === "completed" || task.status === "failed";
       const withImpression =
         (kind === "praise" || kind === "comfort" || kind === "reply") &&
         companionRelationship(state.team, author.id, peer.id).natural;
-      const tasks = state.team.assignments.filter(
+      const tasks = context.assignments.filter(
         (a) =>
           a.threadId === task.threadId &&
           a.helper.id === task.helper.id &&
@@ -781,9 +793,7 @@ const make = Effect.gen(function* () {
       const saved = yield* update((store) => {
         if (!visible(store)) return store;
         const assignments = store.team.assignments.map((a) =>
-          a.id === task.id && a.threadId === task.threadId
-            ? { ...a, lines: [...a.lines, ...lines].slice(-60) }
-            : a,
+          matches(a) ? { ...a, lines: [...a.lines, ...lines].slice(-60) } : a,
         );
         return { ...store, team: { ...store.team, assignments } };
       });
@@ -812,7 +822,8 @@ const make = Effect.gen(function* () {
     const members = threadCompanions(settings, current.team, threadId);
     if (!members.leadId) return { reason: "disabled" } as const;
     if (!character(settings, helperId)) return { reason: "removed" } as const;
-    const task = yield* conversation(threadId, helperId);
+    const task = yield* conversation(threadId, helperId, command.assignmentId);
+    if (typeof task === "string") return { reason: task } as const;
     if (!task)
       return { reason: members.invited.includes(helperId) ? "failed" : "not_invited" } as const;
     return yield* trySpeak(
@@ -2022,7 +2033,7 @@ const make = Effect.gen(function* () {
             if (helperId) {
               yield* conversation(threadId, helperId).pipe(
                 Effect.flatMap((task) =>
-                  task?.settled
+                  typeof task !== "string" && task?.settled
                     ? speak(
                         task,
                         task.helper,

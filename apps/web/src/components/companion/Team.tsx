@@ -97,6 +97,8 @@ export async function sendTeamCommand(environmentId: EnvironmentId, command: Com
 }
 
 export const mentionFailures = {
+  choose_task: msg("Choose a task for this companion."),
+  task_unavailable: msg("This task is no longer available. Choose another task."),
   not_invited: msg("Invite this companion to the thread, then try again."),
   budget: msg("The daily budget is used up. Try again tomorrow."),
   removed: msg("This companion was removed. Choose another companion."),

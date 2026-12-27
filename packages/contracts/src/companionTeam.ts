@@ -70,6 +70,52 @@ export const CompanionAssignment = Schema.Struct({
 });
 export type CompanionAssignment = typeof CompanionAssignment.Type;
 
+export function isActiveCompanionTask(task: CompanionAssignment) {
+  return !task.settled && (task.status === "working" || task.status === "waiting");
+}
+
+export function companionTaskTarget(
+  assignments: readonly CompanionAssignment[],
+  {
+    threadId,
+    leadId,
+    helperId,
+    invited,
+    assignmentId,
+  }: {
+    threadId: ThreadId;
+    leadId: string;
+    helperId: string;
+    invited: boolean;
+    assignmentId?: string | null | undefined;
+  },
+) {
+  const related = assignments.filter(
+    (task) =>
+      task.threadId === threadId &&
+      task.lead.id === leadId &&
+      task.helper.id === helperId &&
+      task.status !== "cancelled",
+  );
+  const tasks = related.filter((task) => task.runId !== null || task.childThreadId !== null);
+  const active = tasks.filter(isActiveCompanionTask);
+  const choices = active.length ? active : tasks;
+  const chat = invited
+    ? related.find((task) => task.runId === null && task.childThreadId === null)
+    : undefined;
+  if (assignmentId !== undefined) {
+    // null pins an invitation-only conversation even if a task starts during composition.
+    const task =
+      assignmentId === null || assignmentId === chat?.id
+        ? chat
+        : tasks.find((item) => item.id === assignmentId);
+    const reason = task || (assignmentId === null && invited) ? null : "task_unavailable";
+    return { choices, task, reason } as const;
+  }
+  if (choices.length > 1) return { choices, task: undefined, reason: "choose_task" } as const;
+  return { choices, task: choices[0] ?? chat, reason: null } as const;
+}
+
 export function companionDialogue(tasks: readonly CompanionAssignment[]) {
   const lines = tasks
     .flatMap((task) => task.lines)
@@ -122,10 +168,13 @@ export const DEFAULT_COMPANION_TEAM: CompanionTeam = {
 export const CompanionMention = Schema.Struct({
   threadId: ThreadId,
   helperId: Id,
+  assignmentId: Schema.optionalKey(Schema.NullOr(Schema.NonEmptyString)),
   text: ShortText.check(Schema.isMinLength(1)),
 });
 export type CompanionMention = typeof CompanionMention.Type;
 export const CompanionMentionFailure = Schema.Literals([
+  "choose_task",
+  "task_unavailable",
   "not_invited",
   "budget",
   "removed",
@@ -197,8 +246,7 @@ export function threadCompanions(
     if (
       task.threadId === threadId &&
       task.helper.id !== leadId &&
-      !task.settled &&
-      (task.status === "working" || task.status === "waiting") &&
+      isActiveCompanionTask(task) &&
       roster.has(task.helper.id)
     ) {
       active.add(task.helper.id);

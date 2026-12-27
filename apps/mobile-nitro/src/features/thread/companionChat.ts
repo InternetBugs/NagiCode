@@ -38,6 +38,8 @@ export const quickQuestionPermission = msg(
 );
 
 const mentionErrors = {
+  choose_task: msg("Choose a task for this companion."),
+  task_unavailable: msg("This task is no longer available. Choose another task."),
   not_invited: msg("Invite this companion to the thread, then ask again."),
   budget: msg("Quick question limit reached. Open a chat to continue."),
   removed: msg("This companion was removed. Choose another companion."),
@@ -57,9 +59,9 @@ export function runPanelCommand(
 ) {
   const api = companionApi(prepared);
   if (command.type !== "mention") return api.team(command).pipe(Effect.as(null));
-  const { threadId, helperId, text } = command;
+  const { type: _type, ...mention } = command;
   return api
-    .mention({ threadId, helperId, text })
+    .mention(mention)
     .pipe(Effect.map((result) => ("reason" in result ? result.reason : null)));
 }
 

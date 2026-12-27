@@ -18,6 +18,7 @@ import * as Stream from "effect/Stream";
 import { Atom } from "effect/reactivity";
 import { msg } from "gt-react";
 
+import { guestRoute } from "~/guestPage";
 import { m } from "~/i18n/messages";
 
 import type { TurnItemSource } from "../chat/timelineRowContext";
@@ -33,7 +34,7 @@ const decodeFrame = Schema.decodeUnknownOption(
 );
 
 const itemUrl = (route: string, shareId: string, itemId: string) =>
-  `${route}?${GUEST_SHARE_PARAM}=${encodeURIComponent(shareId)}&item=${encodeURIComponent(itemId)}`;
+  `${guestRoute(route)}?${GUEST_SHARE_PARAM}=${encodeURIComponent(shareId)}&item=${encodeURIComponent(itemId)}`;
 
 /** `item` is null when the thread no longer has the item, or the share ended. */
 async function fetchGuestItemDetail(

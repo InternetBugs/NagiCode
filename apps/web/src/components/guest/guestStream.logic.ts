@@ -16,6 +16,7 @@ import {
 } from "@t3tools/contracts";
 import { msg } from "gt-react";
 
+import { guestRoute } from "~/guestPage";
 import { m, type MessageResolver } from "~/i18n/messages";
 import {
   applyThreadHistoryPage,
@@ -204,11 +205,11 @@ export function inviteShareId(credential: string): string | null {
 
 /** Where the guest page loads a file of the shared thread or of a waiting message. */
 export const guestAttachmentUrl = (shareId: string, attachmentId: string) =>
-  `${GUEST_ATTACHMENT_ROUTE}?${GUEST_SHARE_PARAM}=${encodeURIComponent(shareId)}&id=${encodeURIComponent(attachmentId)}`;
+  `${guestRoute(GUEST_ATTACHMENT_ROUTE)}?${GUEST_SHARE_PARAM}=${encodeURIComponent(shareId)}&id=${encodeURIComponent(attachmentId)}`;
 
 /** Where the guest page loads an image file on the host that an agent message embeds. */
 export const guestMediaUrl = (shareId: string, path: string) =>
-  `${GUEST_MEDIA_ROUTE}?${GUEST_SHARE_PARAM}=${encodeURIComponent(shareId)}&path=${encodeURIComponent(path)}`;
+  `${guestRoute(GUEST_MEDIA_ROUTE)}?${GUEST_SHARE_PARAM}=${encodeURIComponent(shareId)}&path=${encodeURIComponent(path)}`;
 
 /**
  * Why these files cannot go with one message, or null. The server checks the same limits; this

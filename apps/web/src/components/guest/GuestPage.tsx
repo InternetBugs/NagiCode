@@ -33,6 +33,7 @@ import {
 } from "react";
 import { msg, T, useGT, useMessages, type Msg } from "gt-react";
 
+import { guestRoute } from "~/guestPage";
 import { m } from "~/i18n/messages";
 
 import { useDeadlinePassed } from "~/hooks/useDeadline";
@@ -143,7 +144,7 @@ async function fetchGuestHistoryPage(
   const failed = m(msg("Could not load earlier turns. Try again."));
   try {
     const response = await fetch(
-      `${GUEST_HISTORY_ROUTE}?${GUEST_SHARE_PARAM}=${encodeURIComponent(shareId)}&cursor=${encodeURIComponent(cursor)}&compactIds=1`,
+      `${guestRoute(GUEST_HISTORY_ROUTE)}?${GUEST_SHARE_PARAM}=${encodeURIComponent(shareId)}&cursor=${encodeURIComponent(cursor)}&compactIds=1`,
     );
     const json: unknown = await response.json().catch(() => null);
     if (!response.ok) {
@@ -165,7 +166,7 @@ async function postGuest(
 ): Promise<string | null> {
   try {
     const response = await fetch(
-      `${GUEST_ROUTE_PREFIX}/${path}`,
+      `${guestRoute(GUEST_ROUTE_PREFIX)}/${path}`,
       body instanceof FormData
         ? { method: "POST", body }
         : {
@@ -206,7 +207,9 @@ export function GuestPage() {
   useEffect(() => {
     if (shareId === null) return;
     let live = true;
-    void fetch(`${GUEST_ROUTE_PREFIX}/session?${GUEST_SHARE_PARAM}=${encodeURIComponent(shareId)}`)
+    void fetch(
+      `${guestRoute(GUEST_ROUTE_PREFIX)}/session?${GUEST_SHARE_PARAM}=${encodeURIComponent(shareId)}`,
+    )
       .then(
         (response): GuestAccess =>
           response.ok ? "session" : credential !== null ? "name" : "none",
@@ -328,7 +331,7 @@ function GuestSession({ shareId }: { readonly shareId: string }) {
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- opens the guest EventSource stream and closes it on cleanup
   useEffect(() => {
     const source = new EventSource(
-      `${GUEST_ROUTE_PREFIX}/stream?${GUEST_SHARE_PARAM}=${encodeURIComponent(shareId)}&compactTurnItems=1&dedupeBodies=1&compactIds=1`,
+      `${guestRoute(GUEST_ROUTE_PREFIX)}/stream?${GUEST_SHARE_PARAM}=${encodeURIComponent(shareId)}&compactTurnItems=1&dedupeBodies=1&compactIds=1`,
     );
     source.addEventListener("message", (message) => {
       const event = parseGuestStreamEvent(message.data);

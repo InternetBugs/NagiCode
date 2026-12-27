@@ -113,13 +113,13 @@ const redeemRoute = HttpRouter.add(
     if (body._tag === "None") return yield* badRequest;
     const guestShares = yield* GuestShareService;
     return yield* guestShares.redeem(body.value).pipe(
-      Effect.flatMap(({ token, shareId }) =>
+      Effect.flatMap(({ token, shareId, basePath }) =>
         HttpServerResponse.empty({ status: 204, headers: NO_STORE }).pipe(
           HttpServerResponse.setCookie(guestSessionCookieName(shareId), token, {
             httpOnly: true,
             secure: true,
             sameSite: "strict",
-            path: GUEST_ROUTE_PREFIX,
+            path: basePath + GUEST_ROUTE_PREFIX,
             maxAge: Duration.millis(GUEST_SHARE_TTL_MS),
           }),
         ),

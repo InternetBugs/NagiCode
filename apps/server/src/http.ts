@@ -1042,6 +1042,16 @@ const handleStaticAndDevRequest = Effect.fn("handleStaticAndDevRequest")(
     }
 
     const contentType = isHtml ? "text/html; charset=utf-8" : mimeType;
+    if (isHtml && url.value.pathname === "/guest") {
+      // Resolve the entry bundle next to the guest URL, including any relay route stripped
+      // before this request reached the server. Other SPA routes can be nested arbitrarily.
+      const fs = yield* FileSystem.FileSystem;
+      const html = yield* fs.readFileString(filePath);
+      return HttpServerResponse.text(html.replaceAll(/\b(src|href)="\/(?!\/)/g, '$1="./'), {
+        headers,
+        contentType,
+      });
+    }
     if (opened.file === null && request.method !== "HEAD") {
       const fileSystem = yield* FileSystem.FileSystem;
       // Complete fallback reads before success headers; stream errors arrive too late for a 500.

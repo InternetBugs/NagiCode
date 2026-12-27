@@ -21,6 +21,7 @@ import { userEvent } from "vite-plus/test/browser";
 import "~/index.css";
 
 import { act, render } from "../../../test/render";
+import { isGuestPage } from "../../guestPage";
 import { makeThreadProjectionFixture } from "../../test-fixtures";
 import { GuestPage } from "./GuestPage";
 
@@ -168,7 +169,9 @@ function fakeEventSource(
     constructor(readonly url: string) {
       super();
       sources.push(this);
-      const frames = url.startsWith(GUEST_COMMAND_OUTPUT_ROUTE)
+      const frames = new URL(url, window.location.origin).pathname.endsWith(
+        GUEST_COMMAND_OUTPUT_ROUTE,
+      )
         ? [finalOutput]
         : events.map((event) => encodeEvent(event));
       queueMicrotask(() => {
@@ -191,11 +194,13 @@ function visit(path: string): Disposable {
 
 describe("GuestPage", () => {
   it("shows the shared thread in the real timeline without opening an environment connection", async () => {
-    using _page = visit(`/guest?share=${SHARE_ID}`);
-    using _session = vi
+    const prefix = "/r/rt-abcd";
+    using _page = visit(`${prefix}/guest?share=${SHARE_ID}`);
+    expect(isGuestPage()).toBe(true);
+    using session = vi
       .spyOn(window, "fetch")
       .mockImplementation(async () => new Response(null, { status: 204 }));
-    using _stream = vi
+    using stream = vi
       .spyOn(window, "EventSource")
       .mockImplementation(fakeEventSource(opening([run("run-1", 1, "completed")], items)) as never);
     using socket = vi.spyOn(window, "WebSocket");
@@ -204,6 +209,10 @@ describe("GuestPage", () => {
     await using screen = await render(<GuestPage />, { container });
 
     await expect.element(screen.getByText("All checks pass.")).toBeVisible();
+    expect(session).toHaveBeenCalledWith(`${prefix}/api/guest/session?share=${SHARE_ID}`);
+    expect(stream).toHaveBeenCalledWith(
+      expect.stringContaining(`${prefix}/api/guest/stream?share=${SHARE_ID}`),
+    );
     // A finished turn folds its work, as it does for the owner; the command is inside.
     await userEvent.click(screen.getByRole("button", { name: /Worked for/ }));
     await expect.element(screen.getByText("vp run check:changed")).toBeVisible();
@@ -214,7 +223,7 @@ describe("GuestPage", () => {
       .element(screen.getByTitle("Chart"))
       .toHaveAttribute(
         "src",
-        expect.stringContaining(`${GUEST_RENDER_ROUTE}?share=${SHARE_ID}&item=visual`),
+        expect.stringContaining(`${prefix}${GUEST_RENDER_ROUTE}?share=${SHARE_ID}&item=visual`),
       );
     // Guests cannot act on the thread, so no control offers to.
     expect(screen.container.querySelector('[aria-label="Fork from this response"]')).toBeNull();

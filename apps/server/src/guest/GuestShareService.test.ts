@@ -52,6 +52,7 @@ import * as ProviderReplayHarness from "../orchestration-v2/testkit/ProviderRepl
 import * as DocumentText from "../provider/DocumentText.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as ServerSettings from "../serverSettings.ts";
+import * as SelfRelayService from "../selfRelay/SelfRelayService.ts";
 import * as GuestShareService from "./GuestShareService.ts";
 
 const instanceId = ProviderInstanceId.make("codex");
@@ -74,12 +75,11 @@ const layerOrchestration = Layer.mergeAll(
   ),
 );
 
-// The host serving guest links. Tests set it to null to simulate a lost host.
-const hostname = Ref.makeUnsafe<string | null>("env.t3.test");
-const layerGuestHost = Layer.succeed(
-  GuestShareService.GuestShareHost,
-  Effect.map(Ref.get(hostname), (value) => value),
-);
+const relayUrl = "https://cdn.example.com:8443/r/rt-abcd/";
+const connectedPublicUrl = Ref.makeUnsafe<string | null>(relayUrl);
+const layerRelay = Layer.mock(SelfRelayService.SelfRelayService)({
+  connectedPublicUrl: Ref.get(connectedPublicUrl),
+});
 const layerProviders = Layer.mock(ProviderRegistry.ProviderRegistry)({
   getProviders: Effect.succeed([]),
 });
@@ -118,7 +118,7 @@ const layerTest = GuestShareService.layer.pipe(
   ),
   Layer.provide(layerProviders),
   Layer.provideMerge(ServerSettings.layerTest({ guestSharingEnabled: true })),
-  Layer.provide(layerGuestHost),
+  Layer.provide(layerRelay),
   Layer.provide(ServerSecretStore.layer),
   Layer.provide(DocumentText.layer),
   Layer.provideMerge(layerConfig),
@@ -128,7 +128,7 @@ const layerTest = GuestShareService.layer.pipe(
 const threadId = ThreadId.make("thread:guest-share-service");
 
 const shareThreadFor = Effect.fn(function* (threadId: ThreadId) {
-  yield* Ref.set(hostname, "env.t3.test");
+  yield* Ref.set(connectedPublicUrl, relayUrl);
   const orchestrator = yield* Orchestrator.OrchestratorV2;
   yield* orchestrator.dispatch({
     type: "thread.create",
@@ -146,7 +146,7 @@ const shareThreadFor = Effect.fn(function* (threadId: ThreadId) {
   });
   const guestShares = yield* GuestShareService.GuestShareService;
   const { url } = yield* guestShares.create({ threadId });
-  assert.isTrue(url.startsWith("https://env.t3.test/guest#"));
+  assert.isTrue(url.startsWith(`${relayUrl}guest#`));
   const credential = url.slice(url.indexOf("#") + 1);
   return { orchestrator, guestShares, credential };
 });
@@ -155,7 +155,8 @@ const shareThread = shareThreadFor(threadId);
 it.effect("spends an invite once and ends the guest stream when the owner stops sharing", () =>
   Effect.gen(function* () {
     const { orchestrator, guestShares, credential } = yield* shareThread;
-    const { token: session } = yield* guestShares.redeem({ credential, name: "Sam" });
+    const { token: session, basePath } = yield* guestShares.redeem({ credential, name: "Sam" });
+    assert.equal(basePath, "/r/rt-abcd");
     const again = yield* Effect.exit(guestShares.redeem({ credential, name: "Eve" }));
     assert.isTrue(Exit.isFailure(again));
     // The browser that joined can come back without the spent invite.
@@ -272,7 +273,7 @@ it.effect("closes an open guest stream when the link's host goes offline", () =>
     const collecting = yield* Stream.runCollect(yield* guestShares.stream(session)).pipe(
       Effect.forkChild,
     );
-    yield* Ref.set(hostname, null);
+    yield* Ref.set(connectedPublicUrl, null);
     yield* TestClock.adjust("30 seconds");
     // No `ended`: the browser reconnects, and the host check refuses it while the host is offline.
     const received = Array.from(yield* Fiber.join(collecting));
@@ -281,8 +282,27 @@ it.effect("closes an open guest stream when the link's host goes offline", () =>
       ["view", "snapshot"],
     );
     assert.isTrue(Exit.isFailure(yield* Effect.exit(guestShares.stream(session))));
-    yield* Ref.set(hostname, "env.t3.test");
+    assert.equal(
+      (yield* Effect.flip(guestShares.create({ threadId }))).reason,
+      "connect_unavailable",
+    );
+    yield* Ref.set(connectedPublicUrl, "https://cdn.example.com:8443/r/rt-efgh/");
+    assert.equal((yield* Effect.flip(guestShares.check(session))).reason, "inactive");
+    yield* Ref.set(connectedPublicUrl, relayUrl);
     assert.isTrue(Exit.isSuccess(yield* Effect.exit(guestShares.stream(session))));
+    yield* Ref.set(connectedPublicUrl, "http://relay.example.com/r/rt-abcd/");
+    assert.equal(
+      (yield* Effect.flip(guestShares.create({ threadId }))).reason,
+      "connect_unavailable",
+    );
+    yield* Ref.set(connectedPublicUrl, "https://rt-abcd.relay.example.com/");
+    const link = yield* guestShares.create({ threadId });
+    assert.isTrue(link.url.startsWith("https://rt-abcd.relay.example.com/guest#"));
+    const joined = yield* guestShares.redeem({
+      credential: new URL(link.url).hash.slice(1),
+      name: "Sam",
+    });
+    assert.equal(joined.basePath, "");
   }).pipe(Effect.provide(layerTest)),
 );
 
@@ -1023,7 +1043,7 @@ it.effect("serves an image on the host only when an agent reply the guest sees s
     const fileSystem = yield* FileSystem.FileSystem;
     const directory = yield* fileSystem.makeTempDirectoryScoped();
     const shot = `${directory}/my shot.png`;
-    const fileUrl = `${directory}/file-url.png`;
+    const fileUrl = `${directory}/file-url.png`.replaceAll("\\", "/");
     const page = `${directory}/page.png`;
     const fromUser = `${directory}/from-user.png`;
     const unnamed = `${directory}/unnamed.png`;

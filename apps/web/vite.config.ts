@@ -482,6 +482,9 @@ export default defineConfig(({ command, mode }) => {
     },
     experimental: {
       bundledDev,
+      // Guest pages can load from a relay with no web bundle at its root. Resolve lazy
+      // chunks, styles and fonts beside their importer, even under a per-host prefix.
+      renderBuiltUrl: (_filename, { hostType }) => ({ relative: hostType !== "html" }),
     },
     server: {
       host,

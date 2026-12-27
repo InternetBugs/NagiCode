@@ -291,6 +291,7 @@ describe("SelfRelayServer and SelfRelayService integration", () => {
 
         const host = yield* makeHostHarness({ environmentId: "env-host-a", tempDir });
         yield* host.relayService.start({ host: "127.0.0.1", port: targetPort });
+        assert.isNull(yield* host.relayService.connectedPublicUrl);
         const configured = yield* host.relayService.configure({
           enabled: true,
           relayUrl: relay.url,
@@ -343,6 +344,7 @@ describe("SelfRelayServer and SelfRelayService integration", () => {
         assert.equal(splitStatus.publicRelayUrl, "https://cdn.example.com");
         assert.equal(splitStatus.hostedAppUrl, "https://cdn.example.com");
         assert.equal(splitStatus.publicUrl, `https://cdn.example.com/r/${splitStatus.routeId}/`);
+        assert.equal(yield* host.relayService.connectedPublicUrl, splitStatus.publicUrl);
         yield* host.relayService.configure({ publicRelayUrl: "" });
 
         // 3. Proxied DELETE succeeds cleanly.
@@ -367,6 +369,8 @@ describe("SelfRelayServer and SelfRelayService integration", () => {
           }),
         );
         assert.equal(wsReply, "echo:hello-iroha");
+        yield* host.relayService.configure({ enabled: false });
+        assert.isNull(yield* host.relayService.connectedPublicUrl);
 
         // 5. Wrong preimage on vault is rejected with 403.
         const badVault = yield* httpClient.execute(

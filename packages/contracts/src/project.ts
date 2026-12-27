@@ -48,6 +48,9 @@ export const ProjectScript = Schema.Struct({
 export type ProjectScript = typeof ProjectScript.Type;
 
 export const PROJECT_TRACKED_FOLDERS_MAX = 128;
+export const ThreadAdditionalProjectIds = Schema.Array(ProjectId).check(
+  Schema.isMaxLength(PROJECT_TRACKED_FOLDERS_MAX),
+);
 
 /**
  * A folder the project works in besides its home folder. Paths are absolute and only mean

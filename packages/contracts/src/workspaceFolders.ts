@@ -2,6 +2,8 @@ import * as Schema from "effect/Schema";
 
 import { NonBlankString, ProjectId, ThreadId, TrimmedNonEmptyString } from "./baseSchemas.ts";
 
+import { ThreadAdditionalProjectIds } from "./project.ts";
+
 /** `git` folders are repositories with their own history; `plain` folders are only files. */
 export const WorkspaceFolderState = Schema.Literals(["git", "plain", "missing"]);
 export type WorkspaceFolderState = typeof WorkspaceFolderState.Type;
@@ -18,6 +20,7 @@ export const WorkspaceFolder = Schema.Struct({
 export type WorkspaceFolder = typeof WorkspaceFolder.Type;
 
 export const WorkspaceListFoldersInput = Schema.Struct({
+  additionalProjectIds: Schema.optional(ThreadAdditionalProjectIds),
   projectId: ProjectId,
 });
 export type WorkspaceListFoldersInput = typeof WorkspaceListFoldersInput.Type;

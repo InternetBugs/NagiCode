@@ -160,20 +160,32 @@ export const make = Effect.gen(function* () {
   )(function* (
     thread: Pick<
       OrchestrationV2ThreadShell,
-      "id" | "worktreePath" | "branch" | "archivedAt" | "pullRequests" | "linkedPullRequest"
+      | "id"
+      | "additionalProjectIds"
+      | "worktreePath"
+      | "branch"
+      | "archivedAt"
+      | "pullRequests"
+      | "linkedPullRequest"
     >,
     project: OrchestrationProjectShell,
     refresh: boolean,
   ) {
-    const tracked = project.trackedFolders ?? [];
-    if (tracked.length === 0 || thread.archivedAt !== null) return;
+    if (thread.archivedAt !== null) return;
+    const tracked = new Set(project.trackedFolders?.map((folder) => folder.path));
+    if (thread.additionalProjectIds?.length) {
+      const additional = yield* projectStore.listShells({
+        projectIds: thread.additionalProjectIds,
+      });
+      for (const entry of additional) tracked.add(entry.workspaceRoot);
+    }
+    if (tracked.size === 0) return;
     const { checkpointScopes } = yield* orchestrator.getThreadRecords(thread.id, [
       "checkpointScopes",
     ]);
     const cwds = new Set(
       checkpointScopes.flatMap((scope) =>
-        typeof scope.repositoryPath === "string" &&
-        tracked.some((folder) => folder.path === scope.repositoryPath)
+        typeof scope.repositoryPath === "string" && tracked.has(scope.repositoryPath)
           ? [scope.cwd]
           : [],
       ),

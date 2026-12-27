@@ -15,7 +15,8 @@ import {
   runRanAfter,
   usageLimitBlockedRun,
 } from "@t3tools/shared/orchestrationV2ThreadError";
-import { threadIssueKeysEqual } from "@t3tools/contracts";
+import { PROJECT_TRACKED_FOLDERS_MAX, threadIssueKeysEqual } from "@t3tools/contracts";
+import { isWithinRoot } from "../workspace/KnownWorkspaces.ts";
 import { canonicalizeGitCafePullRequestUrl } from "@t3tools/source-control-definitions/registry";
 import { threadPullRequestsOf } from "../sourceControl/threadPullRequests.ts";
 import {
@@ -4441,6 +4442,66 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       nativeThreadId: ref.nativeId,
     });
 
+  const validateAdditionalProjects = Effect.fn("Orchestrator.validateAdditionalProjects")(
+    function* (
+      command: Extract<
+        OrchestrationV2Command,
+        { readonly type: "thread.create" | "thread.metadata.update" }
+      >,
+      projectId: ProjectId,
+      ids: ReadonlyArray<ProjectId>,
+    ) {
+      const reject = (cause: string) =>
+        new OrchestratorDispatchError({
+          commandId: command.commandId,
+          commandType: command.type,
+          cause,
+        });
+      if (
+        ids.includes(projectId) ||
+        new Set(ids).size !== ids.length ||
+        ids.length > PROJECT_TRACKED_FOLDERS_MAX
+      ) {
+        return yield* reject("Choose distinct additional projects for this thread.");
+      }
+      const entries = yield* projects
+        .listShells({ projectIds: [projectId, ...ids] })
+        .pipe(mapDispatchError(command));
+      const primary = entries.find((entry) => entry.id === projectId);
+      if (
+        !primary ||
+        entries.length !== ids.length + 1 ||
+        entries.some((entry) => entry.archivedAt != null)
+      ) {
+        return yield* reject(
+          "A selected project is unavailable. Review the projects for this thread.",
+        );
+      }
+      const root = yield* fileSystem
+        .realPath(primary.workspaceRoot)
+        .pipe(Effect.orElseSucceed(() => primary.workspaceRoot));
+      const seen = new Set<string>();
+      for (const entry of entries) {
+        if (entry.id === projectId) continue;
+        const folder = yield* fileSystem.realPath(entry.workspaceRoot).pipe(Effect.option);
+        if (
+          Option.isNone(folder) ||
+          !(yield* fileSystem.stat(folder.value).pipe(
+            Effect.map((stat) => stat.type === "Directory"),
+            Effect.orElseSucceed(() => false),
+          ))
+        )
+          return yield* reject("A selected project's folder is unavailable.");
+        if (isWithinRoot(path, root, folder.value) || seen.has(folder.value)) {
+          return yield* reject(
+            "Choose separate project folders that do not contain the primary project.",
+          );
+        }
+        seen.add(folder.value);
+      }
+    },
+  );
+
   const dispatchThreadCreate = Effect.fn("orchestrationV2.dispatch.threadCreate")(function* (
     command: Extract<OrchestrationV2Command, { readonly type: "thread.create" }>,
     events: Ref.Ref<Array<OrchestrationV2DomainEvent>>,
@@ -4463,6 +4524,16 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
 
     const now = yield* DateTime.now;
     const emitEvent = emit(events, command);
+    if (command.additionalProjectIds?.length) {
+      if (command.worktreePath !== null) {
+        return yield* new OrchestratorDispatchError({
+          commandId: command.commandId,
+          commandType: command.type,
+          cause: "Choose a local checkout or create a new worktree for additional projects.",
+        });
+      }
+      yield* validateAdditionalProjects(command, command.projectId, command.additionalProjectIds);
+    }
     // Clients hide groups while the setting is off. A thread one still asks to group starts ungrouped.
     const group =
       command.group !== undefined &&
@@ -4482,6 +4553,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       interactionMode: command.interactionMode,
       branch: command.branch,
       worktreePath: command.worktreePath,
+      ...(command.additionalProjectIds?.length
+        ? { additionalProjectIds: command.additionalProjectIds }
+        : {}),
       ...(command.toolOverrides === undefined ? {} : { toolOverrides: command.toolOverrides }),
       ...(group === undefined ? {} : { group }),
       activeProviderThreadId: null,
@@ -5205,6 +5279,37 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       }
     }
 
+    let additionalProjectIds: ReadonlyArray<ProjectId> | undefined;
+    if (command.type === "thread.metadata.update" && command.projectChange) {
+      yield* refuseMovedThread(command, thread.handoff);
+      const { projectId, included } = command.projectChange;
+      const current = thread.additionalProjectIds ?? [];
+      if (current.includes(projectId) !== included) {
+        const records = yield* loadProjectionForCommand(command, ["runs", "runtimeRequests"], {
+          turnItemTypes: [],
+        });
+        if (
+          thread.worktreePath !== null ||
+          command.worktreePath != null ||
+          thread.archivedAt !== null ||
+          thread.lineage.relationshipToParent === "subagent" ||
+          thread.handoff?.state === "pending" ||
+          (yield* getWorkspaceMoveBlocker(records)) !== null
+        ) {
+          return yield* new OrchestratorDispatchError({
+            commandId: command.commandId,
+            commandType: command.type,
+            cause: "Change projects on an idle local thread once its current work is saved.",
+          });
+        }
+        additionalProjectIds = included
+          ? [...current, projectId]
+          : current.filter((id) => id !== projectId);
+        if (included)
+          yield* validateAdditionalProjects(command, thread.projectId, additionalProjectIds);
+      }
+    }
+
     let workspaceChanged = false;
     if (command.type === "thread.workspace.move") {
       yield* refuseMovedThread(command, thread.handoff);
@@ -5263,7 +5368,10 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         command.worktreePath !== undefined && command.worktreePath !== thread.worktreePath;
     }
     // A repaired project folder keeps the thread's path fields, but live sessions still run in the old folder.
-    const workspaceSessionsDetach = workspaceChanged || command.type === "thread.workspace.move";
+    const workspaceSessionsDetach =
+      additionalProjectIds !== undefined ||
+      workspaceChanged ||
+      command.type === "thread.workspace.move";
     const toolOverridesChanged =
       command.type === "thread.tool-overrides.set" &&
       !threadToolOverridesEqual(command.toolOverrides, thread.toolOverrides);
@@ -5709,6 +5817,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
             ...thread,
             projectId: command.projectId,
             worktreePath: command.worktreePath,
+            ...(workspaceChanged && thread.additionalProjectIds?.length
+              ? { additionalProjectIds: [] }
+              : {}),
             ...(workspaceChanged ? { branch: null, branchPullRequest: null, updatedAt: now } : {}),
           };
         case "thread.metadata.update": {
@@ -5731,6 +5842,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
                   };
           return {
             ...thread,
+            ...(additionalProjectIds === undefined ? {} : { additionalProjectIds }),
             ...(command.title === undefined ? {} : { title: command.title, titleRenamed: true }),
             ...(command.limitRecovery === undefined ? {} : { limitRecovery }),
             ...(command.limitRecovery !== undefined &&

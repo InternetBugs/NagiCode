@@ -141,6 +141,7 @@ export class TaskFolders extends Context.Service<
      * `TASK_FOLDER_DEFAULT_REPOSITORIES_MAX`, and none beyond that.
      */
     readonly plan: (input: {
+      readonly additionalProjectIds?: ReadonlyArray<ProjectId> | undefined;
       readonly projectId: ProjectId;
       readonly repositories?: ReadonlyArray<{ readonly path: string }> | undefined;
     }) => Effect.Effect<TaskFolderPlan | null, TaskFolderError>;
@@ -705,8 +706,32 @@ const make = Effect.gen(function* () {
   const plan: TaskFolders["Service"]["plan"] = Effect.fn("TaskFolders.plan")(function* (input) {
     const project = yield* readProject("plan", input.projectId);
     const projectRoot = path.resolve(project.workspaceRoot);
+    const folders = yield* trackedFolders(project);
+    const additional = input.additionalProjectIds?.length
+      ? yield* projects
+          .listShells({ projectIds: input.additionalProjectIds })
+          .pipe(Effect.mapError(fail("plan", "Could not read the selected projects")))
+      : [];
+    if (
+      additional.length !== (input.additionalProjectIds?.length ?? 0) ||
+      additional.some(
+        (entry) => entry.archivedAt != null || isWithinRoot(path, projectRoot, entry.workspaceRoot),
+      )
+    ) {
+      return yield* new TaskFolderError({
+        operation: "plan",
+        detail: "A selected project is unavailable for a new worktree.",
+      });
+    }
+    const required = new Set(additional.map((entry) => path.resolve(entry.workspaceRoot)));
     const classified = yield* Effect.forEach(
-      yield* trackedFolders(project),
+      [
+        ...folders.filter((folder) => !required.has(path.resolve(folder.path))),
+        ...additional.map((entry): ProjectTrackedFolder => ({
+          name: entry.title,
+          path: entry.workspaceRoot,
+        })),
+      ],
       (folder) => {
         const folderPath = path.resolve(folder.path);
         return Effect.all([isRepository(folderPath), isSubmodule(folderPath)]).pipe(
@@ -727,7 +752,12 @@ const make = Effect.gen(function* () {
     const layout = yield* worktreeLayout(projectRoot);
     // A project that lays its own thread folder out gets one even with nothing else to check out.
     // An explicit choice still goes through the checks below, so it is refused, not dropped.
-    if (tracked.length === 0 && (input.repositories ?? []).length === 0 && layout === null)
+    if (
+      required.size === 0 &&
+      tracked.length === 0 &&
+      (input.repositories ?? []).length === 0 &&
+      layout === null
+    )
       return null;
     // A repository on another Windows drive has no place in the folder; only choosing it fails.
     const { anchor, unreachable } = layoutAnchor(
@@ -751,7 +781,7 @@ const make = Effect.gen(function* () {
     let optionalRepositories: ReadonlyArray<string> = [];
     if (input.repositories === undefined) {
       // Counted after the unborn ones go, as the clients' checklist counts them.
-      const eligible = yield* withCommits(reachable);
+      const eligible = yield* withCommits(reachable.filter((folder) => !required.has(folder.path)));
       repositories = eligible.length <= TASK_FOLDER_DEFAULT_REPOSITORIES_MAX ? eligible : [];
       // Nobody can add a folder inside the project (ProjectService refuses one), so every
       // repository the scan reports there is one nobody chose.
@@ -786,6 +816,17 @@ const make = Effect.gen(function* () {
         selected.set(folder.path, folder);
       }
       repositories = yield* withCommits([...selected.values()]);
+    }
+    if (required.size > 0) {
+      const extra = yield* withCommits(reachable.filter((folder) => required.has(folder.path)));
+      if (extra.length !== required.size) {
+        return yield* new TaskFolderError({
+          operation: "plan",
+          detail:
+            "Each additional project needs a Git repository with a commit on the same drive. Choose Local to use other folders.",
+        });
+      }
+      repositories = [...repositories.filter((folder) => !required.has(folder.path)), ...extra];
     }
     return {
       projectId: project.projectId,

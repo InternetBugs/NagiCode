@@ -57,6 +57,7 @@ export class WorkspaceFolders extends Context.Service<
      */
     readonly forThread: (input: {
       readonly projectId: ProjectId;
+      readonly additionalProjectIds?: ReadonlyArray<ProjectId> | undefined;
       readonly worktreePath: string | null;
     }) => Effect.Effect<ThreadWorkspace, WorkspaceFoldersError>;
     /**
@@ -470,6 +471,37 @@ const make = Effect.gen(function* () {
       Effect.provideService(Path.Path, path),
     );
 
+  const threadFolders = Effect.fn("WorkspaceFolders.threadFolders")(function* (
+    project: ProjectStore.ProjectRow,
+    ids: ReadonlyArray<ProjectId> = [],
+  ) {
+    const tracked = yield* foldersOf(project);
+    if (ids.length === 0) return tracked;
+    const selected = yield* projects.listShells({ projectIds: ids }).pipe(
+      Effect.mapError(
+        () =>
+          // oxlint-disable-next-line t3code/require-error-cause -- this RPC error exposes only a detail string
+          new WorkspaceFoldersError({
+            operation: "list",
+            detail: "Failed to read additional projects.",
+          }),
+      ),
+    );
+    const folders = new Map(tracked.map((folder) => [folder.path, folder]));
+    const root = yield* realPath(project.workspaceRoot);
+    const seen = new Set(
+      yield* Effect.forEach([...folders.keys()], realPath, { concurrency: DETECTION_CONCURRENCY }),
+    );
+    for (const entry of selected) {
+      if (entry.archivedAt != null || entry.id === project.projectId) continue;
+      const real = yield* realPath(entry.workspaceRoot);
+      if (seen.has(real) || isWithinRoot(path, root, real)) continue;
+      seen.add(real);
+      folders.set(entry.workspaceRoot, { path: entry.workspaceRoot, name: entry.title });
+    }
+    return [...folders.values()];
+  });
+
   // `identity` is `root` in the checkout the thread's was made from: it names the same submodule
   // in every worktree. `budget` is shared by one listing: a `.gitmodules` file is untrusted, and
   // one that repeats a path or links back to its parent would otherwise be walked without end.
@@ -595,7 +627,7 @@ const make = Effect.gen(function* () {
         : yield* forTaskFolder(input.worktreePath, taskFolder);
     }
     const project = yield* readProject(input.projectId);
-    const tracked = yield* foldersOf(project);
+    const tracked = yield* threadFolders(project, input.additionalProjectIds);
     if (tracked.length === 0) return EMPTY_WORKSPACE;
     const folders = (yield* classifyAll(tracked)).flatMap((folder) =>
       folder.state === "missing"
@@ -640,7 +672,7 @@ const make = Effect.gen(function* () {
   const list: WorkspaceFolders["Service"]["list"] = Effect.fn("WorkspaceFolders.list")(
     function* (input) {
       const project = yield* readProject(input.projectId);
-      const folders = yield* classifyAll(yield* foldersOf(project));
+      const folders = yield* classifyAll(yield* threadFolders(project, input.additionalProjectIds));
       return {
         folders: yield* Effect.forEach(
           folders,

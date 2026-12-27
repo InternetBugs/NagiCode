@@ -2910,6 +2910,7 @@ export const layerWsRpc = (
                   threadLaunch.resolveClientWorkspaceStrategy(input).pipe(
                     Effect.tap((workspaceStrategy) =>
                       threadLaunch.checkWorktreeBase({
+                        additionalProjectIds: input.additionalProjectIds,
                         commandId: input.commandId,
                         projectId: input.projectId,
                         workspaceStrategy,
@@ -2917,6 +2918,7 @@ export const layerWsRpc = (
                     ),
                     Effect.flatMap((workspaceStrategy) =>
                       ThreadMessageIntake.launchThread({
+                        additionalProjectIds: input.additionalProjectIds,
                         commandId: input.commandId,
                         ...(input.threadId === undefined ? {} : { threadId: input.threadId }),
                         ...(input.reuseExistingThread === undefined

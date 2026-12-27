@@ -95,6 +95,7 @@ import {
   TurnItemId,
   NodeId,
   ProjectId,
+  ThreadAdditionalProjectIds,
   ProviderInstanceId,
 } from "@t3tools/contracts";
 import {
@@ -409,7 +410,9 @@ export interface ProjectionCheckpointCaptureContext {
   /** Side chats share their parent's worktree and never snapshot it. */
   readonly sideChat: boolean;
   /** What resolves the tracked folders the thread reaches. */
-  readonly thread: Pick<OrchestrationV2AppThread, "projectId" | "worktreePath"> | undefined;
+  readonly thread:
+    | Pick<OrchestrationV2AppThread, "projectId" | "worktreePath" | "additionalProjectIds">
+    | undefined;
   /** Every repository scope the thread has recorded so far. */
   readonly repositoryScopes: ReadonlyArray<OrchestrationV2CheckpointScope>;
   /** Repository scopes whose baseline for this run a runless baseline must not overwrite. */
@@ -1579,6 +1582,9 @@ const shellIndexLineage = (row: {
   ...(row.side_chat === null ? {} : { sideChat: row.side_chat === 1 }),
 });
 
+const decodeAdditionalProjectIds = Schema.decodeUnknownEffect(
+  Schema.fromJsonString(ThreadAdditionalProjectIds),
+);
 const encodeIdList = Schema.encodeSync(Schema.fromJsonString(Schema.Array(Schema.String)));
 
 // Empty filters still scan SQLite rows; short-circuit them, including turnItemTypes: [].
@@ -1652,6 +1658,7 @@ const PullRequestThread = OrchestrationV2AppThreadJsonSchema.mapFields(
     updatedAt,
     branch,
     worktreePath,
+    additionalProjectIds,
     archivedAt,
     settledOverride,
     settledAt,
@@ -1666,6 +1673,7 @@ const PullRequestThread = OrchestrationV2AppThreadJsonSchema.mapFields(
     updatedAt,
     branch,
     worktreePath,
+    additionalProjectIds,
     archivedAt,
     settledOverride,
     settledAt,
@@ -2224,6 +2232,9 @@ export function threadShellFromProjection(
     interactionMode: projection.thread.interactionMode,
     branch: projection.thread.branch,
     worktreePath: projection.thread.worktreePath,
+    ...(projection.thread.additionalProjectIds
+      ? { additionalProjectIds: projection.thread.additionalProjectIds }
+      : {}),
     pullRequests: threadPullRequestsOf(projection.thread),
     ...(projection.thread.linkedPullRequest === undefined
       ? {}
@@ -2473,6 +2484,9 @@ function shellFromState(input: {
     interactionMode: input.state.thread.interactionMode,
     branch: input.state.thread.branch,
     worktreePath: input.state.thread.worktreePath,
+    ...(input.state.thread.additionalProjectIds
+      ? { additionalProjectIds: input.state.thread.additionalProjectIds }
+      : {}),
     pullRequests: threadPullRequestsOf(input.state.thread),
     ...(input.state.thread.linkedPullRequest === undefined
       ? {}
@@ -7806,11 +7820,13 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
           Effect.gen(function* () {
             const threadRows = yield* sql<{
               readonly side_chat: number | null;
+              readonly additional_project_ids: string | null;
               readonly project_id: ProjectId;
               readonly worktree_path: string | null;
             }>`
           SELECT json_extract(payload_json, '$.lineage.sideChat') AS side_chat,
             json_extract(payload_json, '$.projectId') AS project_id,
+            json_extract(payload_json, '$.additionalProjectIds') AS additional_project_ids,
             json_extract(payload_json, '$.worktreePath') AS worktree_path
           FROM orchestration_v2_projection_threads WHERE thread_id = ${threadId} LIMIT 1`;
             if (threadRows[0] === undefined) {
@@ -7879,6 +7895,13 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
               thread: {
                 projectId: threadRows[0].project_id,
                 worktreePath: threadRows[0].worktree_path,
+                ...(threadRows[0].additional_project_ids === null
+                  ? {}
+                  : {
+                      additionalProjectIds: yield* decodeAdditionalProjectIds(
+                        threadRows[0].additional_project_ids,
+                      ),
+                    }),
               },
               repositoryScopes: yield* decodeRows(
                 decodeCheckpointScopePayload,

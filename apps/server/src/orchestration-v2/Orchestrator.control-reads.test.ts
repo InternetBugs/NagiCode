@@ -2,6 +2,7 @@ import * as NodeSqlite from "node:sqlite";
 
 import { assert, it } from "@effect/vitest";
 import {
+  CheckpointScopeId,
   CommandId,
   MessageId,
   EventId,
@@ -26,6 +27,9 @@ import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
+import * as NodeServices from "@effect/platform-node/NodeServices";
+import * as FileSystem from "effect/FileSystem";
+import * as ProjectStore from "./ProjectStore.ts";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as Layer from "effect/Layer";
 import * as Logger from "effect/Logger";
@@ -412,6 +416,93 @@ it.effect(
         ],
       );
     }).pipe(Effect.provide(layerTest)),
+);
+
+it.effect("keeps additional projects and checkpoint scope on just the selected thread", () =>
+  Effect.gen(function* () {
+    const orchestrator = yield* Orchestrator.OrchestratorV2;
+    const projections = yield* ProjectionStore.ProjectionStoreV2;
+    const projects = yield* ProjectStore.ProjectStoreV2;
+    const fs = yield* FileSystem.FileSystem;
+    const projectId = ProjectId.make("app");
+    const api = ProjectId.make("api");
+    const at = "2026-06-20T00:00:00.000Z";
+    for (const id of [projectId, api]) {
+      const workspaceRoot = yield* fs.makeTempDirectoryScoped();
+      yield* projects.apply({
+        aggregateKind: "project",
+        aggregateId: id,
+        occurredAt: at,
+        sequence: 1,
+        commandId: null,
+        causationEventId: null,
+        correlationId: null,
+        metadata: {},
+        eventId: EventId.make(id),
+        type: "project.created",
+        payload: {
+          projectId: id,
+          workspaceRoot,
+          title: id,
+          defaultModelSelection: null,
+          scripts: [],
+          createdAt: at,
+          updatedAt: at,
+        },
+      });
+    }
+    const threadId = ThreadId.make("cross-project");
+    const sibling = ThreadId.make("separate");
+    for (const id of [threadId, sibling]) {
+      yield* orchestrator.dispatch({
+        type: "thread.create",
+        commandId: CommandId.make(id),
+        threadId: id,
+        projectId,
+        ...(id === threadId ? { additionalProjectIds: [api] } : {}),
+        title: "App",
+        modelSelection,
+        runtimeMode: "full-access",
+        interactionMode: "default",
+        branch: null,
+        worktreePath: null,
+        createdBy: "user",
+        creationSource: "web",
+      });
+    }
+    const capture = projections.getCheckpointCaptureContext(threadId, {
+      runId: RunId.make("run"),
+      scopeId: CheckpointScopeId.make("scope"),
+    });
+    assert.deepEqual((yield* capture).thread?.additionalProjectIds, [api]);
+    assert.isUndefined((yield* projections.getThreadShell(sibling))?.additionalProjectIds);
+    const change = (id: ProjectId, included: boolean) =>
+      orchestrator.dispatch({
+        type: "thread.metadata.update",
+        commandId: CommandId.make(`change-${id}-${included}`),
+        threadId,
+        projectChange: { projectId: id, included },
+      });
+    yield* change(api, false);
+    assert.deepEqual((yield* capture).thread?.additionalProjectIds, []);
+    assert.isTrue(
+      Result.isFailure(yield* change(ProjectId.make("unknown"), true).pipe(Effect.result)),
+    );
+    yield* change(api, true);
+    assert.deepEqual((yield* projections.getThreadShell(threadId))?.additionalProjectIds, [api]);
+    assert.deepEqual(
+      (yield* projects.listShells()).map((entry) => entry.trackedFolders),
+      [[], []],
+    );
+  }).pipe(
+    Effect.provide(
+      Layer.mergeAll(
+        layerTest,
+        ProjectStore.layer.pipe(Layer.provide(layerDatabase)),
+        NodeServices.layer,
+      ),
+    ),
+  ),
 );
 
 it.effect("a change to a thread's tool overrides waits for its work and replaces its session", () =>

@@ -10,6 +10,7 @@ import type * as NodeNet from "node:net";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { assert, it } from "@effect/vitest";
 import {
+  ProjectId,
   type ManagedPolicyDocument,
   type ProjectTrackedFolder,
   ThreadId,
@@ -233,6 +234,16 @@ it.live("keeps a Git project and its sibling repository side by side", () =>
         '[submodule "lib"]\n\tpath = vendor/lib\n',
       );
       state.workspaceRoot = ctx;
+      state.otherProjectRoots = [app];
+      const tasks = yield* TaskFolders.TaskFolders;
+      const plan = yield* tasks.plan({
+        projectId,
+        additionalProjectIds: [ProjectId.make(app)],
+        repositories: [],
+      });
+      assert.deepEqual(plan?.repositories, [{ path: app, name: "app" }]);
+      assert.isNull(yield* tasks.plan({ projectId }));
+      state.otherProjectRoots = [];
       state.trackedFolders = tracked(app, lib);
 
       // Named by a client that cannot tell it apart, the submodule is left to its repository.

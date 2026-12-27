@@ -136,14 +136,16 @@ export const layerTaskFoldersWithGit = (
       Layer.mergeAll(
         Layer.mock(ProjectStore.ProjectStoreV2)({
           get: () => Effect.succeedSome(project()),
-          listShells: () =>
+          listShells: (options) =>
             Effect.sync(() =>
-              [state.workspaceRoot, ...(state.otherProjectRoots ?? [])].map((workspaceRoot) => ({
-                ...project(),
-                id: taskFoldersTestProjectId,
-                title: workspaceRoot.split(/[\\/]/).at(-1)!,
-                workspaceRoot,
-              })),
+              [state.workspaceRoot, ...(state.otherProjectRoots ?? [])]
+                .map((workspaceRoot, index) => ({
+                  ...project(),
+                  id: index === 0 ? taskFoldersTestProjectId : ProjectId.make(workspaceRoot),
+                  title: workspaceRoot.split(/[\\/]/).at(-1)!,
+                  workspaceRoot,
+                }))
+                .filter((entry) => !options?.projectIds || options.projectIds.includes(entry.id)),
             ),
           findActiveByWorkspaceRoot: (workspaceRoot) =>
             Effect.succeed(

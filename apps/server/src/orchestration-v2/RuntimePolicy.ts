@@ -182,6 +182,7 @@ export const layerFromProjectStore: Layer.Layer<
           .forThread({
             projectId: input.thread.projectId,
             worktreePath: input.thread.worktreePath,
+            additionalProjectIds: input.thread.additionalProjectIds,
           })
           .pipe(
             Effect.catch((cause) =>

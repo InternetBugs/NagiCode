@@ -52,7 +52,8 @@ to a separate trust boundary. A relay token is never an environment login. See
 - **Guest links are not sessions.** [GuestShareService](../../apps/server/src/guest/GuestShareService.ts)
   issues HMAC tokens bound to one share in the thread projection—never `SessionStore` rows—so no
   RPC, WebSocket, or MCP route can accept one. Closing, replacing, or archiving the share revokes
-  every token. Guest routes also verify the link's hostname against the active share host.
+  every token. Guest routes verify the HTTPS host and route prefix against the connected relay.
+  The cookie path includes that prefix so browsers keep sessions on the right tunnel.
   The request `Host` header alone cannot establish that trust.
 - **MCP clients (`mcp-client`) are a separate audience.** Outside agents authenticate on `/mcp` via
   PKCE OAuth ([McpOAuth](../../apps/server/src/auth/McpOAuth.ts)), with stateless client

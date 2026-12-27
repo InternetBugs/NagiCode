@@ -80,6 +80,14 @@ interface StoredSelfRelayConfig {
   readonly companionSyncKey: string;
 }
 
+function publicUrlForRoute(config: StoredSelfRelayConfig, routeId: string) {
+  return buildRelayPublicUrl({
+    relayUrl: config.publicRelayUrl || config.relayUrl,
+    routeId,
+    useSubdomain: config.useSubdomain,
+  });
+}
+
 const DEFAULT_STORED_CONFIG: StoredSelfRelayConfig = {
   enabled: false,
   relayUrl: "",
@@ -183,9 +191,10 @@ const make = Effect.gen(function* () {
     null,
   );
   const tunnelFiberRef = yield* Ref.make<Fiber.Fiber<void, never> | null>(null);
-  const activeTunnelSendRef = yield* Ref.make<
-    ((message: SelfRelayTunnelControlMessage) => Effect.Effect<void>) | null
-  >(null);
+  const activeTunnelRef = yield* Ref.make<{
+    readonly sendControl: (message: SelfRelayTunnelControlMessage) => Effect.Effect<void>;
+    readonly publicUrl: string;
+  } | null>(null);
   const syncTriggerPubSub = yield* PubSub.sliding<"change" | "retry">(1);
   const recoveryTimer = yield* FiberHandle.make<void>();
   const phasePubSub = yield* PubSub.unbounded<SelfRelayTunnelPhase>();
@@ -249,14 +258,7 @@ const make = Effect.gen(function* () {
       runtime.routeId ??
       (config.routeSecret ? yield* Effect.promise(() => deriveRouteId(config.routeSecret)) : null);
     const effectivePublicOrigin = config.publicRelayUrl || config.relayUrl;
-    const publicUrl =
-      effectivePublicOrigin && routeId
-        ? buildRelayPublicUrl({
-            relayUrl: effectivePublicOrigin,
-            routeId,
-            useSubdomain: config.useSubdomain,
-          })
-        : null;
+    const publicUrl = effectivePublicOrigin && routeId ? publicUrlForRoute(config, routeId) : null;
     const vaultId =
       runtime.vaultId ??
       (config.companionSyncKey
@@ -438,7 +440,7 @@ const make = Effect.gen(function* () {
 
         yield* Effect.addFinalizer(() =>
           Effect.gen(function* () {
-            yield* Ref.set(activeTunnelSendRef, null);
+            yield* Ref.set(activeTunnelRef, null);
             for (const stream of localHttpStreams.values()) {
               yield* Queue.end(stream.bodyQueue).pipe(Effect.ignore);
               yield* Fiber.interrupt(stream.fiber).pipe(Effect.ignore);
@@ -456,7 +458,10 @@ const make = Effect.gen(function* () {
         const connectedAt = yield* DateTime.now;
         let lastInboundMs = yield* Clock.currentTimeMillis;
         const heartbeatTimedOut = yield* Deferred.make<void>();
-        yield* Ref.set(activeTunnelSendRef, sendControl);
+        yield* Ref.set(activeTunnelRef, {
+          sendControl,
+          publicUrl: publicUrlForRoute(config, routeId),
+        });
         yield* updateRuntime((state): RuntimeState => ({
           ...state,
           phase: "connected",
@@ -758,7 +763,7 @@ const make = Effect.gen(function* () {
     if (existing) {
       yield* Fiber.interrupt(existing).pipe(Effect.ignore);
     }
-    yield* Ref.set(activeTunnelSendRef, null);
+    yield* Ref.set(activeTunnelRef, null);
   });
 
   const restartTunnel = Effect.fn("selfRelay.restartTunnel")(function* () {
@@ -970,9 +975,9 @@ const make = Effect.gen(function* () {
     });
     yield* persistConfig(next);
     yield* Ref.set(configRef, next);
-    const sendControl = yield* Ref.get(activeTunnelSendRef);
-    if (sendControl) {
-      yield* subscribeVault(sendControl, next);
+    const tunnel = yield* Ref.get(activeTunnelRef);
+    if (tunnel) {
+      yield* subscribeVault(tunnel.sendControl, next);
     }
     if (next.relayUrl) {
       yield* runVaultSync("manual");
@@ -1020,6 +1025,9 @@ const make = Effect.gen(function* () {
   return {
     start,
     getStatus: computeStatus,
+    connectedPublicUrl: Ref.get(activeTunnelRef).pipe(
+      Effect.map((tunnel) => tunnel?.publicUrl ?? null),
+    ),
     getSyncKey: Ref.get(configRef).pipe(
       Effect.map(({ companionSyncKey }) => ({ syncKey: companionSyncKey })),
     ),

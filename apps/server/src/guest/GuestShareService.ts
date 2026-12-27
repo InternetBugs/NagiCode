@@ -21,6 +21,7 @@ import {
   TurnItemId,
 } from "@t3tools/contracts";
 import { chatMarkdownImageSources } from "@t3tools/shared/markdownPipeline";
+import { extractRelayBasePath } from "@t3tools/shared/advertisedEndpoint";
 import { htmlRenderFromToolItem } from "@t3tools/shared/toolOutput";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
@@ -59,6 +60,7 @@ import {
 import * as DocumentText from "../provider/DocumentText.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as ServerSettings from "../serverSettings.ts";
+import * as SelfRelayService from "../selfRelay/SelfRelayService.ts";
 import { guestShareView, guestThreadModel } from "./guestView.ts";
 import {
   classifyGuestUploads,
@@ -139,11 +141,6 @@ const decodeSessionClaims = Schema.decodeUnknownOption(Schema.fromJsonString(Ses
 
 const inactive = new GuestShareAccessError({ reason: "inactive" });
 
-export const GuestShareHost = Context.Reference<Effect.Effect<string | null>>(
-  "t3/guest/GuestShareHost",
-  { defaultValue: () => Effect.succeed(null) },
-);
-
 export class GuestShareService extends Context.Service<
   GuestShareService,
   {
@@ -154,7 +151,7 @@ export class GuestShareService extends Context.Service<
     readonly redeem: (
       request: GuestRedeemRequest,
     ) => Effect.Effect<
-      { readonly token: string; readonly shareId: GuestShareId },
+      { readonly token: string; readonly shareId: GuestShareId; readonly basePath: string },
       GuestShareAccessError
     >;
     /** Succeeds while the session can still open its share. */
@@ -299,7 +296,15 @@ const make = Effect.gen(function* () {
     return decodeSessionClaims(base64UrlDecodeUtf8(parts.payload));
   });
 
-  const guestHostname = yield* GuestShareHost;
+  const relay = yield* SelfRelayService.SelfRelayService;
+  // The guest cookie requires HTTPS. On a shared origin the route is part of the host identity.
+  const guestHost = relay.connectedPublicUrl.pipe(
+    Effect.map((publicUrl) => {
+      if (publicUrl === null) return null;
+      const url = new URL(publicUrl);
+      return url.protocol === "https:" ? url.host + extractRelayBasePath(url.pathname) : null;
+    }),
+  );
   // A beta: while it is off, no link opens and every guest request is refused.
   const sharingEnabled = serverSettings.getSettings.pipe(
     Effect.map((settings) => settings.guestSharingEnabled),
@@ -346,7 +351,7 @@ const make = Effect.gen(function* () {
       thread.deletedAt !== null ||
       DateTime.toEpochMillis(now) >= Date.parse(share.expiresAt) ||
       (kind === "session" && share.guestName === null) ||
-      (yield* guestHostname) !== share.host
+      (yield* guestHost) !== share.host
     ) {
       return yield* inactive;
     }
@@ -357,7 +362,7 @@ const make = Effect.gen(function* () {
     if (!(yield* sharingEnabled)) {
       return yield* new GuestShareCreateError({ reason: "disabled" });
     }
-    const host = yield* guestHostname;
+    const host = yield* guestHost;
     if (host === null) {
       return yield* new GuestShareCreateError({ reason: "connect_unavailable" });
     }
@@ -399,7 +404,8 @@ const make = Effect.gen(function* () {
     });
     // Guests have no client connection, so their events carry no surface.
     const token = yield* signSession({ kind: "session", threadId: thread.id, shareId: share.id });
-    return { token, shareId: share.id };
+    const basePath = extractRelayBasePath(new URL(`https://${share.host}`).pathname);
+    return { token, shareId: share.id, basePath };
   });
 
   const check = Effect.fn("GuestShareService.check")(function* (session: string) {
@@ -639,7 +645,7 @@ const make = Effect.gen(function* () {
       // keeps the guest in. Turning the beta off closes it the same way. Closing and expiry end
       // it above, with `ended`.
       Stream.interruptWhen(
-        Effect.all([guestHostname, sharingEnabled]).pipe(
+        Effect.all([guestHost, sharingEnabled]).pipe(
           Effect.repeat({
             schedule: Schedule.spaced(ACCESS_RECHECK_INTERVAL),
             until: ([host, enabled]) => host !== share.host || !enabled,

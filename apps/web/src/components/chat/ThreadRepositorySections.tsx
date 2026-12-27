@@ -55,6 +55,7 @@ interface ThreadRepositorySectionsProps {
   environmentId: EnvironmentId;
   threadId: ThreadId;
   projectId: ProjectId;
+  additionalProjectIds?: ReadonlyArray<ProjectId> | undefined;
   isServerThread: boolean;
   /** The thread's own folder, which has its own Git controls when it is a repository. */
   threadCwd: string | null;
@@ -192,6 +193,7 @@ const RepositorySection = memo(function RepositorySection(props: {
 function OtherRepositoryItems(props: {
   environmentId: EnvironmentId;
   projectId: ProjectId;
+  additionalProjectIds?: ReadonlyArray<ProjectId> | undefined;
   threadCwd: string | null;
   taskFolder: TaskFolder | null;
   sections: RepositorySections;
@@ -200,7 +202,7 @@ function OtherRepositoryItems(props: {
   const folders = useEnvironmentQuery(
     filesystemEnvironment.listFolders({
       environmentId: props.environmentId,
-      input: { projectId: props.projectId },
+      input: { projectId: props.projectId, additionalProjectIds: props.additionalProjectIds },
     }),
   );
   const gt = useGT();
@@ -364,6 +366,7 @@ export function ThreadRepositorySections(props: ThreadRepositorySectionsProps) {
           <MenuPopup align="start">
             {isPickerOpen ? (
               <OtherRepositoryItems
+                additionalProjectIds={props.additionalProjectIds}
                 environmentId={props.environmentId}
                 projectId={props.projectId}
                 threadCwd={props.threadCwd}

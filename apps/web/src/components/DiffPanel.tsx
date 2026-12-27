@@ -374,7 +374,9 @@ export default function DiffPanel({
   // The checkout the Git scopes read: the thread's folder, or a repository the thread changed.
   // A plain folder has no history of its own, so it starts on the latest one changed.
   const repositoryStructure = useQuietThreadProjection(threadRef);
-  const tracksFolders = (activeProject?.trackedFolders?.length ?? 0) > 0;
+  const additionalProjectIds = activeThread?.additionalProjectIds;
+  const tracksFolders =
+    (activeProject?.trackedFolders?.length ?? 0) > 0 || Boolean(additionalProjectIds?.length);
   const threadWorktreePath = activeThread?.worktreePath ?? null;
   // Unchanged repositories are listed too: work done outside a turn only shows in these scopes.
   const taskFolderScopeKey =
@@ -392,13 +394,13 @@ export default function DiffPanel({
   const taskFolderData = useRetainedScopedValue(taskFolderScopeKey, taskFolderQuery.data, !visible);
   const projectFoldersScopeKey =
     tracksFolders && activeThread != null && threadWorktreePath === null
-      ? JSON.stringify([activeThread.environmentId, activeThread.projectId])
+      ? JSON.stringify([activeThread.environmentId, activeThread.projectId, additionalProjectIds])
       : null;
   const projectFoldersQuery = useEnvironmentQuery(
     visible && tracksFolders && activeThread != null && threadWorktreePath === null
       ? filesystemEnvironment.listFolders({
           environmentId: activeThread.environmentId,
-          input: { projectId: activeThread.projectId },
+          input: { projectId: activeThread.projectId, additionalProjectIds },
         })
       : null,
   );

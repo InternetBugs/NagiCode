@@ -447,6 +447,7 @@ const PersistedDraftThreadState = Schema.Struct({
     Schema.Struct({ url: Schema.String, branch: Schema.String }),
   ),
   worktreeRepositories: Schema.optionalKey(Schema.Array(Schema.String)),
+  additionalProjectIds: Schema.optionalKey(Schema.Array(ProjectId)),
   group: Schema.optionalKey(ThreadGroup),
   promotedTo: Schema.optionalKey(
     Schema.NullOr(
@@ -553,6 +554,7 @@ export interface DraftSessionState {
    * until the user chooses, which leaves the choice to the server's default.
    */
   worktreeRepositories?: ReadonlyArray<string>;
+  additionalProjectIds?: ReadonlyArray<ProjectId>;
   /**
    * The thread group this draft joins when sent ("New thread in group"). A group draft is its
    * own draft for the project: it is never the one an ordinary New thread opens.
@@ -673,6 +675,7 @@ interface ComposerDraftStoreState {
       loadBalancedEnvironmentId?: EnvironmentId | null;
       checkoutPullRequest?: DraftCheckoutPullRequest | null;
       worktreeRepositories?: ReadonlyArray<string> | null;
+      additionalProjectIds?: ReadonlyArray<ProjectId>;
     },
   ) => void;
   clearProjectDraftThreadId: (projectRef: ScopedProjectRef) => void;
@@ -1856,6 +1859,9 @@ function createDraftThreadState(
       ? { workspaceExplicit: true as const }
       : {}),
     ...(checkoutPullRequest ? { checkoutPullRequest } : {}),
+    ...(!projectChanged && !nextWorktreePath && existingThread?.additionalProjectIds?.length
+      ? { additionalProjectIds: existingThread.additionalProjectIds }
+      : {}),
     ...(!projectChanged && existingThread?.worktreeRepositories !== undefined
       ? { worktreeRepositories: existingThread.worktreeRepositories }
       : {}),
@@ -1864,7 +1870,7 @@ function createDraftThreadState(
   };
 }
 
-function worktreeRepositoriesEqual(
+function sameSelection(
   left: ReadonlyArray<string> | undefined,
   right: ReadonlyArray<string> | undefined,
 ): boolean {
@@ -1922,7 +1928,8 @@ function draftThreadsEqual(left: DraftThreadState | undefined, right: DraftThrea
     left.startFromOrigin === right.startFromOrigin &&
     left.workspaceExplicit === right.workspaceExplicit &&
     checkoutPullRequestsEqual(left.checkoutPullRequest, right.checkoutPullRequest) &&
-    worktreeRepositoriesEqual(left.worktreeRepositories, right.worktreeRepositories) &&
+    sameSelection(left.additionalProjectIds, right.additionalProjectIds) &&
+    sameSelection(left.worktreeRepositories, right.worktreeRepositories) &&
     left.group?.id === right.group?.id &&
     left.group?.name === right.group?.name &&
     scopedThreadRefsEqual(left.promotedTo, right.promotedTo)
@@ -2112,6 +2119,14 @@ function normalizePersistedDraftThreads(
             ? { loadBalancedEnvironmentId: null }
             : {}),
         ...(checkoutPullRequest ? { checkoutPullRequest } : {}),
+        ...(Array.isArray(candidateDraftThread.additionalProjectIds)
+          ? {
+              additionalProjectIds: candidateDraftThread.additionalProjectIds.filter(
+                (id): id is ProjectId =>
+                  typeof id === "string" && id.length > 0 && id !== projectId,
+              ),
+            }
+          : {}),
         ...(Array.isArray(candidateDraftThread.worktreeRepositories)
           ? {
               worktreeRepositories: candidateDraftThread.worktreeRepositories.filter(
@@ -2601,9 +2616,10 @@ export function partializeComposerDraftStoreState(
     if (!keptSessionKeys.has(threadKey)) {
       continue;
     }
-    const { worktreeRepositories, ...persistedDraftThread } = draftThread;
+    const { worktreeRepositories, additionalProjectIds, ...persistedDraftThread } = draftThread;
     persistedDraftThreadsByThreadKey[threadKey] = {
       ...persistedDraftThread,
+      ...(additionalProjectIds?.length ? { additionalProjectIds: [...additionalProjectIds] } : {}),
       ...(worktreeRepositories ? { worktreeRepositories: [...worktreeRepositories] } : {}),
     };
   }
@@ -2912,6 +2928,9 @@ function toHydratedDraftThreadState(
     ...(persistedDraftThread.checkoutPullRequest
       ? { checkoutPullRequest: persistedDraftThread.checkoutPullRequest }
       : {}),
+    ...(persistedDraftThread.additionalProjectIds?.length
+      ? { additionalProjectIds: persistedDraftThread.additionalProjectIds }
+      : {}),
     ...(persistedDraftThread.worktreeRepositories
       ? { worktreeRepositories: persistedDraftThread.worktreeRepositories }
       : {}),
@@ -3181,6 +3200,10 @@ const composerDraftStore = create<ComposerDraftStoreState>()(
               options.checkoutPullRequest,
               projectChanged,
             );
+            const additionalProjectIds =
+              projectChanged || nextWorktreePath
+                ? undefined
+                : (options.additionalProjectIds ?? existing.additionalProjectIds);
             const worktreeRepositories =
               options.worktreeRepositories === undefined
                 ? projectChanged
@@ -3214,6 +3237,7 @@ const composerDraftStore = create<ComposerDraftStoreState>()(
                 ? { workspaceExplicit: true as const }
                 : {}),
               ...(checkoutPullRequest ? { checkoutPullRequest } : {}),
+              ...(additionalProjectIds?.length ? { additionalProjectIds } : {}),
               ...(worktreeRepositories ? { worktreeRepositories } : {}),
               ...(existing.group ? { group: existing.group } : {}),
               promotedTo: existing.promotedTo ?? null,
@@ -3236,10 +3260,8 @@ const composerDraftStore = create<ComposerDraftStoreState>()(
                 nextDraftThread.checkoutPullRequest,
                 existing.checkoutPullRequest,
               ) &&
-              worktreeRepositoriesEqual(
-                nextDraftThread.worktreeRepositories,
-                existing.worktreeRepositories,
-              ) &&
+              sameSelection(nextDraftThread.additionalProjectIds, existing.additionalProjectIds) &&
+              sameSelection(nextDraftThread.worktreeRepositories, existing.worktreeRepositories) &&
               scopedThreadRefsEqual(nextDraftThread.promotedTo, existing.promotedTo);
             if (isUnchanged) {
               return state;

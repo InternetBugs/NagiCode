@@ -775,6 +775,25 @@ describe("composerDraftStore project draft thread mapping", () => {
     }
   });
 
+  it("keeps additional projects on reload and clears them when a draft moves machines", () => {
+    const store = useComposerDraftStore.getState();
+    store.setProjectDraftThreadId(projectRef, draftId, { threadId });
+    store.setDraftThreadContext(draftId, { additionalProjectIds: [otherProjectId] });
+    const hydrated = useComposerDraftStore.persist.getOptions().merge!(
+      JSON.parse(
+        JSON.stringify(partializeComposerDraftStoreState(useComposerDraftStore.getState())),
+      ),
+      useComposerDraftStore.getInitialState(),
+    );
+    expect(hydrated.draftThreadsByThreadKey[draftId]?.additionalProjectIds).toEqual([
+      otherProjectId,
+    ]);
+    store.setDraftThreadContext(draftId, { projectRef: remoteProjectRef });
+    expect(
+      useComposerDraftStore.getState().getDraftSession(draftId)?.additionalProjectIds,
+    ).toBeUndefined();
+  });
+
   it("keeps a group draft apart from the project's ordinary draft, through a reload", () => {
     const store = useComposerDraftStore.getState();
     const group = { id: "group-1", name: "Launch" };

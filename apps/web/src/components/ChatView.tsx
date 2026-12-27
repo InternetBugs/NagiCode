@@ -388,6 +388,7 @@ import {
   WorkspaceTitlebarControls,
 } from "./chat/PanelLayoutControls";
 import type { ExpandedImagePreview } from "./chat/ExpandedImagePreview";
+import { ThreadProjectPicker } from "./chat/ThreadProjectPicker";
 import { ThreadDetailsPanel } from "./chat/ThreadDetailsPanel";
 import { NoActiveThreadState } from "./NoActiveThreadState";
 import {
@@ -1296,6 +1297,13 @@ export default function ChatView(props: ChatViewProps) {
   );
   const browserAvailable = isPreviewSupportedInRuntime() || activeEnvironmentServerBrowser;
   const activeThreadShell = serverThread;
+  const [savingProjectsFor, setSavingProjectsFor] = useState<string | null>(null);
+  const savingProjects = savingProjectsFor === routeThreadKey;
+  const onSavingProjectsChange = (saving: boolean) => {
+    setSavingProjectsFor((current) =>
+      saving ? routeThreadKey : current === routeThreadKey ? null : current,
+    );
+  };
   const limitRecoveryRun =
     serverRuntime?.status === "failed" && serverRuntime.lastErrorClass === "usage_limit"
       ? (activeThreadShell?.latestRun ?? null)
@@ -2137,6 +2145,7 @@ export default function ChatView(props: ChatViewProps) {
   // A plain folder holding tracked repositories has turn diffs without being a Git repository.
   const diffAvailable =
     isGitRepo ||
+    Boolean(activeThread?.additionalProjectIds?.length) ||
     (activeProject?.trackedFolders?.length ?? 0) > 0 ||
     turnDiffSummaries.some((summary) => summary.repositories !== undefined);
   // Provider-native subagents cannot take messages; approvals and questions go to the top-level parent.
@@ -4001,6 +4010,7 @@ export default function ChatView(props: ChatViewProps) {
     environmentId: detailsEnvironmentId,
     id: detailsThreadId,
     projectId: detailsProjectId,
+    additionalProjectIds: detailsAdditionalProjectIds,
     worktreePath: detailsWorktreePath,
   } = activeThread;
   const detailsTaskList = embedded ? null : findLatestTaskList(serverProjection);
@@ -4316,6 +4326,34 @@ export default function ChatView(props: ChatViewProps) {
                         : undefined
                     }
                   >
+                    {composerMounted &&
+                    activeProject &&
+                    !activeProjectIsScratch &&
+                    (isServerThread || draftId !== null) &&
+                    (activeThread.additionalProjectIds?.length ||
+                      (activeThread.worktreePath === null && canOperateThread)) ? (
+                      <ThreadProjectPicker
+                        key={routeThreadKey}
+                        primary={activeProject}
+                        threadId={activeThread.id}
+                        draftId={isServerThread ? null : draftId}
+                        additionalProjectIds={activeThread.additionalProjectIds}
+                        scratchRoot={serverConfig?.scratchWorkspaceRoot ?? null}
+                        worktree={activeThread.worktreePath !== null}
+                        disabled={
+                          !canOperateThread ||
+                          savingProjects ||
+                          isSendBusy ||
+                          isEnvironmentChanging ||
+                          isRevertingCheckpoint ||
+                          threadDetailLoading ||
+                          Boolean(activeEnvironmentUnavailable) ||
+                          activeThread.archivedAt !== null ||
+                          threadRuntimeIsActive(activeRuntime)
+                        }
+                        onSavingChange={onSavingProjectsChange}
+                      />
+                    ) : null}
                     {companions?.canManage && companions.leadId && companions.profile ? (
                       <TeamStage
                         environmentId={environmentId}
@@ -4389,6 +4427,7 @@ export default function ChatView(props: ChatViewProps) {
                                 canSteer={canSteer}
                                 canInterrupt={canInterruptRunningThread}
                                 isSendBusy={
+                                  savingProjects ||
                                   (isSendBusy && !sendQueuesBehindSetup) ||
                                   (setupQueueSendThreadKey !== null &&
                                     setupQueueSendThreadKey === activeThreadKey) ||
@@ -4649,6 +4688,7 @@ export default function ChatView(props: ChatViewProps) {
                   environmentId={detailsEnvironmentId}
                   threadId={detailsThreadId}
                   projectId={detailsProjectId}
+                  additionalProjectIds={detailsAdditionalProjectIds}
                   worktreePath={detailsWorktreePath}
                   isServerThread={isServerThread}
                   {...(draftId ? { draftId } : {})}

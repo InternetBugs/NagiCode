@@ -67,6 +67,7 @@ interface ThreadDetailsPanelProps extends Pick<
   environmentId: EnvironmentId;
   threadId: ThreadId;
   projectId: ProjectId;
+  additionalProjectIds?: ReadonlyArray<ProjectId> | undefined;
   worktreePath: string | null;
   isServerThread: boolean;
   draftId?: DraftId;
@@ -131,7 +132,8 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
   const inlineOpen = useRightPanelStore((state) =>
     selectThreadPanelOpen(state.threadPanelVisibilityByThreadKey, activeThreadRef, "inline"),
   );
-  const tracksFolders = (project?.trackedFolders?.length ?? 0) > 0;
+  const tracksFolders =
+    (project?.trackedFolders?.length ?? 0) > 0 || Boolean(props.additionalProjectIds?.length);
   // A worktree thread reaches tracked repositories only through its own task folder.
   const taskFolderQuery = useEnvironmentQuery(
     // Asked whatever the project tracks now: a thread keeps its task folder when that changes.
@@ -298,6 +300,7 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
             ) : null,
           repositories: show.repositories ? (
             <ThreadRepositorySections
+              additionalProjectIds={props.additionalProjectIds}
               environmentId={props.environmentId}
               threadId={props.threadId}
               projectId={props.projectId}

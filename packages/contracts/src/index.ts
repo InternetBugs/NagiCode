@@ -1,6 +1,7 @@
 export * from "./baseSchemas.ts";
 export * from "./companion.ts";
 export * from "./companionTeam.ts";
+export * from "./agentTeam.ts";
 export * from "./selfRelay.ts";
 export * from "./canonicalDigest.ts";
 export * from "./assistantCitations.ts";

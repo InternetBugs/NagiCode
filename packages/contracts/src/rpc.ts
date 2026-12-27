@@ -1,3 +1,4 @@
+import { AgentTeamAction, AgentTeamError, AgentTeamState } from "./agentTeam.ts";
 import {
   OrchestrationV2SearchThreadError,
   OrchestrationV2SearchThreadInput,
@@ -783,6 +784,8 @@ export const WS_METHODS = {
   subscribeServerConfig: "subscribeServerConfig",
   subscribeServerLifecycle: "subscribeServerLifecycle",
   subscribeAuthAccess: "subscribeAuthAccess",
+  subscribeAgentTeam: "subscribeAgentTeam",
+  agentTeamAction: "agentTeam.action",
   subscribeCompanionJournal: "subscribeCompanionJournal",
   subscribeResourceTelemetry: "subscribeResourceTelemetry",
 } as const;
@@ -2667,6 +2670,19 @@ const WsScheduledTasksGetWebhookDeliveryRpc = Rpc.make(
   },
 );
 
+const WsSubscribeAgentTeamRpc = Rpc.make(WS_METHODS.subscribeAgentTeam, {
+  payload: Schema.Struct({ threadId: AgentTeamState.fields.threadId }),
+  success: AgentTeamState,
+  error: Schema.Union([AgentTeamError, EnvironmentAuthorizationError]),
+  stream: true,
+});
+
+const WsAgentTeamActionRpc = Rpc.make(WS_METHODS.agentTeamAction, {
+  payload: AgentTeamAction,
+  success: AgentTeamState,
+  error: Schema.Union([AgentTeamError, EnvironmentAuthorizationError]),
+});
+
 const WsSubscribeCompanionJournalRpc = Rpc.make(WS_METHODS.subscribeCompanionJournal, {
   payload: Schema.Struct({}),
   success: CompanionJournalStatus,
@@ -2943,6 +2959,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsSubscribeServerConfigRpc,
   WsSubscribeServerLifecycleRpc,
   WsSubscribeAuthAccessRpc,
+  WsSubscribeAgentTeamRpc,
+  WsAgentTeamActionRpc,
   WsSubscribeCompanionJournalRpc,
   WsSubscribeResourceTelemetryRpc,
   WsOrchestrationV2DispatchCommandRpc,

@@ -1,5 +1,12 @@
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
-import { T, useGT } from "gt-react-native";
+import { useAtomValue } from "@effect/atom-react";
+import { T, useGT, useMessages } from "gt-react-native";
+import {
+  companionChatTitle,
+  sideChatAuthor,
+} from "../../../../mobile-nitro/src/features/thread/companionChat";
+import { CompanionAvatar } from "./MobileCompanion";
+import { serverEnvironment } from "../../state/server";
 import { Platform, Pressable, ScrollView, View } from "react-native";
 
 import { AppText as Text } from "../../components/ui/AppText";
@@ -22,6 +29,8 @@ export function ThreadSideChatsRow(props: {
   const openLinkedThread = useOpenLinkedThread();
   const { confirmDeleteThread } = useThreadListActions();
   const gt = useGT();
+  const m = useMessages();
+  const settings = useAtomValue(serverEnvironment.settingsValueAtom(props.environmentId));
   if (sideChats.length === 0) return null;
   return (
     <View
@@ -41,6 +50,8 @@ export function ThreadSideChatsRow(props: {
       <ScrollView horizontal showsHorizontalScrollIndicator={false} className="flex-1">
         <View className="flex-row gap-1 pr-4">
           {sideChats.map((sideChat) => {
+            const author = sideChatAuthor(sideChat, settings);
+            const title = author ? m(companionChatTitle(author.name)) : sideChat.title;
             const needs =
               sideChat.hasPendingApprovals || sideChat.pendingSubagentRequest === "approval"
                 ? "approval"
@@ -51,7 +62,7 @@ export function ThreadSideChatsRow(props: {
               <Menu
                 key={sideChat.id}
                 shouldOpenOnLongPress
-                title={sideChat.title}
+                title={title}
                 actions={[
                   {
                     id: "delete",
@@ -68,10 +79,10 @@ export function ThreadSideChatsRow(props: {
                   accessibilityRole="button"
                   accessibilityLabel={
                     needs === null
-                      ? gt`Open side chat ${{ title: sideChat.title }}`
+                      ? gt`Open side chat ${{ title }}`
                       : needs === "approval"
-                        ? gt`Open side chat ${{ title: sideChat.title }}, needs approval`
-                        : gt`Open side chat ${{ title: sideChat.title }}, needs input`
+                        ? gt`Open side chat ${{ title }}, needs approval`
+                        : gt`Open side chat ${{ title }}, needs input`
                   }
                   className="max-w-48 flex-row items-center gap-1.5 rounded-full bg-subtle px-2.5 py-1"
                   accessibilityActions={[{ name: "delete", label: gt`Delete side chat` }]}
@@ -92,8 +103,16 @@ export function ThreadSideChatsRow(props: {
                       )}
                     />
                   )}
+                  {author && (
+                    <CompanionAvatar
+                      environmentId={props.environmentId}
+                      author={author}
+                      action="idle"
+                      size={18}
+                    />
+                  )}
                   <Text className="shrink text-xs text-foreground" numberOfLines={1}>
-                    {sideChat.title}
+                    {title}
                   </Text>
                 </Pressable>
               </Menu>

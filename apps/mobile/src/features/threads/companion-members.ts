@@ -185,7 +185,8 @@ export function companionConversation(
   const current = focused
     ? tasks.filter((task) => task.lead.id === focused.lead.id && task.runId === focused.runId)
     : [];
-  return { leadId, invited, active, authors, helper, relevant, current, tasks };
+  const canChat = (id: string) => id !== leadId && (invited.includes(id) || active.includes(id));
+  return { leadId, invited, active, authors, helper, relevant, current, tasks, canChat };
 }
 
 export function companionPose(tasks: readonly CompanionAssignment[], helperId: string) {

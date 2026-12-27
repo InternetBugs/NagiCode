@@ -2,18 +2,19 @@ import { useAtomValue } from "@effect/atom-react";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { msg } from "gt-i18n";
 import { useMemo } from "react";
-import { type StackNavigationProp, useNavigation } from "nitro-ui-navigation";
 import { ScrollView, ScrollViewContent, Text, View } from "nitro-ui-renderer";
 
 import { useMessages } from "../../i18n/messages.ts";
-import type { DetailRoutes } from "../../routes.ts";
+import { serverEnvironment } from "../../state/server.ts";
 import { environmentThreadShells } from "../../state/threads.ts";
 import { ContextMenu } from "../../ui/ContextMenu.tsx";
 import { Icon } from "../../ui/Icon.tsx";
 import { Pressable } from "../../ui/Pressable.tsx";
 import { useTheme } from "../../ui/theme.ts";
 import { confirmDeleteThread } from "../home/threadListActions.ts";
-import { useThreadInspectorPreviewOpener } from "./threadInspectorContext.ts";
+import { useOpenSideChat } from "./threadInspectorContext.ts";
+import { companionChatTitle, sideChatAuthor } from "./companionChat.ts";
+import { Portrait } from "./CompanionTeamPanel.tsx";
 
 /**
  * apps/mobile's ThreadSideChatsRow: the parent thread's side chats. Each opens as a normal thread
@@ -25,8 +26,8 @@ export function ThreadSideChatsRow(props: {
 }) {
   const theme = useTheme();
   const m = useMessages();
-  const navigation = useNavigation<StackNavigationProp<DetailRoutes>>();
-  const openInspectorPreview = useThreadInspectorPreviewOpener();
+  const openSideChat = useOpenSideChat();
+  const settings = useAtomValue(serverEnvironment.settingsValueAtom(props.environmentId));
   const ref = useMemo(
     () => ({ environmentId: props.environmentId, threadId: props.threadId }),
     [props.environmentId, props.threadId],
@@ -63,6 +64,8 @@ export function ThreadSideChatsRow(props: {
           }}
         >
           {sideChats.map((sideChat) => {
+            const author = sideChatAuthor(sideChat, settings);
+            const title = author ? m(companionChatTitle(author.name)) : sideChat.title;
             const needs =
               sideChat.hasPendingApprovals || sideChat.pendingSubagentRequest === "approval"
                 ? "approval"
@@ -85,23 +88,12 @@ export function ThreadSideChatsRow(props: {
                 }}
               >
                 <Pressable
-                  onPress={() => {
-                    if (openInspectorPreview !== null) {
-                      openInspectorPreview({
-                        type: "thread",
-                        environmentId: props.environmentId,
-                        threadId: sideChat.id,
-                        title: sideChat.title,
-                      });
-                      return;
-                    }
-                    navigation.push("Thread", {
-                      environmentId: props.environmentId,
-                      threadId: sideChat.id,
-                      title: sideChat.title,
-                      subtitle: "",
-                    });
-                  }}
+                  onPress={() =>
+                    openSideChat(
+                      { environmentId: props.environmentId, threadId: sideChat.id },
+                      title,
+                    )
+                  }
                   layout={{
                     maxWidth: 192,
                     height: 26,
@@ -122,6 +114,15 @@ export function ThreadSideChatsRow(props: {
                       }}
                     />
                   )}
+                  {author && (
+                    <Portrait
+                      {...author}
+                      environmentId={props.environmentId}
+                      avatar
+                      avatarSize={18}
+                      status="idle"
+                    />
+                  )}
                   <Text
                     fontSize={12}
                     color={theme.foreground}
@@ -129,7 +130,7 @@ export function ThreadSideChatsRow(props: {
                     iosRenderer="label"
                     layout={{ flexShrink: 1 }}
                   >
-                    {sideChat.title}
+                    {title}
                   </Text>
                 </Pressable>
               </ContextMenu>

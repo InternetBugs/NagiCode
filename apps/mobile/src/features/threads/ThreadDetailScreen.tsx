@@ -242,6 +242,7 @@ import { ComposerQueuedEditBanner } from "./ComposerQueuedEdit";
 import { useThreadQueuedCount } from "./ThreadQueueControl";
 import { ThreadGuestShareBar } from "./ThreadGuestShareBar";
 import { ThreadSideChatsRow } from "./ThreadSideChatsRow";
+import { emptyCompanionChat } from "../../../../mobile-nitro/src/features/thread/companionChat";
 import { CompanionTeamPanel } from "./CompanionTeamPanel";
 import { ReadAloudBar } from "../read-aloud/ReadAloudBar";
 import type { ThreadContentPresentation } from "./threadContentPresentation";
@@ -582,6 +583,14 @@ function ThreadDetailBody(
   const composerEditorRef = props.draftMode?.editorRef ?? defaultComposerEditorRef;
   const isProviderSubagent = isProviderNativeSubagentThread(props.selectedThread.source);
   const editingRunId = props.queuedRunEdit?.runId ?? null;
+  const focusChat =
+    props.canOperateThread && emptyCompanionChat(props.selectedThread) ? selectedThreadKey : null;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- focus the mounted native editor when a blank companion chat opens
+  useEffect(() => {
+    if (!focusChat) return;
+    const frame = requestAnimationFrame(() => composerEditorRef.current?.focus());
+    return () => cancelAnimationFrame(frame);
+  }, [focusChat, composerEditorRef]);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- focuses the composer editor on the next animation frame when a queued run edit starts
   useEffect(() => {
     if (editingRunId === null) return;

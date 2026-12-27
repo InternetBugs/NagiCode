@@ -2,6 +2,10 @@ import { useGT, useMessages } from "gt-react-native";
 import { use } from "react";
 import { PhoneWorkspaceContext } from "./PhoneWorkspace";
 import { PhoneThreadHeader } from "./PhoneThreadHeader";
+import {
+  companionChatTitle,
+  sideChatAuthor,
+} from "../../../../mobile-nitro/src/features/thread/companionChat";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { useAtomValue } from "@effect/atom-react";
 import { AuthOrchestrationOperateScope, EnvironmentId } from "@t3tools/contracts";
@@ -50,6 +54,8 @@ export function ThreadHeader(props: {
   const terminalMenu = threadTerminalMenu(props.gitControls, m);
   const environmentId = EnvironmentId.make(String(props.gitControls.environmentId));
   const serverConfig = useAtomValue(serverEnvironment.configValueAtom(environmentId));
+  const author = props.thread ? sideChatAuthor(props.thread, serverConfig?.settings ?? null) : null;
+  const title = author ? m(companionChatTitle(author.name)) : props.title;
   const canOperate = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
   const openInEditor = useAtomCommand(shellEnvironment.openInEditor, { reportFailure: false });
   const filesVisible = props.inspectorMode === "files" && panes.auxiliaryPaneVisible;
@@ -89,7 +95,8 @@ export function ThreadHeader(props: {
   if (phone)
     return (
       <PhoneThreadHeader
-        title={props.title}
+        title={title}
+        chatAuthor={author}
         subtitle={props.subtitle}
         thread={props.thread}
         draft={props.draft === true}
@@ -103,7 +110,7 @@ export function ThreadHeader(props: {
 
   return (
     <AppBar
-      title={props.title}
+      title={title}
       subtitle={props.subtitle}
       subtitleAccent={props.subtitleAccent}
       onBackToList={goBack}

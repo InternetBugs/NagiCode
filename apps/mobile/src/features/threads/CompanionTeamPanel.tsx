@@ -4,7 +4,16 @@ import { environmentThreadDetails, environmentThreadShells } from "../../state/t
 import { useSubagentStop } from "./useSubagentStop";
 import { companionConversation, companionPose } from "./companion-members";
 import { useTeamTarget } from "./companion-target";
-import { companionApi } from "@t3tools/client-runtime/companion";
+import {
+  companionChatTitle,
+  mentionFailureMessage,
+  openChatLabel,
+  quickQuestionLabel,
+  quickQuestionPermission,
+  runPanelCommand,
+  sideChatAuthor,
+} from "../../../../mobile-nitro/src/features/thread/companionChat";
+import { useCompanionChat } from "./useCompanionChat";
 import {
   companionNameFields,
   companionNicknameFields,
@@ -16,9 +25,6 @@ import {
   activeCompanionId,
   companionRelationship,
   companionRoster,
-  AuthSettingsWriteScope,
-  AuthProvidersManageScope,
-  AuthOrchestrationReadScope,
   type EnvironmentId,
   type ThreadId,
   type CompanionTeamCommand,
@@ -31,20 +37,26 @@ import { useNavigation } from "@react-navigation/native";
 import { useKeyboardState } from "react-native-keyboard-controller";
 import { use, useRef, useState } from "react";
 import { PhoneWorkspaceContext } from "./PhoneWorkspace";
-import { T, useGT, useMessages } from "gt-react-native";
+import { msg, T, useGT, useMessages } from "gt-react-native";
 import { View, ScrollView, Pressable } from "react-native";
 import { connectionAtomRuntime } from "../../connection/runtime";
 import { appAtomRegistry } from "../../state/atom-registry";
-import { environmentSession, useEnvironmentScope } from "../../state/session";
+import { environmentSession } from "../../state/session";
 import { serverEnvironment } from "../../state/server";
 import { Button } from "../../components/ui/Button";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText, AppTextInput } from "../../components/ui/AppText";
-import { prompt } from "../../components/ui/Dialog";
+import { alert, prompt } from "../../components/ui/Dialog";
 import { SettingsRow } from "../settings/components/SettingsRow";
 import { SettingsSection } from "../settings/components/SettingsSection";
 import { SettingsSwitchRow } from "../settings/components/SettingsSwitchRow";
-import { MobileCompanion, MobileCompanionPackButton, ThreadCompanion } from "./MobileCompanion";
+import {
+  MobileCompanion,
+  CompanionAvatar,
+  MobileCompanionPackButton,
+  ThreadCompanion,
+  useTeamAccess,
+} from "./MobileCompanion";
 type TeamProps = { environmentId: EnvironmentId; thread: EnvironmentThreadShell | null };
 function MobileTeamBubble({
   line,
@@ -71,11 +83,28 @@ function MobileTeamBubble({
   );
 }
 
-export function useTeamAccess(environmentId: EnvironmentId) {
-  const write = useEnvironmentScope(environmentId, AuthSettingsWriteScope);
-  const manage = useEnvironmentScope(environmentId, AuthProvidersManageScope);
-  const read = useEnvironmentScope(environmentId, AuthOrchestrationReadScope);
-  return write && manage && read;
+export function QuickQuestionButton(props: {
+  name: string;
+  canManage: boolean;
+  onPress: () => void;
+}) {
+  const m = useMessages();
+  const label = m(quickQuestionLabel(props.name));
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={props.canManage ? props.onPress : () => alert(label, m(quickQuestionPermission))}
+      hitSlop={5}
+      className="absolute right-0 top-0 size-8 items-center justify-center rounded-full border border-border bg-card active:opacity-70"
+    >
+      <SymbolView
+        name="bubble.left.and.bubble.right"
+        size={16}
+        tintColorClassName="accent-primary"
+      />
+    </Pressable>
+  );
 }
 function StopHelper({
   environmentId,
@@ -114,21 +143,41 @@ function StopHelper({
 }
 
 export function CompanionTeamPanel(props: TeamProps) {
-  const enabled = useTeamAccess(props.environmentId);
-  return enabled ? <TeamPanel {...props} /> : null;
+  const { read, canManage } = useTeamAccess(props.environmentId);
+  const phone = use(PhoneWorkspaceContext);
+  const settings = useAtomValue(serverEnvironment.settingsValueAtom(props.environmentId));
+  if (props.thread?.lineage.sideChat && props.thread.lineage.companionId) {
+    const author = sideChatAuthor(props.thread, settings);
+    if (phone || !author) return null;
+    return (
+      <View className="flex-row items-center gap-2 px-3">
+        <CompanionAvatar environmentId={props.environmentId} author={author} action="idle" />
+        <AppText className="shrink font-t3-medium text-sm text-foreground-muted" numberOfLines={1}>
+          {author.name}
+        </AppText>
+      </View>
+    );
+  }
+  if (!read || (!canManage && (!props.thread || phone || props.thread.lineage.sideChat)))
+    return null;
+  return <TeamPanel {...props} canManage={canManage} />;
 }
-function TeamPanel({ environmentId, thread }: TeamProps) {
+function TeamPanel({ environmentId, thread, canManage }: TeamProps & { canManage: boolean }) {
   const threadId = thread?.id ?? null;
+  const openChat = useCompanionChat();
   const prepared = useAtomValue(environmentSession.preparedConnectionValueAtom(environmentId));
   const settings = useAtomValue(serverEnvironment.settingsValueAtom(environmentId));
-  const team = useAtomValue(serverEnvironment.companionTeam(environmentId)(threadId), (result) =>
-    AsyncResult.getOrElse(result, () => null),
+  const team = useAtomValue(
+    canManage
+      ? serverEnvironment.companionTeam(environmentId)(threadId)
+      : serverEnvironment.companionRoster(environmentId)(threadId),
+    (result) => AsyncResult.getOrElse(result, () => null),
   );
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [chosen, setChosen] = useState<string>();
-  const { helperId: target, toggle } = useTeamTarget(threadId);
-  const expanded = target !== null;
+  const { helperId: target, toggle } = useTeamTarget(environmentId, threadId);
+  const expanded = canManage && target !== null;
   const dialogue = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const followDialogue = useRef(true);
   const phone = use(PhoneWorkspaceContext);
@@ -139,22 +188,24 @@ function TeamPanel({ environmentId, thread }: TeamProps) {
   const [question, setQuestion] = useState("");
   if (!team || !settings?.companion?.enabled || Option.isNone(prepared)) return null;
   const run = (command: CompanionTeamCommand) => {
-    if (busy) return;
+    if (busy || !canManage) return;
     setBusy(true);
-    setError(false);
+    setError(null);
     void Effect.runPromise(
-      companionApi(prepared.value)
-        .team(command)
-        .pipe(provideAtomRuntime(appAtomRegistry, connectionAtomRuntime)),
+      runPanelCommand(prepared.value, command).pipe(
+        provideAtomRuntime(appAtomRegistry, connectionAtomRuntime),
+      ),
     ).then(
-      () => {
-        if (command.type === "mention")
+      (reason) => {
+        if (reason) alert(m(mentionFailureMessage(reason)));
+        else if (command.type === "mention")
           setQuestion((previous) => (previous === command.text ? "" : previous));
         setBusy(false);
       },
       () => {
         setBusy(false);
-        setError(true);
+        if (command.type === "mention") alert(m(mentionFailureMessage("failed")));
+        else setError(msg("Could not load or save changes. Try again."));
       },
     );
   };
@@ -168,11 +219,7 @@ function TeamPanel({ environmentId, thread }: TeamProps) {
   const friend = others.find((id) => id === chosen) ?? others[0];
   if (!friend) return null;
   const relationship = companionRelationship(team, lead, friend);
-  const warning = error ? (
-    <AppText>
-      <T>Could not load or save changes. Try again.</T>
-    </AppText>
-  ) : null;
+  const warning = error ? <AppText className="text-sm text-destructive">{m(error)}</AppText> : null;
   if (!thread || !threadId) {
     const renderName = (field: ReturnType<typeof companionNameFields>[number]) => {
       const label = m(field.title);
@@ -267,6 +314,7 @@ function TeamPanel({ environmentId, thread }: TeamProps) {
     );
   }
   if (!conversation?.leadId) {
+    if (!canManage) return null;
     return (
       <View className="items-start px-2">
         <Pressable
@@ -290,7 +338,7 @@ function TeamPanel({ environmentId, thread }: TeamProps) {
   }
   const { helper, authors: cast, relevant, tasks, current, invited, leadId } = conversation;
   if (!helper) {
-    if (phone || keyboard) return null;
+    if (!canManage || phone || keyboard) return null;
     return (
       <View className="flex-row items-center gap-2 px-3">
         <Pressable
@@ -317,6 +365,7 @@ function TeamPanel({ environmentId, thread }: TeamProps) {
   const { latest, speaker } = companionDialogue(current);
   const { lines } = companionDialogue(relevant);
   const name = roster.get(helper)!.name;
+  const chatEnabled = (id: string) => !thread.lineage.sideChat && conversation.canChat(id);
   const working = relevant.findLast(
     (task) => !task.settled && (task.status === "working" || task.status === "waiting"),
   );
@@ -338,67 +387,100 @@ function TeamPanel({ environmentId, thread }: TeamProps) {
         >
           {cast.map((author) => {
             const isLead = author.id === leadId;
+            const ask = () => {
+              followDialogue.current = true;
+              toggle(author.id);
+            };
             const active = speaker === author.id;
             const speech = latest.get(author.id)?.text;
             const { action, at } = companionPose(tasks, author.id);
             return (
-              <Pressable
-                key={author.id}
-                accessibilityRole="button"
-                className="min-w-36 flex-1 items-center gap-1"
-                onPress={() => {
-                  followDialogue.current = true;
-                  toggle(isLead ? helper : author.id);
-                }}
-              >
-                <View
-                  className={[
-                    "items-center rounded-2xl border px-3 py-1",
-                    active ? "border-primary/40 bg-primary/10" : "border-transparent",
-                    !isLead && speaker && !active ? "opacity-65" : "",
-                  ].join(" ")}
+              <View key={author.id} className="min-w-36 flex-1">
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={
+                    isLead
+                      ? gt`Manage companions`
+                      : m(
+                          chatEnabled(author.id)
+                            ? companionChatTitle(author.name)
+                            : quickQuestionLabel(author.name),
+                        )
+                  }
+                  className="items-center gap-1"
+                  onPress={() => {
+                    if (isLead) {
+                      if (canManage)
+                        navigation.navigate("ThreadCompanions", { environmentId, threadId });
+                      else
+                        alert(
+                          gt`Manage companions`,
+                          gt`This connection does not have permission to manage the environment.`,
+                        );
+                    } else if (chatEnabled(author.id))
+                      openChat({ environmentId, threadId }, author);
+                    else ask();
+                  }}
                 >
-                  {!keyboard &&
-                    (isLead ? (
-                      <ThreadCompanion thread={thread} author={author} height={112} />
-                    ) : (
-                      <MobileCompanion
-                        author={author}
-                        environmentId={environmentId}
-                        height={112}
-                        action={action}
-                        completedAt={at}
-                      />
-                    ))}
-                  <AppText
-                    className="max-w-28 text-center text-xs font-t3-medium"
-                    numberOfLines={1}
-                  >
-                    {isLead ? author.name : "@" + author.name}
-                  </AppText>
-                </View>
-                {!expanded && speech && (
                   <View
                     className={[
-                      "self-stretch rounded-2xl border px-2.5 py-2",
-                      active ? "border-primary/35 bg-primary/10" : "border-border/70 bg-muted/50",
+                      "min-h-9 items-center justify-center rounded-2xl border px-3 py-1",
+                      active ? "border-primary/40 bg-primary/10" : "border-transparent",
+                      !isLead && speaker && !active ? "opacity-65" : "",
                     ].join(" ")}
                   >
+                    {!keyboard &&
+                      (isLead ? (
+                        <ThreadCompanion thread={thread} author={author} height={112} />
+                      ) : (
+                        <MobileCompanion
+                          author={author}
+                          environmentId={environmentId}
+                          height={112}
+                          action={action}
+                          completedAt={at}
+                        />
+                      ))}
                     <AppText
-                      className="text-sm leading-snug text-foreground"
-                      numberOfLines={keyboard ? 1 : 4}
+                      className="max-w-28 text-center text-xs font-t3-medium"
+                      numberOfLines={1}
                     >
-                      {speech}
+                      {isLead ? author.name : "@" + author.name}
                     </AppText>
                   </View>
+                  {!expanded && speech && (
+                    <View
+                      className={[
+                        "self-stretch rounded-2xl border px-2.5 py-2",
+                        active ? "border-primary/35 bg-primary/10" : "border-border/70 bg-muted/50",
+                      ].join(" ")}
+                    >
+                      <AppText
+                        className="text-sm leading-snug text-foreground"
+                        numberOfLines={keyboard ? 1 : 4}
+                      >
+                        {speech}
+                      </AppText>
+                    </View>
+                  )}
+                </Pressable>
+                {chatEnabled(author.id) && (
+                  <QuickQuestionButton name={author.name} canManage={canManage} onPress={ask} />
                 )}
-              </Pressable>
+              </View>
             );
           })}
         </ScrollView>
       )}
       {expanded && (
         <View className="flex-row flex-wrap items-center gap-2">
+          {chatEnabled(helper) && (
+            <Button
+              size="compact"
+              label={m(openChatLabel)}
+              onPress={() => openChat({ environmentId, threadId }, { id: helper, name })}
+            />
+          )}
           {!invited.includes(helper) && (
             <Button
               size="compact"

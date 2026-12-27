@@ -159,7 +159,8 @@ import {
   useThreadHostPressureNote,
 } from "./ThreadHostPressureIcon.tsx";
 import { ThreadSideChatsRow } from "./ThreadSideChatsRow.tsx";
-import { CompanionTeamPanel } from "./CompanionTeamPanel.tsx";
+import { companionChatTitle, emptyCompanionChat, sideChatAuthor } from "./companionChat.ts";
+import { CompanionTeamPanel, Portrait } from "./CompanionTeamPanel.tsx";
 import { leadStatus } from "./CompanionSidebar.tsx";
 import { isCompanionWaiting } from "@t3tools/client-runtime/companion-portrait";
 import { resolveThreadListStatus } from "@t3tools/client-runtime/state/thread-status";
@@ -412,6 +413,8 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
   const thread = useAtomValue(environmentThreadDetails.quietThreadAtom(threadRef));
   const syncingMessages = useSyncingMessages(threadRef, thread !== null);
   const shell = useAtomValue(environmentThreadShells.threadShellAtom(threadRef));
+  const companionSettings = useAtomValue(serverEnvironment.settingsValueAtom(environmentId));
+  const chatAuthor = shell ? sideChatAuthor(shell, companionSettings) : null;
   const providers = useAtomValue(serverEnvironment.providersValueAtom(environmentId));
   const windowsHost =
     useAtomValue(serverEnvironment.configValueAtom(environmentId))?.environment.platform.os ===
@@ -1517,7 +1520,9 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
           <NavigationBar
             minimization="automatic"
             title={{
-              text: shell?.title ?? params.title,
+              text: chatAuthor
+                ? m(companionChatTitle(chatAuthor.name))
+                : (shell?.title ?? params.title),
               // A running git action shows here, like apps/mobile's progress toast.
               subtitle:
                 gitMenu.busy ??
@@ -1656,6 +1661,7 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
           ) : (
             <Composer
               threadRef={threadRef}
+              focusOnOpen={canOperate && emptyCompanionChat(shell)}
               bottomInset={insets.bottom}
               workspaceMissing={missingWorkspace !== null}
               run={{
@@ -1682,27 +1688,54 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
                   <ChildThreadApprovals threadRef={threadRef} />
                   <ThreadGuestShareBar threadRef={threadRef} canOperateThread={canOperate} />
                   <ThreadSideChatsRow environmentId={environmentId} threadId={threadId} />
-                  <CompanionTeamPanel
-                    key={threadId}
-                    environmentId={environmentId}
-                    threadId={threadId}
-                    leadStatus={
-                      shell
-                        ? (() => {
-                            const status = resolveThreadListStatus(shell);
-                            return leadStatus(
-                              status,
-                              status === "ready" &&
-                                isCompanionWaiting({
-                                  interactionMode: shell.interactionMode,
-                                  hasActionableProposedPlan: shell.hasActionableProposedPlan,
-                                  settledOverride: shell.settledOverride,
-                                }),
-                            );
-                          })()
-                        : "idle"
-                    }
-                  />
+                  {chatAuthor ? (
+                    <View
+                      layout={{
+                        flexDirection: "row",
+                        alignItems: "center",
+                        gap: 6,
+                        paddingLeft: 10,
+                      }}
+                    >
+                      <Portrait
+                        {...chatAuthor}
+                        environmentId={environmentId}
+                        avatar
+                        status="idle"
+                      />
+                      <Text
+                        fontSize={13}
+                        color={theme.secondary}
+                        numberOfLines={1}
+                        layout={{ flexShrink: 1 }}
+                      >
+                        {chatAuthor.name}
+                      </Text>
+                    </View>
+                  ) : (
+                    <CompanionTeamPanel
+                      key={threadId}
+                      environmentId={environmentId}
+                      threadId={threadId}
+                      sideChat={!shell || shell.lineage.sideChat === true}
+                      leadStatus={
+                        shell
+                          ? (() => {
+                              const status = resolveThreadListStatus(shell);
+                              return leadStatus(
+                                status,
+                                status === "ready" &&
+                                  isCompanionWaiting({
+                                    interactionMode: shell.interactionMode,
+                                    hasActionableProposedPlan: shell.hasActionableProposedPlan,
+                                    settledOverride: shell.settledOverride,
+                                  }),
+                              );
+                            })()
+                          : "idle"
+                      }
+                    />
+                  )}
                   <BackgroundWorkLine threadRef={threadRef} canOperate={canOperate} />
                   {shell && project ? (
                     <ThreadProjectPicker

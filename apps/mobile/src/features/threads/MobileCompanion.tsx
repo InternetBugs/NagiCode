@@ -13,6 +13,7 @@ import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell
 import { resolveThreadListStatus } from "@t3tools/client-runtime/state/thread-status";
 import {
   activeCompanionId,
+  AuthOrchestrationReadScope,
   AuthProvidersManageScope,
   AuthSettingsWriteScope,
   threadCompanions,
@@ -188,13 +189,23 @@ const previews = Atom.family((environmentId: EnvironmentId) =>
 );
 
 const noEnvironment = Atom.make(null);
+export function useTeamAccess(environmentId: EnvironmentId | null) {
+  const write = useEnvironmentScope(environmentId, AuthSettingsWriteScope);
+  const manage = useEnvironmentScope(environmentId, AuthProvidersManageScope);
+  const read = useEnvironmentScope(environmentId, AuthOrchestrationReadScope);
+  return { read, canManage: write && manage && read };
+}
+
 export function useCompanion(environmentId: EnvironmentId | null, threadId?: ThreadId) {
+  const { read, canManage } = useTeamAccess(threadId ? environmentId : null);
   const settings = useAtomValue(
     environmentId ? serverEnvironment.settingsValueAtom(environmentId) : noEnvironment,
   );
   const team = useEnvironmentQuery(
-    environmentId && threadId && settings?.companion?.enabled
-      ? serverEnvironment.companionDirectory(environmentId)
+    environmentId && threadId && settings?.companion?.enabled && read
+      ? canManage
+        ? serverEnvironment.companionDirectory(environmentId)
+        : serverEnvironment.companionRoster(environmentId)(threadId)
       : null,
   );
   if (settings && threadId) {
@@ -345,10 +356,12 @@ export function CompanionAvatar({
   environmentId,
   author,
   action,
+  size = 32,
 }: {
   environmentId: EnvironmentId;
   author: CompanionAuthor;
   action: "idle" | "coding" | "waiting" | "success" | "failed";
+  size?: number;
 }) {
   const { data } = useEnvironmentQuery(previews(environmentId));
   const preview = (pose: string) =>
@@ -362,16 +375,22 @@ export function CompanionAvatar({
   const builtIn = isBuiltInCompanionId(author.id) ? builtInPortraits[author.id] : null;
   const source = uri ? { uri } : builtIn ? builtIn[action].poster : null;
   return (
-    <View className="size-8 items-center overflow-hidden rounded-full border border-border bg-subtle">
+    <View
+      style={{ width: size, height: size }}
+      className="items-center overflow-hidden rounded-full border border-border bg-subtle"
+    >
       {source ? (
         <Image
           source={source}
-          style={{ width: 43, height: 65 }}
+          style={{ width: (size * 43) / 32, height: (size * 65) / 32 }}
           contentFit="contain"
           accessibilityLabel={author.name}
         />
       ) : (
-        <AppText className="text-sm leading-7 text-foreground">
+        <AppText
+          style={{ fontSize: size * 0.44, lineHeight: size - 2 }}
+          className="text-foreground"
+        >
           {Array.from(author.name)[0]}
         </AppText>
       )}

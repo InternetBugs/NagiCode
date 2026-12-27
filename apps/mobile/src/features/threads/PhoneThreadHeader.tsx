@@ -1,7 +1,7 @@
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { CompanionAuthor, EnvironmentId } from "@t3tools/contracts";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import * as Haptics from "expo-haptics";
-import { useGT } from "gt-react-native";
+import { useGT, useMessages } from "gt-react-native";
 import { useNavigation } from "@react-navigation/native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useKeyboardState } from "react-native-keyboard-controller";
@@ -25,8 +25,15 @@ import {
   MobileCompanionPackButton,
   ThreadCompanion,
   useCompanion,
+  useTeamAccess,
+  CompanionAvatar,
 } from "./MobileCompanion";
-import { useTeamAccess } from "./CompanionTeamPanel";
+import { QuickQuestionButton } from "./CompanionTeamPanel";
+import {
+  companionChatTitle,
+  quickQuestionLabel,
+} from "../../../../mobile-nitro/src/features/thread/companionChat";
+import { useCompanionChat } from "./useCompanionChat";
 import { useHasCompanionDirectory } from "./CompanionSidebar";
 import { companionConversation, companionPose } from "./companion-members";
 import { useTeamTarget } from "./companion-target";
@@ -50,23 +57,25 @@ const round =
 function HeaderCast({
   thread,
   reading,
-  title,
-  subtitle,
   glow,
 }: {
   readonly thread: EnvironmentThreadShell;
   readonly reading: boolean;
-  readonly title: string;
-  readonly subtitle: string;
   readonly glow: { readonly core: string; readonly edge: string } | null;
 }) {
   const gt = useGT();
   const navigation = useNavigation();
   const glowGradientId = `phone-cast-glow-${useId().replaceAll(":", "")}`;
   const { environmentId, id: threadId } = thread;
-  const enabled = useTeamAccess(environmentId);
+  const { read, canManage: enabled } = useTeamAccess(environmentId);
+  const m = useMessages();
+  const openChat = useCompanionChat();
   const team = useEnvironmentQuery(
-    enabled ? serverEnvironment.companionTeam(environmentId)(threadId) : null,
+    enabled
+      ? serverEnvironment.companionTeam(environmentId)(threadId)
+      : read && !thread.lineage.sideChat
+        ? serverEnvironment.companionRoster(environmentId)(threadId)
+        : null,
   );
   const keyboard = useKeyboardState((state) => state.isVisible);
   const small = reading || keyboard;
@@ -82,14 +91,13 @@ function HeaderCast({
     return () => animation.stop();
   }, [scale, small]);
   const settings = useAtomValue(serverEnvironment.settingsValueAtom(environmentId));
-  const { helperId, toggle } = useTeamTarget(threadId);
+  const { helperId, toggle } = useTeamTarget(environmentId, threadId);
   const conversation =
     team.data && settings ? companionConversation(settings, team.data, threadId, undefined) : null;
   const tasks = conversation?.tasks ?? [];
-  const helpers =
-    conversation?.leadId === undefined
-      ? []
-      : conversation.authors.filter((author) => author.id !== conversation.leadId);
+  const helpers = !conversation?.leadId
+    ? []
+    : conversation.authors.filter((author) => author.id !== conversation.leadId);
   return (
     <View
       pointerEvents="box-none"
@@ -137,12 +145,15 @@ function HeaderCast({
         <View className="relative">
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={enabled ? gt`Manage companions` : title}
+            accessibilityLabel={gt`Manage companions`}
             onPress={() => {
               if (enabled) {
                 navigation.navigate("ThreadCompanions", { environmentId, threadId });
               } else {
-                Dialog.alert(title, subtitle);
+                Dialog.alert(
+                  gt`Manage companions`,
+                  gt`This connection does not have permission to manage the environment.`,
+                );
               }
             }}
             onLongPress={
@@ -175,30 +186,43 @@ function HeaderCast({
           >
             {helpers.map((author) => {
               const { action, at } = companionPose(tasks, author.id);
+              const chat = !thread.lineage.sideChat && conversation?.canChat(author.id);
               return (
-                <Pressable
-                  key={author.id}
-                  accessibilityRole="button"
-                  accessibilityLabel={gt`Message ${{ name: author.name }}`}
-                  onPress={() => toggle(author.id)}
-                >
-                  <View
-                    className={[
-                      "rounded-xl border px-0.5",
-                      helperId === author.id
-                        ? "border-primary/40 bg-primary/10"
-                        : "border-transparent",
-                    ].join(" ")}
+                <View key={author.id} className="relative">
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={m(
+                      chat ? companionChatTitle(author.name) : quickQuestionLabel(author.name),
+                    )}
+                    onPress={() =>
+                      chat ? openChat({ environmentId, threadId }, author) : toggle(author.id)
+                    }
                   >
-                    <MobileCompanion
-                      author={author}
-                      environmentId={environmentId}
-                      height={88}
-                      action={action}
-                      completedAt={at}
+                    <View
+                      className={[
+                        "rounded-xl border px-2",
+                        helperId === author.id
+                          ? "border-primary/40 bg-primary/10"
+                          : "border-transparent",
+                      ].join(" ")}
+                    >
+                      <MobileCompanion
+                        author={author}
+                        environmentId={environmentId}
+                        height={88}
+                        action={action}
+                        completedAt={at}
+                      />
+                    </View>
+                  </Pressable>
+                  {chat && (
+                    <QuickQuestionButton
+                      name={author.name}
+                      canManage={enabled}
+                      onPress={() => toggle(author.id)}
                     />
-                  </View>
-                </Pressable>
+                  )}
+                </View>
               );
             })}
           </ScrollView>
@@ -212,6 +236,7 @@ export function PhoneThreadHeader(props: {
   readonly subtitle: string;
   readonly draft: boolean;
   readonly thread?: EnvironmentThreadShell | undefined;
+  readonly chatAuthor?: CompanionAuthor | null;
   readonly environmentId: EnvironmentId | null;
   readonly reading: boolean;
   readonly onOpenSidebar: () => void;
@@ -228,7 +253,8 @@ export function PhoneThreadHeader(props: {
   const { profile } = useCompanion(props.environmentId, props.thread?.id);
   const canManageCompanions = useHasCompanionDirectory(props.thread?.environmentId ?? null);
   const overlay = !props.draft && phone !== null;
-  const showCast = profile.enabled && props.thread !== undefined;
+  const author = props.chatAuthor;
+  const showCast = profile.enabled && props.thread !== undefined && !author;
   const [pillHeight, setPillHeight] = useState(DEFAULT_PILL_HEIGHT);
   // Reserve the compact height so scrolling never shifts the list as the portrait shrinks.
   const overlayHeaderHeight =
@@ -361,13 +387,7 @@ export function PhoneThreadHeader(props: {
           className="min-h-[48px] min-w-0 flex-1 items-center justify-center"
         >
           {showCast && props.thread ? (
-            <HeaderCast
-              thread={props.thread}
-              reading={props.reading}
-              title={props.title}
-              subtitle={props.subtitle}
-              glow={castGlow}
-            />
+            <HeaderCast thread={props.thread} reading={props.reading} glow={castGlow} />
           ) : null}
           <Pressable
             accessibilityRole="button"
@@ -379,6 +399,14 @@ export function PhoneThreadHeader(props: {
             onPress={() => Dialog.alert(props.title, props.subtitle)}
           >
             <View className="max-w-full flex-row items-center gap-1 rounded-full border border-border bg-card/90 px-3 py-1.5">
+              {author && props.thread && (
+                <CompanionAvatar
+                  environmentId={props.thread.environmentId}
+                  author={author}
+                  action="idle"
+                  size={20}
+                />
+              )}
               <AppText numberOfLines={1} className="shrink font-t3-medium text-sm text-foreground">
                 {props.title}
               </AppText>

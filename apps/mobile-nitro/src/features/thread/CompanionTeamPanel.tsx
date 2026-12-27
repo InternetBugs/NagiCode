@@ -1,6 +1,22 @@
 import { useAtomValue } from "@effect/atom-react";
 import { deriveThreadSubagentsOverview } from "@t3tools/client-runtime/state/thread-subagents";
-import { environmentThreadDetails, environmentThreadShells } from "../../state/threads.ts";
+import {
+  environmentThreadDetails,
+  environmentThreadShells,
+  threadEnvironment,
+} from "../../state/threads.ts";
+import {
+  createCompanionChatOpener,
+  mentionFailureMessage,
+  openChatLabel,
+  quickQuestionLabel,
+  quickQuestionPermission,
+  runPanelCommand,
+} from "./companionChat.ts";
+import { waitForThreadShell } from "./composerLocalCommands.ts";
+import { useOpenSideChat } from "./threadInspectorContext.ts";
+import { randomUUID } from "../../platform/native.ts";
+import { Icon } from "../../ui/Icon.tsx";
 import { useSubagentStop } from "./useSubagentStop.ts";
 import { companionConversation } from "../../../../mobile/src/features/threads/companion-members.ts";
 import { companionApi } from "@t3tools/client-runtime/companion";
@@ -58,21 +74,42 @@ import mariFailed from "../../../../web/src/components/companion/mari/failed.web
 import { imageLoaderFor } from "../../ui/RemoteImage.tsx";
 import { connectionAtomRuntime } from "../../connection/runtime.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
-import { environmentSession, useEnvironmentScope, serverEnvironment } from "../../state/server.ts";
-import { useMessages } from "../../i18n/messages.ts";
+import {
+  environmentSession,
+  useEnvironmentScope,
+  serverEnvironment,
+  readEnvironmentScope,
+} from "../../state/server.ts";
+import { m as mNow, useMessages } from "../../i18n/messages.ts";
 import { GroupedSection } from "../../ui/Grouped.tsx";
 import type { DetailRoutes } from "../../routes.ts";
-import { prompt } from "../../ui/uikit.ts";
+import { prompt, showAlert } from "../../ui/uikit.ts";
 import { Pressable } from "../../ui/Pressable.tsx";
 import { useTheme } from "../../ui/theme.ts";
 import { ActionRow, ChoiceRow, ToggleRow, TextBlock } from "../settings/controls.tsx";
 export type PortraitStatus = CompanionAssignment["status"] | "idle";
+
+const openChat = createCompanionChatOpener({
+  appAtomRegistry,
+  environmentThreadDetails,
+  environmentThreadShells,
+  serverEnvironment,
+  threadEnvironment,
+  readEnvironmentScope,
+  randomUUID,
+  waitForThreadShell,
+  alert: (title, message) => {
+    void showAlert(title, message);
+  },
+  m: mNow,
+});
 
 type TeamProps = {
   environmentId: EnvironmentId;
   threadId: ThreadId | null;
   leadStatus?: PortraitStatus;
   draft?: boolean;
+  sideChat?: boolean;
 };
 const previews = Atom.family((environmentId: EnvironmentId) =>
   connectionAtomRuntime
@@ -118,6 +155,7 @@ export function Portrait({
   id,
   name,
   avatar,
+  avatarSize = 32,
   height = 112,
   environmentId,
   status,
@@ -125,6 +163,7 @@ export function Portrait({
   id: string;
   name: string;
   avatar?: boolean;
+  avatarSize?: number;
   height?: number;
   environmentId: EnvironmentId;
   status: PortraitStatus;
@@ -154,17 +193,31 @@ export function Portrait({
   if (avatar)
     return (
       <View
-        layout={{ width: 32, height: 32, alignItems: "center", overflow: "hidden", borderWidth: 1 }}
-        style={{ cornerRadius: 16, background: theme.subtle, borderColor: theme.borderSubtle }}
+        layout={{
+          width: avatarSize,
+          height: avatarSize,
+          alignItems: "center",
+          overflow: "hidden",
+          borderWidth: 1,
+        }}
+        style={{
+          cornerRadius: avatarSize / 2,
+          background: theme.subtle,
+          borderColor: theme.borderSubtle,
+        }}
       >
         {source ? (
           <Image
             image={source}
             resizeMode="contain"
-            layout={{ width: 43, height: 65, flexShrink: 0 }}
+            layout={{
+              width: (avatarSize * 43) / 32,
+              height: (avatarSize * 65) / 32,
+              flexShrink: 0,
+            }}
           />
         ) : (
-          <Text fontSize={16} color={theme.foreground}>
+          <Text fontSize={avatarSize / 2} color={theme.foreground}>
             {Array.from(name)[0]}
           </Text>
         )}
@@ -253,40 +306,58 @@ export function CompanionTeamPanel(props: TeamProps) {
   const write = useEnvironmentScope(props.environmentId, AuthSettingsWriteScope);
   const manage = useEnvironmentScope(props.environmentId, AuthProvidersManageScope);
   const read = useEnvironmentScope(props.environmentId, AuthOrchestrationReadScope);
-  return write && manage && read ? <TeamPanel {...props} /> : null;
+  const canManage = write && manage && read;
+  if (!read || (!canManage && (!props.threadId || props.draft || props.sideChat))) return null;
+  return <TeamPanel {...props} canManage={canManage} />;
 }
-function TeamPanel({ environmentId, threadId, leadStatus = "idle", draft }: TeamProps) {
+function TeamPanel({
+  environmentId,
+  threadId,
+  leadStatus = "idle",
+  draft,
+  sideChat,
+  canManage,
+}: TeamProps & { canManage: boolean }) {
+  const openSideChat = useOpenSideChat();
   const prepared = useAtomValue(environmentSession.preparedConnectionValueAtom(environmentId));
   const settings = useAtomValue(serverEnvironment.settingsValueAtom(environmentId));
   const team = useAtomValue(
     draft
       ? serverEnvironment.companionDirectory(environmentId)
-      : serverEnvironment.companionTeam(environmentId)(threadId),
+      : canManage
+        ? serverEnvironment.companionTeam(environmentId)(threadId)
+        : serverEnvironment.companionRoster(environmentId)(threadId),
     (result) => AsyncResult.getOrElse(result, () => null),
   );
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [question, setQuestion] = useState("");
   const [target, setTarget] = useState<string>();
-  const [expanded, setExpanded] = useState(false);
+  const [showQuestions, setExpanded] = useState(false);
+  const expanded = canManage && showQuestions;
   const m = useMessages();
   const theme = useTheme();
   const navigation = useNavigation<StackNavigationProp<DetailRoutes>>();
   if (!team || !settings?.companion?.enabled || Option.isNone(prepared)) return null;
   const run = (command: CompanionTeamCommand) => {
-    if (busy) return;
+    if (busy || !canManage) return;
     setBusy(true);
-    setError(false);
+    setError(null);
     void Effect.runPromise(
-      companionApi(prepared.value)
-        .team(command)
-        .pipe(provideAtomRuntime(appAtomRegistry, connectionAtomRuntime)),
+      runPanelCommand(prepared.value, command).pipe(
+        provideAtomRuntime(appAtomRegistry, connectionAtomRuntime),
+      ),
     ).then(
-      () => {
+      (reason) => {
+        if (reason) void showAlert(m(msg("Ask about this task")), m(mentionFailureMessage(reason)));
+        else if (command.type === "mention") setQuestion("");
         setBusy(false);
       },
       () => {
         setBusy(false);
-        setError(true);
+        if (command.type === "mention")
+          void showAlert(m(msg("Ask about this task")), m(mentionFailureMessage("failed")));
+        else setError(msg("Could not load or save changes. Try again."));
       },
     );
   };
@@ -378,17 +449,13 @@ function TeamPanel({ environmentId, threadId, leadStatus = "idle", draft }: Team
               }
             />
           )}
-          {error && (
-            <TextBlock
-              tone="danger"
-              lines={[m(msg("Could not load or save changes. Try again."))]}
-            />
-          )}
+          {error && <TextBlock tone="danger" lines={[m(error)]} />}
         </GroupedSection>
       </>
     );
   }
   if (!conversation?.leadId) {
+    if (!canManage) return null;
     const title = m(msg("Turn on companions for this thread"));
     return (
       <View layout={{ paddingLeft: 10, alignItems: "flex-start" }}>
@@ -411,14 +478,13 @@ function TeamPanel({ environmentId, threadId, leadStatus = "idle", draft }: Team
             {title}
           </Text>
         </Pressable>
-        {error && (
-          <TextBlock tone="danger" lines={[m(msg("Could not load or save changes. Try again."))]} />
-        )}
+        {error && <TextBlock tone="danger" lines={[m(error)]} />}
       </View>
     );
   }
   const { helper, authors: cast, relevant, tasks, current, invited, leadId } = conversation;
   if (!helper) {
+    if (!canManage) return null;
     const author = cast[0]!;
     return (
       <Pressable
@@ -442,6 +508,7 @@ function TeamPanel({ environmentId, threadId, leadStatus = "idle", draft }: Team
   const { latest, speaker } = companionDialogue(current);
   const { lines } = companionDialogue(relevant);
   const name = roster.get(helper)!.name;
+  const chatEnabled = (id: string) => !draft && !sideChat && conversation.canChat(id);
   const working = relevant.findLast(
     (task) => !task.settled && (task.status === "working" || task.status === "waiting"),
   );
@@ -470,61 +537,117 @@ function TeamPanel({ environmentId, threadId, leadStatus = "idle", draft }: Team
             const active = speaker === author.id;
             const task = tasks.findLast((task) => task.helper.id === author.id);
             const speech = latest.get(author.id)?.text;
+            const ask = () => {
+              if (!canManage) {
+                void showAlert(m(quickQuestionLabel(author.name)), m(quickQuestionPermission));
+                return;
+              }
+              setExpanded(author.id !== helper || !expanded);
+              setTarget(author.id);
+            };
             return (
-              <Pressable
-                key={author.id}
-                layout={{ minWidth: 140, flex: 1, alignItems: "center", gap: 4 }}
-                onPress={() => {
-                  const next = isLead ? helper : author.id;
-                  setExpanded(next !== helper || !expanded);
-                  setTarget(next);
-                }}
-              >
-                <View
-                  layout={{
-                    alignItems: "center",
-                    paddingLeft: 10,
-                    paddingRight: 10,
-                    borderWidth: 1,
-                  }}
-                  style={{
-                    opacity: !isLead && speaker && !active ? 0.65 : 1,
-                    cornerRadius: 14,
-                    background: active ? theme.threadSelected : theme.groupedCard,
-                    borderColor: active ? theme.primary : theme.groupedCard,
+              <View key={author.id} layout={{ minWidth: 140, flex: 1 }}>
+                <Pressable
+                  layout={{ alignItems: "center", gap: 4 }}
+                  onPress={() => {
+                    if (isLead) {
+                      if (canManage)
+                        navigation.push("ThreadCompanions", { environmentId, threadId });
+                      else
+                        void showAlert(
+                          m(msg("Manage companions")),
+                          m(
+                            msg(
+                              "This connection does not have permission to manage the environment.",
+                            ),
+                          ),
+                        );
+                      return;
+                    }
+                    if (chatEnabled(author.id))
+                      void openChat({ environmentId, threadId }, author, openSideChat);
+                    else ask();
                   }}
                 >
-                  <Portrait
-                    id={author.id}
-                    name={author.name}
-                    environmentId={environmentId}
-                    status={isLead ? leadStatus : (task?.status ?? "idle")}
-                  />
-                  <Text fontSize={12} color={theme.foreground} numberOfLines={1}>
-                    {isLead ? author.name : "@" + author.name}
-                  </Text>
-                </View>
-                {!expanded && speech && (
                   <View
-                    layout={{ alignSelf: "stretch", padding: 7, borderWidth: 1 }}
+                    layout={{
+                      alignItems: "center",
+                      paddingLeft: 10,
+                      paddingRight: 10,
+                      borderWidth: 1,
+                    }}
                     style={{
-                      background: active ? theme.threadSelected : theme.subtle,
-                      borderColor: active ? theme.primary : theme.borderSubtle,
+                      opacity: !isLead && speaker && !active ? 0.65 : 1,
                       cornerRadius: 14,
+                      background: active ? theme.threadSelected : theme.groupedCard,
+                      borderColor: active ? theme.primary : theme.groupedCard,
                     }}
                   >
-                    <Text fontSize={13} color={theme.foreground} numberOfLines={4}>
-                      {speech}
+                    <Portrait
+                      id={author.id}
+                      name={author.name}
+                      environmentId={environmentId}
+                      status={isLead ? leadStatus : (task?.status ?? "idle")}
+                    />
+                    <Text fontSize={12} color={theme.foreground} numberOfLines={1}>
+                      {isLead ? author.name : "@" + author.name}
                     </Text>
                   </View>
+                  {!expanded && speech && (
+                    <View
+                      layout={{ alignSelf: "stretch", padding: 7, borderWidth: 1 }}
+                      style={{
+                        background: active ? theme.threadSelected : theme.subtle,
+                        borderColor: active ? theme.primary : theme.borderSubtle,
+                        cornerRadius: 14,
+                      }}
+                    >
+                      <Text fontSize={13} color={theme.foreground} numberOfLines={4}>
+                        {speech}
+                      </Text>
+                    </View>
+                  )}
+                </Pressable>
+                {chatEnabled(author.id) && (
+                  <Pressable
+                    onPress={ask}
+                    layout={{
+                      position: "absolute",
+                      right: 0,
+                      top: 0,
+                      width: 36,
+                      height: 36,
+                      justifyContent: "center",
+                      alignItems: "center",
+                      borderWidth: 1,
+                    }}
+                    style={{
+                      cornerRadius: 18,
+                      background: theme.subtle,
+                      borderColor: theme.borderSubtle,
+                    }}
+                  >
+                    <Icon name="bubble.left.and.bubble.right" size={17} color={theme.primary} />
+                  </Pressable>
                 )}
-              </Pressable>
+              </View>
             );
           })}
         </ScrollViewContent>
       </ScrollView>
       {expanded && (
-        <View layout={{ flexDirection: "row", gap: 12, alignItems: "center" }}>
+        <View layout={{ flexDirection: "row", flexWrap: "wrap", gap: 12, alignItems: "center" }}>
+          {chatEnabled(helper) && (
+            <Pressable
+              onPress={() =>
+                void openChat({ environmentId, threadId }, { id: helper, name }, openSideChat)
+              }
+            >
+              <Text fontSize={13} color={theme.primary}>
+                {m(openChatLabel)}
+              </Text>
+            </Pressable>
+          )}
           {!invited.includes(helper) && (
             <Pressable
               onPress={() =>
@@ -566,15 +689,16 @@ function TeamPanel({ environmentId, threadId, leadStatus = "idle", draft }: Team
             if (!busy)
               void prompt({
                 title: "@" + name,
-                initialValue: "",
+                initialValue: question,
                 confirmText: m(msg("Send")),
               }).then((text) => {
-                if (text && text.trim().length > 500) {
-                  setError(true);
+                if (!text?.trim()) return;
+                setQuestion(text.trim());
+                if (text.trim().length > 500) {
+                  setError(msg("Shorten your question to 500 characters or fewer."));
                   return;
                 }
-                if (text?.trim())
-                  run({ type: "mention", threadId, helperId: helper, text: text.trim() });
+                run({ type: "mention", threadId, helperId: helper, text: text.trim() });
               });
           }}
         >
@@ -585,7 +709,7 @@ function TeamPanel({ environmentId, threadId, leadStatus = "idle", draft }: Team
       )}
       {error && (
         <Text fontSize={12} color={theme.secondary}>
-          {m(msg("Could not load or save changes. Try again."))}
+          {m(error)}
         </Text>
       )}
     </View>

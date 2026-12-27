@@ -1,4 +1,6 @@
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, ScopedThreadRef, ThreadId } from "@t3tools/contracts";
+import { type StackNavigationProp, useNavigation } from "nitro-ui-navigation";
+import type { DetailRoutes } from "../../routes.ts";
 import { createContext, useContext } from "react";
 
 export type ThreadInspectorPreviewTarget =
@@ -36,4 +38,14 @@ export function useThreadInspectorPreviewOpener():
   | ((target: ThreadInspectorPreviewTarget) => void)
   | null {
   return useContext(ThreadInspectorPreviewContext);
+}
+
+export function useOpenSideChat() {
+  const navigation = useNavigation<StackNavigationProp<DetailRoutes>>();
+  const preview = useThreadInspectorPreviewOpener();
+  return (ref: ScopedThreadRef, title: string) => {
+    if (!navigation.isFocused()) return;
+    if (preview) preview({ type: "thread", ...ref, title });
+    else navigation.push("Thread", { ...ref, title, subtitle: "" });
+  };
 }

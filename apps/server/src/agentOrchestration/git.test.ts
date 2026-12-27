@@ -128,3 +128,117 @@ it.live("records the exact task commits and refuses shared, foreign or switched 
     );
   }).pipe(Effect.scoped, Effect.provide(layer)),
 );
+
+it.live(
+  "merges through a validated candidate, replays receipts, cleans up, reverts and delivers",
+  () =>
+    Effect.gen(function* () {
+      const { git, fs, path, cwd, commit, create, sourceSha } = yield* fixture;
+      const integration = yield* git.createIntegration(create);
+      const pass: Git.Validation["validate"] = () => Effect.succeed(true);
+      const taskA = yield* git.createTask({ integration, id: "part-a", title: "Alpha" });
+      const shaA = yield* commit(taskA.cwd, "alpha.txt", "alpha");
+
+      const refused = yield* Effect.flip(
+        git.merge({
+          integration,
+          task: taskA,
+          deliverySha: shaA,
+          validate: () => Effect.succeed(false),
+        }),
+      );
+      assert.strictEqual(refused.reason, "validation");
+      assert.strictEqual((yield* git.inspect(integration.cwd)).headSha, integration.baseSha);
+
+      const seen: { headSha: string; changedPaths: readonly string[] }[] = [];
+      const record: Git.Validation["validate"] = (candidate) =>
+        Effect.sync(() => {
+          seen.push({ headSha: candidate.headSha, changedPaths: candidate.changedPaths });
+          return true;
+        });
+      const receiptA = yield* git.merge({
+        integration,
+        task: taskA,
+        deliverySha: shaA,
+        validate: (candidate) =>
+          fs.exists(path.join(candidate.cwd, "alpha.txt")).pipe(
+            Effect.orElseSucceed(() => false),
+            Effect.flatMap((exists) => (exists ? record(candidate) : Effect.succeed(false))),
+          ),
+      });
+      assert.deepEqual(receiptA, {
+        branch: integration.branch,
+        beforeSha: integration.baseSha,
+        afterSha: seen[0]?.headSha,
+        deliverySha: shaA,
+        strategy: "merge",
+      });
+      assert.deepEqual(seen[0]?.changedPaths, ["alpha.txt"]);
+      assert.strictEqual((yield* git.inspect(integration.cwd)).headSha, receiptA.afterSha);
+      // A retried merge of the same delivery returns the recorded receipt without moving the branch.
+      assert.deepEqual(
+        yield* git.merge({ integration, task: taskA, deliverySha: shaA, validate: pass }),
+        receiptA,
+      );
+      assert.strictEqual((yield* git.inspect(integration.cwd)).headSha, receiptA.afterSha);
+
+      const taskB = yield* git.createTask({ integration, id: "part-b", title: "Beta" });
+      const shaB = yield* commit(taskB.cwd, "app.txt", "beta\n");
+      const mainline = yield* commit(integration.cwd, "app.txt", "mainline\n");
+      assert.strictEqual(
+        (yield* Effect.flip(
+          git.merge({ integration, task: taskB, deliverySha: shaA, validate: pass }),
+        )).reason,
+        "stale",
+      );
+      const conflict = yield* Effect.flip(
+        git.merge({ integration, task: taskB, deliverySha: shaB, validate: pass }),
+      );
+      assert.strictEqual(conflict.reason, "conflict");
+      assert.deepEqual(conflict.paths, ["app.txt"]);
+      assert.strictEqual((yield* git.inspect(integration.cwd)).headSha, mainline);
+
+      assert.isTrue(yield* git.cleanup({ integration, task: taskA, receipt: receiptA }));
+      assert.isFalse(yield* fs.exists(taskA.cwd));
+      assert.isFalse(yield* git.cleanup({ integration, task: taskB, receipt: receiptA }));
+
+      const reverted = yield* git.revert({ integration, receipt: receiptA, validate: pass });
+      assert.strictEqual(reverted.strategy, "squash");
+      assert.strictEqual((yield* git.inspect(integration.cwd)).headSha, reverted.afterSha);
+      assert.isFalse(yield* fs.exists(path.join(integration.cwd, "alpha.txt")));
+      assert.strictEqual(
+        (yield* Effect.flip(git.revert({ integration, receipt: receiptA, validate: pass }))).reason,
+        "invalid-receipt",
+      );
+
+      const taskC = yield* git.createTask({ integration, id: "part-c", title: "Gamma" });
+      const shaC = yield* commit(taskC.cwd, "gamma.txt", "gamma");
+      const receiptC = yield* git.merge({
+        integration,
+        task: taskC,
+        deliverySha: shaC,
+        strategy: "rebase",
+        validate: pass,
+      });
+      assert.strictEqual(receiptC.beforeSha, reverted.afterSha);
+      const deliverInput = {
+        integration,
+        deliverySha: receiptC.afterSha,
+        targetBranch: "main",
+        validate: record,
+      };
+      assert.strictEqual(
+        (yield* Effect.flip(git.deliver({ ...deliverInput, expectedTargetSha: receiptC.afterSha })))
+          .reason,
+        "stale",
+      );
+      const delivered = yield* git.deliver({ ...deliverInput, expectedTargetSha: sourceSha });
+      assert.strictEqual(delivered.branch, "main");
+      assert.strictEqual(delivered.beforeSha, sourceSha);
+      assert.strictEqual(delivered.afterSha, seen.at(-1)?.headSha);
+      assert.strictEqual((yield* git.inspect(cwd)).headSha, delivered.afterSha);
+      assert.strictEqual(yield* fs.readFileString(path.join(cwd, "app.txt")), "mainline\n");
+      assert.strictEqual(yield* fs.readFileString(path.join(cwd, "gamma.txt")), "gamma");
+      assert.isFalse(yield* fs.exists(path.join(cwd, "alpha.txt")));
+    }).pipe(Effect.scoped, Effect.provide(layer)),
+);

@@ -1,5 +1,6 @@
 import { sanitizeBranchFragment } from "@t3tools/shared/git";
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import * as KeyedLock from "@t3tools/shared/KeyedLock";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -23,9 +24,14 @@ export class AgentOrchestrationGitError extends Schema.TaggedError<AgentOrchestr
       "invalid-selection",
       "invalid-checkout",
       "stale",
+      "conflict",
+      "validation",
+      "invalid-receipt",
+      "empty",
       "git",
       "filesystem",
     ]),
+    paths: Schema.optional(Schema.Array(Schema.String)),
     cause: Schema.optional(Schema.Defect()),
   },
 ) {
@@ -73,6 +79,39 @@ interface TaskInput {
   readonly task: TaskCheckout;
 }
 
+type Strategy = "merge" | "squash" | "rebase";
+
+export interface MergeReceipt {
+  readonly branch: string;
+  readonly beforeSha: string;
+  readonly afterSha: string;
+  readonly deliverySha: string;
+  readonly strategy: Strategy;
+}
+
+export interface Validation {
+  readonly integration: Integration;
+  readonly validate: (candidate: {
+    readonly cwd: string;
+    readonly headSha: string;
+    readonly changedPaths: readonly string[];
+  }) => GitEffect<boolean>;
+}
+
+interface MergeInput extends Validation {
+  readonly deliverySha: string;
+  readonly strategy?: Strategy;
+}
+
+interface Proposal extends Validation {
+  readonly branch: string;
+  readonly beforeSha: string;
+  readonly deliverySha: string;
+  readonly strategy: Strategy;
+  readonly source: Checkout;
+  readonly revert?: MergeReceipt;
+}
+
 type GitEffect<A> = Effect.Effect<A, AgentOrchestrationGitError>;
 
 export class AgentOrchestrationGit extends Context.Service<
@@ -93,6 +132,17 @@ export class AgentOrchestrationGit extends Context.Service<
       input: Checkout & { readonly integration: Integration },
     ) => GitEffect<TaskCheckout>;
     readonly delivery: (input: TaskInput) => GitEffect<Delivery>;
+    readonly merge: (input: MergeInput & TaskInput) => GitEffect<MergeReceipt>;
+    readonly revert: (
+      input: Validation & { readonly receipt: MergeReceipt },
+    ) => GitEffect<MergeReceipt>;
+    readonly cleanup: (input: TaskInput & { readonly receipt: MergeReceipt }) => GitEffect<boolean>;
+    readonly deliver: (
+      input: MergeInput & {
+        readonly targetBranch: string;
+        readonly expectedTargetSha: string;
+      },
+    ) => GitEffect<MergeReceipt>;
   }
 >()("t3/agentOrchestration/git/AgentOrchestrationGit") {}
 
@@ -105,6 +155,7 @@ const shortId = (id: string) =>
 const slug = (title: string) => sanitizeBranchFragment(title).replaceAll("/", "-").slice(0, 25);
 
 const make = Effect.gen(function* () {
+  const locks = yield* KeyedLock.make<string>();
   const driver = yield* GitVcsDriver.GitVcsDriver;
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
@@ -397,7 +448,382 @@ const make = Effect.gen(function* () {
     return { headSha, changedPaths, commits: log.stdout.split(/\r?\n/).filter(Boolean) };
   });
 
-  return AgentOrchestrationGit.of({ inspect, createIntegration, createTask, attachTask, delivery });
+  const assertClean = Effect.fn("AgentOrchestrationGit.assertClean")(function* (
+    cwd: string,
+    branch: string | null,
+    sha: string,
+  ) {
+    const state = yield* inspect(cwd);
+    if (state.headSha !== sha || state.branch !== branch) {
+      return yield* new AgentOrchestrationGitError({ reason: "stale" });
+    }
+    if (state.dirtyPaths.length) return yield* new AgentOrchestrationGitError({ reason: "dirty" });
+    const dir = (yield* git(cwd, ["rev-parse", "--absolute-git-dir"])).stdout.trimEnd();
+    for (const operation of [
+      "MERGE_HEAD",
+      "CHERRY_PICK_HEAD",
+      "REVERT_HEAD",
+      "rebase-merge",
+      "rebase-apply",
+      "sequencer",
+    ]) {
+      if (yield* fs.exists(path.join(dir, operation)).pipe(Effect.orElseSucceed(() => true))) {
+        return yield* new AgentOrchestrationGitError({ reason: "dirty" });
+      }
+    }
+    return dir;
+  });
+
+  const candidate = Effect.fn("AgentOrchestrationGit.candidate")(function* (
+    cwd: string,
+    proposal: Proposal,
+  ) {
+    const { beforeSha, deliverySha, strategy, revert } = proposal;
+    const apply = Effect.fn("AgentOrchestrationGit.apply")(function* (args: string[]) {
+      yield* git(cwd, ["-c", "rerere.enabled=false", "-c", "rebase.updateRefs=false", ...args], {
+        timeoutMs: null,
+      }).pipe(
+        Effect.catch((cause) =>
+          Effect.gen(function* () {
+            const conflicts = yield* git(cwd, ["diff", "--name-only", "--diff-filter=U", "-z"]);
+            if (!conflicts.stdout) return yield* cause;
+            return yield* new AgentOrchestrationGitError({
+              reason: "conflict",
+              paths: fields(conflicts.stdout),
+              cause,
+            });
+          }),
+        ),
+      );
+    });
+    if (revert) {
+      // One inverse patch covers the whole verified range, even a multi-commit rebase.
+      const inverse = yield* git(cwd, [
+        "commit-tree",
+        `${revert.beforeSha}^{tree}`,
+        "-p",
+        revert.afterSha,
+        "-m",
+        `Revert orchestration delivery ${revert.deliverySha}`,
+      ]);
+      yield* apply(["cherry-pick", inverse.stdout.trim()]);
+    } else if (strategy === "rebase") {
+      yield* apply(["rebase", "--no-fork-point", "--no-autostash", beforeSha]);
+    } else if (strategy === "squash") {
+      yield* apply(["merge", "--squash", "--no-autostash", deliverySha]);
+      yield* apply(["commit", "-m", `Squash orchestration delivery ${deliverySha}`]);
+    } else {
+      yield* apply([
+        "merge",
+        "--no-ff",
+        "--no-edit",
+        "--no-autostash",
+        "-m",
+        `Merge orchestration delivery ${deliverySha}`,
+        deliverySha,
+      ]);
+    }
+    const headSha = (yield* git(cwd, ["rev-parse", "HEAD"])).stdout.trim();
+    if (headSha === beforeSha || !(yield* ancestor(cwd, beforeSha, headSha))) {
+      return yield* new AgentOrchestrationGitError({ reason: "empty" });
+    }
+    const changedPaths = yield* pathsChanged(cwd, beforeSha, headSha);
+    yield* assertClean(cwd, null, headSha);
+    const passed = yield* proposal.validate({ cwd, headSha, changedPaths });
+    if (passed !== true) return yield* new AgentOrchestrationGitError({ reason: "validation" });
+    yield* assertClean(cwd, null, headSha);
+    return headSha;
+  });
+
+  const validateCandidate = Effect.fn("AgentOrchestrationGit.validateCandidate")(function* (
+    proposal: Proposal,
+  ) {
+    const { integration, beforeSha, deliverySha, strategy } = proposal;
+    const root = yield* fs
+      .makeTempDirectoryScoped({ prefix: "t3-merge-" })
+      .pipe(
+        Effect.mapError((cause) => new AgentOrchestrationGitError({ reason: "filesystem", cause })),
+      );
+    const cwd = path.join(root, "candidate");
+    const start = strategy === "rebase" && !proposal.revert ? deliverySha : beforeSha;
+    yield* Effect.acquireRelease(
+      git(integration.cwd, ["worktree", "add", "--detach", "--", cwd, start], { timeoutMs: null }),
+      () =>
+        driver
+          .removeWorktree({ cwd: integration.cwd, path: cwd, force: true })
+          .pipe(
+            Effect.catch(() => Effect.logWarning("Failed to remove the temporary merge checkout")),
+          ),
+    );
+    return yield* candidate(cwd, proposal);
+  }, Effect.scoped);
+
+  const mergeRef = (receipt: MergeReceipt) =>
+    `refs/t3code/${receipt.branch}/merged/${receipt.deliverySha}/${receipt.strategy}-${receipt.beforeSha}`;
+  const revertRef = (receipt: MergeReceipt) =>
+    `refs/t3code/${receipt.branch}/reverted/${receipt.afterSha}`;
+
+  const checkReceipt = Effect.fn("AgentOrchestrationGit.checkReceipt")(function* (
+    integration: Integration,
+    receipt: MergeReceipt,
+    head: string,
+  ) {
+    if (
+      receipt.branch !== integration.branch ||
+      ![receipt.beforeSha, receipt.afterSha, receipt.deliverySha].every((sha) =>
+        shaPattern.test(sha),
+      ) ||
+      !["merge", "squash", "rebase"].includes(receipt.strategy)
+    ) {
+      return yield* new AgentOrchestrationGitError({ reason: "invalid-receipt" });
+    }
+    const recorded = yield* git(
+      integration.cwd,
+      ["show-ref", "--verify", "--hash", mergeRef(receipt)],
+      { allowNonZeroExit: true },
+    );
+    const reverted = yield* git(
+      integration.cwd,
+      ["show-ref", "--verify", "--quiet", revertRef(receipt)],
+      { allowNonZeroExit: true },
+    );
+    if (
+      recorded.stdout.trim() !== receipt.afterSha ||
+      reverted.exitCode !== 1 ||
+      !(yield* ancestor(integration.cwd, receipt.afterSha, head))
+    ) {
+      return yield* new AgentOrchestrationGitError({ reason: "invalid-receipt" });
+    }
+  });
+
+  const publish = Effect.fn("AgentOrchestrationGit.publish")(function* (
+    proposal: Proposal,
+    receipt: MergeReceipt,
+  ) {
+    const { integration, source, revert } = proposal;
+    const { branch, beforeSha, afterSha, deliverySha } = receipt;
+    const target = (yield* worktrees(integration.sourceCwd)).filter(
+      (entry) => entry.branch === branch,
+    );
+    const checkout = target[0];
+    const isIntegration = branch === integration.branch;
+    if (
+      target.length > 1 ||
+      (isIntegration && !checkout) ||
+      (checkout &&
+        path.relative(checkout.cwd, isIntegration ? integration.cwd : integration.sourceCwd) !== "")
+    ) {
+      return yield* new AgentOrchestrationGitError({ reason: "invalid-checkout" });
+    }
+    const commands = [`update refs/heads/${branch} ${afterSha} ${beforeSha}`];
+    if (!revert) {
+      yield* assertClean(source.cwd, source.branch, deliverySha);
+      commands.push(`verify refs/heads/${source.branch} ${deliverySha}`);
+    }
+    if (isIntegration) {
+      commands.push(`create ${revert ? revertRef(revert) : mergeRef(receipt)} ${afterSha}`);
+    }
+    const updateRefs = git(integration.cwd, ["update-ref", "--no-deref", "--stdin"], {
+      stdin: commands.join("\n") + "\n",
+    }).pipe(Effect.mapError((cause) => new AgentOrchestrationGitError({ reason: "stale", cause })));
+    if (!checkout) {
+      yield* updateRefs;
+      return;
+    }
+
+    const cwd = checkout.cwd;
+    const dir = yield* assertClean(cwd, branch, beforeSha);
+    const index = path.join(dir, "index");
+    const lock = index + ".lock";
+    // Git replaces the lock's inode on write. Linking preserves the original index mtime for racy files.
+    let published = false;
+    yield* Effect.acquireUseRelease(
+      fs
+        .link(index, lock)
+        .pipe(
+          Effect.mapError(
+            (cause) => new AgentOrchestrationGitError({ reason: "filesystem", cause }),
+          ),
+        ),
+      () =>
+        Effect.gen(function* () {
+          yield* assertClean(cwd, branch, beforeSha);
+          const move = (from: string, to: string) =>
+            git(cwd, ["read-tree", "-m", "-u", from, to], {
+              env: { GIT_INDEX_FILE: lock },
+              timeoutMs: null,
+            });
+          yield* move(beforeSha, afterSha);
+          yield* updateRefs.pipe(Effect.tapError(() => move(afterSha, beforeSha)));
+          yield* fs
+            .rename(lock, index)
+            .pipe(
+              Effect.mapError(
+                (cause) => new AgentOrchestrationGitError({ reason: "filesystem", cause }),
+              ),
+            );
+          published = true;
+        }).pipe(Effect.uninterruptible),
+      () => (published ? Effect.void : fs.remove(lock).pipe(Effect.ignore)),
+    );
+  });
+
+  const integrate = Effect.fn("AgentOrchestrationGit.integrate")(function* (proposal: Proposal) {
+    const { integration, branch, beforeSha, deliverySha, strategy } = proposal;
+    if (!shaPattern.test(beforeSha) || !shaPattern.test(deliverySha)) {
+      return yield* new AgentOrchestrationGitError({ reason: "stale" });
+    }
+    if (!proposal.revert && (yield* ancestor(integration.cwd, deliverySha, beforeSha))) {
+      return yield* new AgentOrchestrationGitError({ reason: "empty" });
+    }
+    const afterSha = yield* validateCandidate(proposal);
+    const receipt = { branch, beforeSha, afterSha, deliverySha, strategy };
+    yield* publish(proposal, receipt);
+    return receipt;
+  });
+
+  const merge: AgentOrchestrationGit["Service"]["merge"] = Effect.fn("AgentOrchestrationGit.merge")(
+    function* (input) {
+      const { integration, task, deliverySha, strategy = "merge" } = input;
+      const head = yield* taskHead(integration, task, true);
+      if (head !== deliverySha) return yield* new AgentOrchestrationGitError({ reason: "stale" });
+      const beforeSha = yield* checkoutHead(integration, integration, true);
+      const prefix = `refs/t3code/${integration.branch}/merged/${deliverySha}/`;
+      const existing = yield* git(integration.cwd, [
+        "for-each-ref",
+        "--format=%(refname) %(objectname)",
+        prefix,
+      ]);
+      if (existing.stdout) {
+        const [key, afterSha] = existing.stdout.trim().slice(prefix.length).split(" ");
+        if (!key?.startsWith(strategy + "-") || !afterSha) {
+          return yield* new AgentOrchestrationGitError({ reason: "invalid-receipt" });
+        }
+        const receipt = {
+          branch: integration.branch,
+          strategy,
+          deliverySha,
+          afterSha,
+          beforeSha: key.slice(strategy.length + 1),
+        };
+        yield* checkReceipt(integration, receipt, beforeSha);
+        return receipt;
+      }
+      return yield* integrate({
+        ...input,
+        source: task,
+        branch: integration.branch,
+        beforeSha,
+        strategy,
+      });
+    },
+    (effect, { integration }) => locks.withLock(integration.cwd, effect),
+  );
+
+  const revert: AgentOrchestrationGit["Service"]["revert"] = Effect.fn(
+    "AgentOrchestrationGit.revert",
+  )(
+    function* (input) {
+      const { integration, receipt } = input;
+      const beforeSha = yield* checkoutHead(integration, integration, true);
+      yield* checkReceipt(integration, receipt, beforeSha);
+      return yield* integrate({
+        ...input,
+        source: integration,
+        branch: integration.branch,
+        beforeSha,
+        strategy: "squash",
+        deliverySha: receipt.afterSha,
+        revert: receipt,
+      });
+    },
+    (effect, { integration }) => locks.withLock(integration.cwd, effect),
+  );
+
+  const cleanup: AgentOrchestrationGit["Service"]["cleanup"] = Effect.fn(
+    "AgentOrchestrationGit.cleanup",
+  )(
+    function* ({ integration, task, receipt }) {
+      if (
+        !task.owned ||
+        !task.branch.startsWith("agent/") ||
+        path.basename(task.cwd) !== task.branch.replaceAll("/", "-")
+      )
+        return false;
+      const current = yield* taskHead(integration, task, false);
+      if (current !== receipt.deliverySha) return false;
+      const head = yield* checkoutHead(integration, integration, false);
+      yield* checkReceipt(integration, receipt, head);
+      const status = yield* git(task.cwd, [
+        "status",
+        "--porcelain",
+        "-z",
+        "--untracked-files=normal",
+        "--ignored",
+        "--ignore-submodules=none",
+      ]);
+      if (status.stdout) return false;
+      yield* assertClean(task.cwd, task.branch, current);
+      yield* driver
+        .removeWorktree({ cwd: integration.cwd, path: task.cwd, force: false })
+        .pipe(Effect.mapError((cause) => new AgentOrchestrationGitError({ reason: "git", cause })));
+      return true;
+    },
+    (effect, { integration }) => locks.withLock(integration.cwd, effect),
+  );
+
+  const deliver: AgentOrchestrationGit["Service"]["deliver"] = Effect.fn(
+    "AgentOrchestrationGit.deliver",
+  )(
+    function* (input) {
+      const {
+        integration,
+        targetBranch,
+        expectedTargetSha,
+        deliverySha,
+        strategy = "merge",
+      } = input;
+      const head = yield* checkoutHead(integration, integration, true);
+      if (head !== deliverySha) return yield* new AgentOrchestrationGitError({ reason: "stale" });
+      const ref = `refs/heads/${targetBranch}`;
+      if (
+        targetBranch === integration.branch ||
+        targetBranch.includes("\0") ||
+        (yield* git(integration.cwd, ["check-ref-format", ref], { allowNonZeroExit: true }))
+          .exitCode !== 0 ||
+        (yield* git(integration.cwd, ["symbolic-ref", "-q", ref], { allowNonZeroExit: true }))
+          .exitCode !== 1
+      ) {
+        return yield* new AgentOrchestrationGitError({ reason: "invalid-checkout" });
+      }
+      const target = yield* git(integration.cwd, ["show-ref", "--verify", "--hash", ref], {
+        allowNonZeroExit: true,
+      });
+      if (target.exitCode !== 0 || target.stdout.trim() !== expectedTargetSha) {
+        return yield* new AgentOrchestrationGitError({ reason: "stale" });
+      }
+      return yield* integrate({
+        ...input,
+        source: integration,
+        branch: targetBranch,
+        beforeSha: expectedTargetSha,
+        strategy,
+      });
+    },
+    (effect, { integration }) => locks.withLock(integration.cwd, effect),
+  );
+
+  return AgentOrchestrationGit.of({
+    inspect,
+    createIntegration,
+    createTask,
+    attachTask,
+    delivery,
+    merge,
+    revert,
+    cleanup,
+    deliver,
+  });
 });
 
 export const layer = Layer.effect(AgentOrchestrationGit, make);

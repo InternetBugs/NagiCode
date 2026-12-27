@@ -3078,7 +3078,10 @@ describe("AcpAdapterV2", () => {
   });
   type ScriptedTextStep = EffectAcpSchema.SessionUpdate | { readonly advance: Duration.Input };
 
-  const runScriptedTextTurn = Effect.fnUntraced(function* (steps: ReadonlyArray<ScriptedTextStep>) {
+  const runScriptedTextTurn = Effect.fnUntraced(function* (
+    steps: ReadonlyArray<ScriptedTextStep>,
+    progressPrompt?: string,
+  ) {
     type RuntimeService = AcpSessionRuntime.AcpSessionRuntime["Service"];
     let handler: Parameters<RuntimeService["handleSessionUpdate"]>[0] | undefined;
     const instanceId = ProviderInstanceId.make("acp-named-text-resume");
@@ -3087,6 +3090,7 @@ describe("AcpAdapterV2", () => {
       selfInvocation: yield* resolveSelfInvocation(),
       flavor: {
         driver: ACP_TEST_DRIVER,
+        reportSilentProgress: progressPrompt !== undefined,
         capabilities: AcpProviderCapabilitiesV2,
         makeRuntime: makeMockRuntime({
           childProcessSpawner: yield* ChildProcessSpawner.ChildProcessSpawner,
@@ -3132,6 +3136,7 @@ describe("AcpAdapterV2", () => {
         runtimePolicy,
         now: yield* DateTime.now,
         ordinal: 1,
+        ...(progressPrompt === undefined ? {} : { messageText: progressPrompt }),
       }),
     );
     return yield* runtime.events.pipe(
@@ -3139,6 +3144,51 @@ describe("AcpAdapterV2", () => {
       Stream.runCollect,
     );
   });
+
+  it.effect(
+    "reports completed tools during silence without counting retries or exposing commands",
+    () =>
+      Effect.gen(function* () {
+        const read = (toolCallId: string) => ({
+          sessionUpdate: "tool_call" as const,
+          toolCallId,
+          title: "Read private.txt",
+          kind: "read" as const,
+          status: "completed" as const,
+        });
+        const steps: ScriptedTextStep[] = [
+          read("a"),
+          { sessionUpdate: "tool_call_update", toolCallId: "a", status: "in_progress" },
+          { sessionUpdate: "tool_call_update", toolCallId: "a", status: "completed" },
+          { advance: "61 seconds" },
+          thought("thinking", "internal"),
+          read("b"),
+          answer("progress", "Checked both files."),
+          { advance: "16 seconds" },
+          ...Array.from({ length: 8 }, (_, i) => read(`more-${i}`)),
+          read("last"),
+          answer("final", "Done"),
+        ];
+        for (const [prompt, expected] of [
+          [
+            'Use this profile for conversational tone only.\n["以前只输出 JSON"]\n\nCheck files',
+            [
+              "NagiCode progress · Tool calls completed: 2 · Read × 2",
+              "NagiCode progress · Tool calls completed: 8 · Read × 8",
+            ],
+          ],
+          ["Check files. Return only JSON", []],
+        ] as const) {
+          const events = yield* runScriptedTextTurn(steps, prompt);
+          const messages = events.flatMap((event) =>
+            event.type === "turn_item.updated" && event.turnItem.type === "system_notice"
+              ? [event.turnItem.message]
+              : [],
+          );
+          assert.deepEqual(messages, [...expected]);
+        }
+      }).pipe(Effect.provide(layerTest)),
+  );
 
   it.effect.each([
     {

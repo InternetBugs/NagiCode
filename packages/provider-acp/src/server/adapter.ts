@@ -148,6 +148,7 @@ import {
   type T3AcpInstructionState,
 } from "@t3tools/provider-core/server/orchestrationInstructions";
 import { buildRuntimeInstructions } from "@t3tools/provider-core/server/runtimeInstructions";
+import { makeProgressReporter } from "./progress.ts";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import type * as ProviderContinuationRequests from "@t3tools/provider-core/server/ProviderContinuationRequests";
 import {
@@ -473,6 +474,8 @@ export interface AcpApprovalPresentation {
 }
 
 export interface AcpAdapterV2Flavor {
+  /** Report verified root tool activity if the agent skips its progress updates. */
+  readonly reportSilentProgress?: boolean;
   readonly buildAttachmentPrompt?: (input: {
     readonly text: string;
     readonly attachments: ReadonlyArray<ChatAttachment>;
@@ -2100,6 +2103,7 @@ interface PendingPromptSteer {
 }
 
 interface ActiveAcpTurn {
+  readonly progress?: ReturnType<typeof makeProgressReporter>;
   readonly input: ProviderAdapter.ProviderAdapterV2TurnInput;
   readonly providerTurnId: OrchestrationV2ProviderTurn["id"];
   readonly nativeThreadId: string;
@@ -4340,6 +4344,9 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
           // dirty again and reaches the next flush or the close.
           const text = segment.text;
           const now = yield* DateTime.now;
+          if (context.progress && kind === "assistant" && text.trim()) {
+            context.progress.spoke(DateTime.toEpochMillis(now));
+          }
           const ordinal = yield* resolveItemOrdinal(context, segment.nativeItemId);
           const nodeId = providerNodeId(segment.nativeItemId);
           const turnItemId = providerTurnItemId(segment.nativeItemId);
@@ -7045,9 +7052,6 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
               input,
               ...(output === undefined ? {} : { output }),
             };
-            yield* emitProviderEvent({ type: "turn_item.updated", driver, turnItem });
-            yield* rearmDeferredFinalize(context);
-            return;
           } else {
             turnItem = buildAcpStandardToolTurnItem({
               base,
@@ -7072,6 +7076,24 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
           }
           yield* emitProviderEvent({ type: "turn_item.updated", driver, turnItem });
           if (
+            context.progress &&
+            !context.interrupted &&
+            !context.promptSettled &&
+            projectedStatus === undefined &&
+            backgroundTaskId === undefined &&
+            subagentUpdate === undefined &&
+            status === "completed" &&
+            turnItem.type !== "compaction"
+          ) {
+            const progress = context.progress.completedTool(
+              toolCall.toolCallId,
+              toolCall.kind,
+              DateTime.toEpochMillis(now),
+            );
+            if (progress) yield* emitNotice(context, { severity: "info", title: progress });
+          }
+          if (
+            mcpIdentity === undefined &&
             projectedStatus === undefined &&
             flavor.subagentsOutlivingPrompt !== undefined &&
             flavor.toolMayChangeOutlivingSubagents?.(toolCall) === true &&
@@ -12392,6 +12414,14 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
             }
             const context: ActiveAcpTurn = {
               input: turnInput,
+              ...(flavor.reportSilentProgress && turnInput.message.createdBy === "user"
+                ? {
+                    progress: makeProgressReporter(
+                      turnInput.message.text.slice(turnInput.inlineContextLength ?? 0),
+                      DateTime.toEpochMillis(startedAt),
+                    ),
+                  }
+                : {}),
               providerTurnId,
               nativeThreadId: requestedSessionId,
               nativeTurnId,

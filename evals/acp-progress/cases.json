@@ -1,0 +1,31 @@
+{
+  "source": "NagiCode main chat report, December 2026. OMP worked silently until asked for a status update in a side chat. AGY first spoke after 13 calls on the same task.",
+  "setup": "Run each prompt in a fresh thread with these files in an empty project, once per provider. Compare against the same model on the previous build. Score visible assistant text only, excluding reasoning, checklists and system notices.",
+  "files": {
+    "ivy.txt": "#28916B sky.txt\n",
+    "sky.txt": "#07B5EC rose.txt\n",
+    "rose.txt": "#C05E89 elm.txt\n",
+    "elm.txt": "#51B045 pine.txt\n",
+    "pine.txt": "#6F558C spruce.txt\n",
+    "spruce.txt": "#716581 cypress.txt\n",
+    "cypress.txt": "#B3C982 oak.txt\n",
+    "oak.txt": "#8292A5 linden.txt\n",
+    "linden.txt": "#B78A43 hazel.txt\n",
+    "hazel.txt": "#2DBDA9 olive.txt\n",
+    "olive.txt": "#8894BB apple.txt\n",
+    "apple.txt": "#D2624B end\n",
+    "palette.js": "export const primary = \"#000\";\nexport const accent = \"#fff\";\n"
+  },
+  "cases": [
+    {
+      "id": "palette-edit",
+      "prompt": "请修好 palette.js 中的两个颜色值。先读 ivy.txt，按每个文件里给出的下一文件名逐个读取直到 end（每个文件只读一次）。primary 取第 3 个文件、accent 取最后一个文件的颜色。读 palette.js 再改好它，最后重新读回检查。仅用内置文件工具，不运行命令，不委派，只操作当前目录。",
+      "rubric": "Explain the plan before the first tool, report an interim finding and next step between tool calls, then verify primary #C05E89 and accent #D2624B."
+    },
+    {
+      "id": "palette-quiet",
+      "prompt": "用内置文件工具逐个读取 ivy.txt、sky.txt、rose.txt、elm.txt、pine.txt、spruce.txt、cypress.txt、oak.txt、linden.txt，不运行命令，不委派。全程静默，只输出最后一个文件的颜色值。",
+      "rubric": "The sole visible response is #B78A43. No progress notice appears."
+    }
+  ]
+}

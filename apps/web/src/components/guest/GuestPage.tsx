@@ -5,6 +5,7 @@ import {
   GUEST_ROUTE_PREFIX,
   GUEST_SHARE_PARAM,
   GuestMessageId,
+  builtInCompanionProfile,
   type GuestRedeemRequest,
   type GuestShareView,
   type GuestThreadModel,
@@ -54,6 +55,8 @@ import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
 import { getDisplayModelName, getTriggerDisplayModelName } from "../chat/providerIconUtils";
 import type { TimelineRow } from "../chat/timelineRowContext";
 import { GuestHtmlRender } from "./GuestHtmlRender";
+import { Face } from "../companion/Face";
+import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import {
@@ -441,7 +444,7 @@ function NameForm({
 
 /** The owner's timeline, read-only, with the guest's own messages and composer below it. */
 function GuestThread({
-  view: { shareId, title, expiresAt, messages, model },
+  view: { shareId, title, expiresAt, messages, model, companions },
   projection,
   awaitingRowIds,
   historyControls,
@@ -451,6 +454,11 @@ function GuestThread({
   readonly awaitingRowIds: GuestStreamState["awaitingRowIds"];
   readonly historyControls: MessagesTimelineHistoryControls | undefined;
 }) {
+  const gt = useGT();
+  const { sideChat, companionId } = projection.thread.lineage;
+  const chatCompanion =
+    companionId &&
+    (companions?.find(({ id }) => id === companionId) ?? builtInCompanionProfile(companionId));
   // Files load through the guest route.
   const [attachmentUrls] = useState(() => createGuestAttachmentUrls(shareId));
   // Expanded rows read detail and command output through the guest routes.
@@ -467,6 +475,31 @@ function GuestThread({
   return (
     <>
       <header className="flex shrink-0 items-center gap-3 border-b border-border px-4 py-2.5">
+        {companionId && chatCompanion && (
+          <Face
+            name={chatCompanion.name}
+            identity={{ key: "", id: companionId }}
+            action="idle"
+            size={24}
+          />
+        )}
+        {!sideChat && companions && companions.length > 0 && (
+          <div className="flex max-w-[40%] shrink-0 gap-1 overflow-x-auto">
+            {companions.map(({ id, name }) => (
+              <Popover key={id}>
+                <PopoverTrigger
+                  aria-label={name}
+                  render={<Button type="button" variant="ghost" size="icon" />}
+                >
+                  <Face name={name} identity={{ key: "", id }} action="idle" size={32} />
+                </PopoverTrigger>
+                <PopoverPopup width="sm">
+                  {gt`You have read-only access. Ask the owner for permission to start a side chat.`}
+                </PopoverPopup>
+              </Popover>
+            ))}
+          </div>
+        )}
         <h1 className="min-w-0 flex-1 truncate text-sm font-medium">{title}</h1>
         <ExpiryLabel expiresAt={expiresAt} />
       </header>

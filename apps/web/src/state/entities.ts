@@ -369,6 +369,12 @@ export function readThreadShell(ref: ScopedThreadRef): EnvironmentThreadShell | 
   return appAtomRegistry.get(environmentThreadShells.threadShellAtom(ref));
 }
 
+export function readCompanionSideChat(parent: ScopedThreadRef, companionId: string) {
+  return appAtomRegistry
+    .get(environmentThreadShells.sideChatsAtom(parent))
+    .find((thread) => thread.lineage.companionId === companionId && thread.deletedAt == null);
+}
+
 export function waitForThreadShell(ref: ScopedThreadRef, timeoutMs = 5_000): Promise<boolean> {
   return waitForAtomValue({
     registry: appAtomRegistry,

@@ -51,6 +51,7 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { useThreadPopout } from "../../threadPopoutStore";
 import { textDirection } from "../../textDirection";
 import ChatView from "../ChatView";
+import { CompanionChatAvatar } from "../companion/Team";
 import { PoppedOutThreadState } from "../ThreadPopoutHost";
 import { Button } from "../ui/button";
 import { Spinner } from "../ui/spinner";
@@ -348,6 +349,12 @@ export default function SideThreadPane(props: {
     >
       {isSideChat ? (
         <div className="flex h-9 shrink-0 items-center gap-1 border-b border-border pr-1 pl-3">
+          {thread?.lineage.companionId && (
+            <CompanionChatAvatar
+              environmentId={parentRef.environmentId}
+              companionId={thread.lineage.companionId}
+            />
+          )}
           <h2 className="min-w-0 flex-1 truncate text-xs font-medium" dir={textDirection(title)}>
             {title}
           </h2>

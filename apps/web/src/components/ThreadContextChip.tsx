@@ -12,6 +12,7 @@ import { useProject, useThreadShell } from "~/state/entities";
 import { orchestrationEnvironment } from "~/state/orchestration";
 import { useEnvironmentQuery } from "~/state/query";
 import { ContextChip, ContextChipLabel } from "./ContextChip";
+import { CompanionChatAvatar } from "./companion/Team";
 import { ProjectFavicon } from "./ProjectFavicon";
 import { ThreadChipHoverCard } from "./ThreadChipHoverCard";
 import { ThreadHoverCardPopup } from "./ThreadHoverCard";
@@ -70,7 +71,13 @@ export function ThreadContextChip(props: {
             data-markdown-copy={props.copyMarkdown}
             className="no-underline"
           >
-            {project ? (
+            {shell?.lineage.companionId ? (
+              <CompanionChatAvatar
+                environmentId={environmentId}
+                companionId={shell.lineage.companionId}
+                size={16}
+              />
+            ) : project ? (
               <ProjectFavicon project={project} className="size-[1em] self-center" />
             ) : (
               <MessagesSquareIcon />

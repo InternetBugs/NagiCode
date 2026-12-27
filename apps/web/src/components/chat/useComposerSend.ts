@@ -145,7 +145,7 @@ import {
 } from "./composerAttachmentFiles";
 import { useLinkedEnvironments } from "../../state/peerLinks";
 import { readEnvironmentScope, readPreparedConnection } from "../../state/session";
-import { sendTeamCommand } from "../companion/Team";
+import { mentionFailures, sendCompanionMention } from "../companion/Team";
 import { ensureWorktreeLayoutApproved } from "../../worktreeLayoutApproval";
 import { useOrchestrationCommand } from "../../state/use-orchestration-command";
 import {
@@ -558,20 +558,14 @@ export function useComposerSend(input: ComposerSendInput) {
         const text = promptAtSend.slice(helper.name.length + 1).trim();
         if (!text) return;
         sendInFlightRef.current = true;
-        const sent = await settlePromise(() =>
-          sendTeamCommand(environmentId, {
-            type: "mention",
-            threadId,
-            helperId: helper.id,
-            text,
-          }),
-        );
+        const failure = await sendCompanionMention(environmentId, {
+          threadId,
+          helperId: helper.id,
+          text,
+        });
         sendInFlightRef.current = false;
-        if (sent._tag === "Failure") {
-          setThreadError(
-            threadId,
-            m(msg("Could not reach this companion. Check the connection and daily budget.")),
-          );
+        if (failure) {
+          setThreadError(threadId, m(mentionFailures[failure]));
         } else if (isCurrentRouteThread() && promptRef.current === promptAtSend) {
           setComposerDraftPrompt(composerDraftTarget, "");
           promptRef.current = "";
@@ -1720,7 +1714,7 @@ export function useComposerSend(input: ComposerSendInput) {
             }),
           },
           modelSelection: ctxSelectedModelSelection,
-          titleSeed: title,
+          ...(activeThread.lineage.companionId ? {} : { titleSeed: title }),
           runtimeMode,
           interactionMode: DEFAULT_INTERACTION_MODE,
           dispatchMode: turnDispatchMode,

@@ -1,9 +1,10 @@
 import { useAtomValue } from "@effect/atom-react";
 import type { ThreadListStatus } from "@t3tools/client-runtime/state/thread-status";
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, OrchestrationV2AppThreadLineage, ThreadId } from "@t3tools/contracts";
 import { useGT } from "gt-react";
 import { UserRoundPlusIcon } from "lucide-react";
 import { Face } from "../companion/Face";
+import { CompanionChatAvatar } from "../companion/Team";
 import type { Action } from "../companion/portraits";
 import { ThreadCompanionMenu } from "../companion/ThreadCompanionMenu";
 import { sidebarDirectory } from "./sidebarCompanions";
@@ -22,18 +23,25 @@ const expressions: Partial<Record<ThreadListStatus, Action>> = {
 export function SidebarThreadCompanions({
   environmentId,
   threadId,
+  lineage,
   status = "ready",
   waiting = false,
   unread = false,
 }: {
   environmentId: EnvironmentId;
   threadId: ThreadId;
+  lineage?: OrchestrationV2AppThreadLineage;
   status?: ThreadListStatus;
   waiting?: boolean;
   unread?: boolean;
 }) {
   const gt = useGT();
   const directory = useAtomValue(sidebarDirectory(environmentId));
+  if (lineage?.sideChat) {
+    return lineage.companionId ? (
+      <CompanionChatAvatar environmentId={environmentId} companionId={lineage.companionId} />
+    ) : null;
+  }
   if (!directory) return null;
   const { leadId, ids, active } = directory.participants(threadId);
   const label = ids.length

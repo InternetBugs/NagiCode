@@ -54,11 +54,13 @@ import { useClientSettings } from "../../hooks/useSettings";
 import { GuestShareIndicator } from "./GuestShareControls";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { CompanionHeaderButton } from "../companion/Companion";
+import { CompanionChatAvatar } from "../companion/Team";
 
 interface ChatHeaderProps {
   activeThreadEnvironmentId: EnvironmentId;
   activeThreadId: ThreadId;
   activeThreadTitle: string;
+  companionId?: string | undefined;
   activeThreadLinkOrigin?: string | null | undefined;
   isServerThread: boolean;
   activeProject: EnvironmentProject | null;
@@ -85,6 +87,7 @@ export const ChatHeader = memo(function ChatHeader({
   activeThreadEnvironmentId,
   activeThreadId,
   activeThreadTitle,
+  companionId,
   activeThreadLinkOrigin,
   isServerThread,
   activeProject,
@@ -371,6 +374,12 @@ export const ChatHeader = memo(function ChatHeader({
           </>
         ) : null}
         <WorkspaceBreadcrumbItem current className="min-w-10 flex-1">
+          {companionId && (
+            <CompanionChatAvatar
+              environmentId={activeThreadEnvironmentId}
+              companionId={companionId}
+            />
+          )}
           {renamingTitle !== null ? (
             <input
               autoFocus

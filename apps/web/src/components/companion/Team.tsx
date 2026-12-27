@@ -10,6 +10,8 @@ import {
   AuthProvidersManageScope,
   type CompanionAssignment,
   type CompanionAuthor,
+  type CompanionMention,
+  type CompanionMentionFailure,
   type CompanionTeamCommand,
   type CompanionTeamLine,
   type EnvironmentId,
@@ -17,9 +19,9 @@ import {
   type ThreadId,
 } from "@t3tools/contracts";
 import { AsyncResult } from "effect/reactivity";
-import { T, useGT, useMessages } from "gt-react";
+import { msg, T, useGT, useMessages } from "gt-react";
 import { BrainIcon, MessageCircleIcon } from "lucide-react";
-import { useEffect, useLayoutEffect, useRef, useState, type ReactElement } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { runEnvironmentRequest } from "~/connection/runEnvironmentRequest";
 import { useEnvironmentSettings } from "~/hooks/useSettings";
 import { useOwnerWindow } from "~/lib/ownerWindow";
@@ -32,6 +34,7 @@ import { forwardWheelToTimeline } from "../chat/timelineMinimapWheel";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
+import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { toastManager } from "../ui/toast";
 import { Face } from "./Face";
 import {
@@ -54,12 +57,18 @@ export function useChatCompanions(
   threadId: ThreadId,
   settings: Pick<ServerSettings, "companion" | "companionLibrary">,
   enabled: boolean,
+  openChat: ((author: CompanionAuthor) => void) | null,
 ) {
   const canManage = useTeamAccess(environmentId);
+  const canRead = useEnvironmentScope(environmentId, AuthOrchestrationReadScope);
   const available = enabled && settings.companion?.enabled;
   const team = useEnvironmentQuerySelector(
-    available && canManage ? serverEnvironment.companionDirectory(environmentId) : null,
-    (result) => AsyncResult.getOrElse(result, () => null),
+    !available || !canRead || !openChat
+      ? null
+      : canManage
+        ? serverEnvironment.companionDirectory(environmentId)
+        : serverEnvironment.companionRoster(environmentId)(threadId),
+    selectAsyncData,
   );
   if (!available) return null;
   const members = threadCompanions(settings, team, threadId);
@@ -69,7 +78,14 @@ export function useChatCompanions(
     name: roster.get(id)!.name,
   }));
   const invited = helpers.filter(({ id }) => members.invited.includes(id));
-  return { leadId: members.leadId, profile: members.profile, canManage, helpers, invited };
+  return {
+    leadId: members.leadId,
+    profile: members.profile,
+    canManage,
+    helpers,
+    invited,
+    openChat,
+  };
 }
 
 export type ChatCompanions = NonNullable<ReturnType<typeof useChatCompanions>>;
@@ -79,6 +95,30 @@ export async function sendTeamCommand(environmentId: EnvironmentId, command: Com
   if (!prepared) throw new Error("Unavailable environment");
   return runEnvironmentRequest(companionApi(prepared).team(command));
 }
+
+export const mentionFailures = {
+  not_invited: msg("Invite this companion to the thread, then try again."),
+  budget: msg("The daily budget is used up. Try again tomorrow."),
+  removed: msg("This companion was removed. Choose another companion."),
+  disabled: msg("Companions are off. Turn them on for this thread and try again."),
+  timeout: msg("The companion took too long to reply. Try a shorter question."),
+  no_model: msg("No model is available. Set up a model for this companion in Settings."),
+  failed: msg("Could not reach this companion. Check your connection and try again."),
+} satisfies Record<CompanionMentionFailure, string>;
+
+export async function sendCompanionMention(
+  environmentId: EnvironmentId,
+  input: CompanionMention,
+): Promise<CompanionMentionFailure | null> {
+  const prepared = readPreparedConnection(environmentId);
+  if (!prepared) return "failed";
+  const sent = await settlePromise(() =>
+    runEnvironmentRequest(companionApi(prepared).mention(input)),
+  );
+  if (sent._tag === "Failure") return "failed";
+  return "reason" in sent.value ? sent.value.reason : null;
+}
+
 export function TeamFace({
   environmentId,
   author,
@@ -109,6 +149,20 @@ export function TeamFace({
       />
     </PortraitContext>
   );
+}
+
+export function CompanionChatAvatar({
+  environmentId,
+  companionId,
+  size = 20,
+}: {
+  environmentId: EnvironmentId;
+  companionId: string;
+  size?: number;
+}) {
+  const settings = useEnvironmentSettings(environmentId);
+  const name = companionRoster(settings).get(companionId)?.name ?? "?";
+  return <TeamFace environmentId={environmentId} author={{ id: companionId, name }} size={size} />;
 }
 
 type ThreadProps = { environmentId: EnvironmentId; threadId: ThreadId };
@@ -174,9 +228,11 @@ export function useTeamFigures(
 ): readonly TeamFigure[] {
   const view = useOwnerWindow();
   const leadId = companions?.leadId ?? null;
-  const active = enabled && !!companions?.canManage && !!leadId;
+  const active = enabled && !!companions?.openChat && !!leadId;
   const team = useEnvironmentQuerySelector(
-    active ? serverEnvironment.companionTeam(environmentId)(threadId) : null,
+    active && companions?.canManage
+      ? serverEnvironment.companionTeam(environmentId)(threadId)
+      : null,
     selectAsyncData,
   );
   const [now, setNow] = useState(() => Date.now());
@@ -214,7 +270,7 @@ export function useTeamFigures(
     author: group.at(-1)!.helper,
     tasks: group,
   }));
-  for (const helper of invited) {
+  for (const helper of companions.helpers) {
     if (!helpers.has(helper.id)) figures.push({ author: helper, tasks: [] });
   }
   return figures;
@@ -267,14 +323,15 @@ function Stage({ environmentId, threadId, companions }: StageProps) {
         className="pointer-events-auto flex items-end gap-2 overflow-x-auto py-1"
         style={{ width: gutters.width }}
       >
-        {figures.map(({ author, tasks: group }) => (
-          <HelperFigure
-            key={author.id}
+        {figures.map((figure) => (
+          <HelperPortrait
+            key={figure.author.id}
             environmentId={environmentId}
             threadId={threadId}
-            author={author}
-            tasks={group}
-            height={height}
+            companions={companions}
+            figure={figure}
+            placement="gutter"
+            size={height}
           />
         ))}
       </div>
@@ -285,9 +342,10 @@ function Stage({ environmentId, threadId, companions }: StageProps) {
 export function TeamFloatHelpers({
   environmentId,
   threadId,
+  companions,
   figures,
   medallionSize,
-}: ThreadProps & {
+}: StageProps & {
   figures: readonly TeamFigure[];
   medallionSize: number;
 }) {
@@ -298,13 +356,14 @@ export function TeamFloatHelpers({
       data-companion-team-float=""
       className="pointer-events-auto -mx-2 -mt-2 -mb-4 flex min-w-0 items-end gap-1.5 overflow-x-auto px-2 pt-2 pb-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
     >
-      {figures.map(({ author, tasks }) => (
-        <HelperMedallion
-          key={author.id}
+      {figures.map((figure) => (
+        <HelperPortrait
+          key={figure.author.id}
           environmentId={environmentId}
           threadId={threadId}
-          author={author}
-          tasks={tasks}
+          companions={companions}
+          figure={figure}
+          placement="narrow"
           size={medallionSize}
         />
       ))}
@@ -315,54 +374,74 @@ export function TeamFloatHelpers({
 function HelperChatPopover({
   environmentId,
   threadId,
-  author,
-  tasks,
+  figure: { author, tasks },
   side,
-  sideOffset,
-  trigger,
+  openChat,
 }: ThreadProps & {
-  author: CompanionAuthor;
-  tasks: readonly CompanionAssignment[];
+  figure: TeamFigure;
   side: "top" | "bottom";
-  sideOffset: number;
-  trigger: ReactElement;
+  openChat: (() => void) | undefined;
 }) {
   const gt = useGT();
+  const m = useMessages();
   const [open, setOpen] = useState(false);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(false);
+  const [error, setError] = useState<CompanionMentionFailure | null>(null);
   const lines = companionDialogue(tasks).lines.filter(
     (line) => line.kind === "mention" || line.kind === "answer",
   );
   const ask = async () => {
     if (!message.trim() || busy) return;
     setBusy(true);
-    setError(false);
-    const sent = await settlePromise(() =>
-      sendTeamCommand(environmentId, {
-        type: "mention",
-        threadId,
-        helperId: author.id,
-        text: message.trim(),
-      }),
-    );
+    setError(null);
+    const failure = await sendCompanionMention(environmentId, {
+      threadId,
+      helperId: author.id,
+      text: message.trim(),
+    });
     setBusy(false);
-    if (sent._tag === "Failure") setError(true);
+    if (failure) setError(failure);
     else setMessage("");
   };
+  const label = gt`Ask ${{ name: author.name }} a quick question`;
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger render={trigger} />
+      <SharedTooltipTrigger
+        label={label}
+        render={
+          <PopoverTrigger
+            render={<Button type="button" variant="glass" size="icon-xs" aria-label={label} />}
+          />
+        }
+      >
+        <MessageCircleIcon />
+      </SharedTooltipTrigger>
       <PopoverPopup
         width="md"
         padding="none"
         side={side}
         align="center"
-        sideOffset={sideOffset}
+        sideOffset={8}
         touchBackdrop
       >
         <div className="flex flex-col gap-2 p-3">
+          <div className="flex items-center justify-between gap-2">
+            <span className="truncate text-xs font-medium">@{author.name}</span>
+            {openChat && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="xs"
+                onClick={() => {
+                  setOpen(false);
+                  openChat();
+                }}
+              >
+                <T context="open a companion side chat">Open chat</T>
+              </Button>
+            )}
+          </div>
           {lines.length > 0 && (
             <div className="flex max-h-48 flex-col-reverse overflow-y-auto rounded-xl bg-muted/40 p-2">
               <div className="space-y-2" role="log">
@@ -384,7 +463,6 @@ function HelperChatPopover({
               void ask();
             }}
           >
-            <span className="max-w-1/4 shrink-0 truncate text-xs">@{author.name}</span>
             <Input
               autoFocus
               maxLength={500}
@@ -399,7 +477,7 @@ function HelperChatPopover({
           </form>
           {error && (
             <p role="alert" className="text-xs text-destructive">
-              <T>Could not reach this companion. Check the connection and daily budget.</T>
+              {m(mentionFailures[error])}
             </p>
           )}
         </div>
@@ -408,109 +486,95 @@ function HelperChatPopover({
   );
 }
 
-function HelperMedallion({
+function HelperPortrait({
   environmentId,
   threadId,
-  author,
-  tasks,
+  companions,
+  figure,
+  placement,
   size,
-}: ThreadProps & {
-  author: CompanionAuthor;
-  tasks: readonly CompanionAssignment[];
+}: StageProps & {
+  figure: TeamFigure;
+  placement: "gutter" | "narrow";
   size: number;
 }) {
   const gt = useGT();
   const m = useMessages();
+  const { author, tasks } = figure;
   const action = helperAction(tasks);
   const StatusIcon = action === "waiting" ? MessageCircleIcon : BrainIcon;
+  const narrow = placement === "narrow";
+  const available =
+    companions.helpers.some(({ id }) => id === author.id) ||
+    tasks.some((task) => !task.settled && (task.status === "working" || task.status === "waiting"));
+  const openChat = available ? () => companions.openChat?.(author) : undefined;
+  const label = gt`Chat with ${{ name: author.name }}`;
+  const name = tasks.length > 1 ? `${author.name} · ${tasks.length}` : author.name;
   return (
-    <HelperChatPopover
-      environmentId={environmentId}
-      threadId={threadId}
-      author={author}
-      tasks={tasks}
-      side="bottom"
-      sideOffset={8}
-      trigger={
-        <button
-          type="button"
-          data-companion-float-trigger=""
-          aria-label={gt`Message ${{ name: author.name }}`}
-          className="group flex shrink-0 cursor-pointer flex-col items-center rounded-3xl text-foreground -outline-offset-2 focus-visible:outline-2 focus-visible:outline-ring [-webkit-app-region:no-drag]"
-        >
-          <span
-            data-companion-medallion=""
-            className="relative z-1 block rounded-full bg-background"
-          >
-            <TeamFace
-              environmentId={environmentId}
-              author={author}
-              action={action}
-              size={size}
-              full
-              animate
-            />
-          </span>
-          <span
-            data-companion-label=""
-            className="-mt-1.5 flex max-w-28 flex-col items-center rounded-3xl bg-background px-2.5 pt-1.5 pb-1 text-center"
-          >
-            <span className="max-w-full truncate text-xs leading-4 font-semibold text-foreground">
-              {author.name}
-              {tasks.length > 1 ? ` · ${tasks.length}` : ""}
+    <div className="relative max-w-full shrink-0 [-webkit-app-region:no-drag]">
+      <button
+        type="button"
+        data-companion-float-trigger={narrow ? "" : undefined}
+        aria-label={openChat ? label : author.name}
+        disabled={!openChat}
+        onClick={openChat}
+        className="group flex max-w-full flex-col items-center rounded-3xl text-foreground -outline-offset-2 enabled:cursor-pointer focus-visible:outline-2 focus-visible:outline-ring"
+      >
+        {narrow ? (
+          <>
+            <span
+              data-companion-medallion=""
+              className="relative z-1 block rounded-full bg-background"
+            >
+              <TeamFace
+                environmentId={environmentId}
+                author={author}
+                action={action}
+                size={size}
+                full
+                animate
+              />
             </span>
-            {action !== "idle" && (
-              <span
-                data-companion-switch=""
-                key={action}
-                className="mt-0.5 flex max-w-full items-center gap-1 text-2xs leading-3.5 text-muted-foreground"
-              >
-                <StatusIcon className="size-3 shrink-0" />
-                <span className="truncate">{m(actions[action])}</span>
+            <span
+              data-companion-label=""
+              className="-mt-1.5 flex max-w-28 flex-col items-center rounded-3xl bg-background px-2.5 pt-1.5 pb-1 text-center"
+            >
+              <span className="max-w-full truncate text-xs leading-4 font-semibold text-foreground">
+                {name}
               </span>
-            )}
-          </span>
-        </button>
-      }
-    />
-  );
-}
-
-function HelperFigure({
-  environmentId,
-  threadId,
-  author,
-  tasks,
-  height,
-}: ThreadProps & {
-  author: CompanionAuthor;
-  tasks: readonly CompanionAssignment[];
-  height: number;
-}) {
-  const gt = useGT();
-  const action = helperAction(tasks);
-  return (
-    <HelperChatPopover
-      environmentId={environmentId}
-      threadId={threadId}
-      author={author}
-      tasks={tasks}
-      side="top"
-      sideOffset={12}
-      trigger={
-        <button
-          type="button"
-          aria-label={gt`Message ${{ name: author.name }}`}
-          className="group flex max-w-full shrink-0 flex-col items-center rounded-2xl px-1"
-        >
-          <TeamFace environmentId={environmentId} author={author} action={action} height={height} />
-          <span className="mt-1 max-w-full truncate rounded-full bg-background px-3 py-1 text-sm font-medium shadow-xs group-hover:bg-primary group-hover:text-primary-foreground">
-            {author.name}
-            {tasks.length > 1 ? " · " + tasks.length : ""}
-          </span>
-        </button>
-      }
-    />
+              {action !== "idle" && (
+                <span
+                  data-companion-switch=""
+                  key={action}
+                  className="mt-0.5 flex max-w-full items-center gap-1 text-2xs leading-3.5 text-muted-foreground"
+                >
+                  <StatusIcon className="size-3 shrink-0" />
+                  <span className="truncate">{m(actions[action])}</span>
+                </span>
+              )}
+            </span>
+          </>
+        ) : (
+          <>
+            <TeamFace environmentId={environmentId} author={author} action={action} height={size} />
+            <span className="mt-1 max-w-full truncate rounded-full bg-background px-3 py-1 text-sm font-medium shadow-xs group-enabled:group-hover:bg-primary group-enabled:group-hover:text-primary-foreground">
+              {name}
+            </span>
+          </>
+        )}
+      </button>
+      {companions.canManage && (
+        <div className="absolute top-0 right-0 z-2">
+          <HelperChatPopover
+            environmentId={environmentId}
+            threadId={threadId}
+            figure={figure}
+            side={narrow ? "bottom" : "top"}
+            openChat={openChat}
+          />
+        </div>
+      )}
+    </div>
   );
 }
 

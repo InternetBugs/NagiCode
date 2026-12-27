@@ -3,6 +3,7 @@ import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { m } from "~/i18n/messages";
 import {
   CommandId,
+  type CompanionAuthor,
   type ModelSelection,
   type RuntimeMode,
   type ScopedThreadRef,
@@ -25,7 +26,7 @@ import { newMessageId, newThreadId, randomUUID } from "~/lib/utils";
 import { useComposerDraftStore } from "../../composerDraftStore";
 import { useStableCallback } from "../../hooks/useStableCallback";
 import { useRightPanelStore } from "../../rightPanelStore";
-import { readThreadShell, waitForThreadShell } from "../../state/entities";
+import { readCompanionSideChat, readThreadShell, waitForThreadShell } from "../../state/entities";
 import { threadEnvironment } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useOrchestrationCommand } from "../../state/use-orchestration-command";
@@ -38,7 +39,11 @@ export type SideChatMessage = Pick<
 > & { readonly titleSeed: string };
 
 /** What a new side chat starts with: a message it sends, or a prompt left unsent in its composer. */
-type SideChatStart = { readonly message?: SideChatMessage; readonly draft?: string };
+type SideChatStart = {
+  readonly message?: SideChatMessage;
+  readonly draft?: string;
+  readonly companion?: CompanionAuthor;
+};
 
 /**
  * Starts side chats from `threadRef`, or offers none when it is null. `open` forks the thread,
@@ -76,34 +81,43 @@ export function useSideChat(input: {
     content: SideChatStart,
     reuseUnconfirmed = true,
   ): Promise<boolean> => {
-    const { message, draft } = content;
+    const { message, draft, companion } = content;
     const { runtimeMode, modelSelection } = input.readSettings();
-    const reused = reuseUnconfirmed
-      ? unconfirmedForks.readReusable(threadRef, (targetThreadId) =>
-          readThreadShell(scopeThreadRef(threadRef.environmentId, targetThreadId)),
-        )
-      : null;
+    // The retry slot belongs to ordinary side chats. Companion chats are unique per helper.
+    const reused =
+      !companion && reuseUnconfirmed
+        ? unconfirmedForks.readReusable(threadRef, (targetThreadId) =>
+            readThreadShell(scopeThreadRef(threadRef.environmentId, targetThreadId)),
+          )
+        : null;
     const { targetThreadId, commandId } = reused ?? {
       targetThreadId: newThreadId(),
       commandId: CommandId.make(randomUUID()),
     };
     // Stored before sending so a reload while the fork is in flight still resends it.
-    unconfirmedForks.write(threadRef, { targetThreadId, commandId });
+    if (!companion) unconfirmedForks.write(threadRef, { targetThreadId, commandId });
     const fork = await forkSideChat({
       environmentId: threadRef.environmentId,
       input: {
         commandId,
         sourceThreadId: threadRef.threadId,
         targetThreadId,
-        // oxlint-disable-next-line t3code/no-untranslated-copy -- stored on the server as the thread title, shared by every viewer
-        title: "Side chat",
+        ...(companion
+          ? { companionId: companion.id, title: m(msg`Chat with ${{ name: companion.name }}`) }
+          : // oxlint-disable-next-line t3code/no-untranslated-copy -- ordinary side chats use the server's default title until their first message
+            { title: "Side chat" }),
       },
     });
     const outcomeUnknown =
       fork._tag === "Failure" &&
       (isAtomCommandOutcomeUnknown(fork) || isAtomCommandInterrupted(fork));
-    if (!outcomeUnknown) unconfirmedForks.write(threadRef, null);
+    if (!companion && !outcomeUnknown) unconfirmedForks.write(threadRef, null);
     if (fork._tag === "Failure") {
+      const existing = companion && readCompanionSideChat(threadRef, companion.id);
+      if (existing) {
+        useRightPanelStore.getState().openThread(threadRef, existing.id);
+        return true;
+      }
       reportFailure(fork, m(msg("Could not start a side chat.")));
       return false;
     }
@@ -163,7 +177,7 @@ export function useSideChat(input: {
         discard();
         return false;
       }
-    } else {
+    } else if (!companion) {
       const drafts = useComposerDraftStore.getState();
       if (modelSelection !== undefined) drafts.setModelSelection(targetRef, modelSelection);
       if (draft !== undefined) drafts.setPrompt(targetRef, draft);
@@ -181,6 +195,7 @@ export function useSideChat(input: {
   };
   return {
     available: input.threadRef !== null,
+    openCompanion: useStableCallback((companion: CompanionAuthor) => begin({ companion })),
     open: useStableCallback((message?: SideChatMessage) => begin(message ? { message } : {})),
     openDraft: useStableCallback((draft: string) => {
       if (!input.threadRef || pendingRef.current) return false;

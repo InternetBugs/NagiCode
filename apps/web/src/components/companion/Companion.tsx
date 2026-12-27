@@ -985,6 +985,7 @@ function CompanionPortraitSlot({
             <TeamFloatHelpers
               environmentId={context.environmentId}
               threadId={context.threadId}
+              companions={context.companions}
               figures={helpers}
               medallionSize={Math.max(48, Math.round(medallionSize * 0.85))}
             />

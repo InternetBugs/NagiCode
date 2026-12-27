@@ -86,7 +86,12 @@ import { threadEnvironment } from "../../state/threads";
 import { orchestrationEnvironment, threadTitlesRead } from "../../state/orchestration";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useEnvironmentQuery } from "../../state/query";
-import { companionTaskTitle, TeamFace, useTeamAssignments } from "../companion/Team";
+import {
+  CompanionChatAvatar,
+  companionTaskTitle,
+  TeamFace,
+  useTeamAssignments,
+} from "../companion/Team";
 import { AgentElapsed } from "./AgentElapsed";
 import { ThreadRelationshipIcon, threadRelationshipStatusLabel } from "./ThreadRelationshipIcon";
 import { ThreadLineageWorkflowRow } from "./ThreadLineageWorkflowRow";
@@ -973,7 +978,14 @@ export function ThreadRelationshipsPanel(props: {
       <>
         <ThreadRelationshipIcon
           avatar={
-            helper && <TeamFace environmentId={props.environmentId} author={helper} size={20} />
+            isSideChat && childThread?.lineage.companionId ? (
+              <CompanionChatAvatar
+                environmentId={props.environmentId}
+                companionId={childThread.lineage.companionId}
+              />
+            ) : (
+              helper && <TeamFace environmentId={props.environmentId} author={helper} size={20} />
+            )
           }
           driver={isSubagent && !isParent ? providerDriver : undefined}
           provider={provider}

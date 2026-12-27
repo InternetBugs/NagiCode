@@ -1152,14 +1152,16 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     onStartRename(threadRef, thread.title);
   };
   const [isFileDragOver, setIsFileDragOver] = useState(false);
-  const companionDrop = props.preview
-    ? null
-    : companionDropHandlers(thread.environmentId, thread.id, setIsFileDragOver);
+  const companionDrop =
+    props.preview || thread.lineage.sideChat
+      ? null
+      : companionDropHandlers(thread.environmentId, thread.id, setIsFileDragOver);
   const companions =
     !props.preview && !isRenaming ? (
       <SidebarThreadCompanions
         environmentId={thread.environmentId}
         threadId={thread.id}
+        lineage={thread.lineage}
         status={status}
         waiting={
           status === "ready" &&
@@ -2466,11 +2468,13 @@ export const SidebarSearchResultRow = memo(function SidebarSearchResultRow(props
       role="presentation"
       className="flex min-w-0 list-none items-center"
       {...fileDropHandlers}
-      {...companionDropHandlers(thread.environmentId, thread.id, setIsFileDragOver)}
+      {...(!thread.lineage.sideChat &&
+        companionDropHandlers(thread.environmentId, thread.id, setIsFileDragOver))}
     >
       <SidebarThreadCompanions
         environmentId={thread.environmentId}
         threadId={thread.id}
+        lineage={thread.lineage}
         status={resolveThreadListRowStatus(thread)}
         waiting={
           resolveThreadListRowStatus(thread) === "ready" &&

@@ -107,6 +107,7 @@ import {
   type AssistantCitation,
   type ResponseContextRecord,
   type ChatFileAttachment,
+  type CompanionAuthor,
   type EnvironmentId,
   type MessageId,
   type ModelSelection,
@@ -344,6 +345,7 @@ import {
   useThreadStatus,
   useThreadHistory,
   useDescendantSubagentShells,
+  readCompanionSideChat,
   useQuietThreadShell,
   useReopenedRemoteTasks,
   useThreadCheckpointSummaries,
@@ -2611,6 +2613,16 @@ export default function ChatView(props: ChatViewProps) {
     touchControls ? ignoreComposerFocus : focusComposerStable,
   );
 
+  const focusNewCompanionChat =
+    embedded &&
+    canOperateThread &&
+    !!activeThread?.lineage.companionId &&
+    activeThread.latestUserMessageAt === null;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- An embedded chat has its own editor, outside the main thread's focus restoration.
+  useEffect(() => {
+    if (focusNewCompanionChat && workspaceLayoutElement) scheduleComposerFocusStable();
+  }, [focusNewCompanionChat, workspaceLayoutElement, scheduleComposerFocusStable]);
+
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- window focus listener that refocuses the composer after the window regains focus on a fine pointer
   useEffect(() => {
     if (
@@ -3376,12 +3388,6 @@ export default function ChatView(props: ChatViewProps) {
   // A delegated task is a remote thread's subagent.
   const isSubagentThread =
     activeThread?.lineage.relationshipToParent === "subagent" || delegatedFrom !== null;
-  const companions = useChatCompanions(
-    environmentId,
-    activeThreadId ?? threadId,
-    settings,
-    !embedded && !isSubagentThread,
-  );
   // Side chats do not nest or start from subagents, and older servers would fork a listed thread.
   const sideChatsOffered =
     !embedded &&
@@ -3424,12 +3430,39 @@ export default function ChatView(props: ChatViewProps) {
               : sideChatsOffered && !isServerThread
                 ? gt`Side chats start after the first message.`
                 : sideChat.available &&
-                    orchestrationV2WorktreePending(
-                      activeThread?.worktreePath ?? null,
-                      serverProjection?.runs ?? [],
-                    )
+                    (isPreparingWorktree ||
+                      orchestrationV2WorktreePending(
+                        activeThread?.worktreePath ?? null,
+                        serverProjection?.runs ?? [],
+                      ))
                   ? gt`Available once the thread's worktree is set up.`
                   : null;
+  const openCompanionChat = useStableCallback((author: CompanionAuthor) => {
+    if (!activeThreadRef) return;
+    const existing = readCompanionSideChat(activeThreadRef, author.id);
+    if (existing) {
+      if (poppedOut) void onOpenRelatedThreadStable(existing.id);
+      else useRightPanelStore.getState().openThread(activeThreadRef, existing.id);
+      return;
+    }
+    if (!canOperateThread || sideChatDisabledReason) {
+      toastManager.add({
+        type: "info",
+        title: !canOperateThread
+          ? gt`You have read-only access. Ask the owner for permission to start a side chat.`
+          : sideChatDisabledReason,
+      });
+      return;
+    }
+    void sideChat.openCompanion(author);
+  });
+  const companions = useChatCompanions(
+    environmentId,
+    activeThreadId ?? threadId,
+    settings,
+    !embedded && !isSubagentThread && activeThread?.lineage.sideChat !== true,
+    isServerThread ? openCompanionChat : null,
+  );
   const openSideChatStable = useStableCallback(() => void sideChat.open());
   // The citation goes to the side chat's own draft, unsent; this thread's draft stays as it is.
   const askInSideChatStable = useStableCallback((citation: AssistantCitation) =>
@@ -3510,7 +3543,7 @@ export default function ChatView(props: ChatViewProps) {
   });
   const { onSend, captureDetachedSend } = useComposerSend({
     environmentId,
-    companionHelpers: companions?.leadId ? companions.helpers : [],
+    companionHelpers: companions?.canManage && companions.leadId ? companions.helpers : [],
     workspaceMissing: missingWorkspace !== null,
     routeThreadKey,
     currentRouteThreadKeyRef,
@@ -4087,6 +4120,7 @@ export default function ChatView(props: ChatViewProps) {
               activeThreadId={activeThread.id}
               isServerThread={isServerThread}
               activeThreadTitle={activeThread.title}
+              companionId={activeThread.lineage.companionId}
               activeThreadLinkOrigin={
                 activeThreadShell?.linkOrigin == null
                   ? null
@@ -4354,7 +4388,7 @@ export default function ChatView(props: ChatViewProps) {
                         onSavingChange={onSavingProjectsChange}
                       />
                     ) : null}
-                    {companions?.canManage && companions.leadId && companions.profile ? (
+                    {companions?.openChat && companions.leadId && companions.profile ? (
                       <TeamStage
                         environmentId={environmentId}
                         threadId={activeThreadId ?? threadId}

@@ -1,5 +1,6 @@
 import { msg, T, useGT, useMessages } from "gt-react";
 import { contextMenuSourceOf } from "../contextMenuSource";
+import { CompanionChatAvatar } from "./companion/Team";
 import {
   preloadPullRequestDetailPanel,
   preloadRightPanelSurface,
@@ -850,7 +851,15 @@ function SideChatTabIcon(props: { environmentId: EnvironmentId | null; threadId:
   const Icon = shell !== null && shell.lineage.sideChat !== true ? Bot : MessagesSquare;
   return (
     <>
-      <Icon className="size-3 shrink-0" />
+      {shell?.lineage.companionId ? (
+        <CompanionChatAvatar
+          environmentId={shell.environmentId}
+          companionId={shell.lineage.companionId}
+          size={16}
+        />
+      ) : (
+        <Icon className="size-3 shrink-0" />
+      )}
       {state === null ? null : (
         <span
           className={cn(

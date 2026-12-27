@@ -13461,7 +13461,6 @@
   "31ff0c496421c98b": "Połącz to środowisko, aby zarządzać paczkami animacji.",
   "7f485d3cbfd284c9": "Wyczyść wszystko",
   "e2f5a3551c85ac34": "Ty",
-  "878f0f9cf4c5cd74": "Nie udało się wczytać lub zapisać zmian. Spróbuj ponownie.",
   "9f7b459d4897a653": "Włącz towarzyszy w tym wątku",
   "4be158f9c86c2b99": "Brak pasujących wzmianek.",
   "9202658afc17a39b": "Nie znaleziono umiejętności.",
@@ -13785,7 +13784,6 @@
   "87b0fa38f9b4a6f9": "Zatrzymaj",
   "d6b5637818cf8693": "Zaznacz wszystkie pasujące odpowiedzi",
   "545e67cafc32dc6b": "To połączenie nie może przesłać odpowiedzi.",
-  "420495e182c8f41c": ["Message ", ["name"]],
   "24072b0c95f5549b": [
     "Klonowanie ",
     {
@@ -14806,5 +14804,18 @@
   "1ab119761e56e578": "Ustawia zarówno jasny, jak i ciemny wygląd",
   "24acaf6376f08666": ["Motyw ", ["theme"]],
   "fc81bc22e1922b68": ["Wygląd ", ["mode"]],
-  "8d545d54c0a9e950": "Ukrywa polecenia, edycje i wyszukiwania uruchamiane przez agentów. Ukryj udane zachowuje niepowodzenia. Zen pokazuje tylko końcowe odpowiedzi. Zatwierdzenia, pytania i błędy są zawsze widoczne."
+  "8d545d54c0a9e950": "Ukrywa polecenia, edycje i wyszukiwania uruchamiane przez agentów. Ukryj udane zachowuje niepowodzenia. Zen pokazuje tylko końcowe odpowiedzi. Zatwierdzenia, pytania i błędy są zawsze widoczne.",
+  "8d941d937ad5c4ad": ["Czat z ", ["name"]],
+  "ffcfc3d5389fdadb": "Otwórz czat",
+  "a431b09447ee7025": ["Zadaj szybkie pytanie osobie ", ["name"]],
+  "ace28a521a90e881": "Aby zadawać szybkie pytania, poproś gospodarza o uprawnienia do zarządzania towarzyszami.",
+  "b5e766d7de29bbc5": "Zaproś tego towarzysza do wątku i zapytaj ponownie.",
+  "81506374f0e6e7d6": "Osiągnięto limit szybkich pytań. Otwórz czat, aby kontynuować.",
+  "91f737d56ad6f9fc": "Ten towarzysz został usunięty. Wybierz innego.",
+  "a8bf154a1eed5dd8": "Włącz towarzyszy w ustawieniach i zapytaj ponownie.",
+  "30cab9dc5869e004": "Upłynął czas oczekiwania na odpowiedź. Spróbuj ponownie lub otwórz czat.",
+  "f2be2d7f9198caf7": "Wybierz dostępny model dla tego towarzysza w ustawieniach i spróbuj ponownie.",
+  "9345f1193ff465be": "Nie udało się wysłać pytania. Spróbuj ponownie.",
+  "5bd9e28e9b62f833": "To połączenie jest tylko do odczytu. Poproś gospodarza o uprawnienia do rozpoczynania czatu.",
+  "e3a05286d2daa650": "Skróć pytanie do maksymalnie 500 znaków."
 }

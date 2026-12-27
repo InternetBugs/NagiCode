@@ -11357,7 +11357,6 @@
   "3dfea5720723bed0": "No se pudo reanudar el hilo.",
   "6d933a30db34b594": "Anotación adjuntada al borrador",
   "e6df81b10404ce9e": "El envío no está disponible ahora mismo. Termina la acción actual y luego envía.",
-  "5825b108e80f338a": "No se pudo contactar con el compañero. Comprueba la conexión y el presupuesto diario.",
   "02da35530eecabd3": "Aún se está enviando tu mensaje anterior.",
   "3c5a55eb59f37122": "Vuelve a enviar cuando se complete o falle.",
   "5646c41fc4410bc4": "Sin conexión: mensaje no enviado",
@@ -12014,7 +12013,6 @@
   "19e1e29fa56f58fb": "Historial de la relación",
   "420495e182c8f41c": ["Enviar mensaje a ", ["name"]],
   "5de5f07cf93690ad": ["Mantener a ", ["name"], " aquí"],
-  "9e55bbcf75a360f8": "No se pudo contactar con el compañero. Comprueba la conexión y el presupuesto diario.",
   "e2f5a3551c85ac34": "Tú",
   "842fa9c6a731c860": "No se pudieron cargar los compañeros",
   "da538f16f19de0d3": "Cargando…",
@@ -23137,5 +23135,16 @@
   "8a7fde7c3ead39fc": "Guía de revisión lista",
   "6d7f7e9d1c304fbf": "Falló la guía de revisión",
   "3c0251c48f1b09b1": "Abrir guía",
-  "f105ebba00bd4f07": "No se pudo iniciar una guía de revisión"
+  "f105ebba00bd4f07": "No se pudo iniciar una guía de revisión",
+  "507d3b7e0bb7f544": "Solo tienes acceso de lectura. Pide permiso al propietario para iniciar un chat lateral.",
+  "8d941d937ad5c4ad": ["Chat con ", ["name"]],
+  "90d0e6c2ad18f2e4": "Invita a este compañero al hilo y vuelve a intentarlo.",
+  "6265a3e7b0682041": "Se agotó el presupuesto diario. Vuelve a intentarlo mañana.",
+  "91f737d56ad6f9fc": "Se eliminó a este compañero. Elige otro.",
+  "86ca1cf9f6a4ac17": "Los compañeros están desactivados. Actívalos en este hilo y vuelve a intentarlo.",
+  "920cd7623a046e28": "El compañero tardó demasiado en responder. Prueba con una pregunta más corta.",
+  "416511edbe68f1c5": "No hay modelos disponibles. Configura un modelo para este compañero en Ajustes.",
+  "9b1db301ee50fd35": "No se pudo contactar con este compañero. Comprueba tu conexión y vuelve a intentarlo.",
+  "a431b09447ee7025": ["Hacer una pregunta rápida a ", ["name"]],
+  "e7faebfe65a3f93d": "Abrir chat"
 }

@@ -11386,7 +11386,6 @@
   "3dfea5720723bed0": "Não foi possível retomar a thread.",
   "6d933a30db34b594": "Anotação anexada ao rascunho",
   "e6df81b10404ce9e": "Não é possível enviar agora. Termine a ação atual e depois envie.",
-  "5825b108e80f338a": "Não foi possível contatar o parceiro. Verifique a conexão e o orçamento diário.",
   "02da35530eecabd3": "Ainda enviando sua mensagem anterior.",
   "3c5a55eb59f37122": "Envie novamente quando ela for enviada ou falhar.",
   "5646c41fc4410bc4": "Não conectado: mensagem não enviada",
@@ -12047,7 +12046,6 @@
   "19e1e29fa56f58fb": "Histórico da relação",
   "420495e182c8f41c": ["Enviar mensagem para ", ["name"]],
   "5de5f07cf93690ad": ["Manter ", ["name"], " aqui"],
-  "9e55bbcf75a360f8": "Não foi possível contatar o parceiro. Verifique a conexão e o orçamento diário.",
   "e2f5a3551c85ac34": "Você",
   "842fa9c6a731c860": "Não foi possível carregar os companheiros",
   "da538f16f19de0d3": "Carregando…",
@@ -23143,5 +23141,16 @@
   "8a7fde7c3ead39fc": "Guia de revisão pronto",
   "6d7f7e9d1c304fbf": "O guia de revisão falhou",
   "3c0251c48f1b09b1": "Abrir guia",
-  "f105ebba00bd4f07": "Não foi possível iniciar um guia de revisão"
+  "f105ebba00bd4f07": "Não foi possível iniciar um guia de revisão",
+  "507d3b7e0bb7f544": "Seu acesso é somente leitura. Peça permissão ao proprietário para iniciar um chat paralelo.",
+  "8d941d937ad5c4ad": ["Conversa com ", ["name"]],
+  "90d0e6c2ad18f2e4": "Convide este companheiro para a conversa e tente novamente.",
+  "6265a3e7b0682041": "O orçamento diário acabou. Tente novamente amanhã.",
+  "91f737d56ad6f9fc": "Este companheiro foi removido. Escolha outro.",
+  "86ca1cf9f6a4ac17": "Os companheiros estão desativados. Ative-os nesta conversa e tente novamente.",
+  "920cd7623a046e28": "O companheiro demorou muito para responder. Tente uma pergunta mais curta.",
+  "416511edbe68f1c5": "Nenhum modelo disponível. Configure um modelo para este companheiro nas configurações.",
+  "9b1db301ee50fd35": "Não foi possível contatar este companheiro. Verifique a conexão e tente novamente.",
+  "a431b09447ee7025": ["Fazer uma pergunta rápida a ", ["name"]],
+  "e7faebfe65a3f93d": "Abrir conversa"
 }

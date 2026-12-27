@@ -11453,7 +11453,6 @@
   "3dfea5720723bed0": "Thread konnte nicht fortgesetzt werden.",
   "6d933a30db34b594": "Anmerkung an Entwurf angehängt",
   "e6df81b10404ce9e": "Senden ist gerade nicht möglich. Schließe die aktuelle Aktion ab und sende dann.",
-  "5825b108e80f338a": "Begleiter nicht erreichbar. Prüfe Verbindung und Tagesbudget.",
   "02da35530eecabd3": "Deine vorherige Nachricht wird noch gesendet.",
   "3c5a55eb59f37122": "Sende erneut, sobald sie durch ist oder fehlschlägt.",
   "5646c41fc4410bc4": "Nicht verbunden: Nachricht nicht gesendet",
@@ -12113,7 +12112,6 @@
   "19e1e29fa56f58fb": "Beziehungsverlauf",
   "420495e182c8f41c": ["Nachricht an ", ["name"]],
   "5de5f07cf93690ad": [["name"], " hier behalten"],
-  "9e55bbcf75a360f8": "Begleiter nicht erreichbar. Prüfe Verbindung und Tagesbudget.",
   "e2f5a3551c85ac34": "Du",
   "842fa9c6a731c860": "Begleiter konnten nicht geladen werden",
   "da538f16f19de0d3": "Wird geladen…",
@@ -23181,5 +23179,16 @@
   "8a7fde7c3ead39fc": "Review-Leitfaden bereit",
   "6d7f7e9d1c304fbf": "Review-Leitfaden fehlgeschlagen",
   "3c0251c48f1b09b1": "Leitfaden öffnen",
-  "f105ebba00bd4f07": "Review-Leitfaden konnte nicht gestartet werden"
+  "f105ebba00bd4f07": "Review-Leitfaden konnte nicht gestartet werden",
+  "507d3b7e0bb7f544": "Du hast nur Lesezugriff. Bitte den Besitzer um die Berechtigung, einen Nebenchat zu starten.",
+  "8d941d937ad5c4ad": ["Chat mit ", ["name"]],
+  "90d0e6c2ad18f2e4": "Lade diesen Begleiter zum Thread ein und versuche es erneut.",
+  "6265a3e7b0682041": "Das Tagesbudget ist aufgebraucht. Versuche es morgen erneut.",
+  "91f737d56ad6f9fc": "Dieser Begleiter wurde entfernt. Wähle einen anderen aus.",
+  "86ca1cf9f6a4ac17": "Begleiter sind deaktiviert. Aktiviere sie für diesen Thread und versuche es erneut.",
+  "920cd7623a046e28": "Die Antwort hat zu lange gedauert. Versuche es mit einer kürzeren Frage.",
+  "416511edbe68f1c5": "Kein Modell verfügbar. Richte in den Einstellungen ein Modell für diesen Begleiter ein.",
+  "9b1db301ee50fd35": "Dieser Begleiter ist nicht erreichbar. Prüfe deine Verbindung und versuche es erneut.",
+  "a431b09447ee7025": [["name"], " eine kurze Frage stellen"],
+  "e7faebfe65a3f93d": "Chat öffnen"
 }

@@ -12426,7 +12426,6 @@
   "31ff0c496421c98b": "Conecta este entorno para gestionar los paquetes de animación.",
   "7f485d3cbfd284c9": "Borrar todo",
   "e2f5a3551c85ac34": "Tú",
-  "878f0f9cf4c5cd74": "No se pudieron cargar o guardar los cambios. Inténtalo de nuevo.",
   "9f7b459d4897a653": "Activar compañeros aquí",
   "4be158f9c86c2b99": "No hay menciones coincidentes.",
   "9202658afc17a39b": "No se encontraron skills.",
@@ -12740,7 +12739,6 @@
   "87b0fa38f9b4a6f9": "Detener",
   "d6b5637818cf8693": "Selecciona todas las opciones que correspondan",
   "545e67cafc32dc6b": "Esta conexión no puede enviar respuestas.",
-  "420495e182c8f41c": ["Message ", ["name"]],
   "24072b0c95f5549b": [
     "Clonando ",
     {
@@ -13714,5 +13712,18 @@
   "1ab119761e56e578": "Define las apariencias clara y oscura",
   "24acaf6376f08666": ["Tema ", ["theme"]],
   "fc81bc22e1922b68": ["Apariencia ", ["mode"]],
-  "8d545d54c0a9e950": "Oculta los comandos, ediciones y búsquedas que ejecutan los agentes. Ocultar las correctas mantiene los fallos. Zen solo muestra las respuestas finales. Las aprobaciones, preguntas y errores siempre se muestran."
+  "8d545d54c0a9e950": "Oculta los comandos, ediciones y búsquedas que ejecutan los agentes. Ocultar las correctas mantiene los fallos. Zen solo muestra las respuestas finales. Las aprobaciones, preguntas y errores siempre se muestran.",
+  "8d941d937ad5c4ad": ["Chat con ", ["name"]],
+  "ffcfc3d5389fdadb": "Abrir chat",
+  "a431b09447ee7025": ["Hacer una pregunta rápida a ", ["name"]],
+  "ace28a521a90e881": "Para hacer preguntas rápidas, pide al anfitrión permiso para gestionar compañeros.",
+  "b5e766d7de29bbc5": "Invita a este compañero a la conversación y vuelve a preguntar.",
+  "81506374f0e6e7d6": "Alcanzaste el límite de preguntas rápidas. Abre un chat para continuar.",
+  "91f737d56ad6f9fc": "Se eliminó a este compañero. Elige otro.",
+  "a8bf154a1eed5dd8": "Activa los compañeros en Ajustes y vuelve a preguntar.",
+  "30cab9dc5869e004": "Se agotó el tiempo de espera. Vuelve a intentarlo o abre un chat.",
+  "f2be2d7f9198caf7": "Elige un modelo disponible para este compañero en Ajustes y vuelve a intentarlo.",
+  "9345f1193ff465be": "No se pudo enviar la pregunta. Vuelve a intentarlo.",
+  "5bd9e28e9b62f833": "Esta conexión es de solo lectura. Pide al anfitrión permiso para iniciar un chat.",
+  "e3a05286d2daa650": "Acorta la pregunta a 500 caracteres o menos."
 }

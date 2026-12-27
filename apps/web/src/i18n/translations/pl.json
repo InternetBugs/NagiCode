@@ -12374,7 +12374,6 @@
   "3dfea5720723bed0": "Nie udało się wznowić wątku.",
   "6d933a30db34b594": "Adnotacja dołączona do wersji roboczej",
   "e6df81b10404ce9e": "Wysyłanie jest teraz niedostępne. Zakończ bieżącą akcję i wyślij.",
-  "5825b108e80f338a": "Nie można nawiązać kontaktu. Sprawdź połączenie i dzienny budżet.",
   "02da35530eecabd3": "Trwa jeszcze wysyłanie Twojej poprzedniej wiadomości.",
   "3c5a55eb59f37122": "Wyślij ponownie, gdy się powiedzie albo nie powiedzie.",
   "5646c41fc4410bc4": "Brak połączenia: wiadomość nie została wysłana",
@@ -13059,7 +13058,6 @@
   "19e1e29fa56f58fb": "Historia relacji",
   "420495e182c8f41c": ["Napisz do ", ["name"]],
   "5de5f07cf93690ad": ["Zatrzymaj ", ["name"], " tutaj"],
-  "9e55bbcf75a360f8": "Nie można nawiązać kontaktu. Sprawdź połączenie i dzienny budżet.",
   "e2f5a3551c85ac34": "Ty",
   "842fa9c6a731c860": "Nie udało się wczytać towarzyszy",
   "da538f16f19de0d3": "Wczytywanie…",
@@ -24781,5 +24779,16 @@
   "8a7fde7c3ead39fc": "Przewodnik przeglądu gotowy",
   "6d7f7e9d1c304fbf": "Przewodnik przeglądu nie powiódł się",
   "3c0251c48f1b09b1": "Otwórz przewodnik",
-  "f105ebba00bd4f07": "Nie udało się rozpocząć przewodnika przeglądu"
+  "f105ebba00bd4f07": "Nie udało się rozpocząć przewodnika przeglądu",
+  "507d3b7e0bb7f544": "Masz dostęp tylko do odczytu. Poproś właściciela o pozwolenie na rozpoczęcie czatu bocznego.",
+  "8d941d937ad5c4ad": ["Czat z ", ["name"]],
+  "90d0e6c2ad18f2e4": "Zaproś tego towarzysza do wątku i spróbuj ponownie.",
+  "6265a3e7b0682041": "Dzienny budżet został wyczerpany. Spróbuj ponownie jutro.",
+  "91f737d56ad6f9fc": "Ten towarzysz został usunięty. Wybierz innego.",
+  "86ca1cf9f6a4ac17": "Towarzysze są wyłączeni. Włącz ich w tym wątku i spróbuj ponownie.",
+  "920cd7623a046e28": "Oczekiwanie na odpowiedź trwało zbyt długo. Spróbuj zadać krótsze pytanie.",
+  "416511edbe68f1c5": "Brak dostępnych modeli. Skonfiguruj model dla tego towarzysza w ustawieniach.",
+  "9b1db301ee50fd35": "Nie udało się połączyć z tym towarzyszem. Sprawdź połączenie i spróbuj ponownie.",
+  "a431b09447ee7025": ["Zadaj szybkie pytanie osobie ", ["name"]],
+  "e7faebfe65a3f93d": "Otwórz czat"
 }

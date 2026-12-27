@@ -12427,7 +12427,6 @@
   "31ff0c496421c98b": "Verbinde diese Umgebung, um Animationspakete zu verwalten.",
   "7f485d3cbfd284c9": "Alle löschen",
   "e2f5a3551c85ac34": "Du",
-  "878f0f9cf4c5cd74": "Änderungen konnten nicht geladen oder gespeichert werden. Erneut versuchen.",
   "9f7b459d4897a653": "Begleitung für diesen Chat aktivieren",
   "4be158f9c86c2b99": "Keine passenden Erwähnungen.",
   "9202658afc17a39b": "Keine Skills gefunden.",
@@ -12746,7 +12745,6 @@
   "87b0fa38f9b4a6f9": "Stoppen",
   "d6b5637818cf8693": "Wähle alle zutreffenden Optionen aus",
   "545e67cafc32dc6b": "Diese Verbindung kann keine Antworten absenden.",
-  "420495e182c8f41c": ["Message ", ["name"]],
   "24072b0c95f5549b": [
     {
       "i": 1,
@@ -13732,5 +13730,18 @@
   "1ab119761e56e578": "Legt helle und dunkle Darstellung fest",
   "24acaf6376f08666": ["Design ", ["theme"]],
   "fc81bc22e1922b68": ["Darstellung ", ["mode"]],
-  "8d545d54c0a9e950": "Die Befehle, Bearbeitungen und Suchen ausblenden, die Agenten ausführen. „Erfolgreiche ausblenden“ behält Fehler. „Zen“ zeigt nur endgültige Antworten. Genehmigungen, Fragen und Fehler werden immer angezeigt."
+  "8d545d54c0a9e950": "Die Befehle, Bearbeitungen und Suchen ausblenden, die Agenten ausführen. „Erfolgreiche ausblenden“ behält Fehler. „Zen“ zeigt nur endgültige Antworten. Genehmigungen, Fragen und Fehler werden immer angezeigt.",
+  "8d941d937ad5c4ad": ["Chat mit ", ["name"]],
+  "ffcfc3d5389fdadb": "Chat öffnen",
+  "a431b09447ee7025": [["name"], " eine kurze Frage stellen"],
+  "ace28a521a90e881": "Bitte den Host um die Berechtigung, Begleiter zu verwalten, damit du kurze Fragen stellen kannst.",
+  "b5e766d7de29bbc5": "Lade diesen Begleiter zum Chat ein und frage dann erneut.",
+  "81506374f0e6e7d6": "Limit für kurze Fragen erreicht. Öffne einen Chat, um fortzufahren.",
+  "91f737d56ad6f9fc": "Dieser Begleiter wurde entfernt. Wähle einen anderen aus.",
+  "a8bf154a1eed5dd8": "Aktiviere Begleiter in den Einstellungen und frage dann erneut.",
+  "30cab9dc5869e004": "Zeitüberschreitung beim Warten auf die Antwort. Versuche es erneut oder öffne einen Chat.",
+  "f2be2d7f9198caf7": "Wähle in den Einstellungen ein verfügbares Modell für diesen Begleiter und versuche es erneut.",
+  "9345f1193ff465be": "Deine Frage konnte nicht gesendet werden. Versuche es erneut.",
+  "5bd9e28e9b62f833": "Diese Verbindung erlaubt nur Lesezugriff. Bitte den Host um die Berechtigung, einen Chat zu starten.",
+  "e3a05286d2daa650": "Kürze deine Frage auf höchstens 500 Zeichen."
 }

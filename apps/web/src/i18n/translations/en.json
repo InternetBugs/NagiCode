@@ -11200,7 +11200,6 @@
   "3dfea5720723bed0": "Could not resume thread.",
   "6d933a30db34b594": "Annotation attached to draft",
   "e6df81b10404ce9e": "Sending is unavailable right now. Finish the current action, then send.",
-  "5825b108e80f338a": "Could not reach this companion. Check the connection and daily budget.",
   "02da35530eecabd3": "Still sending your previous message.",
   "3c5a55eb59f37122": "Send again once it goes through or fails.",
   "5646c41fc4410bc4": "Not connected: message not sent",
@@ -11846,7 +11845,6 @@
   "19e1e29fa56f58fb": "Relationship history",
   "420495e182c8f41c": ["Message ", ["name"]],
   "5de5f07cf93690ad": ["Keep ", ["name"], " here"],
-  "9e55bbcf75a360f8": "Could not reach this companion. Check the connection and daily budget.",
   "e2f5a3551c85ac34": "You",
   "842fa9c6a731c860": "Could not load companions",
   "da538f16f19de0d3": "Loading…",
@@ -22860,5 +22858,16 @@
   "8a7fde7c3ead39fc": "Review guide ready",
   "6d7f7e9d1c304fbf": "Review guide failed",
   "3c0251c48f1b09b1": "Open guide",
-  "f105ebba00bd4f07": "Could not start a review guide"
+  "f105ebba00bd4f07": "Could not start a review guide",
+  "507d3b7e0bb7f544": "You have read-only access. Ask the owner for permission to start a side chat.",
+  "8d941d937ad5c4ad": ["Chat with ", ["name"]],
+  "90d0e6c2ad18f2e4": "Invite this companion to the thread, then try again.",
+  "6265a3e7b0682041": "The daily budget is used up. Try again tomorrow.",
+  "91f737d56ad6f9fc": "This companion was removed. Choose another companion.",
+  "86ca1cf9f6a4ac17": "Companions are off. Turn them on for this thread and try again.",
+  "920cd7623a046e28": "The companion took too long to reply. Try a shorter question.",
+  "416511edbe68f1c5": "No model is available. Set up a model for this companion in Settings.",
+  "9b1db301ee50fd35": "Could not reach this companion. Check your connection and try again.",
+  "a431b09447ee7025": ["Ask ", ["name"], " a quick question"],
+  "e7faebfe65a3f93d": "Open chat"
 }

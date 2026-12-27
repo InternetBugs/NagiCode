@@ -11407,7 +11407,6 @@
   "3dfea5720723bed0": "Impossible de reprendre le fil.",
   "6d933a30db34b594": "Annotation jointe au brouillon",
   "e6df81b10404ce9e": "L’envoi est indisponible pour le moment. Terminez l’action en cours, puis envoyez.",
-  "5825b108e80f338a": "Compagnon injoignable. Vérifiez la connexion et le budget quotidien.",
   "02da35530eecabd3": "Envoi de votre message précédent en cours.",
   "3c5a55eb59f37122": "Renvoyez une fois qu’il a abouti ou échoué.",
   "5646c41fc4410bc4": "Non connecté : message non envoyé",
@@ -12072,7 +12071,6 @@
   "19e1e29fa56f58fb": "Historique de la relation",
   "420495e182c8f41c": ["Écrire à ", ["name"]],
   "5de5f07cf93690ad": ["Garder ", ["name"], " ici"],
-  "9e55bbcf75a360f8": "Compagnon injoignable. Vérifiez la connexion et le budget quotidien.",
   "e2f5a3551c85ac34": "Vous",
   "842fa9c6a731c860": "Impossible de charger les compagnons",
   "da538f16f19de0d3": "Chargement…",
@@ -23219,5 +23217,16 @@
   "8a7fde7c3ead39fc": "Guide de revue prêt",
   "6d7f7e9d1c304fbf": "Échec du guide de revue",
   "3c0251c48f1b09b1": "Ouvrir le guide",
-  "f105ebba00bd4f07": "Impossible de démarrer un guide de revue"
+  "f105ebba00bd4f07": "Impossible de démarrer un guide de revue",
+  "507d3b7e0bb7f544": "Vous avez un accès en lecture seule. Demandez au propriétaire la permission de lancer une discussion annexe.",
+  "8d941d937ad5c4ad": ["Discussion avec ", ["name"]],
+  "90d0e6c2ad18f2e4": "Invitez ce compagnon dans le fil, puis réessayez.",
+  "6265a3e7b0682041": "Le budget quotidien est épuisé. Réessayez demain.",
+  "91f737d56ad6f9fc": "Ce compagnon a été supprimé. Choisissez-en un autre.",
+  "86ca1cf9f6a4ac17": "Les compagnons sont désactivés. Activez-les pour ce fil et réessayez.",
+  "920cd7623a046e28": "Le compagnon a mis trop de temps à répondre. Essayez une question plus courte.",
+  "416511edbe68f1c5": "Aucun modèle disponible. Configurez un modèle pour ce compagnon dans les paramètres.",
+  "9b1db301ee50fd35": "Impossible de joindre ce compagnon. Vérifiez votre connexion et réessayez.",
+  "a431b09447ee7025": ["Poser une question rapide à ", ["name"]],
+  "e7faebfe65a3f93d": "Ouvrir la discussion"
 }

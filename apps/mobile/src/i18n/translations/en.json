@@ -12233,7 +12233,6 @@
   "31ff0c496421c98b": "Connect this environment to manage animation packs.",
   "7f485d3cbfd284c9": "Clear all",
   "e2f5a3551c85ac34": "You",
-  "878f0f9cf4c5cd74": "Could not load or save changes. Try again.",
   "9f7b459d4897a653": "Turn on companions for this thread",
   "4be158f9c86c2b99": "No matching mentions.",
   "9202658afc17a39b": "No skills found.",
@@ -12545,7 +12544,6 @@
   "87b0fa38f9b4a6f9": "Stop",
   "d6b5637818cf8693": "Select all that apply",
   "545e67cafc32dc6b": "This connection cannot submit answers.",
-  "420495e182c8f41c": ["Message ", ["name"]],
   "24072b0c95f5549b": [
     "Cloning ",
     {
@@ -13507,5 +13505,18 @@
   "1ab119761e56e578": "Sets both light and dark appearances",
   "24acaf6376f08666": [["theme"], " theme"],
   "fc81bc22e1922b68": [["mode"], " appearance"],
-  "8d545d54c0a9e950": "Hide the commands, edits, and searches agents run. Hide successful keeps failures. Zen shows only final answers. Approvals, questions, and errors always show."
+  "8d545d54c0a9e950": "Hide the commands, edits, and searches agents run. Hide successful keeps failures. Zen shows only final answers. Approvals, questions, and errors always show.",
+  "8d941d937ad5c4ad": ["Chat with ", ["name"]],
+  "ffcfc3d5389fdadb": "Open chat",
+  "a431b09447ee7025": ["Ask ", ["name"], " a quick question"],
+  "ace28a521a90e881": "Ask the host for permission to manage companions to send quick questions.",
+  "b5e766d7de29bbc5": "Invite this companion to the thread, then ask again.",
+  "81506374f0e6e7d6": "Quick question limit reached. Open a chat to continue.",
+  "91f737d56ad6f9fc": "This companion was removed. Choose another companion.",
+  "a8bf154a1eed5dd8": "Turn on companions in Settings, then ask again.",
+  "30cab9dc5869e004": "The reply timed out. Try again or open a chat.",
+  "f2be2d7f9198caf7": "Choose an available model for this companion in Settings, then try again.",
+  "9345f1193ff465be": "Could not send your question. Try again.",
+  "5bd9e28e9b62f833": "This connection is read-only. Ask the host for permission to start a chat.",
+  "e3a05286d2daa650": "Shorten your question to 500 characters or fewer."
 }

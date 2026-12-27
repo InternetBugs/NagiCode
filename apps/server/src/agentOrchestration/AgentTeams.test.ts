@@ -1,0 +1,186 @@
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
+import * as NodeServices from "@effect/platform-node/NodeServices";
+import { AgentTeamError, type AgentTeamState, ThreadId } from "@t3tools/contracts";
+import { assert, it } from "@effect/vitest";
+import * as Clock from "effect/Clock";
+import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
+import * as Layer from "effect/Layer";
+import * as Path from "effect/Path";
+import * as Queue from "effect/Queue";
+import * as Stream from "effect/Stream";
+
+import * as ServerConfig from "../config.ts";
+import * as ServerSettings from "../serverSettings.ts";
+import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
+import * as VcsProcess from "../vcs/VcsProcess.ts";
+import { make } from "./AgentTeams.ts";
+import * as Git from "./git.ts";
+import { newJob } from "./team.ts";
+import * as TeamStore from "./TeamStore.ts";
+
+const threadId = ThreadId.make("thread:agent-team-test");
+
+const layer = Layer.merge(TeamStore.layer, Git.layer).pipe(
+  Layer.provideMerge(GitVcsDriver.layer),
+  Layer.provideMerge(ServerSettings.layerTest()),
+  Layer.provideMerge(ServerConfig.layerTest(process.cwd(), { prefix: "t3-team-" })),
+  Layer.provide(VcsProcess.layer),
+  Layer.provideMerge(Layer.merge(NodeServices.layer, NodeCrypto.layer)),
+);
+
+const fixture = Effect.gen(function* () {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const store = yield* TeamStore.TeamStore;
+  const git = yield* Git.AgentOrchestrationGit;
+  const driver = yield* GitVcsDriver.GitVcsDriver;
+  const cwd = yield* fs.makeTempDirectoryScoped({ prefix: "t3-src-" });
+  const plain = yield* fs.makeTempDirectoryScoped({ prefix: "t3-plain-" });
+  const run = Effect.fn("fixture.git")(function* (dir: string, ...args: string[]) {
+    return (yield* driver.execute({
+      cwd: dir,
+      args,
+      operation: "AgentTeams.test",
+    })).stdout.trimEnd();
+  });
+  const write = (dir: string, file: string, body: string) =>
+    fs.writeFileString(path.join(dir, file), body);
+  const read = (dir: string, file: string) => fs.readFileString(path.join(dir, file));
+  yield* run(cwd, "init", "-q", "--initial-branch=main");
+  yield* run(cwd, "config", "user.name", "Test");
+  yield* run(cwd, "config", "user.email", "test@example.invalid");
+  yield* write(cwd, "app.txt", "base\n");
+  yield* run(cwd, "add", "app.txt");
+  yield* run(cwd, "commit", "-qm", "Initial");
+  const teams = (sourceCwd: string | null) =>
+    make({
+      store,
+      git,
+      source: () =>
+        sourceCwd === null
+          ? Effect.fail(new AgentTeamError({ reason: "missing" }))
+          : Effect.succeed({ cwd: sourceCwd }),
+    });
+  return { fs, path, store, git, cwd, plain, run, write, read, teams };
+});
+
+it.live(
+  "refuses to enable without a workspace or a repository and opens an integration worktree otherwise",
+  () =>
+    Effect.gen(function* () {
+      const { cwd, plain, read, run, store, teams } = yield* fixture;
+
+      assert.strictEqual(
+        (yield* Effect.flip(teams(null).act({ type: "configure", threadId, enabled: true })))
+          .reason,
+        "missing",
+      );
+      assert.strictEqual(
+        (yield* Effect.flip(teams(plain).act({ type: "configure", threadId, enabled: true })))
+          .reason,
+        "not_git",
+      );
+      yield* teams(cwd).act({ type: "configure", threadId, enabled: true });
+      const enabled = yield* store.read;
+      assert.strictEqual(enabled.teams.length, 1);
+      const created = enabled.teams[0];
+      assert.isDefined(created);
+      assert.isTrue(created.enabled);
+      assert.match(created.branch ?? "", /^orchestration\//);
+      assert.strictEqual(created.sourceBranch, "main");
+      assert.strictEqual(created.status, "ready");
+      assert.strictEqual(yield* read(created.worktreePath ?? "", "app.txt"), "base\n");
+
+      const again = yield* teams(cwd).act({
+        type: "configure",
+        threadId,
+        enabled: true,
+        concurrency: 3,
+      });
+      assert.strictEqual(again.branch, created.branch);
+      assert.strictEqual(again.concurrency, 3);
+      assert.strictEqual(yield* run(cwd, "branch", "--show-current"), "main");
+    }).pipe(Effect.scoped, Effect.provide(layer)),
+);
+
+it.live("publishes every change to subscribers and only captures changes when asked", () =>
+  Effect.gen(function* () {
+    const { cwd, git, read, run, store, teams, write } = yield* fixture;
+    const { act } = teams(cwd);
+    const seen = yield* Queue.unbounded<AgentTeamState>();
+    yield* Effect.forkScoped(
+      store.subscribe(threadId).pipe(Stream.runForEach((state) => Queue.offer(seen, state))),
+    );
+    assert.strictEqual((yield* Queue.take(seen)).revision, 0);
+
+    yield* write(cwd, "app.txt", "working\n");
+    assert.strictEqual(
+      (yield* Effect.flip(act({ type: "configure", threadId, enabled: true }))).reason,
+      "dirty",
+    );
+
+    const enabled = yield* act({
+      type: "configure",
+      threadId,
+      enabled: true,
+      includeChanges: true,
+    });
+    assert.isTrue(enabled.enabled);
+    assert.strictEqual(yield* read(enabled.worktreePath ?? "", "app.txt"), "working\n");
+    assert.deepEqual((yield* git.inspect(cwd)).dirtyPaths, ["app.txt"]);
+    assert.isTrue((yield* Queue.take(seen)).revision > 0);
+
+    const disabled = yield* act({ type: "configure", threadId, enabled: false });
+    assert.isFalse(disabled.enabled);
+    assert.strictEqual(disabled.status, "off");
+    assert.strictEqual(disabled.branch, enabled.branch);
+    assert.strictEqual(yield* run(cwd, "branch", "--show-current"), "main");
+  }).pipe(Effect.scoped, Effect.provide(layer)),
+);
+
+it.live("applies task controls to the named task and refuses the ones without a child run", () =>
+  Effect.gen(function* () {
+    const { cwd, store, teams } = yield* fixture;
+    const { act } = teams(cwd);
+    const now = yield* Clock.currentTimeMillis;
+    yield* store.change(threadId, (team) => ({
+      ...team,
+      enabled: true,
+      status: "running",
+      tasks: [
+        newJob({ id: "a", title: "Login", description: "" }, now),
+        newJob({ id: "b", title: "Settings", description: "" }, now),
+      ],
+    }));
+
+    yield* act({ type: "task", threadId, taskId: "a", action: "priority", priority: 7 });
+    yield* act({ type: "task", threadId, taskId: "a", action: "message", text: "halfway" });
+    const skipped = yield* act({ type: "task", threadId, taskId: "b", action: "skip" });
+    const [a, b] = skipped.tasks;
+    assert.strictEqual(a?.priority, 7);
+    assert.strictEqual(a?.progress, "halfway");
+    assert.strictEqual(b?.status, "skipped");
+
+    assert.strictEqual(
+      (yield* Effect.flip(act({ type: "task", threadId, taskId: "missing", action: "skip" })))
+        .reason,
+      "missing",
+    );
+    assert.strictEqual(
+      (yield* Effect.flip(act({ type: "task", threadId, taskId: "a", action: "stop" }))).reason,
+      "unavailable",
+    );
+
+    assert.strictEqual((yield* act({ type: "pause", threadId })).status, "paused");
+    assert.strictEqual((yield* act({ type: "resume", threadId })).status, "running");
+    assert.strictEqual((yield* act({ type: "keep", threadId })).status, "completed");
+
+    const settings = yield* act({
+      type: "settings",
+      settings: { ...skipped.settings, retries: 1 },
+    });
+    assert.isNull(settings.threadId);
+    assert.strictEqual(settings.settings.retries, 1);
+  }).pipe(Effect.scoped, Effect.provide(layer)),
+);

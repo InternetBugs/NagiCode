@@ -449,6 +449,7 @@ describe("DirectEndpoints Tailscale Serve", () => {
             };
           }),
           streamRouteChanges: Stream.fromPubSub(routeChanges),
+          connectedPublicUrl: Effect.die("unused"),
           awaitConnected: Effect.die("unused"),
           configure: () => Effect.die("unused"),
           syncNow: () => Effect.die("unused"),

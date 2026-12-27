@@ -1,9 +1,9 @@
 import {
   deriveAvailableInstanceId,
   deriveInstanceId,
+  providerInstanceIdsInUse,
 } from "@t3tools/client-runtime/provider-instance-ids";
 import {
-  defaultInstanceIdForDriver,
   isManagedSettingPath,
   ProviderDriverKind,
   ProviderInstanceId,
@@ -17,7 +17,6 @@ import { msg } from "gt-i18n";
 import type { MessageResolver } from "../../i18n/messages.ts";
 
 export const CLAUDE_DRIVER = ProviderDriverKind.make("claudeAgent");
-export const DEFAULT_CLAUDE_INSTANCE_ID = defaultInstanceIdForDriver(CLAUDE_DRIVER);
 
 export interface ClaudeAccountDraft {
   readonly name: string;
@@ -36,8 +35,7 @@ export function claudeConfigDir(instance: ProviderInstanceConfig | undefined): s
 
 /** Adds a Claude instance (`instanceId` null) or edits one, keeping every field the form doesn't show. */
 export function planClaudeAccountSave(
-  input: {
-    readonly providerInstances: ServerSettings["providerInstances"];
+  input: Pick<ServerSettings, "providerInstances" | "removedDefaultProviderInstances"> & {
     readonly policy: ManagedPolicySummary | undefined;
     readonly instanceId: ProviderInstanceId | null;
     readonly draft: ClaudeAccountDraft;
@@ -61,7 +59,7 @@ export function planClaudeAccountSave(
       deriveAvailableInstanceId(
         (label) => deriveInstanceId(CLAUDE_DRIVER, label) || CLAUDE_DRIVER,
         name,
-        new Set([DEFAULT_CLAUDE_INSTANCE_ID, ...Object.keys(input.providerInstances)]),
+        providerInstanceIdsInUse(input),
       ),
     );
   if (input.policy && isManagedSettingPath(input.policy, `providerInstances.${instanceId}`)) {

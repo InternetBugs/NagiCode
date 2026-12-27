@@ -174,6 +174,7 @@ import { EnvironmentProviderSettings } from "./ProviderSettingsPanel";
 
 const environmentId = EnvironmentId.make("remote-device");
 const codexId = ProviderInstanceId.make("codex");
+const claudeId = ProviderInstanceId.make("claudeAgent");
 const customId = ProviderInstanceId.make("codex_work");
 
 function provider(): ServerProvider {
@@ -400,6 +401,41 @@ describe("EnvironmentProviderSettings routing", () => {
 });
 
 describe("EnvironmentProviderSettings instance removal", () => {
+  it("offers delete for an unconfigured Codex instance", async () => {
+    await setup();
+    await using _screen = await render(panel({ targetInstanceId: codexId }));
+    await expect
+      .element(page.getByRole("button", { name: `Delete instance ${codexId}` }))
+      .toBeVisible();
+  });
+
+  it("keeps a deleted instance absent when opening its settings link", async () => {
+    await setup();
+    state.settings = { ...DEFAULT_UNIFIED_SETTINGS, removedDefaultProviderInstances: [claudeId] };
+    await using _screen = await render(panel({ targetInstanceId: claudeId }));
+    await expect
+      .element(page.getByText("This provider instance is no longer available on this device."))
+      .toBeVisible();
+  });
+
+  it("offers delete for disabled Claude at its default id", async () => {
+    await setup();
+    state.settings = {
+      ...DEFAULT_UNIFIED_SETTINGS,
+      providerInstances: {
+        [claudeId]: {
+          driver: ProviderDriverKind.make("claudeAgent"),
+          enabled: false,
+        },
+      },
+    };
+    await using _screen = await render(panel({ targetInstanceId: claudeId }));
+
+    await expect
+      .element(page.getByRole("button", { name: `Delete instance ${claudeId}` }))
+      .toBeVisible();
+  });
+
   it("offers delete for an ACP instance whose id is a built-in driver's default id", async () => {
     await setup();
     const instanceId = ProviderInstanceId.make("antigravity");

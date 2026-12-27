@@ -775,7 +775,6 @@ interface ProviderInstanceCardProps {
   readonly canWriteSettings?: boolean;
   readonly onUpdate: (nextInstance: ProviderInstanceConfig) => Promise<boolean>;
   readonly onDelete?: (() => void) | undefined;
-  readonly headerAction?: ReactNode | undefined;
   readonly setup?: ReactNode;
   readonly runtime?: ReactNode;
   readonly hiddenModels: ReadonlyArray<string>;
@@ -849,7 +848,6 @@ export function ProviderInstanceCard({
   canWriteSettings = true,
   onUpdate,
   onDelete,
-  headerAction,
   setup,
   runtime,
   hiddenModels,
@@ -1085,10 +1083,6 @@ export function ProviderInstanceCard({
       badgeClassName="right-[-0.125rem] bottom-[-0.125rem] h-3 min-w-3 px-0.5 text-5xs"
     />
   );
-
-  const titleTailNode = headerAction ? (
-    <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center">{headerAction}</span>
-  ) : null;
 
   const versionCodeNode = versionLabel ? (
     <code className="text-xs text-muted-foreground">{versionLabel}</code>
@@ -1328,26 +1322,18 @@ export function ProviderInstanceCard({
       ) : null}
       {versionCodeNode}
       {versionAdvisoryNode}
-      <span
-        inert={readOnly}
-        aria-disabled={readOnly || undefined}
-        // Empty, it would still add a flex gap and pull the version off the column edge.
-        className={cn("inline-flex items-center gap-1 empty:hidden", readOnly && "opacity-50")}
-      >
-        {titleTailNode}
-        {onDelete ? (
-          <Button
-            type="button"
-            size="icon-xs"
-            variant="ghost-destructive"
-            disabled={readOnly}
-            onClick={onDelete}
-            aria-label={gt`Delete instance ${{ instanceId }}`}
-          >
-            <Trash2Icon />
-          </Button>
-        ) : null}
-      </span>
+      {onDelete ? (
+        <Button
+          type="button"
+          size="icon-xs"
+          variant="ghost-destructive"
+          disabled={readOnly}
+          onClick={onDelete}
+          aria-label={gt`Delete instance ${{ instanceId }}`}
+        >
+          <Trash2Icon />
+        </Button>
+      ) : null}
     </div>
   );
 

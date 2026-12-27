@@ -20,6 +20,7 @@ import {
 } from "@t3tools/client-runtime/state/runtime";
 import {
   defaultInstanceIdForDriver,
+  isDefaultProviderInstanceRemoved,
   type EnvironmentId,
   type AcpRegistryUrlAuthAction,
   PROVIDER_DISPLAY_NAMES,
@@ -150,11 +151,8 @@ function providerInstanceName(instance: ProviderInstanceConfig): string {
   );
 }
 
-async function confirmProviderInstanceRemoval(
-  question: string,
-  consequence = "",
-): Promise<boolean> {
-  const message = `${question}\n${resolveNow(msg("Its saved settings, including any custom binary path, will be removed."))}${consequence}`;
+async function confirmProviderInstanceRemoval(question: string): Promise<boolean> {
+  const message = `${question}\n${resolveNow(msg("Its saved settings, including any custom binary path, will be removed."))}`;
   const confirmed = await settlePromise(() =>
     ensureLocalApi().dialogs.confirm(message, { variant: "destructive" }),
   );
@@ -746,8 +744,6 @@ export function EnvironmentProviderSettings({
     /** Undefined for a default slot the user never configured. */
     readonly explicitInstance: ProviderInstanceConfig | undefined;
     readonly driver: ProviderDriverKind;
-    readonly isDefault: boolean;
-    readonly isDirty?: boolean;
   }
 
   const instancesByDriver = new Map<
@@ -770,26 +766,17 @@ export function EnvironmentProviderSettings({
     const driver = providerSettings.provider;
     const defaultInstanceId = defaultInstanceIdForDriver(driver);
     const explicitInstance = settings.providerInstances?.[defaultInstanceId];
-    // An instance of another driver can own this id; it is listed under its own driver.
-    const slotTakenByOtherDriver =
-      explicitInstance !== undefined && explicitInstance.driver !== driver;
-    const isDirty = explicitInstance !== undefined;
-    const hasDefaultSlot = providerSettings.hasDefaultInstance || explicitInstance !== undefined;
     if (
-      hasDefaultSlot &&
-      !slotTakenByOtherDriver &&
-      (driver === "codex" ||
-        driver === "claudeAgent" ||
-        isDirty ||
-        resolveProviderInstanceEnabled(explicitInstance ?? { driver }) ||
-        defaultInstanceId === targetInstanceId)
+      explicitInstance?.driver === driver ||
+      (explicitInstance === undefined &&
+        providerSettings.hasDefaultInstance &&
+        !isDefaultProviderInstanceRemoved(settings, defaultInstanceId) &&
+        (resolveProviderInstanceEnabled({ driver }) || defaultInstanceId === targetInstanceId))
     ) {
       rows.push({
         instanceId: defaultInstanceId,
         explicitInstance,
         driver,
-        isDefault: true,
-        isDirty,
       });
     }
     for (const [id, instance] of instancesByDriver.get(providerSettings.provider) ?? []) {
@@ -798,7 +785,6 @@ export function EnvironmentProviderSettings({
         instanceId: id,
         explicitInstance: instance,
         driver: instance.driver,
-        isDefault: false,
       });
     }
   }
@@ -809,7 +795,6 @@ export function EnvironmentProviderSettings({
         instanceId: id,
         explicitInstance: instance,
         driver: instance.driver,
-        isDefault: false,
       });
     }
   }
@@ -936,31 +921,6 @@ export function EnvironmentProviderSettings({
     },
   );
 
-  const resetDefaultInstance = useStableCallback(async (driverKind: ProviderDriverKind) => {
-    const instanceId = defaultInstanceIdForDriver(driverKind);
-    const instance = settings.providerInstances?.[instanceId] ?? { driver: driverKind };
-    const turnsOff =
-      resolveProviderInstanceEnabled(instance) &&
-      !resolveProviderInstanceEnabled({ driver: driverKind });
-    const confirmed = await confirmProviderInstanceRemoval(
-      gt`Reset the ${{ provider: providerInstanceName(instance) }} provider to its defaults?`,
-      turnsOff ? ` ${gt`It will also be turned off.`}` : "",
-    );
-    if (!confirmed) return;
-    const result = await persistProviderInstance({ operation: "remove", instanceId });
-    if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
-      const error = squashAtomCommandFailure(result);
-      toastManager.add({
-        type: "error",
-        title: gt`Could not reset provider instance`,
-        description:
-          error instanceof Error
-            ? (thrownErrorMessage(error, resolveNow) ?? error.message)
-            : gt`The settings update failed.`,
-      });
-    }
-  });
-
   const writeProjectOverride = useStableCallback(
     (instanceId: ProviderInstanceId, next: boolean | undefined) => {
       updateSettings({
@@ -982,7 +942,6 @@ export function EnvironmentProviderSettings({
     updateInstance,
     enableInstance,
     deleteInstance,
-    resetDefaultInstance,
     writeProjectOverride,
     updateModelPreferences: stableUpdateModelPreferences,
     toggleModelFavorite: stableToggleModelFavorite,
@@ -1003,8 +962,6 @@ export function EnvironmentProviderSettings({
         instanceId={row.instanceId}
         driver={row.driver}
         explicitInstance={row.explicitInstance}
-        isDefault={row.isDefault}
-        isDirty={row.isDirty === true}
         mode={mode}
         selected={mode === "list" && selectedRow?.instanceId === row.instanceId}
         readOnly={readOnly}
@@ -1283,7 +1240,6 @@ interface ProviderInstanceRowActions {
     instanceId: ProviderInstanceId,
     instance: ProviderInstanceConfig,
   ) => Promise<void>;
-  readonly resetDefaultInstance: (driverKind: ProviderDriverKind) => Promise<void>;
   readonly writeProjectOverride: (
     instanceId: ProviderInstanceId,
     next: boolean | undefined,
@@ -1302,8 +1258,6 @@ function ProviderInstanceRow({
   instanceId,
   driver,
   explicitInstance,
-  isDefault,
-  isDirty,
   mode,
   selected,
   readOnly,
@@ -1322,8 +1276,6 @@ function ProviderInstanceRow({
   readonly instanceId: ProviderInstanceId;
   readonly driver: ProviderDriverKind;
   readonly explicitInstance: ProviderInstanceConfig | undefined;
-  readonly isDefault: boolean;
-  readonly isDirty: boolean;
   readonly mode: "list" | "editor";
   readonly selected: boolean;
   readonly readOnly: boolean;
@@ -1361,7 +1313,6 @@ function ProviderInstanceRow({
   const favoriteModels = Arr.filterMap(favorites, (favorite) =>
     favorite.provider === instanceId ? Result.succeed(favorite.model) : Result.failVoid,
   );
-  const resetLabel = driverOption?.label ?? String(driver);
   const projectOverride = showProjectOverride
     ? {
         value: projectOverrideValue,
@@ -1479,19 +1430,7 @@ function ProviderInstanceRow({
         ) : null
       }
       onUpdate={(next) => actions.updateInstance(instanceId, instance, next)}
-      onDelete={
-        mode === "editor" && !isDefault
-          ? () => actions.deleteInstance(instanceId, instance)
-          : undefined
-      }
-      headerAction={
-        mode === "editor" && isDefault && isDirty ? (
-          <SettingResetButton
-            ariaLabel={gt`Reset ${{ provider: resetLabel }} provider settings to default`}
-            onClick={() => actions.resetDefaultInstance(driver)}
-          />
-        ) : null
-      }
+      onDelete={mode === "editor" ? () => actions.deleteInstance(instanceId, instance) : undefined}
       hiddenModels={hiddenModels}
       favoriteModels={favoriteModels}
       modelOrder={modelOrder}

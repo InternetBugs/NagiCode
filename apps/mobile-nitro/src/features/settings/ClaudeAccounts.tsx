@@ -26,7 +26,6 @@ import { ProviderIcon } from "../modelPicker/ProviderIcon.tsx";
 import { EllipsisMenu } from "./EllipsisMenu.tsx";
 import {
   claudeConfigDir,
-  DEFAULT_CLAUDE_INSTANCE_ID,
   planClaudeAccountSave,
   type ClaudeAccountDraft,
 } from "./claudeAccounts.ts";
@@ -85,12 +84,10 @@ export function ClaudeAccount(props: {
         : !provider.installed
           ? m(msg("Not installed"))
           : null;
-  const removable =
-    provider.instanceId !== DEFAULT_CLAUDE_INSTANCE_ID &&
-    !isManagedSettingPath(
-      environment.serverConfig.managedPolicy,
-      `providerInstances.${provider.instanceId}`,
-    );
+  const removable = !isManagedSettingPath(
+    environment.serverConfig.managedPolicy,
+    `providerInstances.${provider.instanceId}`,
+  );
   const remove = async () => {
     const choice = await showAlert(
       m(msg`Remove ${{ account: name }}?`),
@@ -258,6 +255,8 @@ function ClaudeAccountForm(props: {
     const plan = planClaudeAccountSave(
       {
         providerInstances: environment.serverConfig.settings.providerInstances,
+        removedDefaultProviderInstances:
+          environment.serverConfig.settings.removedDefaultProviderInstances ?? [],
         policy: environment.serverConfig.managedPolicy,
         instanceId,
         draft,

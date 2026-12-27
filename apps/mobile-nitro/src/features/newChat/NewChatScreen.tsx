@@ -1,3 +1,4 @@
+import { ThreadProjectPicker } from "../thread/ThreadProjectPicker.tsx";
 import { useAtomValue } from "@effect/atom-react";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import {
@@ -181,6 +182,10 @@ function NewChatContent(props: { readonly draft: NewChatDraft }) {
 
   const effective: NewChatDraft = {
     ...draft,
+    additionalProjectIds:
+      draft.environmentId === environmentId && draft.projectId === project?.id
+        ? (draft.additionalProjectIds ?? [])
+        : [],
     environmentId,
     projectId: project?.id ?? null,
     workspaceMode,
@@ -416,6 +421,14 @@ function NewChatContent(props: { readonly draft: NewChatDraft }) {
       // The composer stacks this 6pt above the bar; apps/mobile leaves 4.
       <View layout={{ paddingLeft: 7, paddingRight: 7, marginBottom: -2 }}>
         {editing ? contextControls : null}
+        {!isScratchDraft && !draft.pullRequestReference ? (
+          <ThreadProjectPicker
+            project={project}
+            thread={null}
+            draftIds={effective.additionalProjectIds}
+            disabled={submitting || cloning}
+          />
+        ) : null}
         {isScratchDraft ? null : workspaceControls}
       </View>
     );

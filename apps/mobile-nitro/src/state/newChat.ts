@@ -40,6 +40,7 @@ export type NewChatDraft = {
   readonly threadId: ThreadId;
   readonly environmentId: EnvironmentId | null;
   readonly projectId: ProjectId | null;
+  readonly additionalProjectIds?: ReadonlyArray<ProjectId>;
   /** null follows the project's default (`defaultThreadEnvMode`). */
   readonly workspaceMode: "local" | "worktree" | null;
   /** The new worktree's base branch; null takes the checkout's current branch. */
@@ -118,13 +119,14 @@ export function beginNewChatFromPullRequest(input: {
 export function updateNewChat(patch: Partial<Omit<NewChatDraft, "threadId">>): void {
   const current = appAtomRegistry.get(newChatDraftAtom);
   if (current === null) return;
-  const { pullRequestReference, ...rest } = current;
+  const { pullRequestReference, additionalProjectIds, ...rest } = current;
   // A pull request belongs to the project it was opened on.
   const sameProject =
     (patch.environmentId === undefined || patch.environmentId === current.environmentId) &&
     (patch.projectId === undefined || patch.projectId === current.projectId);
   appAtomRegistry.set(newChatDraftAtom, {
     ...rest,
+    ...(sameProject && additionalProjectIds ? { additionalProjectIds } : {}),
     ...(sameProject && pullRequestReference !== undefined ? { pullRequestReference } : {}),
     ...patch,
   });
@@ -262,6 +264,9 @@ export async function startNewChat(input: {
     runtimeMode,
     interactionMode: DEFAULT_PROVIDER_INTERACTION_MODE,
     projectId: project.id,
+    ...(draft.additionalProjectIds?.length && !draft.pullRequestReference
+      ? { additionalProjectIds: draft.additionalProjectIds }
+      : {}),
     projectTitle: project.title,
     projectCwd: project.workspaceRoot,
     workspaceMode,

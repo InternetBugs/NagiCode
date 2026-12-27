@@ -85,6 +85,7 @@ import {
   useRemoteConnections,
   useRemoteEnvironmentRuntime,
 } from "../../state/use-remote-environment-registry";
+import { ThreadProjectPicker } from "./ThreadProjectPicker";
 import { useNewTaskFlow } from "./new-task-flow-provider";
 import {
   nextEnvironmentId,
@@ -1095,6 +1096,14 @@ export function NewTaskDraftScreen(props: {
         </View>
       ) : null}
       {viewportHeight < SHORT_DRAFT_VIEWPORT_HEIGHT ? contextControls : environmentControl}
+      {!flow.isScratchDraft && !flow.pullRequestReference && !flow.selectedWorktreePath ? (
+        <ThreadProjectPicker
+          thread={thread}
+          scratchRoot={selectedEnvironmentServerConfig?.scratchWorkspaceRoot}
+          disabled={isComposerInteractionLocked}
+          draft={{ ids: flow.additionalProjectIds, onChange: flow.setAdditionalProjects }}
+        />
+      ) : null}
       {flow.canChooseWorkspace ? workspaceControls : null}
     </View>
   );

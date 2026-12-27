@@ -1,3 +1,4 @@
+import { ProjectId } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
@@ -14,6 +15,21 @@ describe("resolveNewTaskWorkspaceSelection", () => {
     expect(
       resolveNewTaskWorkspaceSelection({ selection: undefined, fallback, isGitRepo: false }),
     ).toEqual({ mode: "local", branch: null, worktreePath: null });
+  });
+
+  it("keeps additional projects when a non-git project resolves to a local workspace", () => {
+    const selection = {
+      ...fallback,
+      additionalProjectIds: [ProjectId.make("project-2")],
+      repositories: ["/repo"],
+    };
+    expect(resolveNewTaskWorkspaceSelection({ selection, fallback, isGitRepo: false })).toEqual({
+      mode: "local",
+      branch: null,
+      worktreePath: null,
+      additionalProjectIds: selection.additionalProjectIds,
+      repositories: selection.repositories,
+    });
   });
 });
 

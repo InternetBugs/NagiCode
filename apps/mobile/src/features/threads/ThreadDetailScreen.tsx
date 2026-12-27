@@ -26,6 +26,7 @@ import {
 } from "../../state/entities";
 import { MissingWorkspaceCard } from "./ThreadWorkspaceSheet";
 import type { useMissingWorkspace } from "./useThreadWorkspace";
+import { ThreadProjectPicker } from "./ThreadProjectPicker";
 import { UsageLimitRecoveryCard } from "./UsageLimitRecoveryCard";
 import { threadHandoffClosesComposer } from "@t3tools/client-runtime/state/peerLinks";
 import { ThreadHandoffCard } from "./ThreadHandoffCard";
@@ -2149,7 +2150,22 @@ function ThreadDetailBody(
                             : gt`Ask anything`
                         }
                         contentMaxWidth={contentMaxWidth}
-                        draftControls={props.draftMode?.controls(draftViewportHeight)}
+                        draftControls={
+                          props.draftMode ? (
+                            props.draftMode.controls(draftViewportHeight)
+                          ) : (
+                            <ThreadProjectPicker
+                              thread={props.selectedThread}
+                              scratchRoot={props.serverConfig?.scratchWorkspaceRoot}
+                              disabled={
+                                !props.canOperateThread ||
+                                props.connectionStateLabel !== "connected" ||
+                                props.activeThreadBusy ||
+                                props.selectedThreadDetailRef === null
+                              }
+                            />
+                          )
+                        }
                         connectionState={props.connectionStateLabel}
                         environmentLabel={props.environmentLabel}
                         selectedThread={props.selectedThread}

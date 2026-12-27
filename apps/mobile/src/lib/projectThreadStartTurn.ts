@@ -22,6 +22,7 @@ import type { UploadedMobileAttachment } from "./attachmentUpload";
 
 export interface ProjectThreadStartTurnSpec {
   readonly projectId: ProjectId;
+  readonly additionalProjectIds?: ReadonlyArray<ProjectId> | undefined;
   readonly projectCwd: string;
   readonly threadId: string;
   readonly commandId: string;
@@ -66,6 +67,9 @@ export function buildProjectThreadStartTurnInput(spec: ProjectThreadStartTurnSpe
     bootstrap: {
       createThread: {
         projectId: spec.projectId,
+        ...(spec.additionalProjectIds?.length
+          ? { additionalProjectIds: spec.additionalProjectIds }
+          : {}),
         title,
         modelSelection: spec.modelSelection,
         runtimeMode: spec.runtimeMode,

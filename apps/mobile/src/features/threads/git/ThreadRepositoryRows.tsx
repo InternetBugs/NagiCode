@@ -94,6 +94,7 @@ const RepositoryRow = memo(function RepositoryRow(props: {
 function OtherRepositoryRows(props: {
   readonly environmentId: EnvironmentId;
   readonly projectId: ProjectId;
+  readonly additionalProjectIds: ReadonlyArray<ProjectId> | undefined;
   readonly threadCwd: string | null;
   readonly taskFolder: TaskFolder | null;
   readonly sections: ThreadRepositorySections;
@@ -103,7 +104,12 @@ function OtherRepositoryRows(props: {
   const folders = useEnvironmentQuery(
     filesystemEnvironment.listFolders({
       environmentId: props.environmentId,
-      input: { projectId: props.projectId },
+      input: {
+        projectId: props.projectId,
+        ...(props.additionalProjectIds?.length
+          ? { additionalProjectIds: props.additionalProjectIds }
+          : {}),
+      },
     }),
   );
   if (folders.data === null) {
@@ -148,6 +154,7 @@ function OtherRepositoryRows(props: {
 export function ThreadRepositoryRows(props: {
   readonly threadRef: ScopedThreadRef;
   readonly projectId: ProjectId;
+  readonly additionalProjectIds: ReadonlyArray<ProjectId> | undefined;
   /** The thread's own folder, which has its own Git controls when it is a repository. */
   readonly threadCwd: string | null;
   /**
@@ -262,6 +269,7 @@ export function ThreadRepositoryRows(props: {
         <OtherRepositoryRows
           environmentId={threadRef.environmentId}
           projectId={props.projectId}
+          additionalProjectIds={taskFolder === null ? props.additionalProjectIds : undefined}
           threadCwd={props.threadCwd}
           taskFolder={taskFolder}
           sections={sections}

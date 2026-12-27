@@ -27,6 +27,9 @@ export function resolveNewTaskWorkspaceSelection(input: {
     mode,
     branch: null,
     worktreePath: null,
+    ...(selection.additionalProjectIds !== undefined
+      ? { additionalProjectIds: selection.additionalProjectIds }
+      : {}),
     ...(selection.repositories !== undefined ? { repositories: selection.repositories } : {}),
   };
 }

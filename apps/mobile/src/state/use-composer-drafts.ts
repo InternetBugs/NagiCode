@@ -515,6 +515,7 @@ export interface ComposerDraftWorkspaceSelection {
    * included) until the user picks a branch, rather than pinning the first name refs reported.
    */
   readonly followsCurrentCheckout?: boolean;
+  readonly additionalProjectIds?: ReadonlyArray<ProjectId>;
   /**
    * Tracked repositories a new worktree takes, by path. Absent until the user chooses, so the
    * server's default applies.
@@ -539,6 +540,7 @@ const ComposerDraftWorkspaceSelectionSchema = Schema.Struct({
   startFromOrigin: Schema.optional(Schema.Boolean),
   pullRequestReference: Schema.optional(Schema.String),
   followsCurrentCheckout: Schema.optional(Schema.Boolean),
+  additionalProjectIds: Schema.optional(Schema.Array(ProjectIdSchema)),
   repositories: Schema.optional(Schema.Array(Schema.String)),
 });
 
@@ -1910,7 +1912,11 @@ export function retargetNewTaskDraft(
     const base = options?.keepWorktreeBase ? newWorktreeBase(workspaceSelection) : null;
     const keptWorkspaceSelection =
       options?.keepPullRequestWorkspace && workspaceSelection?.pullRequestReference !== undefined
-        ? { ...workspaceSelection, worktreePath: null }
+        ? {
+            ...workspaceSelection,
+            ...(workspaceSelection.additionalProjectIds ? { additionalProjectIds: [] } : {}),
+            worktreePath: null,
+          }
         : base !== null
           ? // Tracked repositories are paths on the old machine, so only the base goes along.
             {

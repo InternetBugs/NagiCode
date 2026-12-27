@@ -541,6 +541,9 @@ export const restoreRejectedQueuedMessage = Effect.fn("ThreadOutbox.restoreRejec
                 ...(queuedMessage.creation.startFromOrigin !== undefined
                   ? { startFromOrigin: queuedMessage.creation.startFromOrigin }
                   : {}),
+                ...(queuedMessage.creation.additionalProjectIds
+                  ? { additionalProjectIds: queuedMessage.creation.additionalProjectIds }
+                  : {}),
                 ...(queuedMessage.creation.repositories !== undefined
                   ? { repositories: queuedMessage.creation.repositories }
                   : {}),
@@ -1193,6 +1196,7 @@ export function createThreadOutboxDelivery(): {
       environmentId: queuedMessage.environmentId,
       input: buildProjectThreadStartTurnInput({
         projectId: creation.projectId,
+        additionalProjectIds: creation.additionalProjectIds,
         projectCwd,
         threadId: queuedMessage.threadId,
         commandId: queuedMessage.commandId,

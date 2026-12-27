@@ -12,6 +12,7 @@ import React, { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import type {
   EnvironmentId,
+  ProjectId,
   ModelSelection,
   ProviderOptionSelection,
   RuntimeMode,
@@ -163,6 +164,8 @@ type NewTaskFlowContextValue = {
   readonly worktreeRepositoryChoices: ReadonlyArray<WorktreeRepositoryChoice> | null;
   readonly refreshWorktreeRepositoryChoices: () => void;
   readonly worktreeRepositorySelection: WorktreeRepositorySelection;
+  readonly additionalProjectIds: ReadonlyArray<ProjectId>;
+  readonly setAdditionalProjects: (ids: ReadonlyArray<ProjectId>) => void;
   readonly setWorktreeRepositories: (repositoryPaths: ReadonlyArray<string>) => void;
   readonly canChooseWorkspace: boolean;
   readonly selectedBranchName: string | null;
@@ -456,6 +459,11 @@ export function NewTaskFlowProvider(
   // value keeps tracking the server setting when the config loads late.
   const draftStartFromOrigin = selectedProjectDraft.workspaceSelection?.startFromOrigin;
   const draftRepositories = workspaceSelection.repositories;
+  const additionalProjectIds = selectedProjectDraft.workspaceSelection?.additionalProjectIds ?? [];
+  const folderSelection = {
+    ...(draftRepositories !== undefined ? { repositories: draftRepositories } : {}),
+    ...(additionalProjectIds.length ? { additionalProjectIds } : {}),
+  };
   const worktreeRepositorySelection = resolveWorktreeRepositorySelection(
     { choices: worktreeRepositoryChoices, chosen: draftRepositories },
     messages,
@@ -738,7 +746,7 @@ export function NewTaskFlowProvider(
         branch: mode === "local" ? localSelection.branch : selectedBranchName,
         worktreePath: mode === "local" ? localSelection.worktreePath : selectedWorktreePath,
         ...(draftStartFromOrigin !== undefined ? { startFromOrigin: draftStartFromOrigin } : {}),
-        ...(draftRepositories !== undefined ? { repositories: draftRepositories } : {}),
+        ...folderSelection,
         // Refs have not named the current branch yet; the selection follows it.
         ...(mode === "local" && localSelection.awaitsCurrentBranch
           ? { followsCurrentCheckout: true }
@@ -761,7 +769,7 @@ export function NewTaskFlowProvider(
           branchWorktreePath: branch.worktreePath,
         }),
         ...(draftStartFromOrigin !== undefined ? { startFromOrigin: draftStartFromOrigin } : {}),
-        ...(draftRepositories !== undefined ? { repositories: draftRepositories } : {}),
+        ...folderSelection,
       },
     });
   };
@@ -776,10 +784,21 @@ export function NewTaskFlowProvider(
         branch: selectedBranchName,
         worktreePath: selectedWorktreePath,
         startFromOrigin: value,
-        ...(draftRepositories !== undefined ? { repositories: draftRepositories } : {}),
+        ...folderSelection,
         ...(selectedBranchName === null && workspaceSelection.followsCurrentCheckout
           ? { followsCurrentCheckout: true }
           : {}),
+      },
+    });
+  };
+
+  const setAdditionalProjects = (ids: ReadonlyArray<ProjectId>) => {
+    if (!selectedProjectDraftKey) return;
+    const stored = getComposerDraftSnapshot(selectedProjectDraftKey).workspaceSelection;
+    updateComposerDraftSettings(selectedProjectDraftKey, {
+      workspaceSelection: {
+        ...(stored ?? { mode: workspaceMode, branch: null, worktreePath: null }),
+        additionalProjectIds: ids,
       },
     });
   };
@@ -873,6 +892,12 @@ export function NewTaskFlowProvider(
       interactionMode: DEFAULT_PROVIDER_INTERACTION_MODE,
       creation: {
         projectId: selectedProject.id,
+        ...(!isScratchDraft &&
+        !workspaceSelection.worktreePath &&
+        !workspaceSelection.pullRequestReference &&
+        draft.workspaceSelection?.additionalProjectIds?.length
+          ? { additionalProjectIds: draft.workspaceSelection.additionalProjectIds }
+          : {}),
         projectTitle: selectedProject.title,
         projectCwd: selectedProject.workspaceRoot,
         workspaceMode: mode,
@@ -996,6 +1021,8 @@ export function NewTaskFlowProvider(
     refreshWorktreeRepositoryChoices,
     worktreeRepositorySelection,
     setWorktreeRepositories,
+    additionalProjectIds,
+    setAdditionalProjects,
     canChooseWorkspace,
     selectedBranchName,
     selectedWorktreePath,

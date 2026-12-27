@@ -1418,6 +1418,7 @@ describe("mobile composer drafts", () => {
         worktreePath: null,
         startFromOrigin: true,
         repositories: ["/old-machine/repo"],
+        additionalProjectIds: [ProjectId.make("old-machine-project")],
       },
     });
 

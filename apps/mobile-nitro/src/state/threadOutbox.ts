@@ -78,6 +78,7 @@ const QueuedNewChat = Schema.Struct({
   runtimeMode: RuntimeMode,
   interactionMode: ProviderInteractionMode,
   projectId: ProjectId,
+  additionalProjectIds: Schema.optional(Schema.Array(ProjectId)),
   projectTitle: Schema.String,
   projectCwd: Schema.String,
   workspaceMode: Schema.Literals(["local", "worktree"]),
@@ -361,6 +362,9 @@ async function deliver(chat: QueuedNewChat) {
           bootstrap: {
             createThread: {
               projectId: chat.projectId,
+              ...(chat.additionalProjectIds?.length
+                ? { additionalProjectIds: chat.additionalProjectIds }
+                : {}),
               title: chat.title,
               modelSelection: chat.modelSelection,
               runtimeMode: chat.runtimeMode,

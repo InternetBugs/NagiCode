@@ -179,6 +179,7 @@ import {
   TimelineEntry,
   type TimelineRow,
 } from "./Timeline.tsx";
+import { ThreadProjectPicker } from "./ThreadProjectPicker.tsx";
 import { UsageLimitRecoveryCard } from "./UsageLimitRecoveryCard.tsx";
 import {
   syncWorktreeSetupDetails,
@@ -1703,6 +1704,13 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
                     }
                   />
                   <BackgroundWorkLine threadRef={threadRef} canOperate={canOperate} />
+                  {shell && project ? (
+                    <ThreadProjectPicker
+                      project={project}
+                      thread={shell}
+                      disabled={!canOperate || missingWorkspace !== null}
+                    />
+                  ) : null}
                   <ThreadInlineWorkflowCards threadRef={threadRef} />
                   <QueuedPill target={threadRef} count={runControls.queuedCount} />
                   <PendingReviewComments

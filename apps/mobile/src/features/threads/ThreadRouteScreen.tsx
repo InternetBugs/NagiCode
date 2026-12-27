@@ -1270,7 +1270,9 @@ function ThreadRouteContent(
         ? () => void handleMergeBack()
         : undefined,
     currentBranch: selectedThread?.branch ?? null,
-    tracksRepositories: (selectedThreadProject?.trackedFolders?.length ?? 0) > 0,
+    tracksRepositories: Boolean(
+      selectedThreadProject?.trackedFolders?.length || selectedThread?.additionalProjectIds?.length,
+    ),
     gitStatus: gitStatus.data,
     gitOperationLabel: gitState.gitOperationLabel,
     canOpenTerminal:
@@ -1407,6 +1409,7 @@ function ThreadRouteContent(
       input: buildProjectThreadStartTurnInput({
         ...metadata,
         projectId: selectedThread.projectId,
+        additionalProjectIds: selectedThread.additionalProjectIds,
         projectCwd: selectedThreadProject.workspaceRoot,
         text: setupMessage.text,
         titleText: selectedThread.title,

@@ -125,6 +125,12 @@ const RUNTIME_MODE_CHOICES: ReadonlyArray<Choice<RuntimeMode>> = [
   },
 ];
 
+const PROGRESS_FREQUENCIES = [
+  { value: 3, label: msg("3 rounds or 30 seconds") },
+  { value: 6, label: msg("6 rounds or 60 seconds") },
+  { value: 12, label: msg("12 rounds or 120 seconds") },
+] as const;
+
 const STREAMING_CHOICES: ReadonlyArray<Choice<ResponseStreamingMode>> = [
   {
     value: "turn",
@@ -708,6 +714,34 @@ export function ServerSettingsScreen() {
             {choices("defaultThreadEnvMode", m(msg("Default workspace")), WORKSPACE_CHOICES, true)}
             {choices("defaultRuntimeMode", m(msg("Default permissions")), RUNTIME_MODE_CHOICES)}
             {choices("responseStreamingMode", m(msg("Response streaming")), STREAMING_CHOICES)}
+            {!projectSelected ? (
+              <GroupedSection
+                title={m(msg("OMP & AGY"))}
+                {...footerOf(managed("agentProgressFrequency"))}
+              >
+                {toggle(
+                  "agentProgressEnabled",
+                  m(msg("Agent progress updates")),
+                  m(
+                    msg(
+                      "Ask OMP and AGY for updates and show tool activity if they stay quiet. Changes apply from the next turn.",
+                    ),
+                  ),
+                )}
+                {PROGRESS_FREQUENCIES.map((option) => (
+                  <ChoiceRow
+                    key={option.value}
+                    title={m(option.label)}
+                    selected={uniform("agentProgressFrequency") === option.value}
+                    disabled={
+                      uniform("agentProgressEnabled") === false ||
+                      disabledFor("agentProgressFrequency")
+                    }
+                    onPress={() => write({ agentProgressFrequency: option.value })}
+                  />
+                ))}
+              </GroupedSection>
+            ) : null}
             <GroupedSection title={m(msg("Preview browser"))}>
               {toggle(
                 "enableAgentBrowserAccess",

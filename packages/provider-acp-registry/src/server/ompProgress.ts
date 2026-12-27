@@ -6,38 +6,41 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 
-const ompProgressExtension = `${progressHookPrelude}
+const ompProgressExtension = `import { readFileSync } from "node:fs";
+${progressHookPrelude}
 
 export default function progress(pi) {
-  let active = false;
+  let schedule;
   let rounds = 0;
-  let limit = retryRounds;
+  let limit = 0;
   let deadline = 0;
 
   function reset(nextLimit) {
     rounds = 0;
     limit = nextLimit;
-    deadline = Date.now() + silenceMs;
+    deadline = Date.now() + schedule.silenceMs;
   }
 
   pi.on("before_agent_start", (event, ctx) => {
-    active = ctx.agent?.kind === "main" && !skipProgress(event.prompt);
-    if (!active) return;
-    reset(retryRounds);
+    schedule = ctx.agent?.kind === "main" && !skipProgress(event.prompt)
+      ? progressSchedule(readFileSync) : undefined;
+    if (!schedule) return;
+    reset(schedule.retryRounds);
     return { systemPrompt: [...event.systemPrompt, opening] };
   });
 
   pi.on("assistant_message", ({ message }) => {
-    if (!active) return;
+    if (!schedule) return;
     if (message.content.some(block => block.type === "text" && block.text.trim())) {
-      reset(silentRounds);
+      reset(schedule.silentRounds);
     } else {
       rounds++;
     }
   });
 
   pi.on("tool_result", (event, ctx) => {
-    if (!active || ctx.agent?.kind !== "main") return;
+    if (!schedule || ctx.agent?.kind !== "main") return;
+    const { retryRounds } = schedule;
     const milestone = event.toolName === "todo" && event.input?.op === "done" && !event.isError;
     if (rounds < (milestone ? retryRounds : limit) && Date.now() < deadline) return;
     reset(retryRounds);

@@ -345,10 +345,12 @@ it.layer(NodeServices.layer)("Antigravity profile preparation", (it) => {
         yield* fs.remove(legacy);
         yield* installAntigravityProgress(profile);
         const transcriptPath = path.join(geminiHome, "steps.jsonl");
+        const progressFile = path.join(geminiHome, "frequency");
+        yield* fs.writeFileString(progressFile, "6");
         const invoke = (invocationNum: number, lastUserInput = "Fix the palette", enabled = "1") =>
           spawner.string(
             ChildProcess.make(process.execPath, [script], {
-              env: { NAGICODE_AGY_PROGRESS: enabled },
+              env: { NAGICODE_AGY_PROGRESS: enabled, NAGICODE_PROGRESS_FILE: progressFile },
               extendEnv: true,
               stdin: Stream.make(
                 encode(
@@ -379,6 +381,15 @@ it.layer(NodeServices.layer)("Antigravity profile preparation", (it) => {
             count === 7 || count === 10,
           );
         }
+        yield* fs.writeFileString(transcriptPath, steps.slice(0, 4).join("\n"));
+        yield* fs.writeFileString(progressFile, "3");
+        expect(yield* invoke(4)).toContain("[NagiCode check-in]");
+        yield* fs.writeFileString(progressFile, "0");
+        expect(yield* invoke(0)).toBe("{}");
+        expect(yield* invoke(4)).toBe("{}");
+        yield* fs.writeFileString(progressFile, "12");
+        expect(yield* invoke(0)).toContain("[NagiCode progress]");
+        expect(yield* invoke(4)).toBe("{}");
         yield* fs.writeFileString(legacy, localHook);
         expect(yield* invoke(0)).toBe("{}");
       }),

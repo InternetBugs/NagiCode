@@ -35,6 +35,9 @@ function progress(event) {
   if (event.rootConversationId && event.rootConversationId !== event.conversationId) return;
   if (process.env.NAGICODE_AGY_PROGRESS !== "1") return;
   if (skipProgress(event.lastUserInput)) return;
+  const schedule = progressSchedule(fs.readFileSync);
+  if (!schedule) return;
+  const { silentRounds, retryRounds, silenceMs } = schedule;
   // A local hook may have been added after the first chat installed the plugin.
   if (fs.existsSync(legacyHooks) && fs.readFileSync(legacyHooks, "utf8").includes('"nagicode-progress"')) return;
   if (event.invocationNum === 0) return opening;

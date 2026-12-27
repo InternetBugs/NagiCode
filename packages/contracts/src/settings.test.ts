@@ -37,6 +37,23 @@ const encodeServerSettings = Schema.encodeSync(ServerSettings);
 const encodeServerSettingsPatch = Schema.encodeSync(ServerSettingsPatch);
 const decodeClaudeSettings = Schema.decodeUnknownSync(ClaudeSettings);
 
+it("keeps the agent progress frequency when updates are turned off and back on", () => {
+  const defaults = decodeServerSettings({});
+  expect(defaults.agentProgressEnabled).toBe(true);
+  expect(defaults.agentProgressFrequency).toBe(6);
+  const off = decodeServerSettingsPatch({
+    agentProgressEnabled: false,
+    agentProgressFrequency: 12,
+  });
+  const saved = decodeServerSettings(encodeServerSettingsPatch(off));
+  expect(saved.agentProgressEnabled).toBe(false);
+  expect(
+    decodeServerSettings({ ...encodeServerSettings(saved), agentProgressEnabled: true })
+      .agentProgressFrequency,
+  ).toBe(12);
+  expect(() => decodeServerSettingsPatch({ agentProgressFrequency: 0 })).toThrow();
+});
+
 describe("storage cleanup settings", () => {
   it("keeps cleanup disabled for existing installations", () => {
     expect(decodeServerSettings({}).worktreeCleanup).toBeNull();

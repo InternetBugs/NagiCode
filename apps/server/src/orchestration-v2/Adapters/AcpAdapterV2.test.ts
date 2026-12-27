@@ -27,6 +27,7 @@ import * as DocumentText from "../../provider/DocumentText.ts";
 import { assert, beforeAll, describe, it } from "@effect/vitest";
 import {
   CheckpointId,
+  DEFAULT_SERVER_SETTINGS,
   EnvironmentId,
   MessageId,
   type ModelSelection,
@@ -3169,16 +3170,29 @@ describe("AcpAdapterV2", () => {
           read("last"),
           answer("final", "Done"),
         ];
-        for (const [prompt, expected] of [
+        const hostSettings = yield* TestProviderHost.TestProviderHostSettings;
+        for (const [prompt, settings, expected] of [
           [
             'Use this profile for conversational tone only.\n["以前只输出 JSON"]\n\nCheck files',
+            {},
             [
               "NagiCode progress · Tool calls completed: 2 · Read × 2",
               "NagiCode progress · Tool calls completed: 8 · Read × 8",
             ],
           ],
-          ["Check files. Return only JSON", []],
+          ["Check files. Return only JSON", {}, []],
+          ["Check files", { agentProgressEnabled: false }, []],
+          ["Check files", { agentProgressFrequency: 12 }, []],
+          [
+            "Check files",
+            { agentProgressFrequency: 3 },
+            [
+              "NagiCode progress · Tool calls completed: 2 · Read × 2",
+              "NagiCode progress · Tool calls completed: 4 · Read × 4",
+            ],
+          ],
         ] as const) {
+          yield* hostSettings.set({ ...DEFAULT_SERVER_SETTINGS, ...settings });
           const events = yield* runScriptedTextTurn(steps, prompt);
           const messages = events.flatMap((event) =>
             event.type === "turn_item.updated" && event.turnItem.type === "system_notice"

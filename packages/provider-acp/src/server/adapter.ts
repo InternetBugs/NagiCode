@@ -2832,6 +2832,47 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
     openSession: Effect.fn("AcpAdapterV2.openSession")(
       function* (input: ProviderAdapter.ProviderAdapterV2OpenSessionInput) {
         const sessionScope = yield* Effect.scope;
+        // Providers reuse one process across turns. The hooks need only the current threshold,
+        // so give each session a private file instead of access to the server settings.
+        const progressFile = flavor.reportSilentProgress
+          ? yield* fileSystem
+              .makeTempFileScoped({ prefix: "nagicode-progress-" })
+              .pipe(
+                Effect.catch((error) =>
+                  Effect.logWarning("Could not prepare progress settings", error).pipe(
+                    Effect.as(undefined),
+                  ),
+                ),
+              )
+          : undefined;
+        const prepareProgress = Effect.fnUntraced(function* (
+          turn: ProviderAdapter.ProviderAdapterV2TurnInput,
+          startedAt: number,
+        ) {
+          if (!flavor.reportSilentProgress) return;
+          const settings = yield* host.settings.get.pipe(Effect.orElseSucceed(() => undefined));
+          const reporter =
+            settings?.agentProgressEnabled && turn.message.createdBy === "user"
+              ? makeProgressReporter(
+                  turn.message.text.slice(turn.inlineContextLength ?? 0),
+                  startedAt,
+                  settings.agentProgressFrequency,
+                )
+              : undefined;
+          if (progressFile) {
+            yield* fileSystem
+              .writeFileString(
+                progressFile,
+                String(reporter ? settings?.agentProgressFrequency : 0),
+              )
+              .pipe(
+                Effect.catch((error) =>
+                  Effect.logWarning("Could not update progress settings", error),
+                ),
+              );
+          }
+          return reporter;
+        });
         let itemIdentityVersion: 2 | undefined =
           input.initialProviderItemIdentityVersion ??
           (input.initialNativeThreadId === undefined ? 2 : undefined);
@@ -4007,9 +4048,14 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
             mcpServers: mcpContext.servers,
             acpMcpServers: mcpContext.acpServers,
             httpMcpServers: mcpContext.httpServers,
-            ...(mcpContext.processEnvironment === undefined
+            ...(mcpContext.processEnvironment === undefined && !progressFile
               ? {}
-              : { processEnvironment: mcpContext.processEnvironment }),
+              : {
+                  processEnvironment: {
+                    ...mcpContext.processEnvironment,
+                    ...(progressFile ? { NAGICODE_PROGRESS_FILE: progressFile } : {}),
+                  },
+                }),
             ...(resumeSessionId === undefined ? {} : { resumeSessionId }),
             interruptPromptOnCancel: flavor.interruptPromptOnCancel ?? false,
             clientCapabilities: {
@@ -12414,14 +12460,7 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
             }
             const context: ActiveAcpTurn = {
               input: turnInput,
-              ...(flavor.reportSilentProgress && turnInput.message.createdBy === "user"
-                ? {
-                    progress: makeProgressReporter(
-                      turnInput.message.text.slice(turnInput.inlineContextLength ?? 0),
-                      DateTime.toEpochMillis(startedAt),
-                    ),
-                  }
-                : {}),
+              progress: yield* prepareProgress(turnInput, DateTime.toEpochMillis(startedAt)),
               providerTurnId,
               nativeThreadId: requestedSessionId,
               nativeTurnId,

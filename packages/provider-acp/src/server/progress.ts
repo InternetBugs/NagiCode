@@ -1,3 +1,4 @@
+import type { AgentProgressFrequency } from "@t3tools/contracts";
 import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -25,7 +26,16 @@ export const progressHookPrelude = [
   "const reminder = " + JSON.stringify(reminder) + ";",
   "const companionPreface = " + companionPreface.toString() + ";",
   "const quiet = " + quiet.toString() + ";",
-  "const silentRounds = 6, retryRounds = 2, silenceMs = 60_000;",
+  `function progressSchedule(readFileSync) {
+  const file = process.env.NAGICODE_PROGRESS_FILE;
+  try {
+    const silentRounds = file ? Number(readFileSync(file, "utf8")) : 6;
+    if (![3, 6, 12].includes(silentRounds)) return;
+    return { silentRounds, retryRounds: silentRounds / 3, silenceMs: silentRounds * 10_000 };
+  } catch {
+    return;
+  }
+}`,
   String.raw`function skipProgress(prompt = "") {
   const request = prompt.match(/<user_request>([\s\S]*?)<\/user_request>/)?.[1] ?? prompt;
   const text = request.split("\n\nUser message:\n").at(-1)
@@ -46,7 +56,11 @@ export const writeProgressFile = Effect.fn("AcpProgress.writeFile")(function* (
   if (previous !== contents) yield* writeFileStringAtomically({ filePath, contents });
 });
 
-export function makeProgressReporter(prompt: string, startedAt: number) {
+export function makeProgressReporter(
+  prompt: string,
+  startedAt: number,
+  rounds: AgentProgressFrequency,
+) {
   const text = prompt.replace(companionPreface, "");
   if (text.trimStart().startsWith("/") || quiet.test(text)) return undefined;
   const chinese = /\p{Script=Han}/u.test(text);
@@ -76,8 +90,8 @@ export function makeProgressReporter(prompt: string, startedAt: number) {
       completed++;
       // ACP exposes tool calls, not model rounds. Throttle bursts of parallel completions.
       const silentFor = now - lastUpdate;
-      const burst = !reported && completed >= 8 && silentFor >= 15_000;
-      if (!burst && silentFor < 60_000) return;
+      const burst = !reported && completed >= rounds + rounds / 3 && silentFor >= rounds * 2_500;
+      if (!burst && silentFor < rounds * 10_000) return;
       lastUpdate = now;
       reported = true;
       const summary = chinese

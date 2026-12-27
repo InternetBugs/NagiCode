@@ -32,27 +32,24 @@ import { showAlert } from "../../ui/uikit.ts";
 import { ProviderIcon } from "../modelPicker/ProviderIcon.tsx";
 import { AddClaudeAccount, ClaudeAccount } from "./ClaudeAccounts.tsx";
 import { CLAUDE_DRIVER } from "./claudeAccounts.ts";
-import { ActionRow, FieldRow, Note, SettingsPage, TextBlock } from "./controls.tsx";
-import { type SettingsTarget, settingsTargetsAtom } from "./EnvironmentPicker.tsx";
+import { ActionRow, FieldRow, TextBlock } from "./controls.tsx";
+import type { SettingsTarget } from "./EnvironmentPicker.tsx";
 
-export function ProvidersScreen() {
-  const m = useMessages();
-  const targets = useAtomValue(settingsTargetsAtom);
+export function ProviderAccountSections({
+  targets,
+}: {
+  readonly targets: readonly SettingsTarget[];
+}) {
   const providersByEnvironment = useAtomValue(environmentPresentations.providersByEnvironmentAtom);
-  return (
-    <SettingsPage>
-      {targets.length === 0 ? <Note>{m(msg("Select a connected environment."))}</Note> : null}
-      {targets.map((target) => (
-        <EnvironmentProviders
-          key={target.environmentId}
-          target={target}
-          providers={(providersByEnvironment.get(target.environmentId) ?? []).filter((provider) =>
-            isManagedDriverAllowed(target.serverConfig.managedPolicy, provider.driver),
-          )}
-        />
-      ))}
-    </SettingsPage>
-  );
+  return targets.map((target) => (
+    <EnvironmentProviders
+      key={target.environmentId}
+      target={target}
+      providers={(providersByEnvironment.get(target.environmentId) ?? []).filter((provider) =>
+        isManagedDriverAllowed(target.serverConfig.managedPolicy, provider.driver),
+      )}
+    />
+  ));
 }
 
 function canManageProvider(provider: ServerProvider) {

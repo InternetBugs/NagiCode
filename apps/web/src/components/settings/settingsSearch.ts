@@ -1122,15 +1122,17 @@ const SETTINGS_SEARCH_ITEMS = [
   {
     id: "agent-progress",
     title: msg("Agent progress updates"),
-    to: "/settings/threads",
+    to: "/settings/providers",
     scope: "environment-defaults",
+    providerSettingsOnly: true,
     searchTerms: ["OMP AGY Antigravity"],
   },
   {
     id: "agent-progress-frequency",
     title: msg("Progress update frequency"),
-    to: "/settings/threads",
+    to: "/settings/providers",
     scope: "environment-defaults",
+    providerSettingsOnly: true,
     searchTerms: ["OMP AGY Antigravity"],
   },
   {

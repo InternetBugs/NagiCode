@@ -17,7 +17,6 @@ import { useAtomValue } from "@effect/atom-react";
 import { useRef, useState } from "react";
 import { Pressable, ScrollView, TextInput, useWindowDimensions, View } from "react-native";
 import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { m } from "../../i18n/messages";
 
 import type { MenuAction } from "@react-native-menu/menu";
@@ -27,63 +26,44 @@ import { ProviderIcon } from "../../components/ProviderIcon";
 import { AppText as Text } from "../../components/ui/AppText";
 import { ControlPill } from "../../components/ui/ControlPill";
 import { Menu } from "../../components/ui/Menu";
-import { ScreenScrollView } from "../../components/ui/ScreenScrollView";
 import { environmentPresentations } from "../../state/presentation";
 import { useEnvironmentQuery } from "../../state/query";
 import { serverEnvironment } from "../../state/server";
 import { useEnvironmentsWithScope } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { ListActionRow as SettingsActionRow } from "../../components/ui/ListActionRow";
-import { useSettingsEnvironmentMenu } from "./components/SettingsEnvironmentFilterHeader";
-import { SettingsScreen } from "./components/SettingsScreen";
 import { SettingsSection } from "./components/SettingsSection";
 import { AddClaudeAccount, ClaudeAccount } from "./ClaudeAccounts";
 import { CLAUDE_DRIVER } from "./claude-accounts";
-import { useSettingsEnvironmentFilter, type SettingsTarget } from "./settings-environment-filter";
+import type { SettingsTarget } from "./settings-environment-filter";
 
-export function SettingsProviderAccountsRouteScreen() {
+export function ProviderAccountSections({
+  targets,
+}: {
+  readonly targets: readonly SettingsTarget[];
+}) {
   const gt = useGT();
-  const environmentMenu = useSettingsEnvironmentMenu();
-  const { selectedTargets } = useSettingsEnvironmentFilter();
-  const permittedEnvironments = useEnvironmentsWithScope(selectedTargets, AuthProvidersManageScope);
+  const permittedEnvironments = useEnvironmentsWithScope(targets, AuthProvidersManageScope);
   const providersByEnvironment = useAtomValue(environmentPresentations.providersByEnvironmentAtom);
-  const insets = useSafeAreaInsets();
-  return (
-    <SettingsScreen title={gt`Providers`} menus={[environmentMenu]}>
-      <ScreenScrollView
-        className="flex-1"
-        contentInsetAdjustmentBehavior="automatic"
-        contentContainerClassName="gap-6 px-5 pt-4"
-        contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
-      >
-        {selectedTargets.length === 0 ? (
-          <Text className="text-foreground-muted">
-            <T>Select a connected environment.</T>
+  return targets.map((environment) => (
+    <SettingsSection key={environment.environmentId} title={environment.label}>
+      {!permittedEnvironments.has(environment.environmentId) ? (
+        <View className="gap-1 p-4">
+          <Text className="text-base text-foreground">
+            <T>Limited permissions</T>
           </Text>
-        ) : (
-          selectedTargets.map((environment) => (
-            <SettingsSection key={environment.environmentId} title={environment.label}>
-              {!permittedEnvironments.has(environment.environmentId) ? (
-                <View className="gap-1 p-4">
-                  <Text className="text-base text-foreground">
-                    <T>Limited permissions</T>
-                  </Text>
-                  <Text className="text-sm text-foreground-muted">
-                    {gt`This session can view ${{ environment: environment.label }}'s providers but can't change their settings.`}
-                  </Text>
-                </View>
-              ) : (
-                <EnvironmentProviders
-                  environment={environment}
-                  providers={managedProviders(environment, providersByEnvironment)}
-                />
-              )}
-            </SettingsSection>
-          ))
-        )}
-      </ScreenScrollView>
-    </SettingsScreen>
-  );
+          <Text className="text-sm text-foreground-muted">
+            {gt`This session can view ${{ environment: environment.label }}'s providers but can't change their settings.`}
+          </Text>
+        </View>
+      ) : (
+        <EnvironmentProviders
+          environment={environment}
+          providers={managedProviders(environment, providersByEnvironment)}
+        />
+      )}
+    </SettingsSection>
+  ));
 }
 
 function EnvironmentProviders({

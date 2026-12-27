@@ -43,12 +43,14 @@ import {
   type ScopedMobileSettingsTarget,
 } from "./settings-scoped-server";
 import { PullRequestGlyph } from "../pull-requests/pullRequestGlyphs";
+import { ProviderAccountSections } from "./SettingsProviderAccountsRouteScreen";
 import { AutoSettleSettingsRows } from "./ThreadSettingsSections";
 import { supportsSharedSettingsSync } from "@t3tools/client-runtime/state/shared-settings";
 
-type SettingsPage = "threads" | "source-control" | "worktrees" | "maintenance";
+type SettingsPage = "providers" | "threads" | "source-control" | "worktrees" | "maintenance";
 
 const PAGE_TITLES: Record<SettingsPage, string | Msg> = {
+  providers: msg("Providers"),
   threads: msg({ context: "settings page title" })`Threads`,
   "source-control": msg("Source control & issues"),
   worktrees: msg("Worktrees"),
@@ -56,6 +58,7 @@ const PAGE_TITLES: Record<SettingsPage, string | Msg> = {
 };
 
 const PAGE_PROJECT_KEYS: Record<SettingsPage, readonly ProjectScopedServerSettingKey[]> = {
+  providers: [],
   threads: [
     "defaultThreadEnvMode",
     "defaultRuntimeMode",
@@ -173,6 +176,10 @@ function planServerSettingsWrites(
   ];
 }
 
+export function SettingsProviderAccountsRouteScreen() {
+  return <ServerSettingsDetail page="providers" />;
+}
+
 export function SettingsThreadsRouteScreen() {
   return <ServerSettingsDetail page="threads" />;
 }
@@ -198,7 +205,7 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
   const { selectedTargets, projectGroups, selectedProjectKey } = useSettingsEnvironmentFilter();
   const selectedProject = projectGroups.find((group) => group.key === selectedProjectKey);
   const writableEnvironments = useEnvironmentsWithScope(selectedTargets, AuthSettingsWriteScope);
-  const projectSelected = selectedProjectKey !== null;
+  const projectSelected = props.page !== "providers" && selectedProjectKey !== null;
   const targets = resolveMobileSettingsTargets(
     selectedTargets,
     projectSelected ? (selectedProject?.members.map((member) => member.project) ?? []) : null,
@@ -310,9 +317,13 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
       >
         {!hasConnectedSelection || reference === null ? (
           <Text className="px-2 text-base text-foreground-muted">
-            {projectSelected
-              ? gt`Select a project with a checkout on a connected environment.`
-              : gt`Use the filter above to select a connected environment.`}
+            {props.page === "providers" ? (
+              <T>Select a connected environment.</T>
+            ) : projectSelected ? (
+              gt`Select a project with a checkout on a connected environment.`
+            ) : (
+              gt`Use the filter above to select a connected environment.`
+            )}
           </Text>
         ) : (
           <>
@@ -328,6 +339,39 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
                 onClear={clearProjectOverrides}
               />
             ) : null}
+            {props.page === "providers" ? (
+              <>
+                <ProviderAccountSections targets={selectedTargets} />
+                {selectedProjectKey === null ? (
+                  <SettingsSection title={gt`OMP & AGY`} footer={managed("agentProgressFrequency")}>
+                    <SettingsSwitchRow
+                      label={gt`Agent progress updates`}
+                      subtitle={managedSubtitle(
+                        "agentProgressEnabled",
+                        gt`Ask OMP and AGY for updates and show tool activity if they stay quiet. Changes apply from the next turn.`,
+                      )}
+                      value={uniform("agentProgressEnabled")}
+                      disabled={disabledFor("agentProgressEnabled")}
+                      onValueChange={(value) => write({ agentProgressEnabled: value })}
+                    />
+                    {PROGRESS_FREQUENCIES.map((option) => (
+                      <SettingsChoiceRow
+                        key={option.value}
+                        label={m(option.label)}
+                        selected={uniform("agentProgressFrequency") === option.value}
+                        separated
+                        disabled={
+                          uniform("agentProgressEnabled") === false ||
+                          disabledFor("agentProgressFrequency")
+                        }
+                        onPress={() => write({ agentProgressFrequency: option.value })}
+                      />
+                    ))}
+                  </SettingsSection>
+                ) : null}
+              </>
+            ) : null}
+
             {props.page === "threads" ? (
               <>
                 <SettingsSection
@@ -400,33 +444,6 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
                     />
                   ))}
                 </SettingsSection>
-                {!projectSelected ? (
-                  <SettingsSection title={gt`OMP & AGY`} footer={managed("agentProgressFrequency")}>
-                    <SettingsSwitchRow
-                      label={gt`Agent progress updates`}
-                      subtitle={managedSubtitle(
-                        "agentProgressEnabled",
-                        gt`Ask OMP and AGY for updates and show tool activity if they stay quiet. Changes apply from the next turn.`,
-                      )}
-                      value={uniform("agentProgressEnabled")}
-                      disabled={disabledFor("agentProgressEnabled")}
-                      onValueChange={(value) => write({ agentProgressEnabled: value })}
-                    />
-                    {PROGRESS_FREQUENCIES.map((option) => (
-                      <SettingsChoiceRow
-                        key={option.value}
-                        label={m(option.label)}
-                        selected={uniform("agentProgressFrequency") === option.value}
-                        separated
-                        disabled={
-                          uniform("agentProgressEnabled") === false ||
-                          disabledFor("agentProgressFrequency")
-                        }
-                        onPress={() => write({ agentProgressFrequency: option.value })}
-                      />
-                    ))}
-                  </SettingsSection>
-                ) : null}
                 <SettingsSection title={gt`Preview browser`}>
                   <SettingsSwitchRow
                     icon="globe"

@@ -9,12 +9,14 @@ import android.util.Log
 import android.view.Surface
 import android.view.TextureView
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
+import androidx.media3.common.AudioAttributes
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import expo.modules.kotlin.AppContext
 import expo.modules.kotlin.modules.Module
@@ -58,14 +60,22 @@ class T3PackedPortraitView(context: Context, appContext: AppContext) :
   }
 
   private fun createPlayer(surface: Surface): ExoPlayer {
-    val renderers = DefaultRenderersFactory(context).setMediaCodecSelector { mime, secure, tunnel ->
+    val renderers = object : DefaultRenderersFactory(context) {
+      override fun buildAudioSink(
+        context: Context,
+        enableFloatOutput: Boolean,
+        enableAudioOutputPlaybackParams: Boolean
+      ): AudioSink? = null
+    }
+    renderers.setMediaCodecSelector { mime, secure, tunnel ->
       MediaCodecSelector.DEFAULT.getDecoderInfos(mime, secure, tunnel).sortedByDescending {
         it.hardwareAccelerated && !it.softwareOnly
       }
     }
     renderers.setEnableDecoderFallback(true)
-    return ExoPlayer.Builder(context, renderers).build().apply {
-      volume = 0f
+    val builder = ExoPlayer.Builder(context, renderers)
+      .setAudioAttributes(AudioAttributes.DEFAULT, /* handleAudioFocus= */ false)
+    return builder.build().apply {
       repeatMode = Player.REPEAT_MODE_ONE
       setVideoSurface(surface)
       addListener(object : Player.Listener {

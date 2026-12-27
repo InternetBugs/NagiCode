@@ -22,6 +22,7 @@ final class T3PackedPortraitView: ExpoView, MTKViewDelegate {
   private var playingSource: String?
   private var ready = false
   private let player = AVQueuePlayer()
+  private var disconnectingAudio = false
   private var looper: AVPlayerLooper?
   private var output: AVPlayerItemVideoOutput?
   private weak var observedItem: AVPlayerItem?
@@ -43,6 +44,23 @@ final class T3PackedPortraitView: ExpoView, MTKViewDelegate {
     canvas = view
     player.isMuted = true
     player.preventsDisplaySleepDuringVideoPlayback = false
+    #if compiler(>=6.4)
+    if #available(iOS 27.0, *) {
+      disconnectingAudio = true
+      player.setDisconnectedFromSystemAudio(true) { [weak self] in
+        DispatchQueue.main.async { [weak self] in
+          self?.disconnectingAudio = false
+          self?.updatePlayback()
+        }
+      }
+      return
+    }
+    #endif
+    // Older players share the app session. Only change its exclusive default.
+    let session = AVAudioSession.sharedInstance()
+    if session.category == .soloAmbient {
+      try? session.setCategory(.ambient)
+    }
   }
 
   override func didMoveToWindow() {
@@ -51,7 +69,7 @@ final class T3PackedPortraitView: ExpoView, MTKViewDelegate {
   }
 
   func updatePlayback() {
-    guard let canvas else { return }
+    guard let canvas, !disconnectingAudio else { return }
     guard active, window != nil, let url = URL(string: source), url.isFileURL else {
       canvas.isPaused = true
       player.pause()

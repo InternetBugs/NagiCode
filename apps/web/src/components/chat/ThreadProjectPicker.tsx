@@ -1,13 +1,8 @@
 import { Menu as MenuPrimitive } from "@base-ui/react/menu";
-import { isPickableProjectMember } from "@t3tools/client-runtime/state/project-grouping";
-import { isScratchProject } from "@t3tools/client-runtime/state/projects";
+import { threadProjectChoices } from "@t3tools/client-runtime/state/projects";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import { PROJECT_TRACKED_FOLDERS_MAX, type ProjectId, type ThreadId } from "@t3tools/contracts";
-import {
-  foldSearchText,
-  isSameOrInsideProjectPath,
-  normalizeProjectPathForComparison,
-} from "@t3tools/shared/path";
+import { foldSearchText } from "@t3tools/shared/path";
 import { T, useGT } from "gt-react";
 import { FolderIcon, FolderPlusIcon, XIcon } from "lucide-react";
 import { useState } from "react";
@@ -60,28 +55,16 @@ export function ThreadProjectPicker({
   const [open, setOpen] = useState(false);
   const { environmentId } = primary;
   const selected = new Set(additionalProjectIds);
-  const local = projects.filter((project) => project.environmentId === environmentId);
-  const byId = new Map(local.map((project) => [project.id, project]));
-  const tracked = new Set(
-    primary.trackedFolders?.map((folder) => normalizeProjectPathForComparison(folder.path)),
-  );
+  const available = threadProjectChoices(projects, primary, additionalProjectIds, scratchRoot);
+  const byId = new Map(available.map((project) => [project.id, project]));
   const query = foldSearchText(filter.trim());
   const choices = open
-    ? local.filter((project) => {
-        if (
-          !selected.has(project.id) &&
-          (!isPickableProjectMember(project) ||
-            isScratchProject(project, scratchRoot) ||
-            isSameOrInsideProjectPath(project.workspaceRoot, primary.workspaceRoot) ||
-            tracked.has(normalizeProjectPathForComparison(project.workspaceRoot)))
-        )
-          return false;
-        return (
+    ? available.filter(
+        (project) =>
           !query ||
           foldSearchText(project.title).includes(query) ||
-          foldSearchText(project.workspaceRoot).includes(query)
-        );
-      })
+          foldSearchText(project.path).includes(query),
+      )
     : [];
 
   const change = async (projectId: ProjectId, included: boolean) => {
@@ -102,13 +85,16 @@ export function ThreadProjectPicker({
       return;
     }
     onSavingChange(true);
-    await update({ environmentId, input: { threadId, projectChange: { projectId, included } } });
-    onSavingChange(false);
+    try {
+      await update({ environmentId, input: { threadId, projectChange: { projectId, included } } });
+    } finally {
+      onSavingChange(false);
+    }
   };
 
   return (
     <div
-      className="flex max-h-24 min-w-0 flex-wrap items-center gap-1 overflow-y-auto px-1 pb-2"
+      className="flex max-h-24 min-w-0 flex-wrap items-center gap-1 overflow-y-auto px-1 py-2"
       data-thread-projects
     >
       {selected.size > 0 ? (
@@ -198,7 +184,7 @@ export function ThreadProjectPicker({
                           <MenuItemLabel dir={textDirection(project.title)}>
                             {project.title}
                           </MenuItemLabel>
-                          <MenuItemDetail>{project.workspaceRoot}</MenuItemDetail>
+                          <MenuItemDetail>{project.path}</MenuItemDetail>
                         </span>
                       </MenuCheckboxItem>
                     ))}

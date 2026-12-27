@@ -23,6 +23,7 @@ import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
@@ -283,6 +284,7 @@ describe("accepted server update recovery", () => {
       } as unknown as EnvironmentRegistry.EnvironmentRegistry["Service"]);
       const runtime = Atom.runtime(
         Layer.mergeAll(
+          FetchHttpClient.layer,
           Layer.succeed(EnvironmentRegistry.EnvironmentRegistry, environmentRegistry),
           Layer.succeed(RpcPermissionGuard, { authorize: () => Effect.void }),
           Layer.succeed(Persistence.EnvironmentCacheStore, {
@@ -1030,6 +1032,7 @@ describe("launcher update resume", () => {
     // Share the test clock so the command's timers and the host's restart run on TestClock.
     const runtime = Atom.runtime(
       Layer.mergeAll(
+        FetchHttpClient.layer,
         Layer.succeed(EnvironmentRegistry.EnvironmentRegistry, environments),
         Layer.succeed(Persistence.EnvironmentCacheStore, cache),
         Layer.succeed(Clock.Clock, yield* Clock.Clock),
@@ -1165,7 +1168,8 @@ describe("shared server lifecycle stream", () => {
             Stream.provideService(stream, EnvironmentSupervisor.EnvironmentSupervisor, supervisor),
         } as EnvironmentRegistry.EnvironmentRegistry["Service"]);
         const runtime = Atom.runtime(
-          Layer.merge(
+          Layer.mergeAll(
+            FetchHttpClient.layer,
             Layer.succeed(EnvironmentRegistry.EnvironmentRegistry, environments),
             Layer.succeed(Persistence.EnvironmentCacheStore, {
               loadServerConfig: () => Effect.succeedNone,
@@ -1358,7 +1362,8 @@ describe("live host resources", () => {
                 ),
             } as EnvironmentRegistry.EnvironmentRegistry["Service"]);
             const runtime = Atom.runtime(
-              Layer.merge(
+              Layer.mergeAll(
+                FetchHttpClient.layer,
                 Layer.succeed(EnvironmentRegistry.EnvironmentRegistry, environments),
                 Layer.succeed(Persistence.EnvironmentCacheStore, {
                   loadServerConfig: () => Effect.succeedNone,
@@ -1458,6 +1463,7 @@ describe("MCP gateway and icon query inputs", () => {
           } as unknown as EnvironmentRegistry.EnvironmentRegistry["Service"]);
           const runtime = Atom.runtime(
             Layer.mergeAll(
+              FetchHttpClient.layer,
               Layer.succeed(EnvironmentRegistry.EnvironmentRegistry, environments),
               Layer.succeed(RpcPermissionGuard, { authorize: () => Effect.void }),
               Layer.succeed(Persistence.EnvironmentCacheStore, {
@@ -1691,7 +1697,8 @@ describe("resource telemetry history", () => {
                   ),
               } as EnvironmentRegistry.EnvironmentRegistry["Service"]);
               const runtime = Atom.runtime(
-                Layer.merge(
+                Layer.mergeAll(
+                  FetchHttpClient.layer,
                   Layer.succeed(EnvironmentRegistry.EnvironmentRegistry, environments),
                   Layer.succeed(Persistence.EnvironmentCacheStore, {
                     loadServerConfig: () => Effect.succeedNone,
@@ -1944,7 +1951,8 @@ describe("usage summary revision deduplication", () => {
               ),
           } as EnvironmentRegistry.EnvironmentRegistry["Service"]);
           const runtime = Atom.runtime(
-            Layer.merge(
+            Layer.mergeAll(
+              FetchHttpClient.layer,
               Layer.succeed(EnvironmentRegistry.EnvironmentRegistry, environments),
               Layer.succeed(Persistence.EnvironmentCacheStore, {
                 loadServerConfig: () => Effect.succeedNone,
@@ -2131,6 +2139,7 @@ describe("derived server query triggers", () => {
         } as unknown as Environments);
         const runtime = Atom.runtime(
           Layer.mergeAll(
+            FetchHttpClient.layer,
             Layer.succeed(EnvironmentRegistry.EnvironmentRegistry, environments),
             Layer.succeed(Persistence.EnvironmentCacheStore, {
               loadServerConfig: () => Effect.succeedNone,

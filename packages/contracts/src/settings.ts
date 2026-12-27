@@ -1648,6 +1648,9 @@ export function companionRoster(settings: Pick<ServerSettings, "companion" | "co
 
 export const AndroidEmulatorIdleMinutes = Schema.Literals([0, 5, 10, 15, 30, 60]);
 
+export const AgentProgressFrequency = Schema.Literals([3, 6, 12]);
+export type AgentProgressFrequency = typeof AgentProgressFrequency.Type;
+
 export const ServerSettings = Schema.Struct({
   companionLibrary: Schema.NullOr(CompanionLibrary).pipe(
     Schema.withDecodingDefault(Effect.succeed(null)),
@@ -1795,6 +1798,10 @@ export const ServerSettings = Schema.Struct({
   ),
   /** Claude and Codex predict the next prompt after completed turns. On unless stored false; see `ServerSettingsFullWire`. Codex follows a change at once; open Claude threads after they restart. */
   promptSuggestionsEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
+  agentProgressEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
+  agentProgressFrequency: AgentProgressFrequency.pipe(
+    Schema.withDecodingDefault(Effect.succeed(6 as const)),
+  ),
   /** Beta: harnesses compact a thread's context beside the turn. Codex threads follow a change at their next turn. */
   backgroundCompactionEnabled: Schema.Boolean.pipe(
     Schema.withDecodingDefault(Effect.succeed(false)),
@@ -2510,6 +2517,8 @@ export const ServerSettingsPatch = Schema.Struct({
   workflowsEnabled: Schema.optionalKey(Schema.Boolean),
   workflowSkippedRunsKept: Schema.optionalKey(WorkflowSkippedRunsKept),
   promptSuggestionsEnabled: Schema.optionalKey(Schema.Boolean),
+  agentProgressEnabled: Schema.optionalKey(Schema.Boolean),
+  agentProgressFrequency: Schema.optionalKey(AgentProgressFrequency),
   backgroundCompactionEnabled: Schema.optionalKey(Schema.Boolean),
   mcpGatewayEnabled: Schema.optionalKey(Schema.Boolean),
   dismissedMcpSignIns: Schema.optionalKey(Schema.Array(Schema.String)),

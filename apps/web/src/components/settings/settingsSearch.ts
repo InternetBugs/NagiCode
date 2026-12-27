@@ -1120,6 +1120,20 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("generated thread titles source control content default provider")],
   },
   {
+    id: "agent-progress",
+    title: msg("Agent progress updates"),
+    to: "/settings/threads",
+    scope: "environment-defaults",
+    searchTerms: ["OMP AGY Antigravity"],
+  },
+  {
+    id: "agent-progress-frequency",
+    title: msg("Progress update frequency"),
+    to: "/settings/threads",
+    scope: "environment-defaults",
+    searchTerms: ["OMP AGY Antigravity"],
+  },
+  {
     id: "prompt-suggestions",
     title: msg("Suggest next prompt"),
     to: "/settings/threads",

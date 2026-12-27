@@ -1919,6 +1919,101 @@ export function DiffsSettingsPanel() {
   );
 }
 
+const PROGRESS_FREQUENCIES = [
+  { value: 3, label: msg("3 rounds or 30 seconds") },
+  { value: 6, label: msg("6 rounds or 60 seconds") },
+  { value: 12, label: msg("12 rounds or 120 seconds") },
+] as const;
+
+function AgentProgressRows() {
+  const setting = useSearchableSetting();
+  const settings = useScopedSettings();
+  const updateSettings = useUpdateScopedSettings();
+  const mixedEnabled = useScopedSettingsMixed(["agentProgressEnabled"]);
+  const mixedFrequency = useScopedSettingsMixed(["agentProgressFrequency"]);
+  const gt = useGT();
+  const messages = useMessages();
+  const enabled = setting("agent-progress");
+  const frequency = setting("agent-progress-frequency");
+  return (
+    <>
+      <SettingsRow
+        serverScoped
+        {...enabled}
+        settingKeys={["agentProgressEnabled"]}
+        description={gt`Ask OMP and AGY for updates and show tool activity if they stay quiet. Changes apply from the next turn.`}
+        resetAction={
+          mixedEnabled || !settings.agentProgressEnabled ? (
+            <SettingResetButton
+              ariaLabel={gt`Reset to default`}
+              onClick={() =>
+                updateSettings({
+                  agentProgressEnabled: DEFAULT_UNIFIED_SETTINGS.agentProgressEnabled,
+                })
+              }
+            />
+          ) : null
+        }
+        control={
+          <ScopedSwitch
+            settingKeys={["agentProgressEnabled"]}
+            checked={settings.agentProgressEnabled}
+            onCheckedChange={(checked) =>
+              updateSettings({ agentProgressEnabled: Boolean(checked) })
+            }
+            aria-label={enabled.title}
+          />
+        }
+      />
+      <SettingsRow
+        serverScoped
+        {...frequency}
+        settingKeys={["agentProgressFrequency"]}
+        description={gt`Remind the agent after this many silent rounds or this much time, whichever comes first.`}
+        resetAction={
+          mixedFrequency ||
+          settings.agentProgressFrequency !== DEFAULT_UNIFIED_SETTINGS.agentProgressFrequency ? (
+            <SettingResetButton
+              ariaLabel={gt`Reset to default`}
+              onClick={() =>
+                updateSettings({
+                  agentProgressFrequency: DEFAULT_UNIFIED_SETTINGS.agentProgressFrequency,
+                })
+              }
+            />
+          ) : null
+        }
+        control={
+          <Select
+            disabled={!mixedEnabled && !settings.agentProgressEnabled}
+            value={mixedFrequency ? null : settings.agentProgressFrequency}
+            onValueChange={(value) => {
+              const option = PROGRESS_FREQUENCIES.find((item) => item.value === value);
+              if (option) updateSettings({ agentProgressFrequency: option.value });
+            }}
+          >
+            <SelectTrigger size="sm" className="w-full sm:w-60" aria-label={frequency.title}>
+              <SelectValue>
+                {(value: number | null) => {
+                  const option = PROGRESS_FREQUENCIES.find((item) => item.value === value);
+                  return option ? messages(option.label) : gt`Mixed`;
+                }}
+              </SelectValue>
+            </SelectTrigger>
+            <SelectPopup align="end" alignItemWithTrigger={false}>
+              {PROGRESS_FREQUENCIES.map((option) => (
+                <SelectItem key={option.value} value={option.value}>
+                  {messages(option.label)}
+                </SelectItem>
+              ))}
+            </SelectPopup>
+          </Select>
+        }
+      />
+    </>
+  );
+}
+
 function PromptSuggestionsRow() {
   const setting = useSearchableSetting();
   const settings = useScopedSettings();
@@ -2301,6 +2396,11 @@ export function ThreadsSettingsPanel() {
         </SettingsSection>
       ) : null}
 
+      {!isProjectScope ? (
+        <SettingsSection id="progress-updates" title={gt`OMP & AGY`}>
+          <AgentProgressRows />
+        </SettingsSection>
+      ) : null}
       <SettingsSection id="text-generation" title={gt`Text generation`}>
         <SettingsRow
           serverScoped

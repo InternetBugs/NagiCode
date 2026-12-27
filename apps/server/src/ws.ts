@@ -15,6 +15,7 @@ import {
 import * as Context from "effect/Context";
 import * as NodeHttpServerRequest from "@effect/platform-node/NodeHttpServerRequest";
 import * as SecureRandom from "effect/crypto/SecureRandom";
+import * as AgentTeams from "./agentOrchestration/AgentTeams.ts";
 import * as AgentMcpServers from "./mcp/AgentMcpServers.ts";
 import { listAgentTools } from "./mcp/resolveAgentTools.ts";
 import * as Orchestrator from "./orchestration-v2/Orchestrator.ts";
@@ -45,6 +46,7 @@ import {
   authScopeResponse,
   AuthAccessStreamError,
   type AuthAccessStreamEvent,
+  AgentTeamError,
   AuthOrchestrationOperateScope,
   AuthTerminalOperateScope,
   AuthProvidersManageScope,
@@ -1938,6 +1940,8 @@ export const layerWsRpc = (
       const currentSessionId = currentSession.sessionId;
       const sql = yield* SqlClient.SqlClient;
       const threadManagement = yield* ThreadManagementService.ThreadManagementService;
+      // Optional so RPC tests that build their own service layers stay valid; production always provides it.
+      const agentTeams = yield* Effect.serviceOption(AgentTeams.AgentTeams);
       const intakeContext = yield* Effect.context<
         | ThreadManagementService.ThreadManagementService
         | ThreadLaunchService.ThreadLaunchService
@@ -4589,6 +4593,20 @@ export const layerWsRpc = (
             Effect.map(resourceTelemetry.subscribe, ({ latest, changes }) =>
               Stream.concat(Stream.make(latest), changes),
             ),
+          ),
+        [WS_METHODS.subscribeAgentTeam]: (input) =>
+          agentTeams.pipe(
+            Option.match({
+              onNone: () => Stream.fail(new AgentTeamError({ reason: "unavailable" })),
+              onSome: (teams) => teams.subscribe(input.threadId),
+            }),
+          ),
+        [WS_METHODS.agentTeamAction]: (input) =>
+          agentTeams.pipe(
+            Option.match({
+              onNone: () => Effect.fail(new AgentTeamError({ reason: "unavailable" })),
+              onSome: (teams) => teams.act(input),
+            }),
           ),
       });
       const splitHandlers: Pick<typeof handlers, SplitWsRpc["_tag"]> = handlers;

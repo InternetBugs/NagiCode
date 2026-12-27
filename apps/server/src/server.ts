@@ -61,6 +61,9 @@ import * as SpeechService from "./speech/SpeechService.ts";
 import * as CloudSpeech from "./speech/CloudSpeech.ts";
 import { speechHttpApiLayer } from "./speech/http.ts";
 import * as CompanionHttp from "./companion/http.ts";
+import * as AgentOrchestrationGit from "./agentOrchestration/git.ts";
+import * as AgentTeams from "./agentOrchestration/AgentTeams.ts";
+import * as TeamStore from "./agentOrchestration/TeamStore.ts";
 import * as CompanionMemory from "./companion/Memory.ts";
 import * as CompanionPortraits from "./companion/Portraits.ts";
 import * as SelfRelayHttp from "./selfRelay/http.ts";
@@ -827,6 +830,17 @@ const layerRuntimeCoreDependencies = layerRuntimeCoreDependenciesBase.pipe(
   Layer.provideMerge(ServerSecretStore.layer),
 );
 
+const layerAgentTeams = AgentTeams.layer.pipe(
+  Layer.provide(TeamStore.layer),
+  Layer.provide(
+    AgentOrchestrationGit.layer.pipe(
+      Layer.provide(GitVcsDriver.layer),
+      Layer.provide(VcsProcess.layer),
+      Layer.provide(layerServerSettings),
+    ),
+  ),
+);
+
 const layerSelfRelay = SelfRelayService.layer.pipe(
   Layer.provide(layerRuntimeCoreDependencies),
   Layer.provide(layerBackground),
@@ -898,7 +912,7 @@ const layerMakeRoutes = Layer.mergeAll(
     BrowserExtension.routeLayer,
     PreviewTunnel.routeLayer,
     ServerHttp.layerStaticAndDevRoute,
-    Ws.layer.pipe(Layer.provide(CompanionMemory.layer)),
+    Ws.layer.pipe(Layer.provide(CompanionMemory.layer), Layer.provide(layerAgentTeams)),
     speechStreamRouteLayer,
     SpeechSynthesisStreams.speechSynthesisAudioRouteLayer,
   ),

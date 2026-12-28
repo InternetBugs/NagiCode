@@ -5188,6 +5188,16 @@ describe("OpenCodeAdapterV2", () => {
     const fullAccess = openCodePermissionRules(runtimePolicy("full-access"));
     assert.equal(permissionAction(fullAccess, "bash"), "allow");
     assert.equal(permissionAction(fullAccess, "edit"), "allow");
+    const coordinator = openCodePermissionRules(
+      runtimePolicy("full-access", { teamRole: "coordinator" }),
+    );
+    const worker = openCodePermissionRules(runtimePolicy("full-access", { teamRole: "worker" }));
+    assert.equal(permissionAction(fullAccess, "task"), "allow");
+    assert.equal(permissionAction(coordinator, "task"), "deny");
+    assert.equal(permissionAction(coordinator, "t3-code_delegate_task"), "allow");
+    assert.equal(permissionAction(worker, "task"), "deny");
+    assert.equal(permissionAction(worker, "t3-code_delegate_task"), "deny");
+    assert.equal(permissionAction(worker, "t3-code_agent_team"), "allow");
     const fullAccessRulesCopiedToTaskChildren = fullAccess.filter(
       (rule) => rule.permission === "external_directory" || rule.action === "deny",
     );

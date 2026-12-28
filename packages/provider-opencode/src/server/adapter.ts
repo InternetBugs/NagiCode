@@ -62,6 +62,7 @@ import { brokenVersionDetail } from "@t3tools/provider-core/server/compatibility
 import * as ProviderHost from "@t3tools/provider-core/server/ProviderHost";
 import { mcpToolPresentation } from "@t3tools/provider-core/server/mcpToolPresentation";
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
+import { blockedTeamMcpTools } from "@t3tools/provider-core/server/mcpSession";
 import * as ProviderEventLoggers from "@t3tools/provider-core/server/ProviderEventLoggers";
 import {
   structuralProtocolMethod,
@@ -828,7 +829,14 @@ export function openCodePermissionRules(
     pattern: name,
     action: "deny" as const,
   }));
-  return [...openCodeRuntimePermissionRules(runtimePolicy), ...skillRules];
+  const rules = [...openCodeRuntimePermissionRules(runtimePolicy), ...skillRules];
+  if (runtimePolicy.teamRole !== undefined) {
+    rules.push({ permission: "task", pattern: "*", action: "deny" });
+    for (const tool of blockedTeamMcpTools(runtimePolicy.teamRole)) {
+      rules.push({ permission: `t3-code_${tool}`, pattern: "*", action: "deny" });
+    }
+  }
+  return rules;
 }
 
 function openCodeRuntimePermissionRules(
@@ -1320,11 +1328,6 @@ export const makeOpenCodeAdapterV2 = Effect.fn("makeOpenCodeAdapterV2")(function
 
         const mcpSession = yield* mcpSessions.read(input.threadId);
         const hasT3Mcp = mcpSession !== undefined && !connection.external;
-        const orchestrationSystemPrompt = t3OrchestrationSystemPrompt(
-          hasT3Mcp,
-          mcpSession?.capabilities?.has("device") === true,
-          mcpSession?.capabilities?.has("preview") === true,
-        );
         if (hasT3Mcp) {
           yield* OpenCodeRuntime.runOpenCodeSdk("mcp.add", () =>
             client.mcp.add({
@@ -3851,7 +3854,12 @@ export const makeOpenCodeAdapterV2 = Effect.fn("makeOpenCodeAdapterV2")(function
             ...(agent === undefined ? {} : { agent }),
             ...(variant === undefined ? {} : { variant }),
             system: [
-              orchestrationSystemPrompt,
+              t3OrchestrationSystemPrompt(
+                hasT3Mcp,
+                mcpSession?.capabilities?.has("device") === true,
+                mcpSession?.capabilities?.has("preview") === true,
+                turn.runtimePolicy.teamRole,
+              ),
               buildRuntimeInstructions({
                 harness: "OpenCode",
                 model: turn.modelSelection.model,

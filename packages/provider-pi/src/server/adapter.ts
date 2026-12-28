@@ -86,6 +86,7 @@ import {
   PI_T3_COMPACTION_POINT_STATUS,
   PI_T3_PREPARED_COMPACTION_COMMAND,
   PI_T3_SERVICE_TIER_COMMAND,
+  PI_T3_TEAM_ROLE_COMMAND,
 } from "./mcpExtensionSource.ts";
 import { PI_STANDARD_SERVICE_TIER } from "./modelCapabilities.ts";
 
@@ -749,6 +750,7 @@ export const makePiAdapterV2 = Effect.fn("makePiAdapterV2")(function* (
       // Pi reloads extensions (resetting the tier) on paths the adapter cannot see, so a chosen tier
       // is resent every turn; Standard sends a clear only when an earlier tier may still be set.
       let serviceTierMayBeSet = false;
+      let teamRoleMayBeSet = false;
       let appliedSessionName: string | null = null;
       const outOfTurnExtensionErrors: Array<PiRpcRecord> = [];
       let lastKnownLeaf: string | null = null;
@@ -4028,7 +4030,24 @@ export const makePiAdapterV2 = Effect.fn("makePiAdapterV2")(function* (
             const continuation =
               turnInput.message.createdBy === "agent" &&
               turnInput.message.creationSource === "provider";
-            if (!continuation) yield* applySelection(turnInput.modelSelection);
+            if (!continuation) {
+              yield* applySelection(turnInput.modelSelection);
+              const { teamRole } = turnInput.runtimePolicy;
+              if (teamRole !== undefined || teamRoleMayBeSet) {
+                teamRoleMayBeSet = true;
+                const result = yield* request({
+                  type: "prompt",
+                  message: `/${PI_T3_TEAM_ROLE_COMMAND} ${teamRole ?? ""}`.trimEnd(),
+                });
+                const disposition = recordString(result, "disposition");
+                if (disposition !== undefined && disposition !== "handled") {
+                  return yield* protocolError(
+                    "NagiCode's Pi extension did not apply the team role",
+                  );
+                }
+                teamRoleMayBeSet = teamRole !== undefined;
+              }
+            }
             yield* syncBackgroundCompaction(continuation);
             if (turnInput.appThread.title !== appliedSessionName) {
               yield* request({

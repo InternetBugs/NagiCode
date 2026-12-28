@@ -146,7 +146,9 @@ import {
 } from "../agentOrchestration/plan.ts";
 import * as TeamStore from "../agentOrchestration/TeamStore.ts";
 import {
+  dispatchKey,
   gateDispatch,
+  teamCompanion,
   recordTeamTask,
   reserveTeamTask,
   taskBrief,
@@ -3369,6 +3371,8 @@ const make = Effect.gen(function* () {
                 clientRequestId: input.clientRequestId,
                 isolation: input.isolation,
                 remote: false,
+                planMode: parent.thread.interactionMode === "plan" || input.interactionMode === "plan",
+                parentThreadId: parent.thread.lineage.relationshipToParent === "subagent" ? parent.thread.lineage.parentThreadId : null,
                 isRetry: isRetryOfAcceptedDelegation,
               },
               now,
@@ -3389,16 +3393,29 @@ const make = Effect.gen(function* () {
       const recordTeamOutcome = (outcome: TeamTaskOutcome) =>
         teamTask?.checkout === undefined || teamStoreService === undefined
           ? Effect.void
-          : recordTeamTask(teamStoreService, teamTask.team.threadId, teamTask.job.id, now, outcome);
+          : recordTeamTask(teamStoreService, teamTask.team.threadId, teamTask.job.id, now, outcome, dispatchKey(teamTask.job));
       // A reserved slot must not stay taken when the dispatch never happens.
       const recordTeamFailure = (error: { readonly message: string }) =>
         recordTeamOutcome({ type: "failed", reason: error.message });
-      // The team owns model choice for its tasks. A companion's own preference is resolved
-      // by its id, which only the scheduler's assignment does.
+      const companion =
+        teamTask && companionMemory && !isRetryOfAcceptedDelegation
+          ? yield* teamCompanion(
+              companionMemory,
+              serverSettings,
+              parent.thread.id,
+              parentRun.id,
+              teamTask.job,
+              input.task,
+            ).pipe(Effect.orElseSucceed(() => undefined))
+          : undefined;
+      const companionId = companion?.id ?? teamTask?.job.companionId ?? null;
       const teamTarget =
         teamTask === undefined
           ? undefined
-          : (teamDispatchTarget(teamTask.team, teamTask.job, input.target, undefined) ?? {});
+          : teamDispatchTarget(teamTask.team, teamTask.job, input.target, companion?.target);
+      const task = teamTask === undefined ? input.task :
+        (companionId === null ? input.task : "[companion:" + companionId + "] " + input.task.replace(/^\s*\[companion:[\w-]+\]\s*/u, "")) +
+        "\n\n" + taskBrief(teamTask.job);
       const preference =
         companionMemory && !input.target && !isRetryOfAcceptedDelegation && teamTask === undefined
           ? yield* companionMemory
@@ -3504,7 +3521,7 @@ const make = Effect.gen(function* () {
         workspaceStrategy = {
           type: "existing_worktree",
           worktreePath: teamWorktreePath,
-          ...(teamTask.job.branch === null ? {} : { branch: teamTask.job.branch }),
+          branch: teamTask.checkout?.branch ?? teamTask.job.branch ?? undefined,
         };
       }
       const parentNodeId = parentRun.rootNodeId;
@@ -3524,10 +3541,7 @@ const make = Effect.gen(function* () {
               parentThreadId: scope.thread.threadId,
               parentRunId: parentRun.id,
               parentNodeId,
-              task:
-                teamTask === undefined
-                  ? taskPrompt(input)
-                  : `${taskPrompt(input)}\n\n${taskBrief(teamTask.job)}`,
+              task: taskPrompt({ ...input, task, role: teamTask?.job.role ?? input.role }),
               ...(teamTitle === undefined ? {} : { title: teamTitle }),
               modelSelection: target.modelSelection,
               runtimeMode,
@@ -3568,7 +3582,7 @@ const make = Effect.gen(function* () {
           }
           const taskId = taskEvent.event.payload.id;
           const childThreadId = taskEvent.event.payload.childThreadId;
-          yield* recordTeamOutcome({ type: "dispatched", childThreadId, delegateId: taskId });
+          yield* recordTeamOutcome({ type: "dispatched", childThreadId, delegateId: taskId, model: taskEvent.event.payload.modelSelection ?? target.modelSelection, companionId });
           const childRunEvent = result.storedEvents.find(
             (stored) =>
               stored.event.type === "run.created" && stored.event.threadId === childThreadId,

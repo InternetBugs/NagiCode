@@ -1,6 +1,6 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { type OrchestratorMcpTarget, ProviderInstanceId, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, type OrchestratorMcpTarget, ProviderInstanceId, ThreadId } from "@t3tools/contracts";
 import { assert, it } from "@effect/vitest";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
@@ -17,6 +17,7 @@ import { make } from "./AgentTeams.ts";
 import {
   type DispatchDecision,
   type DispatchRequest,
+  dispatchKey,
   gateDispatch,
   recordTeamTask,
   reserveTeamTask,
@@ -110,7 +111,7 @@ it.live("leaves ordinary threads and children of ordinary threads alone", () =>
 
 it.live("refuses work that the team plan does not cover", () =>
   Effect.gen(function* () {
-    const { gate, job, plan } = yield* fixture;
+    const { gate, job, plan, store } = yield* fixture;
     yield* plan([job("login"), job("tests", { dependencies: ["login"] })]);
 
     assert.strictEqual(refusal(yield* gate({ isolation: undefined }))?.code, "invalid_request");
@@ -123,6 +124,12 @@ it.live("refuses work that the team plan does not cover", () =>
       "invalid_request",
     );
     assert.strictEqual(refusal(yield* gate({ remote: true }))?.code, "invalid_request");
+    const environmentId = EnvironmentId.make("peer");
+    const remote = { remote: true, environmentId };
+    assert.strictEqual(refusal(yield* gate(remote))?.code, "capability_denied");
+    yield* store.configure({ ...(yield* store.read).settings, remoteEnvironments: [environmentId] });
+    assert.strictEqual((yield* gate(remote)).type, "reserve");
+    assert.strictEqual(refusal(yield* gate({ ...remote, planMode: true }))?.code, "capability_denied");
     assert.match(refusal(yield* gate({ clientRequestId: "tests" }))?.message ?? "", /depends on/);
 
     yield* plan([job("login", { status: "working", childThreadId })]);
@@ -130,6 +137,8 @@ it.live("refuses work that the team plan does not cover", () =>
       refusal(yield* gate({ callerThreadId: childThreadId }))?.code,
       "capability_denied",
     );
+    yield* store.change(threadId, (team) => ({ ...team, enabled: false, status: "draining" }));
+    assert.strictEqual(refusal(yield* gate({}))?.code, "capability_denied");
   }).pipe(Effect.scoped, Effect.provide(layer)),
 );
 
@@ -165,24 +174,38 @@ it.live("takes one slot per task, keeps its worktree for a retry and records wha
       type: "dispatched",
       childThreadId,
       delegateId: "node:1",
-    });
+      model: model("actual"),
+      companionId: "ibuki",
+    }, "login");
     const running = yield* task("login");
     assert.strictEqual(running?.status, "working");
     assert.strictEqual(running?.childThreadId, childThreadId);
     assert.strictEqual(running?.delegateId, "node:1");
+    assert.deepStrictEqual(running?.model, model("actual"));
+    assert.strictEqual(running?.companionId, "ibuki");
 
-    yield* recordTeamTask(store, threadId, "login", now, {
-      type: "failed",
-      reason: "provider unavailable",
-    });
-    const failed = yield* task("login");
-    assert.strictEqual(failed?.status, "failed");
-    assert.match(failed?.progress ?? "", /provider unavailable/);
-
-    const retried = yield* reserveTeamTask(store, git, request({}), now);
+    yield* store.change(threadId, (team) => ({
+      ...team,
+      tasks: team.tasks.map((item) => ({ ...item, status: "queued" as const })),
+    }));
+    const queued = (yield* task("login"))!;
+    const key = dispatchKey(queued);
+    assert.notStrictEqual(key, "login");
+    assert.strictEqual(dispatchKey({ ...queued, updatedAt: now + 1 }), key);
+    assert.isAtMost(dispatchKey({ ...queued, id: "x".repeat(256) }).length, 256);
+    const old = yield* reserveTeamTask(store, git, request({ isRetry: true }), now);
+    assert.isUndefined(old?.checkout);
+    assert.strictEqual((yield* task("login"))?.status, "queued");
+    const retried = yield* reserveTeamTask(store, git, request({ clientRequestId: key }), now);
     assert.isFalse(retried?.checkout?.owned);
     assert.strictEqual(retried?.checkout?.cwd, checkout.cwd);
     assert.strictEqual((yield* task("login"))?.attempts, 2);
+    const failed = { type: "failed", reason: "provider unavailable" } as const;
+    yield* recordTeamTask(store, threadId, "login", now, failed, "login");
+    assert.strictEqual((yield* task("login"))?.status, "starting");
+    yield* recordTeamTask(store, threadId, "login", now, failed, key);
+    assert.strictEqual((yield* task("login"))?.status, "failed");
+    assert.match((yield* task("login"))?.progress ?? "", /provider unavailable/);
 
     const briefJob = yield* task("login");
     if (briefJob === undefined) return;
@@ -234,23 +257,25 @@ it.live("picks a team task's model from the most specific source", () =>
     );
     const attempts = (count: number) => ({ attempts: count });
 
-    // What the coordinator passed in only fills a gap the team has no answer for.
+
     assert.strictEqual(pick(base, {}, none, none), undefined);
     assert.strictEqual(pick(base, {}, requested, none), "requested");
     assert.strictEqual(pick(base, {}, none, companion), "companion");
-    assert.strictEqual(pick(base, {}, requested, companion), "companion");
+    assert.strictEqual(pick(base, {}, requested, companion), "requested");
     assert.strictEqual(pick(base, { model: model("reassigned") }, none, none), "reassigned");
 
-    assert.strictEqual(pick(role, { companionId: "ibuki" }, none, none), undefined);
+    assert.strictEqual(pick(role, { companionId: "ibuki" }, none, none), "role");
     assert.strictEqual(pick(role, {}, none, none), "role");
     assert.strictEqual(pick(role, {}, none, companion), "companion");
-    assert.strictEqual(pick(role, {}, requested, none), "role");
+    assert.strictEqual(pick(role, {}, requested, none), "requested");
 
     assert.strictEqual(pick(squad, {}, none, none), "preset");
-    assert.strictEqual(pick(squad, {}, requested, companion), "preset");
+    assert.strictEqual(pick(squad, {}, requested, companion), "requested");
+    assert.strictEqual(pick(squad, {}, none, companion), "preset");
 
-    assert.strictEqual(pick(fallen, attempts(0), requested, companion), "preset");
-    assert.strictEqual(pick(fallen, attempts(2), requested, companion), "preset");
+    assert.strictEqual(pick(fallen, attempts(0), requested, companion), "requested");
+    assert.strictEqual(pick(fallen, attempts(2), none, companion), "preset");
+    assert.strictEqual(pick(fallen, { attempts: 1, delegateId: "old", model: model("actual") }, none, companion), "fallback");
     assert.strictEqual(pick(fallen, attempts(1), requested, companion), "fallback");
     assert.strictEqual(
       pick(fallen, { ...attempts(1), model: model("reassigned") }, requested, companion),

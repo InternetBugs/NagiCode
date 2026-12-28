@@ -1,13 +1,23 @@
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- a synchronous digest keeps retry ids stable in the pure prompt and ledger builders
+import { hash } from "node:crypto";
+
 import {
   AgentTeamError,
+  companionRunAuthor,
+  threadCompanions,
+  type RunId,
+  type EnvironmentId,
   type ModelSelection,
   type OrchestratorMcpTarget,
   type ThreadId,
 } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 
+import type * as CompanionMemory from "../companion/Memory.ts";
+import { chooseHelper } from "../companion/team.ts";
+import type * as ServerSettings from "../serverSettings.ts";
 import * as Git from "./git.ts";
-import { canReserve, type Job, type Ledger, type Team } from "./team.ts";
+import { canReserve, type Job, type Ledger, replaceJob, type Team } from "./team.ts";
 import type * as TeamStore from "./TeamStore.ts";
 
 export interface DispatchRequest {
@@ -15,6 +25,9 @@ export interface DispatchRequest {
   readonly clientRequestId: string | undefined;
   readonly isolation: "shared" | "worktree" | undefined;
   readonly remote: boolean;
+  readonly environmentId?: EnvironmentId | undefined;
+  readonly planMode?: boolean;
+  readonly parentThreadId?: ThreadId | null;
   /** A replay of a delegation whose command already has a receipt. */
   readonly isRetry: boolean;
 }
@@ -54,6 +67,12 @@ export function refusalReason(code: Refusal["code"]): AgentTeamError["reason"] {
   return code === "capability_denied" ? "permission" : "invalid";
 }
 
+/** The coordinator passes this as clientRequestId. Each new attempt needs its own receipt. */
+export function dispatchKey(job: Job): string {
+  if (job.attempts === 0) return job.id;
+  return `retry:${job.attempts + 1}:${hash("sha256", job.id, "hex")}`;
+}
+
 /** Whether `delegate_task` from this thread runs under a team plan, and with which task. */
 export function gateDispatch(
   ledger: Ledger,
@@ -62,7 +81,10 @@ export function gateDispatch(
 ): DispatchDecision {
   if (
     ledger.teams.some((team) =>
-      team.tasks.some((job) => job.childThreadId === request.callerThreadId),
+      (team.threadId === request.parentThreadId && team.integration !== undefined) ||
+      team.tasks.some((job: Job & { readonly previousChildren?: readonly ThreadId[] }) =>
+        job.childThreadId === request.callerThreadId || job.previousChildren?.includes(request.callerThreadId),
+      ),
     )
   ) {
     return refuse(
@@ -71,11 +93,11 @@ export function gateDispatch(
     );
   }
   const team = ledger.teams.find((item) => item.threadId === request.callerThreadId);
-  if (team === undefined || !team.enabled) return { type: "passthrough" };
+  if (team === undefined) return { type: "passthrough" };
   if (request.isRetry) {
     // A replay is never refused: it continues the team task whose command was accepted, and any
     // other accepted command (one from before the team existed) replays as it did then.
-    const started = team.tasks.find((item) => item.id === request.clientRequestId);
+    const started = team.tasks.find((item) => (item.key ?? item.id) === request.clientRequestId);
     return started !== undefined &&
       started.branch !== null &&
       started.worktreePath !== null &&
@@ -83,14 +105,16 @@ export function gateDispatch(
       ? { type: "reuse", team, job: started }
       : { type: "passthrough" };
   }
+  if (!team.enabled) {
+    return team.status === "draining"
+      ? refuse("capability_denied", "Orchestration is closing. Only existing work may finish.")
+      : { type: "passthrough" };
+  }
   if (team.integration === undefined) {
     return refuse(
       "invalid_request",
       "The team has no integration worktree; turn orchestration off and on again.",
     );
-  }
-  if (request.remote) {
-    return refuse("invalid_request", "A team task cannot run on another machine yet.");
   }
   if (request.isolation !== "worktree") {
     return refuse(
@@ -104,16 +128,25 @@ export function gateDispatch(
       "Pass the planned task's id as clientRequestId, so the dispatch is bound to that task and safe to retry.",
     );
   }
-  const job = team.tasks.find((item) => item.id === request.clientRequestId);
+  const job = team.tasks.find((item) => dispatchKey(item) === request.clientRequestId);
   if (job === undefined) {
     return refuse(
       "invalid_request",
       `The team has no task "${request.clientRequestId}". Add it to the plan with the agent_team tool first.`,
     );
   }
-  const reason = canReserve(ledger, team, job, now);
-  if (reason !== null) return refuse("invalid_request", reasonMessage(reason));
-  return { type: "reserve", team, job };
+  if (request.planMode && job.role !== "research") {
+    return refuse("capability_denied", "Plan mode only allows research tasks.");
+  }
+  if (request.remote !== (request.environmentId !== undefined)) {
+    return refuse("invalid_request", "Pass target.environmentId for a remote task.");
+  }
+  const assigned = { ...job, environmentId: request.environmentId ?? null };
+  const reason = canReserve(ledger, team, assigned, now);
+  if (reason !== null) {
+    return refuse(reason === "permission" ? "capability_denied" : "invalid_request", reasonMessage(reason));
+  }
+  return { type: "reserve", team, job: assigned };
 }
 
 /** The checkout a task works in: its own from the integration head, or the one a failed attempt left behind. */
@@ -141,6 +174,7 @@ export function openTaskCheckout(
 export function slotJob(job: Job, now: number, isRetry: boolean): Job {
   return {
     ...job,
+    key: dispatchKey(job),
     status: "starting",
     previousStatus: job.status,
     attempts: isRetry ? job.attempts : job.attempts + 1,
@@ -163,7 +197,7 @@ export function checkoutJob(job: Job, checkout: Git.TaskCheckout, now: number): 
 
 export function dispatchedJob(
   job: Job,
-  binding: { readonly childThreadId: ThreadId | null; readonly delegateId: string },
+  binding: Extract<TeamTaskOutcome, { type: "dispatched" }>,
   now: number,
 ): Job {
   return {
@@ -171,6 +205,8 @@ export function dispatchedJob(
     status: "working",
     childThreadId: binding.childThreadId,
     delegateId: binding.delegateId,
+    model: binding.model,
+    companionId: binding.companionId,
     eventAt: now,
     updatedAt: now,
   };
@@ -180,7 +216,7 @@ export function failedJob(job: Job, reason: string, now: number): Job {
   return {
     ...job,
     status: "failed",
-    progress: `${job.progress}${job.progress.length === 0 ? "" : "\n"}Dispatch failed: ${reason}`,
+    progress: `${job.progress}${job.progress.length === 0 ? "" : "\n"}Dispatch failed: ${reason}`.slice(-32_000),
     eventAt: now,
     updatedAt: now,
   };
@@ -192,6 +228,8 @@ export type TeamTaskOutcome =
       readonly type: "dispatched";
       readonly childThreadId: ThreadId | null;
       readonly delegateId: string;
+      readonly model: ModelSelection;
+      readonly companionId: string | null;
     }
   | { readonly type: "failed"; readonly reason: string };
 
@@ -202,18 +240,19 @@ export function recordTeamTask(
   taskId: string,
   now: number,
   outcome: TeamTaskOutcome,
+  key: string,
 ): Effect.Effect<void> {
   return store
     .change(threadId, (team) => {
       const job = team.tasks.find((item) => item.id === taskId);
-      if (job === undefined) return team;
+      if (job?.key !== key || job.status !== "starting") return team;
       const updated =
         outcome.type === "failed"
           ? failedJob(job, outcome.reason, now)
           : outcome.type === "reserved"
             ? checkoutJob(job, outcome.checkout, now)
             : dispatchedJob(job, outcome, now);
-      return { ...team, tasks: team.tasks.with(team.tasks.indexOf(job), updated) };
+      return replaceJob(team, updated);
     })
     .pipe(
       Effect.asVoid,
@@ -249,10 +288,7 @@ export const reserveTeamTask = Effect.fn("AgentOrchestration.reserveTeamTask")(f
     const decision = gateDispatch(ledger, request, now);
     seen.decision = decision;
     if (decision.type === "reserve") {
-      return {
-        ...team,
-        tasks: team.tasks.with(team.tasks.indexOf(decision.job), slotJob(decision.job, now, false)),
-      };
+      return replaceJob(team, slotJob(decision.job, now, false));
     }
     if (decision.type === "refuse") {
       return new AgentTeamError({
@@ -273,19 +309,40 @@ export const reserveTeamTask = Effect.fn("AgentOrchestration.reserveTeamTask")(f
       recordTeamTask(store, team.threadId, job.id, now, {
         type: "failed",
         reason: `Could not open the task's worktree: ${error.message}`,
-      }),
+      }, dispatchKey(job)),
     ),
   );
-  yield* recordTeamTask(store, team.threadId, job.id, now, { type: "reserved", checkout });
+  yield* recordTeamTask(store, team.threadId, job.id, now, { type: "reserved", checkout }, dispatchKey(job));
   return { team, job, checkout };
 });
 
-/**
- * Which model a team task runs on, most specific first: the model the user reassigned it to, the
- * fallback configured for a failed attempt, the preset's model for the role, the companion's own
- * model, the orchestration default for the role, then what the main window inherited or asked for.
- * In orchestration mode the team owns model choice, so a `delegate_task` target is the last resort.
- */
+export const teamCompanion = Effect.fn("AgentOrchestration.teamCompanion")(function* (
+  memory: CompanionMemory.Memory["Service"],
+  settings: ServerSettings.ServerSettingsService["Service"],
+  threadId: ThreadId,
+  runId: RunId,
+  job: Job,
+  prompt: string,
+) {
+  const config = yield* settings.getSettings;
+  if (!config.companion?.enabled) return;
+  const team = yield* memory.team({ type: "read" });
+  if (!team) return;
+  const author = companionRunAuthor(team, threadId, runId);
+  const lead = author === undefined ? threadCompanions(config, team, threadId).leadId : author?.id;
+  if (!lead) return;
+  const id = job.companionId ?? chooseHelper(config, team, lead, prompt, threadId);
+  if (!id) return;
+  const model = team.roles.find((role) => role.id === id)?.model;
+  return {
+    id,
+    target: model
+      ? { providerInstanceId: model.instanceId, model: model.model, ...(model.options ? { options: model.options } : {}) }
+      : undefined,
+  };
+});
+
+/** A recorded model describes the previous child. Only an unbound assignment overrides a fallback. */
 export function teamDispatchTarget(
   team: Team,
   job: Job,
@@ -304,11 +361,12 @@ export function teamDispatchTarget(
   const fallback =
     job.attempts > 0 ? team.settings.fallbacks[job.role]?.[job.attempts - 1] : undefined;
   return (
-    fromModel(job.model ?? undefined) ??
+    fromModel(job.delegateId === undefined ? job.model ?? undefined : undefined) ??
     fromModel(fallback) ??
+    (requested?.model === undefined ? undefined : requested) ??
     fromModel(preset?.models[job.role]) ??
     companion ??
-    fromModel(job.companionId ? undefined : team.settings.models[job.role]) ??
+    fromModel(team.settings.models[job.role]) ??
     requested
   );
 }

@@ -5808,6 +5808,7 @@ describe("CodexAdapterV2 post-settle continuation", () => {
             dispatchMode: { type: "start_immediately" },
           });
           yield* worker.drain();
+          assert.isNull((yield* Ref.get(driver.state)).failure);
           yield* Fiber.join(retrying);
           assert.equal(
             (yield* orchestrator.getThreadProjection(threadId)).runs.at(-1)?.status,
@@ -5821,6 +5822,7 @@ describe("CodexAdapterV2 post-settle continuation", () => {
             Effect.forkChild({ startImmediately: true }),
           );
           yield* TestClock.adjust("2 seconds");
+          assert.isNull((yield* Ref.get(driver.state)).failure);
           yield* Fiber.join(completed);
           yield* worker.drain();
           const projection = yield* orchestrator.getThreadProjection(threadId);
@@ -7987,6 +7989,9 @@ describe("CodexAdapterV2 post-settle continuation", () => {
           yield* encodeStringJson(cwd),
         ),
       );
+      const driver = yield* CodexReplay.makeReplayDriver(
+        withConfigReads(localTranscript, "Background stop untracked"),
+      );
       const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
       for (const args of [
         ["init", "--quiet"],
@@ -8041,6 +8046,7 @@ describe("CodexAdapterV2 post-settle continuation", () => {
           dispatchMode: { type: "start_immediately" },
         });
         yield* worker.drain();
+        assert.isNull((yield* Ref.get(driver.state)).failure);
         yield* Fiber.join(settled);
         yield* worker.drain();
         // regression: #37290 the command stayed running, and the thread waiting, until Stop.
@@ -8060,9 +8066,7 @@ describe("CodexAdapterV2 post-settle continuation", () => {
         Effect.provide(
           ProviderReplayHarness.layerWithRegistry(
             { name: "codex-background-stop-untracked", runtimePolicyOverride: { cwd } },
-            CodexAdapterV2Testkit.layer({
-              transcript: withConfigReads(localTranscript, "Background stop untracked"),
-            }),
+            CodexAdapterV2Testkit.layer({ transcript: localTranscript, driver }),
             orchestratorReplayOptions,
           ),
         ),

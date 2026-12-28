@@ -15,11 +15,12 @@ import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
 import type * as Stream from "effect/Stream";
 
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import * as ProjectService from "../project/ProjectService.ts";
-import { configure, type Workspace } from "./bootstrap.ts";
+import { configure, configureLocked, type Workspace } from "./bootstrap.ts";
 import { actOnTask, control, wake, type Runtime } from "./controls.ts";
 import { dispatchedJob } from "./dispatch.ts";
 import * as Git from "./git.ts";
@@ -44,6 +45,7 @@ export class AgentTeams extends Context.Service<
 >()("t3/agentOrchestration/AgentTeams") {}
 
 type Deps = Workspace & Runtime;
+const isTeamError = Schema.is(AgentTeamError);
 
 const sourceOf = Effect.fn("AgentTeams.sourceOf")(function* (
   threads: ThreadManagementService.ThreadManagementServiceShape,
@@ -183,6 +185,24 @@ export const make = (deps: Deps) => {
               available: located.task ? 0 : availableSlots(ledger, team, now),
             };
           case "plan": {
+            if (team.status === "completed") {
+              if (input.goal === team.goal) return toolResult(team);
+              const checked = decided(
+                applyPlan({ ...team, status: "ready", tasks: [] }, caller, input, now),
+              );
+              if (isTeamError(checked)) return yield* checked;
+              yield* configureLocked(
+                deps,
+                {
+                  type: "configure",
+                  threadId: id,
+                  enabled: true,
+                  preset: team.preset,
+                  concurrency: team.concurrency,
+                },
+                true,
+              );
+            }
             const planned = yield* deps.store.change(id, (current) =>
               decided(applyPlan(current, caller, input, now)),
             );

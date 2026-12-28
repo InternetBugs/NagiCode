@@ -76,7 +76,12 @@ export function applyPlan(
   const startedIds = new Set(started.map((job) => job.id));
   const tasks = [
     ...started,
-    ...input.tasks.filter((task) => !startedIds.has(task.id)).map((task) => newJob(task, now)),
+    ...input.tasks
+      .filter((task) => !startedIds.has(task.id))
+      .map((task) => ({
+        ...newJob(task, now),
+        ...(team.integration ? { goalBranch: team.integration.branch } : {}),
+      })),
   ];
   if (!validatePlan(tasks)) {
     return {

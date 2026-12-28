@@ -122,7 +122,7 @@ export function gateDispatch(
   if (request.clientRequestId === undefined) {
     return refuse(
       "invalid_request",
-      "Pass the planned task’s current clientRequestId, using its task id for the first attempt.",
+      "Pass the task’s current clientRequestId from agent_team status.",
     );
   }
   const job = team.tasks.find((item) => dispatchKey(item) === request.clientRequestId);

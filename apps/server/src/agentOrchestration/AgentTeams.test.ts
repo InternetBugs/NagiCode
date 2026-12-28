@@ -152,7 +152,7 @@ it.live(
       assert.strictEqual(one.branch, two.branch);
       yield* act({ type: "configure", threadId, enabled: false });
       assert.strictEqual((yield* setup).branch, one.branch);
-      yield* manage(
+      const firstPlan = yield* manage(
         threadId,
         {
           action: "plan",
@@ -235,6 +235,19 @@ it.live(
       assert.isTrue((yield* act({ type: "deliver", threadId })).deliveredToSource);
       yield* act({ type: "deliver", threadId });
       assert.strictEqual(yield* read(cwd, "app.txt"), "changed\n");
+      const next = yield* manage(
+        threadId,
+        {
+          action: "plan",
+          goal: "Second goal",
+          tasks: [{ id: "a", title: "App", description: "Improve app" }],
+        },
+        false,
+      );
+      assert.notStrictEqual(next.branch, one.branch);
+      assert.strictEqual(next.tasks.length, 1);
+      assert.notStrictEqual(next.tasks[0]?.clientRequestId, firstPlan.tasks[0]?.clientRequestId);
+      assert.strictEqual(next.tasks[0]?.status, "queued");
     }).pipe(Effect.scoped, Effect.provide(layer)),
 );
 

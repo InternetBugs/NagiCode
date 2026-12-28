@@ -57,57 +57,61 @@ const toggle = (team: Team, action: ConfigureAction): Team => {
   };
 };
 
-export const configure = Effect.fn("AgentTeams.configure")(
-  function* (deps: Workspace, action: ConfigureAction) {
-    const id = action.threadId;
-    const ledger = yield* deps.store.read;
-    const current = ledger.teams.find((item) => item.threadId === id);
-    if (!action.enabled)
-      return yield* deps.store.change(id, (team) => (team.enabled ? toggle(team, action) : team));
-    if (ledger.teams.some((team) => team.tasks.some((job) => job.childThreadId === id)))
-      return yield* new AgentTeamError({ reason: "permission" });
-    const source = yield* deps.source(id);
-    const preset = action.preset === undefined ? (current?.preset ?? null) : action.preset;
-    if (preset !== null && !ledger.settings.presets.some((entry) => entry.name === preset))
-      return yield* new AgentTeamError({ reason: "invalid" });
-    if (
-      current?.integration &&
-      (current.enabled ||
-        (!["completed", "stopped"].includes(current.status) && !current.delivered))
-    ) {
-      return yield* deps.store.change(id, (team) => toggle(team, action));
-    }
-    const head = yield* preflight(deps, source.cwd, {
-      preset,
+export const configureLocked = Effect.fn("AgentTeams.configure")(function* (
+  deps: Workspace,
+  action: ConfigureAction,
+  newGoal = false,
+) {
+  const id = action.threadId;
+  const ledger = yield* deps.store.read;
+  const current = ledger.teams.find((item) => item.threadId === id);
+  if (!action.enabled)
+    return yield* deps.store.change(id, (team) => (team.enabled ? toggle(team, action) : team));
+  if (ledger.teams.some((team) => team.tasks.some((job) => job.childThreadId === id)))
+    return yield* new AgentTeamError({ reason: "permission" });
+  const source = yield* deps.source(id);
+  const preset = action.preset === undefined ? (current?.preset ?? null) : action.preset;
+  if (preset !== null && !ledger.settings.presets.some((entry) => entry.name === preset))
+    return yield* new AgentTeamError({ reason: "invalid" });
+  if (
+    !newGoal &&
+    current?.integration &&
+    (current.enabled || (!["completed", "stopped"].includes(current.status) && !current.delivered))
+  ) {
+    return yield* deps.store.change(id, (team) => toggle(team, action));
+  }
+  const head = yield* preflight(deps, source.cwd, {
+    preset,
+    ...(action.includeChanges === undefined ? {} : { includeChanges: action.includeChanges }),
+  });
+  const startedAt = yield* Clock.currentTimeMillis;
+  const integration = yield* deps.git
+    .createIntegration({
+      cwd: source.cwd,
+      id: yield* randomUuidV4,
+      title: source.title ?? "team",
       ...(action.includeChanges === undefined ? {} : { includeChanges: action.includeChanges }),
-    });
-    const startedAt = yield* Clock.currentTimeMillis;
-    const integration = yield* deps.git
-      .createIntegration({
-        cwd: source.cwd,
-        id: yield* randomUuidV4,
-        title: source.title ?? "team",
-        ...(action.includeChanges === undefined ? {} : { includeChanges: action.includeChanges }),
-        expectedHeadSha: head,
-      })
-      .pipe(Effect.mapError(gitFailure));
-    return yield* deps.store.change(id, (_team, latest) => ({
-      ...initialTeam(id, latest.settings),
-      enabled: true,
-      status: "ready",
-      startedAt,
-      concurrency:
-        action.concurrency ??
-        latest.settings.presets.find((entry) => entry.name === preset)?.concurrency ??
-        latest.settings.concurrency,
-      preset,
-      ...(action.includeChanges === undefined ? {} : { includeChanges: action.includeChanges }),
-      integration,
-      integrationHead: integration.baseSha,
-      branch: integration.branch,
-      worktreePath: integration.cwd,
-      sourceBranch: integration.sourceBranch,
-    }));
-  },
-  (effect, deps, action) => deps.store.withLock(action.threadId, effect),
-);
+      expectedHeadSha: head,
+    })
+    .pipe(Effect.mapError(gitFailure));
+  return yield* deps.store.change(id, (_team, latest) => ({
+    ...initialTeam(id, latest.settings),
+    enabled: true,
+    status: "ready",
+    startedAt,
+    concurrency:
+      action.concurrency ??
+      latest.settings.presets.find((entry) => entry.name === preset)?.concurrency ??
+      latest.settings.concurrency,
+    preset,
+    ...(action.includeChanges === undefined ? {} : { includeChanges: action.includeChanges }),
+    integration,
+    integrationHead: integration.baseSha,
+    branch: integration.branch,
+    worktreePath: integration.cwd,
+    sourceBranch: integration.sourceBranch,
+  }));
+});
+
+export const configure = (deps: Workspace, action: ConfigureAction) =>
+  deps.store.withLock(action.threadId, configureLocked(deps, action));

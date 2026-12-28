@@ -31,6 +31,7 @@ const Job = Schema.Struct({
   key: Schema.optionalKey(Schema.String),
   delegateId: Schema.optionalKey(Schema.String),
   expectedDelegateId: Schema.optionalKey(Schema.String),
+  goalBranch: Schema.optionalKey(Schema.String),
   baseSha: Schema.optionalKey(Schema.String),
   receipt: Schema.optionalKey(Receipt),
   deliverySha: Schema.optionalKey(Schema.String),
@@ -278,8 +279,10 @@ export function canReserve(
 }
 
 export function dispatchKey(job: Job): string {
-  if (job.attempts === 0) return job.id;
-  return `retry:${job.attempts + 1}:${NodeCrypto.hash("sha256", job.id, "hex")}`;
+  if (job.attempts === 0 && !job.goalBranch) return job.id;
+  const key = job.goalBranch ? job.goalBranch + "\n" + job.id : job.id;
+  const prefix = job.attempts === 0 ? "task" : "retry";
+  return `${prefix}:${job.attempts + 1}:${NodeCrypto.hash("sha256", key, "hex")}`;
 }
 
 export function leadModel(settings: Team["settings"], preset: Team["preset"]) {

@@ -149,3 +149,16 @@ export function stubGlobal(name: string, value: unknown): Disposable {
     },
   };
 }
+
+/** Host touchscreens can collapse the composer and suppress keyboard focus in Chromium. */
+export function standardComposerControls(): Disposable {
+  const key = "t3code.touchMode";
+  const previous = localStorage.getItem(key);
+  localStorage.setItem(key, JSON.stringify("standard"));
+  return {
+    [Symbol.dispose]() {
+      if (previous === null) localStorage.removeItem(key);
+      else localStorage.setItem(key, previous);
+    },
+  };
+}

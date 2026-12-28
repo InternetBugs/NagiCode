@@ -26,7 +26,7 @@ import {
   threadWithHistory,
   type FakeDriver,
 } from "../../test/fakeEnvironment";
-import { render } from "../../test/render";
+import { render, standardComposerControls } from "../../test/render";
 
 // The socket is the only fake layer.
 vi.mock("../../../../packages/client-runtime/src/connection/driver.ts", async (importOriginal) => {
@@ -83,6 +83,7 @@ it("sends a Codex follow-up on a cold Claude thread without compacting first", a
     acceptCommands: true,
     providers: [CLAUDE_PROVIDER, CODEX_PROVIDER],
   });
+  using _controls = standardComposerControls();
   __setClientSettingsForTests({
     ...DEFAULT_CLIENT_SETTINGS,
     onboardingCompletedAt: "2026-01-01T00:00:00.000Z",

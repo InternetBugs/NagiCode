@@ -36,7 +36,7 @@ import {
   threadWithHistory,
   type FakeDriver,
 } from "../../test/fakeEnvironment";
-import { act, render, stubGlobal } from "../../test/render";
+import { act, render, standardComposerControls, stubGlobal } from "../../test/render";
 
 const PNG = Uint8Array.from(
   atob(
@@ -557,16 +557,7 @@ it("a stashed prompt ending in a file chip restores with the chip", async () => 
 // regression: #52584 "Ask a question" left the caret before the pull request chip, so `/` opened no menu
 it("a draft opened with a pull request chip starts with the caret after the chip", async () => {
   using _environment = installFakeEnvironment([]);
-  // Chromium can inherit a touchscreen from the host. Touch mode skips composer autofocus.
-  const touchModeKey = "t3code.touchMode";
-  const previousMode = localStorage.getItem(touchModeKey);
-  using _touchMode = {
-    [Symbol.dispose]() {
-      if (previousMode === null) localStorage.removeItem(touchModeKey);
-      else localStorage.setItem(touchModeKey, previousMode);
-    },
-  };
-  localStorage.setItem(touchModeKey, JSON.stringify("standard"));
+  using _controls = standardComposerControls();
   __setClientSettingsForTests({
     ...DEFAULT_CLIENT_SETTINGS,
     onboardingCompletedAt: "2026-01-01T00:00:00.000Z",

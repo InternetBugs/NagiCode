@@ -1,6 +1,11 @@
 import { createMemoryHistory } from "@tanstack/react-router";
 import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
-import { ORCHESTRATION_V2_WS_METHODS, ThreadId, WS_METHODS } from "@t3tools/contracts";
+import {
+  DEFAULT_AGENT_TEAM_SETTINGS,
+  ORCHESTRATION_V2_WS_METHODS,
+  ThreadId,
+  WS_METHODS,
+} from "@t3tools/contracts";
 import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
 import type * as Context from "effect/Context";
 import * as Schema from "effect/Schema";
@@ -110,6 +115,52 @@ vi.mock(import("~/rpc/requestLatencyState"), async (original) => ({
   ...(await original()),
   trackRpcRequestSent: () => {},
 }));
+
+it("enables and disables team orchestration on the current draft before the first send", async () => {
+  using _environment = installFakeEnvironment([]);
+  using _team = answerRpc(WS_METHODS.subscribeAgentTeam, () =>
+    Stream.make({
+      threadId: null,
+      revision: 0,
+      settings: DEFAULT_AGENT_TEAM_SETTINGS,
+      enabled: false,
+      status: "off",
+      goal: "",
+      concurrency: 5,
+      preset: null,
+      branch: null,
+      worktreePath: null,
+      sourceBranch: null,
+      startedAt: null,
+      tokens: 0,
+      cost: null,
+      message: "",
+      tasks: [],
+    }).pipe(Stream.concat(Stream.never)),
+  );
+  __setClientSettingsForTests({
+    ...DEFAULT_CLIENT_SETTINGS,
+    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+  });
+  const draftId = DraftId.make("draft-agent-team");
+  useComposerDraftStore
+    .getState()
+    .setProjectDraftThreadId(scopeProjectRef(ENVIRONMENT_ID, PROJECT_ID), draftId, {
+      threadId: ThreadId.make("thread-agent-team"),
+    });
+  const router = getRouter(createMemoryHistory({ initialEntries: [`/draft/${draftId}`] }));
+  await router.load();
+  await using _app = await render(<AppRoot router={router} />, { router: false });
+  const enable = page.getByRole("button", { name: "Enable agent team" });
+  await expect.element(enable).toBeVisible();
+  await enable.click();
+  const disable = page.getByRole("button", { name: "Disable agent team" });
+  await expect.element(disable).toBeVisible();
+  expect(useComposerDraftStore.getState().getDraftSession(draftId)?.agentTeam?.concurrency).toBe(5);
+  await disable.click();
+  await expect.element(enable).toBeVisible();
+  expect(useComposerDraftStore.getState().getDraftSession(draftId)?.agentTeam).toBeUndefined();
+});
 
 it("a new draft does not load its reserved thread before the server lists it", async () => {
   using _environment = installFakeEnvironment([]);

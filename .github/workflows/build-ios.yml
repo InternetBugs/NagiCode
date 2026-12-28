@@ -20,6 +20,14 @@ on:
         description: "Optional existing Build iOS run ID to publish without rebuilding"
         required: false
         type: string
+      runner:
+        description: "Build machine (github uses macos-15; codemagic triggers Codemagic API)"
+        required: false
+        default: "github"
+        type: choice
+        options:
+          - github
+          - codemagic
 
 concurrency:
   group: build-ios-${{ github.ref }}
@@ -96,7 +104,7 @@ jobs:
   mobile_ios_unsigned:
     name: Mobile iOS Unsigned IPA
     needs: [prepare]
-    if: inputs.publish_from_run_id == ''
+    if: inputs.publish_from_run_id == '' && (inputs.runner == '' || inputs.runner == 'github')
     runs-on: macos-15
     timeout-minutes: 60
     steps:
@@ -179,7 +187,7 @@ jobs:
           mkdir -p "$stage/Payload"
           ditto "$app_path" "$stage/Payload/$(basename "$app_path")"
           mkdir -p release-mobile
-          ipa_out="$PWD/release-mobile/NagiCode-${MOBILE_VERSION}-unsigned.ipa"
+          ipa_out="$PWD/release-mobile/NagiCode-${MOBILE_VERSION}-ios-unsigned.ipa"
           (cd "$stage" && zip -r -y -q "$ipa_out" Payload)
 
           plist="$app_path/Info.plist"
@@ -203,10 +211,53 @@ jobs:
           compression-level: 0
           retention-days: 14
 
+  mobile_ios_codemagic:
+    name: Mobile iOS Unsigned IPA (Codemagic)
+    needs: [prepare]
+    if: inputs.publish_from_run_id == '' && inputs.runner == 'codemagic'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    steps:
+      - name: Checkout action helper
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          sparse-checkout: .github/actions/run-codemagic-build
+
+      - id: vars
+        name: Encode Codemagic build variables
+        env:
+          MOBILE_VERSION: ${{ needs.prepare.outputs.mobile_version }}
+          MOBILE_VERSION_CODE: ${{ needs.prepare.outputs.mobile_version_code }}
+        run: |
+          echo "json=$(jq -nc --arg v "$MOBILE_VERSION" --arg c "$MOBILE_VERSION_CODE" '{MOBILE_VERSION: $v, MOBILE_VERSION_CODE: $c}')" >> "$GITHUB_OUTPUT"
+
+      - name: Build iOS IPA on Codemagic
+        uses: ./.github/actions/run-codemagic-build
+        with:
+          codemagic-api-token: ${{ secrets.CODEMAGIC_API_TOKEN }}
+          codemagic-app-id: ${{ secrets.CODEMAGIC_APP_ID }}
+          workflow-id: ios-unsigned
+          ref-type: ${{ github.ref_type }}
+          ref-name: ${{ github.ref_name }}
+          variables-json: ${{ steps.vars.outputs.json }}
+          artifact-patterns: "*.ipa"
+          required-patterns: "*.ipa"
+          output-dir: release-mobile
+          timeout-minutes: "65"
+
+      - name: Upload iOS unsigned IPA
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mobile-ios-unsigned-ipa
+          path: release-mobile/*.ipa
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
+
   publish_release:
     name: Publish iOS to Pre-release
-    needs: [prepare, mobile_ios_unsigned]
-    if: ${{ !cancelled() && (needs.mobile_ios_unsigned.result == 'success' || (inputs.publish_from_run_id != '' && needs.prepare.result == 'success')) }}
+    needs: [prepare, mobile_ios_unsigned, mobile_ios_codemagic]
+    if: ${{ !cancelled() && (needs.mobile_ios_unsigned.result == 'success' || needs.mobile_ios_codemagic.result == 'success' || (inputs.publish_from_run_id != '' && needs.prepare.result == 'success')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:

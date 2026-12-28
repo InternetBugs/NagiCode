@@ -1,0 +1,84 @@
+name: Run Codemagic build
+description: Trigger a manual Codemagic workflow, poll until completion, cancel on abort, and download matching artifacts.
+inputs:
+  codemagic-api-token:
+    description: Codemagic API token (from CODEMAGIC_API_TOKEN secret)
+    required: true
+  codemagic-app-id:
+    description: Codemagic application ID (from CODEMAGIC_APP_ID secret)
+    required: true
+  workflow-id:
+    description: Workflow key in codemagic.yaml
+    required: true
+  ref-type:
+    description: Git reference type (branch or tag)
+    required: true
+  ref-name:
+    description: Git branch or tag name
+    required: true
+  instance-type:
+    description: Optional Codemagic instance type override
+    required: false
+    default: "mac_mini_m2"
+  variables-json:
+    description: JSON object of non-secret environment variables passed to Codemagic
+    required: false
+    default: "{}"
+  artifact-patterns:
+    description: Comma-separated filename globs to download
+    required: true
+  exclude-patterns:
+    description: Comma-separated filename globs to skip
+    required: false
+    default: ""
+  required-patterns:
+    description: Comma-separated filename globs where at least one match is required
+    required: false
+    default: ""
+  output-dir:
+    description: Directory to store downloaded artifacts
+    required: true
+  poll-interval:
+    description: Seconds between status polls
+    required: false
+    default: "20"
+  timeout-minutes:
+    description: Maximum wait time before cancelling the Codemagic build
+    required: false
+    default: "95"
+outputs:
+  build-id:
+    description: Codemagic build ID
+    value: ${{ steps.run.outputs.build_id }}
+  build-url:
+    description: Codemagic build UI URL
+    value: ${{ steps.run.outputs.build_url }}
+
+runs:
+  using: composite
+  steps:
+    - id: run
+      name: Trigger Codemagic & wait for artifacts
+      shell: bash
+      env:
+        CODEMAGIC_API_TOKEN: ${{ inputs.codemagic-api-token }}
+        CODEMAGIC_APP_ID: ${{ inputs.codemagic-app-id }}
+        CM_WORKFLOW_ID: ${{ inputs.workflow-id }}
+        CM_REF_TYPE: ${{ inputs.ref-type }}
+        CM_REF_NAME: ${{ inputs.ref-name }}
+        CM_INSTANCE_TYPE: ${{ inputs.instance-type }}
+        CM_VARIABLES_JSON: ${{ inputs.variables-json }}
+        CM_ARTIFACT_PATTERNS: ${{ inputs.artifact-patterns }}
+        CM_EXCLUDE_PATTERNS: ${{ inputs.exclude-patterns }}
+        CM_REQUIRED_PATTERNS: ${{ inputs.required-patterns }}
+        CM_OUTPUT_DIR: ${{ inputs.output-dir }}
+        CM_POLL_INTERVAL: ${{ inputs.poll-interval }}
+        CM_TIMEOUT_MINUTES: ${{ inputs.timeout-minutes }}
+      run: python3 "${{ github.action_path }}/codemagic_build.py"
+
+    - name: Cancel Codemagic build if workflow was cancelled
+      if: cancelled() && env.CODEMAGIC_BUILD_ID != ''
+      shell: bash
+      env:
+        CODEMAGIC_API_TOKEN: ${{ inputs.codemagic-api-token }}
+      run: python3 "${{ github.action_path }}/codemagic_build.py" --cancel

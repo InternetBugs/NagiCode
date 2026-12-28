@@ -1,0 +1,347 @@
+# Manual/API-only Codemagic workflows for NagiCode.
+# Triggering sections are intentionally omitted so pushes and PRs never spend M2 minutes.
+workflows:
+  ios-unsigned:
+    name: iOS Unsigned IPA (NagiCode)
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    environment:
+      xcode: latest
+      cocoapods: default
+      vars:
+        MOBILE_VERSION: ""
+        MOBILE_VERSION_CODE: "6"
+        NODE_OPTIONS: "--max-old-space-size=4096"
+        EXPO_NO_GIT_STATUS: "1"
+        APP_VARIANT: "production"
+        T3CODE_MOBILE_UPDATES_ENABLED: "0"
+    cache:
+      cache_paths:
+        # Skip node_modules and ~/.vite-plus because Codemagic does not pack symlinks reliably.
+        - $HOME/Library/Caches/CocoaPods
+        - $HOME/Library/Developer/Xcode/DerivedData/CompilationCache.noindex
+    scripts:
+      - name: Print Xcode & resolve build metadata
+        script: |
+          set -euo pipefail
+          xcodebuild -version
+          vp_version="$(sed -nE 's/^  vite-plus: ([0-9][^ ]*)$/\1/p' pnpm-workspace.yaml)"
+          node_version="$(python3 -c 'import json; print(json.load(open("package.json"))["engines"]["node"])')"
+
+          mobile_version="${MOBILE_VERSION:-$(sed -nE 's/.*T3CODE_MOBILE_VERSION \?\? "([^"]+)".*/\1/p' apps/mobile/app.config.ts | head -n 1)}"
+          if [[ ! "$mobile_version" =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?$ ]]; then
+            echo "Invalid MOBILE_VERSION '$mobile_version'." >&2
+            exit 1
+          fi
+
+          mobile_version_code="${MOBILE_VERSION_CODE:-6}"
+          if [[ ! "$mobile_version_code" =~ ^[1-9][0-9]*$ ]]; then
+            echo "Invalid MOBILE_VERSION_CODE '$mobile_version_code'." >&2
+            exit 1
+          fi
+
+          {
+            echo "VP_TARGET_VERSION=$vp_version"
+            echo "NODE_TARGET_VERSION=$node_version"
+            echo "RESOLVED_MOBILE_VERSION=$mobile_version"
+            echo "RESOLVED_MOBILE_VERSION_CODE=$mobile_version_code"
+          } >> "$CM_ENV"
+          echo "iOS build: $mobile_version ($mobile_version_code), vp=$vp_version, node=$node_version"
+
+      - name: Setup Vite+ & mobile dependencies
+        script: |
+          set -euo pipefail
+          curl -fsSL https://vite.plus | VP_VERSION="$VP_TARGET_VERSION" VP_SELF_SETUP_NO_MODIFY_PATH=1 CI=true bash
+          export PATH="$HOME/.vite-plus/bin:$PATH"
+          echo "PATH=$HOME/.vite-plus/bin:$PATH" >> "$CM_ENV"
+          vp env use "$NODE_TARGET_VERSION"
+          vp install --filter=@t3tools/mobile...
+
+      - name: Ensure CocoaPods is installed
+        script: |
+          set -euo pipefail
+          command -v pod || gem install cocoapods --no-document
+          pod --version
+
+      - name: Prebuild iOS project (production)
+        script: |
+          set -euo pipefail
+          cd "$CM_BUILD_DIR/apps/mobile"
+          T3CODE_MOBILE_VERSION="$RESOLVED_MOBILE_VERSION" \
+          T3CODE_MOBILE_IOS_BUILD_NUMBER="$RESOLVED_MOBILE_VERSION_CODE" \
+          ./node_modules/.bin/expo prebuild --clean --platform ios
+
+      - name: Install CocoaPods (if needed)
+        script: |
+          set -euo pipefail
+          cd "$CM_BUILD_DIR/apps/mobile/ios"
+          if [[ ! -d Pods ]]; then
+            pod install
+          fi
+
+      - name: Build unsigned iOS app
+        script: |
+          set -euo pipefail
+          cd "$CM_BUILD_DIR/apps/mobile/ios"
+          workspace="$(find . -maxdepth 1 -name '*.xcworkspace' | head -n 1)"
+          test -n "$workspace"
+          expected_scheme="$(basename "$workspace" .xcworkspace)"
+          scheme="$(xcodebuild -workspace "$workspace" -list -json | python3 -c '
+          import json, sys
+          data = json.load(sys.stdin)
+          schemes = data.get("workspace", {}).get("schemes") or []
+          name = sys.argv[1]
+          print(name if name in schemes else (schemes[0] if schemes else ""))
+          ' "$expected_scheme")"
+          test -n "$scheme"
+          echo "Building Xcode scheme: $scheme"
+          # Use a real workspace path instead of /var symlink, which breaks expo-widgets.
+          derived="$CM_BUILD_DIR/.ios-derived"
+          rm -rf "$derived"
+          mkdir -p /tmp/xcodebuild_logs
+          xcodebuild \
+            -workspace "$workspace" \
+            -scheme "$scheme" \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath "$derived" \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            DEVELOPMENT_TEAM="" \
+            build 2>&1 | tee /tmp/xcodebuild_logs/ios-unsigned.log
+
+      - name: Package & verify unsigned IPA
+        script: |
+          set -euo pipefail
+          app_path="$(find "$CM_BUILD_DIR/.ios-derived/Build/Products/Release-iphoneos" -maxdepth 1 -name '*.app' | head -n 1)"
+          test -n "$app_path"
+          stage="$(mktemp -d "${TMPDIR:-/tmp}/ipa-stage.XXXXXX")"
+          trap 'rm -rf "$stage"' EXIT
+          mkdir -p "$stage/Payload"
+          ditto "$app_path" "$stage/Payload/$(basename "$app_path")"
+          mkdir -p "$CM_BUILD_DIR/release-mobile"
+          ipa_out="$CM_BUILD_DIR/release-mobile/NagiCode-${RESOLVED_MOBILE_VERSION}-ios-unsigned.ipa"
+          (cd "$stage" && zip -r -y -q "$ipa_out" Payload)
+
+          plist="$app_path/Info.plist"
+          bundle_id="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$plist")"
+          short_ver="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$plist")"
+          build_ver="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$plist")"
+          echo "Packaged $(basename "$ipa_out") ($bundle_id $short_ver / $build_ver, $(stat -f%z "$ipa_out") bytes)"
+    artifacts:
+      - release-mobile/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+
+  macos-desktop:
+    name: macOS Desktop (NagiCode)
+    instance_type: mac_mini_m2
+    max_build_duration: 90
+    environment:
+      xcode: latest
+      groups:
+        - macos_signing
+      vars:
+        DESKTOP_VERSION: ""
+        MACOS_ARCH: "arm64"
+        MACOS_TARGET: "zip"
+        INCLUDE_CLI: "false"
+        MACOS_SELF_SIGN_IDENTITY: "NagiCode macOS Code Signing"
+        NODE_OPTIONS: "--max-old-space-size=4096"
+        T3CODE_TELEMETRY_CHANNEL: "dev"
+    cache:
+      cache_paths:
+        - $HOME/.cargo/registry
+        - $HOME/.cargo/git
+        - $HOME/Library/Caches/electron
+        - $HOME/Library/Caches/electron-builder
+    scripts:
+      - name: Print Xcode & resolve build metadata
+        script: |
+          set -euo pipefail
+          xcodebuild -version
+          vp_version="$(sed -nE 's/^  vite-plus: ([0-9][^ ]*)$/\1/p' pnpm-workspace.yaml)"
+          node_version="$(python3 -c 'import json; print(json.load(open("package.json"))["engines"]["node"])')"
+
+          version="${DESKTOP_VERSION:-$(python3 -c 'import json; print(json.load(open("apps/desktop/package.json"))["version"])')}"
+          version="${version#v}"
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Expected a stable semantic version (X.Y.Z); got '$version'." >&2
+            exit 1
+          fi
+
+          case "${MACOS_ARCH:-arm64}" in
+            arm64|x64|both) arch="${MACOS_ARCH:-arm64}" ;;
+            *) echo "Unsupported MACOS_ARCH '$MACOS_ARCH'." >&2; exit 1 ;;
+          esac
+
+          case "${MACOS_TARGET:-zip}" in
+            zip|dmg) target="${MACOS_TARGET:-zip}" ;;
+            *) echo "Unsupported MACOS_TARGET '$MACOS_TARGET'." >&2; exit 1 ;;
+          esac
+
+          include_cli="$(printf '%s' "${INCLUDE_CLI:-false}" | tr '[:upper:]' '[:lower:]')"
+          case "$include_cli" in
+            true|false) ;;
+            *) echo "Unsupported INCLUDE_CLI '$INCLUDE_CLI'." >&2; exit 1 ;;
+          esac
+
+          {
+            echo "VP_TARGET_VERSION=$vp_version"
+            echo "NODE_TARGET_VERSION=$node_version"
+            echo "RESOLVED_VERSION=$version"
+            echo "RESOLVED_ARCH=$arch"
+            echo "RESOLVED_TARGET=$target"
+            echo "RESOLVED_INCLUDE_CLI=$include_cli"
+          } >> "$CM_ENV"
+          echo "macOS build: v$version ($arch, target=$target, include_cli=$include_cli), vp=$vp_version, node=$node_version"
+
+      - name: Setup Vite+ & dependencies
+        script: |
+          set -euo pipefail
+          curl -fsSL https://vite.plus | VP_VERSION="$VP_TARGET_VERSION" VP_SELF_SETUP_NO_MODIFY_PATH=1 CI=true bash
+          export PATH="$HOME/.vite-plus/bin:$PATH"
+          echo "PATH=$HOME/.vite-plus/bin:$PATH" >> "$CM_ENV"
+          vp env use "$NODE_TARGET_VERSION"
+          vp install --filter=t3... --filter=@t3tools/web... --filter=@t3tools/desktop... --filter=@t3tools/scripts...
+
+      - name: Align versions & build desktop/server JS bundle
+        script: |
+          set -euo pipefail
+          node scripts/update-release-package-versions.ts "$RESOLVED_VERSION"
+          vp run build:desktop:bundle
+
+      - name: Setup Rust targets & Rosetta (when needed)
+        script: |
+          set -euo pipefail
+          if ! command -v cargo >/dev/null 2>&1; then
+            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
+          fi
+          export PATH="$HOME/.cargo/bin:$PATH"
+          echo "PATH=$HOME/.cargo/bin:$PATH" >> "$CM_ENV"
+          if [[ "$RESOLVED_ARCH" != "x64" ]]; then
+            rustup target add aarch64-apple-darwin
+          fi
+          if [[ "$RESOLVED_ARCH" != "arm64" ]]; then
+            if ! /usr/bin/arch -x86_64 /usr/bin/true; then
+              sudo /usr/sbin/softwareupdate --install-rosetta --agree-to-license
+            fi
+            rustup target add x86_64-apple-darwin
+          fi
+
+      - name: Build & stage macOS artifact(s)
+        script: |
+          set -euo pipefail
+          mkdir -p "$CM_BUILD_DIR/release-publish" "$CM_BUILD_DIR/release-cli"
+
+          self_sign_p12=""
+          self_sign_cert=""
+          self_sign_sha1=""
+          cleanup_cert() {
+            [[ -n "$self_sign_p12" ]] && rm -f "$self_sign_p12"
+            [[ -n "$self_sign_cert" ]] && rm -f "$self_sign_cert"
+            if [[ -n "$self_sign_sha1" ]]; then
+              sudo security delete-certificate -Z "$self_sign_sha1" /Library/Keychains/System.keychain || true
+            fi
+          }
+          trap cleanup_cert EXIT
+
+          if [[ -n "${MACOS_SIGN_P12_BASE64:-}" ]]; then
+            self_sign_p12="$(mktemp "${TMPDIR:-/tmp}/nagicode-macos-selfsign.XXXXXX.p12")"
+            self_sign_cert="$(mktemp "${TMPDIR:-/tmp}/nagicode-macos-selfsign.XXXXXX.pem")"
+            (umask 077 && printf '%s' "$MACOS_SIGN_P12_BASE64" | tr -d '[:space:]' | base64 --decode > "$self_sign_p12")
+            openssl pkcs12 -clcerts -nokeys -in "$self_sign_p12" -passin pass: -out "$self_sign_cert"
+            self_sign_sha1="$(openssl x509 -in "$self_sign_cert" -noout -fingerprint -sha1 | cut -d= -f2 | tr -d ':')"
+            sudo security add-trusted-cert -d -r trustRoot -p codeSign -k /Library/Keychains/System.keychain "$self_sign_cert"
+            export CSC_LINK="$self_sign_p12"
+            export T3CODE_MACOS_SELF_SIGN_IDENTITY="$MACOS_SELF_SIGN_IDENTITY"
+            echo "Enabled macOS self-signing with identity: $MACOS_SELF_SIGN_IDENTITY"
+          else
+            echo "MACOS_SIGN_P12_BASE64 is unset; building ad-hoc signed macOS artifact."
+          fi
+
+          build_one() {
+            local arch="$1"
+            local cpu="${arch/x64/x86_64}"
+            local rust_target="$cpu-apple-darwin"
+
+            node scripts/build-desktop-artifact.ts \
+              --platform mac \
+              --target "$RESOLVED_TARGET" \
+              --arch "$arch" \
+              --build-version "$RESOLVED_VERSION" \
+              --output-dir "release/$arch" \
+              --skip-build \
+              --verbose
+
+            local check_dir
+            (
+              cd "$CM_BUILD_DIR/release/$arch"
+              if [[ "$RESOLVED_TARGET" == "zip" ]]; then
+                check_dir="$(mktemp -d "${TMPDIR:-/tmp}/mac-check-$arch.XXXXXX")"
+                trap 'rm -rf "$check_dir"' EXIT
+                unzip -q ./*-"$arch".zip \
+                  '*.app/Contents/MacOS/*' \
+                  '*.app/Contents/Resources/apple-speech/t3-apple-speech' \
+                  '*.app/Contents/Resources/resource-monitor/t3-resource-monitor' -d "$check_dir"
+                for binary in \
+                  "$check_dir"/*.app/Contents/MacOS/* \
+                  "$check_dir"/*.app/Contents/Resources/apple-speech/t3-apple-speech \
+                  "$check_dir"/*.app/Contents/Resources/resource-monitor/t3-resource-monitor; do
+                  if ! lipo "$binary" -verify_arch "$cpu"; then
+                    echo "Expected $cpu in $binary" >&2
+                    exit 1
+                  fi
+                done
+                if [[ -n "$self_sign_p12" ]]; then
+                  app_bundle="$(find "$check_dir" -maxdepth 1 -name '*.app' | head -n 1)"
+                  sign_info="$(codesign -dv --verbose=2 "$app_bundle" 2>&1 || true)"
+                  echo "$sign_info"
+                  if ! echo "$sign_info" | grep -qF "Authority=$MACOS_SELF_SIGN_IDENTITY"; then
+                    echo "Expected Authority=$MACOS_SELF_SIGN_IDENTITY on $app_bundle" >&2
+                    exit 1
+                  fi
+                fi
+              fi
+              if [[ "$arch" == "x64" ]]; then
+                shopt -s nullglob
+                for manifest in *-mac.yml; do
+                  mv "$manifest" "${manifest%.yml}-x64.yml"
+                done
+              fi
+              shopt -s nullglob
+              for file in *.dmg *.zip *.blockmap *.yml; do
+                [[ "$file" == "builder-debug.yml" ]] && continue
+                cp "$file" "$CM_BUILD_DIR/release-publish/$file"
+              done
+            )
+
+            if [[ "$arch" == "arm64" && "$RESOLVED_INCLUDE_CLI" == "true" ]]; then
+              local monitor_dir
+              monitor_dir="$(mktemp -d "${TMPDIR:-/tmp}/cli-monitor.XXXXXX")"
+              mkdir -p "$monitor_dir/darwin-arm64"
+              cp "native/resource-monitor/target/$rust_target/release/t3-resource-monitor" \
+                "$monitor_dir/darwin-arm64/t3-resource-monitor"
+              node scripts/apply-web-brand-assets.ts production apps/server/dist/client
+              node apps/server/scripts/cli.ts build-exe --verbose
+              node scripts/build-cli-archive.ts \
+                --platform mac \
+                --arch arm64 \
+                --version "$RESOLVED_VERSION" \
+                --resource-monitor-dir "$monitor_dir" \
+                --output-dir "$CM_BUILD_DIR/release-cli"
+              node scripts/smoke-cli-archive.ts --archive "$CM_BUILD_DIR/release-cli/"* --expect-version "$RESOLVED_VERSION"
+              rm -rf "$monitor_dir"
+            fi
+          }
+
+          if [[ "$RESOLVED_ARCH" != "x64" ]]; then
+            build_one arm64
+          fi
+          if [[ "$RESOLVED_ARCH" != "arm64" ]]; then
+            build_one x64
+          fi
+          ls -lh "$CM_BUILD_DIR/release-publish" "$CM_BUILD_DIR/release-cli"
+    artifacts:
+      - release-publish/*
+      - release-cli/*

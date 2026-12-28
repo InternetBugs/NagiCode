@@ -16,6 +16,12 @@ inputs:
   retention-days:
     description: Artifact retention in days (0 uses the repository default)
     default: "0"
+  self-sign-p12-base64:
+    description: Optional base64-encoded passwordless PKCS#12 self-signed macOS code signing cert
+    default: ""
+  self-sign-identity:
+    description: Certificate common name used when self-sign-p12-base64 is provided
+    default: "NagiCode macOS Code Signing"
 
 runs:
   using: composite
@@ -52,6 +58,28 @@ runs:
         toolchain: stable
         targets: ${{ steps.native.outputs.rust_target }}
 
+    - name: Stage macOS self-signed certificate
+      id: self_sign
+      if: inputs.self-sign-p12-base64 != ''
+      shell: bash
+      env:
+        MACOS_SIGN_P12_BASE64: ${{ inputs.self-sign-p12-base64 }}
+        SELF_SIGN_IDENTITY: ${{ inputs.self-sign-identity }}
+      run: |
+        set -euo pipefail
+        p12_path="$RUNNER_TEMP/nagicode-macos-selfsign.p12"
+        cert_path="$RUNNER_TEMP/nagicode-macos-selfsign.pem"
+        (umask 077 && printf '%s' "$MACOS_SIGN_P12_BASE64" | tr -d '[:space:]' | base64 --decode > "$p12_path")
+        openssl pkcs12 -clcerts -nokeys -in "$p12_path" -passin pass: -out "$cert_path"
+        cert_sha1="$(openssl x509 -in "$cert_path" -noout -fingerprint -sha1 | cut -d= -f2 | tr -d ':')"
+        sudo security add-trusted-cert -d -r trustRoot -p codeSign -k /Library/Keychains/System.keychain "$cert_path"
+        {
+          echo "enabled=true"
+          echo "p12_path=$p12_path"
+          echo "cert_path=$cert_path"
+          echo "cert_sha1=$cert_sha1"
+        } >> "$GITHUB_OUTPUT"
+
     - name: Build macOS desktop artifact
       shell: bash
       env:
@@ -59,6 +87,8 @@ runs:
         TARGET: ${{ inputs.target }}
         VERSION: ${{ inputs.version }}
         T3CODE_DESKTOP_REUSE_RESOURCE_MONITOR: ${{ steps.resource_monitor_cache.outputs.cache-hit == 'true' }}
+        CSC_LINK: ${{ steps.self_sign.outputs.p12_path }}
+        T3CODE_MACOS_SELF_SIGN_IDENTITY: ${{ steps.self_sign.outputs.enabled == 'true' && inputs.self-sign-identity || '' }}
       run: |
         node scripts/build-desktop-artifact.ts \
           --platform mac \
@@ -69,10 +99,25 @@ runs:
           --skip-build \
           --verbose
 
+    - name: Clean up macOS self-signed certificate
+      if: always() && steps.self_sign.outputs.enabled == 'true'
+      shell: bash
+      env:
+        P12_PATH: ${{ steps.self_sign.outputs.p12_path }}
+        CERT_PATH: ${{ steps.self_sign.outputs.cert_path }}
+        CERT_SHA1: ${{ steps.self_sign.outputs.cert_sha1 }}
+      run: |
+        rm -f "$P12_PATH" "$CERT_PATH"
+        if [[ -n "$CERT_SHA1" ]]; then
+          sudo security delete-certificate -Z "$CERT_SHA1" /Library/Keychains/System.keychain || true
+        fi
+
     - name: Verify packaged architecture and stage updater manifest
       shell: bash
       env:
         ARCH: ${{ inputs.arch }}
+        SELF_SIGN_ENABLED: ${{ steps.self_sign.outputs.enabled }}
+        SELF_SIGN_IDENTITY: ${{ inputs.self-sign-identity }}
       run: |
         cd "release/$ARCH"
         cpu="${ARCH/x64/x86_64}"
@@ -90,6 +135,15 @@ runs:
             exit 1
           fi
         done
+        if [[ "$SELF_SIGN_ENABLED" == "true" ]]; then
+          app_bundle="$(find "$check_dir" -maxdepth 1 -name '*.app' | head -n 1)"
+          sign_info="$(codesign -dv --verbose=2 "$app_bundle" 2>&1 || true)"
+          echo "$sign_info"
+          if ! echo "$sign_info" | grep -qF "Authority=$SELF_SIGN_IDENTITY"; then
+            echo "::error::Expected Authority=$SELF_SIGN_IDENTITY on $app_bundle"
+            exit 1
+          fi
+        fi
         if [[ "$ARCH" == "x64" ]]; then
           shopt -s nullglob
           for manifest in *-mac.yml; do

@@ -393,19 +393,30 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
     }),
   );
 
-  it.effect("names updatable AppImages without a version and apart per channel", () =>
+  it.effect("includes the platform name in desktop artifact names", () =>
     Effect.gen(function* () {
-      const appImageName = (version: string) =>
-        createBuildConfig("linux", "AppImage", version, false, false, undefined, undefined).pipe(
-          Effect.map((config) => (config.appImage as { artifactName: string }).artifactName),
+      const artifactName = (platform: "mac" | "linux" | "win", target: string, version: string) =>
+        createBuildConfig(platform, target, version, false, false, undefined, undefined).pipe(
+          Effect.map((config) => ({
+            artifactName: config.artifactName as string,
+            appImageArtifactName: (config.appImage as { artifactName: string } | undefined)
+              ?.artifactName,
+          })),
         );
 
-      const stable = yield* appImageName("0.0.37");
-      const nightly = yield* appImageName("0.0.38-nightly.20261026.3740");
+      const mac = yield* artifactName("mac", "dmg", "0.0.37");
+      const win = yield* artifactName("win", "nsis", "0.0.37");
+      const linuxStable = yield* artifactName("linux", "AppImage", "0.0.37");
+      const linuxNightly = yield* artifactName("linux", "AppImage", "0.0.38-nightly.20261026.3740");
 
-      assert.notInclude(stable, "${version}");
-      assert.notInclude(nightly, "${version}");
-      assert.notEqual(stable, nightly);
+      assert.include(mac.artifactName, "-mac-");
+      assert.include(win.artifactName, "-win-");
+      assert.include(linuxStable.artifactName, "-linux-");
+      assert.include(linuxStable.appImageArtifactName, "-linux-");
+      assert.include(linuxNightly.appImageArtifactName, "-linux-");
+      assert.notInclude(linuxStable.appImageArtifactName, "${version}");
+      assert.notInclude(linuxNightly.appImageArtifactName, "${version}");
+      assert.notEqual(linuxStable.appImageArtifactName, linuxNightly.appImageArtifactName);
     }).pipe(
       Effect.provide(
         ConfigProvider.layer(

@@ -773,7 +773,7 @@ jobs:
             exit 1
           fi
           mkdir -p release-mobile
-          apk_out="release-mobile/NagiCode-${MOBILE_VERSION}-${APK_SUFFIX}.apk"
+          apk_out="release-mobile/NagiCode-${MOBILE_VERSION}-android-${APK_SUFFIX}.apk"
           cp "$apk_in" "$apk_out"
           {
             echo "### Android APK"
@@ -881,7 +881,7 @@ jobs:
           mkdir -p "$stage/Payload"
           ditto "$app_path" "$stage/Payload/$(basename "$app_path")"
           mkdir -p release-mobile
-          ipa_out="$PWD/release-mobile/NagiCode-${MOBILE_VERSION}-unsigned.ipa"
+          ipa_out="$PWD/release-mobile/NagiCode-${MOBILE_VERSION}-ios-unsigned.ipa"
           (cd "$stage" && zip -r -y -q "$ipa_out" Payload)
 
           plist="$app_path/Info.plist"

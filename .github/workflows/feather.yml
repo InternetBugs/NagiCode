@@ -48,7 +48,7 @@ jobs:
               if not release["draft"] and release["published_at"]
               for asset in release["assets"]
               if asset["state"] == "uploaded"
-              and re.fullmatch(r"NagiCode-\d+\.\d+(?:\.\d+)?-unsigned\.ipa", asset["name"])
+              and re.fullmatch(r"NagiCode-\d+\.\d+(?:\.\d+)?-(?:ios-)?unsigned\.ipa", asset["name"])
           ]
           if not candidates:
               print("No published NagiCode IPA found.")

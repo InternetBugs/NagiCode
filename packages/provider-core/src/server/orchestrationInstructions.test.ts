@@ -9,6 +9,29 @@ import {
   t3OrchestrationSystemPrompt,
 } from "./orchestrationInstructions.ts";
 
+it("changes ACP delegation guidance on the same session when team mode starts and stops", () => {
+  const normal = {
+    interactionMode: "default",
+    hasT3Mcp: true,
+    hasDeviceTools: false,
+    hasBrowserTools: false,
+    toolExposure: "deferred-proxy",
+  } as const;
+  const lead = { ...normal, teamRole: "coordinator" } as const;
+  const worker = { ...normal, teamRole: "worker" } as const;
+  const prompt = "Review the change.";
+  const dispatch = t3AcpPromptWithInstructions({ prompt, previousState: normal, state: lead });
+  assert.include(dispatch, "NagiCode `delegate_task`");
+  assert.notInclude(dispatch, "use your native tool");
+  const report = t3AcpPromptWithInstructions({ prompt, previousState: lead, state: worker });
+  assert.include(report, "Report progress through `agent_team`");
+  assert.notInclude(report, "delegate_task");
+  assert.include(
+    t3AcpPromptWithInstructions({ prompt, previousState: worker, state: normal }),
+    "use your native tool",
+  );
+});
+
 describe("T3 device instructions", () => {
   it.each([
     ["device", "## NagiCode devices"],

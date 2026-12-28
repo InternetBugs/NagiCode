@@ -43,7 +43,10 @@ import * as Stream from "effect/Stream";
 import * as ProviderHost from "@t3tools/provider-core/server/ProviderHost";
 import * as McpProviderSession from "@t3tools/provider-core/server/mcpSession";
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
-import { T3_CODE_BROWSER_TOOL_INSTRUCTIONS } from "@t3tools/provider-core/server/orchestrationInstructions";
+import {
+  T3_CODE_BROWSER_TOOL_INSTRUCTIONS,
+  teamInstructions,
+} from "@t3tools/provider-core/server/orchestrationInstructions";
 import { buildRuntimeInstructions } from "@t3tools/provider-core/server/runtimeInstructions";
 import { museModelCapabilities, resolveMuseReasoningEffort } from "./modelCatalog.ts";
 import {
@@ -307,6 +310,7 @@ export const makeMuseAdapterV2 = Effect.fn("makeMuseAdapterV2")(function* (
       ...(payload === undefined ? {} : { payload }),
     });
   return ProviderAdapter.ProviderAdapterV2.of({
+    supportsBuiltinMcp: true,
     instanceId: options.instanceId,
     driver: MUSE_PROVIDER,
     getCapabilities: Effect.fn("MuseAdapter.getCapabilities")(function () {
@@ -2227,6 +2231,9 @@ export const makeMuseAdapterV2 = Effect.fn("makeMuseAdapterV2")(function* (
                         reasoningEffort: effort,
                         runtimePolicy: turnInput.runtimePolicy,
                       }) +
+                      (turnInput.runtimePolicy.teamRole === undefined
+                        ? ""
+                        : `\n${teamInstructions(turnInput.runtimePolicy.teamRole)}\n`) +
                       (hasBrowserTools ? `\n${T3_CODE_BROWSER_TOOL_INSTRUCTIONS.trim()}\n` : ""),
                   },
                   ...parts,

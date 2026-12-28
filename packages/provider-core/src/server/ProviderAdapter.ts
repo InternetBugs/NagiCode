@@ -62,6 +62,8 @@ export const ProviderAdapterV2RuntimeWorkspace = Schema.Struct({
 export type ProviderAdapterV2RuntimeWorkspace = typeof ProviderAdapterV2RuntimeWorkspace.Type;
 
 export const ProviderAdapterV2RuntimePolicy = Schema.Struct({
+  /** Set by the team ledger for this turn, including when the provider session is reused. */
+  teamRole: Schema.optionalKey(Schema.Literals(["coordinator", "worker", "draining"])),
   runtimeMode: RuntimeMode,
   interactionMode: ProviderInteractionMode,
   cwd: Schema.NullOr(Schema.String),
@@ -1006,6 +1008,8 @@ export class ProviderAdapterV2 extends Context.Service<
   {
     readonly instanceId: ProviderInstanceId;
     readonly driver: ProviderDriverKind;
+    /** This instance injects NagiCode's thread MCP, independent of generic MCP tool support. */
+    readonly supportsBuiltinMcp?: boolean;
     /**
      * Set when `openSession` rates the version the runtime reports at its handshake. The host then
      * skips its own check, which only knows the version from the last status probe.

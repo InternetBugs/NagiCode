@@ -13,6 +13,7 @@ import {
   PI_T3_MCP_EXTENSION_SOURCE,
   PI_T3_PREPARED_COMPACTION_COMMAND,
   PI_T3_SERVICE_TIER_COMMAND,
+  PI_T3_TEAM_ROLE_COMMAND,
 } from "./mcpExtensionSource.ts";
 import { loadMcpBridge } from "./mcpBridge.testkit.ts";
 
@@ -88,6 +89,33 @@ async function loadHooks(
 }
 
 describe("Pi orchestration prompt section", () => {
+  it("applies team dispatch restrictions before full access and clears them on the same Pi session", async () => {
+    const bridge = await loadMcpBridge({ modern: true, runtimeMode: "full-access" });
+    const role = bridge.commands.get(PI_T3_TEAM_ROLE_COMMAND)!;
+    const check = bridge.handlers.get("tool_call") as unknown as (
+      event: { toolName: string },
+      ctx: object,
+    ) => Promise<{ block: true } | undefined>;
+    const blocked = async (toolName: string) => (await check({ toolName }, {}))?.block === true;
+    const prompt = async () =>
+      (await bridge.handlers.get("before_agent_start")!(
+        { systemPrompt: "base" },
+        { ui: { notify: assert.fail } },
+      ))!.systemPrompt;
+    await role("coordinator");
+    assert.isTrue(await blocked("subagent"));
+    assert.isFalse(await blocked("mcp__t3-code__delegate_task"));
+    assert.include(await prompt(), "NagiCode team");
+    await role("worker");
+    assert.isTrue(await blocked("mcp__t3-code__delegate_task"));
+    assert.isTrue(await blocked("mcp__t3_code__delegate_task"));
+    assert.isFalse(await blocked("mcp__t3-code__agent_team"));
+    assert.notInclude(await prompt(), "use your native tool");
+    await role("");
+    assert.isFalse(await blocked("subagent"));
+    assert.include(await prompt(), "use your native tool");
+  });
+
   it.each([
     {
       name: "on Pi builds without prompt sections",

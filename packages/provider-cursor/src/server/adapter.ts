@@ -357,6 +357,7 @@ export function makeCursorAgentOptions(input: {
     model: cursorSdkModelSelection(input.modelSelection, input.models, input.sdkModels),
     name: `NagiCode ${input.threadId}`,
     mode: input.runtimePolicy.interactionMode === "plan" ? "plan" : "agent",
+    ...(input.runtimePolicy.teamRole === undefined ? {} : { disallowedTools: ["task"] }),
     ...(input.apiKey === undefined ? {} : { apiKey: input.apiKey }),
     local: {
       ...(input.runtimePolicy.cwd === null ? {} : { cwd: input.runtimePolicy.cwd }),
@@ -1090,6 +1091,7 @@ const addCursorTurnUsage = (
 
 interface CursorLiveAgent {
   readonly nativeThreadId: string;
+  readonly nativeTasksDisabled: boolean;
   readonly storeCwd: string;
   readonly session: CursorAgentSdk.CursorAgentSdkSession;
 }
@@ -1117,6 +1119,7 @@ export const makeCursorAdapterV2 = Effect.fn("makeCursorAdapterV2")(function* (
   const apiKey = adapterOptions.environment.CURSOR_API_KEY?.trim() || undefined;
 
   return ProviderAdapter.ProviderAdapterV2.of({
+    supportsBuiltinMcp: true,
     instanceId: adapterOptions.instanceId,
     driver: CursorAgentSdk.CURSOR_PROVIDER,
     getCapabilities: Effect.fn("CursorAdapter.getCapabilities")(function () {
@@ -1142,6 +1145,7 @@ export const makeCursorAdapterV2 = Effect.fn("makeCursorAdapterV2")(function* (
         const told = yield* Ref.make<{
           readonly agent: string;
           readonly orchestration: boolean;
+          readonly teamRole?: ProviderAdapter.ProviderAdapterV2RuntimePolicy["teamRole"];
           readonly device: boolean;
           readonly browser: boolean;
           readonly backgroundWait: boolean;
@@ -2867,8 +2871,10 @@ export const makeCursorAdapterV2 = Effect.fn("makeCursorAdapterV2")(function* (
           readonly agentId?: string;
           readonly storeCwd?: string | undefined;
           readonly reportLaunch?: boolean;
+          readonly forTurn?: boolean;
         }) {
           const existing = yield* Ref.get(liveAgent);
+          const nativeTasksDisabled = openInput.runtimePolicy.teamRole !== undefined;
           const cwd = openInput.runtimePolicy.cwd ?? process.cwd();
           const storeCwd =
             openInput.storeCwd ??
@@ -2882,6 +2888,7 @@ export const makeCursorAdapterV2 = Effect.fn("makeCursorAdapterV2")(function* (
             existing !== null &&
             openInput.operation === "resume" &&
             existing.nativeThreadId === openInput.agentId &&
+            (!openInput.forTurn || existing.nativeTasksDisabled === nativeTasksDisabled) &&
             existing.session.isAlive?.() !== false
           ) {
             return existing;
@@ -2928,6 +2935,7 @@ export const makeCursorAdapterV2 = Effect.fn("makeCursorAdapterV2")(function* (
             );
           const next = {
             nativeThreadId: sdkSession.agentId,
+            nativeTasksDisabled,
             storeCwd,
             session: sdkSession,
           } satisfies CursorLiveAgent;
@@ -2980,6 +2988,7 @@ export const makeCursorAdapterV2 = Effect.fn("makeCursorAdapterV2")(function* (
           hasBrowserTools: boolean,
           delivered: {
             readonly orchestration: boolean;
+            readonly teamRole?: ProviderAdapter.ProviderAdapterV2RuntimePolicy["teamRole"];
             readonly device: boolean;
             readonly browser: boolean;
             readonly backgroundWait: boolean;
@@ -3004,7 +3013,9 @@ export const makeCursorAdapterV2 = Effect.fn("makeCursorAdapterV2")(function* (
             hasT3Mcp: mcpServers !== undefined,
             hasDeviceTools,
             hasBrowserTools,
-            orchestrationDelivered: delivered.orchestration,
+            teamRole: turnInput.runtimePolicy.teamRole,
+            orchestrationDelivered:
+              delivered.orchestration && delivered.teamRole === turnInput.runtimePolicy.teamRole,
             deviceInstructionsDelivered: delivered.device,
             browserInstructionsDelivered: delivered.browser,
             providerInstructions: CURSOR_BACKGROUND_WAIT_INSTRUCTIONS,
@@ -3086,6 +3097,7 @@ export const makeCursorAdapterV2 = Effect.fn("makeCursorAdapterV2")(function* (
               threadId: turnInput.threadId,
               modelSelection: turnInput.modelSelection,
               runtimePolicy: turnInput.runtimePolicy,
+              forTurn: true,
               reportLaunch: true,
             });
             const mcpSession = yield* mcpSessions.read(turnInput.threadId);
@@ -3257,6 +3269,7 @@ export const makeCursorAdapterV2 = Effect.fn("makeCursorAdapterV2")(function* (
               yield* Ref.set(told, {
                 agent: agent.nativeThreadId,
                 orchestration: !compacted && (delivered.orchestration || mcpServers !== undefined),
+                teamRole: turnInput.runtimePolicy.teamRole,
                 device: !compacted && hasDeviceTools,
                 browser: !compacted && hasBrowserTools,
                 backgroundWait:

@@ -2887,6 +2887,11 @@ describe("CursorAdapterV2", () => {
         runtimeMode === "full-access",
       );
     }
+    const worker = makeCursorAgentOptions({
+      ...input,
+      runtimePolicy: { ...policy, runtimeMode: "full-access", teamRole: "worker" },
+    });
+    assert.deepEqual(worker.disallowedTools, ["task"]);
     const unrestrictedOverrides = makeCursorAgentOptions({
       ...input,
       runtimePolicy: {
@@ -2896,6 +2901,7 @@ describe("CursorAdapterV2", () => {
         sandboxPolicy: { type: "dangerFullAccess" },
       },
     });
+    assert.isUndefined(unrestrictedOverrides.disallowedTools);
     assert.notInclude(unrestrictedOverrides.local?.settingSources ?? [], "project");
     for (const restriction of [
       { approvalPolicy: "on-request" as const },

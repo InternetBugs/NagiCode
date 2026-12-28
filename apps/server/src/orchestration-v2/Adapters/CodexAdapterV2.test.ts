@@ -2723,6 +2723,47 @@ describe("CodexAdapterV2 post-settle continuation", () => {
       }).pipe(Effect.scoped, Effect.provide(layerAdapterTest)),
   );
 
+  it("disables native agents and filters both MCP registrations for team threads", () => {
+    const threadId = ThreadId.make("team-thread");
+    const configFor = (teamRole: "coordinator" | "worker") =>
+      CodexAdapterV2.codexThreadRuntimeParams({
+        threadId,
+        runtimePolicy: { ...CODEX_TEST_RUNTIME_POLICY, teamRole },
+        mcpSession: {
+          threadId,
+          environmentId: EnvironmentId.make("team-env"),
+          providerSessionId: "team-session",
+          providerInstanceId: CodexAdapterV2.CODEX_DEFAULT_INSTANCE_ID,
+          endpoint: "http://127.0.0.1:43123/mcp",
+          authorizationHeader: "Bearer test",
+          browserToolsAvailable: false,
+        },
+        backgroundCompaction: false,
+      }).config;
+    const coordinator = configFor("coordinator");
+    assert.isFalse(coordinator["agents.enabled"]);
+    assert.deepInclude(coordinator["mcp_servers.t3-code-direct"], {
+      enabled_tools: ["t3_thread_wait", "delegate_task"],
+    });
+    const worker = configFor("worker");
+    assert.isFalse(worker["features.multi_agent"]);
+    assert.isFalse(worker["features.multi_agent_v2"]);
+    assert.isFalse(worker["agents.enabled"]);
+    assert.deepInclude(worker["mcp_servers.t3-code-direct"], {
+      enabled_tools: ["t3_thread_wait"],
+    });
+    assert.deepInclude(worker["mcp_servers.t3-code"], {
+      disabled_tools: [
+        "t3_thread_wait",
+        "delegate_task",
+        "t3_thread_launch",
+        "create_threads",
+        "schedule_task",
+        "t3_thread_send",
+      ],
+    });
+  });
+
   it.effect("adds the session MCP server and gives stdio servers the thread id", () =>
     Effect.gen(function* () {
       const scenario = "launch-mcp-servers";

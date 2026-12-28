@@ -22,6 +22,7 @@ type Kind = keyof typeof teamNotificationTitles;
 export interface AgentTeamNotification {
   readonly thread: EnvironmentThreadShell;
   readonly kind: Kind;
+  readonly requestKey?: string;
 }
 
 interface Observation {
@@ -32,14 +33,33 @@ interface Observation {
   readonly requests: ReadonlyMap<string, Kind>;
 }
 
-function teamEvent(team: AgentTeamState, thread: EnvironmentThreadShell): Kind | null {
+function limited(thread: EnvironmentThreadShell | null) {
+  return thread?.source.status === "failed" && thread.source.lastErrorClass === "usage_limit";
+}
+
+function teamEvent(
+  team: AgentTeamState,
+  thread: EnvironmentThreadShell,
+  childShell: (ref: ScopedThreadRef) => EnvironmentThreadShell | null,
+): Kind | null {
   if (team.status === "completed") return "completed";
   // The team stream currently reports exhausted budgets and provider quotas as notices.
   if (
     (team.status === "paused" && team.message.startsWith("Team budget reached.")) ||
     (team.message.startsWith("Team check · ") &&
       team.message.includes(" is waiting for provider quota.")) ||
-    (thread.source.status === "failed" && thread.source.lastErrorClass === "usage_limit")
+    limited(thread) ||
+    team.tasks.some(
+      (task) =>
+        task.status === "waiting" &&
+        task.childThreadId !== null &&
+        limited(
+          childShell({
+            environmentId: task.environmentId ?? thread.environmentId,
+            threadId: task.childThreadId,
+          }),
+        ),
+    )
   )
     return "limit";
   if (
@@ -80,6 +100,7 @@ export function startAgentTeamNotifications(input: {
   const observations = Atom.make((get) => {
     const previous = Option.getOrUndefined(get.self<ReadonlyMap<string, Observation>>());
     const next = new Map<string, Observation>();
+    const childShell = (ref: ScopedThreadRef) => get(shells.quietThreadShellAtom(ref));
     for (const thread of get(shells.navigationThreadShellsAtom)) {
       const ref = { environmentId: thread.environmentId, threadId: thread.id };
       const key = threadKey(ref);
@@ -129,7 +150,7 @@ export function startAgentTeamNotifications(input: {
             if (!child.hasPendingApprovals && thread.pendingSubagentRequest !== "user_input")
               continue;
             const childRef = { environmentId: child.environmentId, threadId: child.id };
-            const live = get(shells.quietThreadShellAtom(childRef));
+            const live = childShell(childRef);
             if (live) addRequest(requests, live);
           }
         }
@@ -138,7 +159,7 @@ export function startAgentTeamNotifications(input: {
         thread,
         team,
         enabled: state.settings.notifications,
-        event: team ? teamEvent(state, thread) : null,
+        event: team ? teamEvent(state, thread, childShell) : null,
         requests,
       });
     }
@@ -157,12 +178,12 @@ export function startAgentTeamNotifications(input: {
         const prior = previous.get(key);
         const { thread, team, requests, event, enabled } = observation;
         if (!team || prior === observation) continue;
-        let request: Kind | undefined;
+        let request: AgentTeamNotification | undefined;
         for (const [id, kind] of requests) {
           if (handled.has(id) || prior?.requests.has(id)) continue;
           handled.add(id);
           if (handled.size > 512) handled.delete(handled.values().next().value!);
-          if (!request || kind === "approval") request = kind;
+          if (!request || kind === "approval") request = { thread, kind, requestKey: id };
         }
         if (
           !prior ||
@@ -170,10 +191,10 @@ export function startAgentTeamNotifications(input: {
           effectiveSnoozed(thread, { now: DateTime.formatIso(DateTime.nowUnsafe()) })
         )
           continue;
-        if (request) notify({ thread, kind: request });
-        else if (event && (team.startedAt !== prior.team?.startedAt || event !== prior.event)) {
+        if (event && (team.startedAt !== prior.team?.startedAt || event !== prior.event)) {
           notify({ thread, kind: event });
         }
+        if (request) notify(request);
       }
     },
     { immediate: true },
@@ -181,6 +202,12 @@ export function startAgentTeamNotifications(input: {
 
   return {
     stop,
+    isCurrent({ thread, kind, requestKey }: AgentTeamNotification) {
+      const key = threadKey({ environmentId: thread.environmentId, threadId: thread.id });
+      const current = registry.get(observations).get(key);
+      if (!current?.team || !current.enabled) return false;
+      return requestKey === undefined ? current.event === kind : current.requests.has(requestKey);
+    },
     manages: (ref: ScopedThreadRef) => registry.get(observations).get(threadKey(ref))?.team != null,
   };
 }

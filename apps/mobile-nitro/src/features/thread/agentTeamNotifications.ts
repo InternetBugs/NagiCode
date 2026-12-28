@@ -41,7 +41,9 @@ export function installAgentTeamNotifications() {
     },
   });
   const stopForeground = onAppStateChange((state) => {
-    if (state === "active" && pending) present(pending);
+    if (state !== "active" || !pending) return;
+    if (watcher.isCurrent(pending)) present(pending);
+    pending = undefined;
   });
   return () => {
     watcher.stop();

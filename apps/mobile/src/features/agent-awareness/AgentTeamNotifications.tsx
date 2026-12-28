@@ -39,7 +39,8 @@ export function AgentTeamNotifications({ navigate }: { navigate: (href: string) 
     };
     const deliver = async (event: AgentTeamNotification) => {
       const permission = await Notifications.getPermissionsAsync().catch(() => null);
-      if (disposed || pending !== event || !permission?.granted) return;
+      if (disposed || pending !== event || !permission?.granted || !watcher.isCurrent(event))
+        return;
       if (AppState.currentState === "active") return present(event);
       const { thread, kind } = event;
       pending = null;
@@ -51,7 +52,7 @@ export function AgentTeamNotifications({ navigate }: { navigate: (href: string) 
         },
         trigger: null,
       }).catch(() => {
-        if (disposed || pending) return;
+        if (disposed || pending || !watcher.isCurrent(event)) return;
         if (AppState.currentState === "active") present(event);
         else pending = event;
       });
@@ -68,7 +69,9 @@ export function AgentTeamNotifications({ navigate }: { navigate: (href: string) 
       },
     });
     const foreground = AppState.addEventListener("change", (state) => {
-      if (state === "active" && pending) present(pending);
+      if (state !== "active" || !pending) return;
+      if (watcher.isCurrent(pending)) present(pending);
+      pending = null;
     });
     let opened: string | undefined;
     const open = ({ notification }: Notifications.NotificationResponse) => {
@@ -104,7 +107,7 @@ export function AgentTeamNotifications({ navigate }: { navigate: (href: string) 
   return (
     <View
       pointerEvents="box-none"
-      className="absolute inset-x-3 z-[100] mx-auto w-auto max-w-xl"
+      className="absolute inset-x-3 z-[100] mx-auto max-w-xl"
       style={{ top: insets.top + 8 }}
     >
       <Toast

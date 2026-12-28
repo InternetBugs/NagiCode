@@ -1274,6 +1274,7 @@ export const makeOpenCodeAdapterV2 = Effect.fn("makeOpenCodeAdapterV2")(function
   });
 
   return ProviderAdapter.ProviderAdapterV2.of({
+    supportsBuiltinMcp: options.settings.serverUrl.trim() === "",
     instanceId: options.instanceId,
     driver: OPENCODE_PROVIDER,
     checksVersionAtHandshake: true,

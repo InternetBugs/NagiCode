@@ -2820,6 +2820,7 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
   });
 
   return ProviderAdapter.ProviderAdapterV2.of({
+    supportsBuiltinMcp: true,
     instanceId: options.instanceId,
     driver,
     checksVersionAtHandshake: flavor.checksVersionAtHandshake === true,

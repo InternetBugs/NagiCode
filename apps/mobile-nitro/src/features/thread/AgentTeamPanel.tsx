@@ -14,6 +14,7 @@ import { type M, msg } from "gt-i18n";
 import { type ComponentType, type ReactNode, useRef, useState } from "react";
 import { agentTeamDraftAtom, type AgentTeamDraft } from "./agentTeamDraft.ts";
 import { TeamGitSetup, type TeamGit } from "./AgentTeamGitSetup.tsx";
+import { TeamDelivery } from "./AgentTeamDelivery.tsx";
 import { GoalCard, TaskDetails, TaskSummary, type OpenChild } from "./AgentTeamTasks.tsx";
 
 export type TeamTarget = ScopedThreadRef & {
@@ -87,7 +88,16 @@ export function useAgentTeam(server: TeamServer, target: TeamTarget, m: M) {
   ]
     .filter(Boolean)
     .join(" · ");
-  return { state, pending, enabled, label, canEdit, failed: AsyncResult.isFailure(result) };
+  const allFinished = count > 0 && finished === count;
+  return {
+    state,
+    pending,
+    enabled,
+    label,
+    canEdit,
+    allFinished,
+    failed: AsyncResult.isFailure(result),
+  };
 }
 
 const isTeamError = Schema.is(AgentTeamError);
@@ -232,7 +242,11 @@ export function AgentTeamPanel(props: {
     m,
     ui: { Page, Card, Label, Button },
   } = props;
-  const { state, pending, enabled, label, canEdit, failed } = useAgentTeam(server, target, m);
+  const { state, pending, enabled, label, canEdit, allFinished, failed } = useAgentTeam(
+    server,
+    target,
+    m,
+  );
   const [busy, setBusy] = useState(false);
   const running = useRef(false);
   const [error, setError] = useState<string | null>(null);
@@ -311,7 +325,7 @@ export function AgentTeamPanel(props: {
       </Page>
     );
 
-  const delivered = "deliveredToSource" in state && state.deliveredToSource === true;
+  const delivered = state.deliveredToSource === true;
   const controls = { state, target, m, ui: props.ui, canEdit: canEdit && !delivered, busy, run };
   const task = state.tasks.find((item) => item.id === taskId);
   if (task) {
@@ -424,11 +438,19 @@ export function AgentTeamPanel(props: {
       ) : null}
       {!target.draft && !dirty && (enabled || state.tasks.length > 0) ? (
         <>
-          <GoalCard {...controls} />
+          <GoalCard {...controls} allFinished={allFinished} />
+          {allFinished && state.threadId === target.threadId ? (
+            <TeamDelivery
+              key={state.revision}
+              {...controls}
+              finish={(type) => run({ type, threadId: target.threadId })}
+            />
+          ) : null}
           {state.tasks.map((item) => (
             <TaskSummary
               key={item.id}
               task={item}
+              allFinished={allFinished}
               ui={props.ui}
               m={m}
               onSelect={() => selectTask(item.id)}

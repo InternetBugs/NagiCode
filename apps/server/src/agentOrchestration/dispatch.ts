@@ -1,5 +1,5 @@
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- a synchronous digest keeps retry ids stable in the pure prompt and ledger builders
-import { hash } from "node:crypto";
+import * as NodeCrypto from "node:crypto";
 
 import {
   AgentTeamError,
@@ -70,7 +70,7 @@ export function refusalReason(code: Refusal["code"]): AgentTeamError["reason"] {
 /** The coordinator passes this as clientRequestId. Each new attempt needs its own receipt. */
 export function dispatchKey(job: Job): string {
   if (job.attempts === 0) return job.id;
-  return `retry:${job.attempts + 1}:${hash("sha256", job.id, "hex")}`;
+  return `retry:${job.attempts + 1}:${NodeCrypto.hash("sha256", job.id, "hex")}`;
 }
 
 /** Whether `delegate_task` from this thread runs under a team plan, and with which task. */
@@ -80,11 +80,14 @@ export function gateDispatch(
   now: number,
 ): DispatchDecision {
   if (
-    ledger.teams.some((team) =>
-      (team.threadId === request.parentThreadId && team.integration !== undefined) ||
-      team.tasks.some((job: Job & { readonly previousChildren?: readonly ThreadId[] }) =>
-        job.childThreadId === request.callerThreadId || job.previousChildren?.includes(request.callerThreadId),
-      ),
+    ledger.teams.some(
+      (team) =>
+        (team.threadId === request.parentThreadId && team.integration !== undefined) ||
+        team.tasks.some(
+          (job) =>
+            job.childThreadId === request.callerThreadId ||
+            job.previousChildren?.includes(request.callerThreadId),
+        ),
     )
   ) {
     return refuse(
@@ -125,7 +128,7 @@ export function gateDispatch(
   if (request.clientRequestId === undefined) {
     return refuse(
       "invalid_request",
-      "Pass the planned task's id as clientRequestId, so the dispatch is bound to that task and safe to retry.",
+      "Pass the planned task’s current clientRequestId, using its task id for the first attempt.",
     );
   }
   const job = team.tasks.find((item) => dispatchKey(item) === request.clientRequestId);
@@ -144,7 +147,10 @@ export function gateDispatch(
   const assigned = { ...job, environmentId: request.environmentId ?? null };
   const reason = canReserve(ledger, team, assigned, now);
   if (reason !== null) {
-    return refuse(reason === "permission" ? "capability_denied" : "invalid_request", reasonMessage(reason));
+    return refuse(
+      reason === "permission" ? "capability_denied" : "invalid_request",
+      reasonMessage(reason),
+    );
   }
   return { type: "reserve", team, job: assigned };
 }
@@ -216,7 +222,10 @@ export function failedJob(job: Job, reason: string, now: number): Job {
   return {
     ...job,
     status: "failed",
-    progress: `${job.progress}${job.progress.length === 0 ? "" : "\n"}Dispatch failed: ${reason}`.slice(-32_000),
+    progress:
+      `${job.progress}${job.progress.length === 0 ? "" : "\n"}Dispatch failed: ${reason}`.slice(
+        -32_000,
+      ),
     eventAt: now,
     updatedAt: now,
   };
@@ -305,14 +314,43 @@ export const reserveTeamTask = Effect.fn("AgentOrchestration.reserveTeamTask")(f
   if (decision?.type !== "reserve") return undefined;
   const { team, job } = decision;
   const checkout = yield* openTaskCheckout(git, team, job).pipe(
+    Effect.tap((opened) =>
+      job.environmentId === null
+        ? Effect.void
+        : git
+            .inspect(opened.cwd)
+            .pipe(
+              Effect.flatMap((state) =>
+                state.headSha !== opened.baseSha ||
+                state.branch !== opened.branch ||
+                state.dirtyPaths.length > 0
+                  ? Effect.fail(new Git.AgentOrchestrationGitError({ reason: "dirty" }))
+                  : Effect.void,
+              ),
+            ),
+    ),
     Effect.tapError((error) =>
-      recordTeamTask(store, team.threadId, job.id, now, {
-        type: "failed",
-        reason: `Could not open the task's worktree: ${error.message}`,
-      }, dispatchKey(job)),
+      recordTeamTask(
+        store,
+        team.threadId,
+        job.id,
+        now,
+        {
+          type: "failed",
+          reason: `Could not open the task's worktree: ${error.message}`,
+        },
+        dispatchKey(job),
+      ),
     ),
   );
-  yield* recordTeamTask(store, team.threadId, job.id, now, { type: "reserved", checkout }, dispatchKey(job));
+  yield* recordTeamTask(
+    store,
+    team.threadId,
+    job.id,
+    now,
+    { type: "reserved", checkout },
+    dispatchKey(job),
+  );
   return { team, job, checkout };
 });
 
@@ -337,7 +375,11 @@ export const teamCompanion = Effect.fn("AgentOrchestration.teamCompanion")(funct
   return {
     id,
     target: model
-      ? { providerInstanceId: model.instanceId, model: model.model, ...(model.options ? { options: model.options } : {}) }
+      ? {
+          providerInstanceId: model.instanceId,
+          model: model.model,
+          ...(model.options ? { options: model.options } : {}),
+        }
       : undefined,
   };
 });
@@ -361,7 +403,7 @@ export function teamDispatchTarget(
   const fallback =
     job.attempts > 0 ? team.settings.fallbacks[job.role]?.[job.attempts - 1] : undefined;
   return (
-    fromModel(job.delegateId === undefined ? job.model ?? undefined : undefined) ??
+    fromModel(job.delegateId === undefined ? (job.model ?? undefined) : undefined) ??
     fromModel(fallback) ??
     (requested?.model === undefined ? undefined : requested) ??
     fromModel(preset?.models[job.role]) ??
@@ -372,7 +414,7 @@ export function teamDispatchTarget(
 }
 
 /** What the child is told about its task, on top of the task text it was given. */
-export function taskBrief(job: Job): string {
+export function taskBrief(job: Job, planMode = false): string {
   const lines = [`Team task "${job.id}": ${job.title}`, job.description];
   if (job.paths.length > 0) {
     lines.push(
@@ -382,7 +424,12 @@ export function taskBrief(job: Job): string {
   }
   lines.push(
     "Do not delegate, start other agents, or run any tool that spawns work: the main window dispatches every task.",
-    `Commit your work on this branch before you finish, and report what you did with the agent_team tool (action "progress", taskId "${job.id}").`,
+    planMode
+      ? "Research only. Report your findings without editing files or creating commits."
+      : "Commit your work on this branch before you finish. Leave the worktree clean.",
+    job.environmentId === null
+      ? `Report what you did with the agent_team tool (action "progress", taskId "${job.id}").`
+      : "Include the changes, verification and any unfinished work in your final reply to the main window.",
   );
   return lines.join("\n\n");
 }

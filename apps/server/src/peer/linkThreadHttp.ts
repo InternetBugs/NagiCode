@@ -5,6 +5,7 @@ import {
   PEER_LINK_THREAD_HISTORY_ROUTE,
   PEER_LINK_THREAD_ITEM_ROUTE,
   PEER_LINK_THREAD_STREAM_ROUTE,
+  PEER_LINK_TEAM_DELIVERY_ROUTE,
   ThreadId,
   TurnItemId,
 } from "@t3tools/contracts";
@@ -22,6 +23,7 @@ import { eventStreamResponse } from "../eventStreamResponse.ts";
 import * as McpInvocationContext from "../mcp/McpInvocationContext.ts";
 import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
 import * as ServerSettings from "../serverSettings.ts";
+import * as HandoffGit from "./handoff/HandoffGit.ts";
 import { subscribeOrchestrationV2Thread } from "../ws.ts";
 
 /** How soon an open stream ends after its link is revoked here. */
@@ -42,7 +44,7 @@ const refusal = (status: number, error: string) =>
  * Admits a peer link's session, as `/mcp` does: no browser origin, the link's own bearer, and no
  * managed policy turning links off here. Every access level may read, as each reads through `/mcp`.
  */
-const admitLink = Effect.gen(function* () {
+const verifyLink = Effect.gen(function* () {
   const request = yield* HttpServerRequest.HttpServerRequest;
   if (request.headers.origin !== undefined) return refusal(403, "origin_not_allowed");
   const auth = yield* EnvironmentAuth.EnvironmentAuth;
@@ -56,6 +58,14 @@ const admitLink = Effect.gen(function* () {
     return refusal(403, "linked_environments_off");
   }
   const params = new URLSearchParams(request.url.split("?", 2)[1] ?? "");
+  return { client: client.value, params, verify };
+});
+
+const linkThread = Effect.fn("LinkThreadHttp.linkThread")(function* ({
+  params,
+  verify,
+  client,
+}: Exclude<Effect.Success<typeof verifyLink>, HttpServerResponse.HttpServerResponse>) {
   const threadId = params.get("thread");
   if (!threadId) return refusal(400, "invalid_request");
   const threads = yield* ThreadManagement.ThreadManagementService;
@@ -67,7 +77,8 @@ const admitLink = Effect.gen(function* () {
   return {
     threadId: shell.value.id,
     params,
-    linkExpiresAt: client.value.linkExpiresAt,
+    shell: shell.value,
+    linkExpiresAt: client.linkExpiresAt,
     /** Completes once the link's session no longer admits it. */
     revoked: verify.pipe(
       Effect.repeat({
@@ -76,6 +87,12 @@ const admitLink = Effect.gen(function* () {
       }),
     ),
   };
+});
+
+const admitLink = Effect.gen(function* () {
+  const verified = yield* verifyLink;
+  if (HttpServerResponse.isHttpServerResponse(verified)) return verified;
+  return yield* linkThread(verified);
 });
 
 const withLinkExpiry = (
@@ -162,5 +179,67 @@ const itemRoute = HttpRouter.add(
   }),
 );
 
+const teamDeliveryRoute = Layer.unwrap(
+  Effect.gen(function* () {
+    const git = yield* HandoffGit.HandoffGit;
+    return HttpRouter.add(
+      "GET",
+      PEER_LINK_TEAM_DELIVERY_ROUTE,
+      Effect.gen(function* () {
+        const verified = yield* verifyLink;
+        if (HttpServerResponse.isHttpServerResponse(verified)) return verified;
+        if (verified.client.access === "read-only") return refusal(403, "read_only_link");
+        if (verified.params.get("probe") === "1") {
+          return HttpServerResponse.empty({ headers: { ...NO_STORE, "x-t3-team-delivery": "1" } });
+        }
+        const admitted = yield* linkThread(verified);
+        if (HttpServerResponse.isHttpServerResponse(admitted)) return admitted;
+        const { shell, params } = admitted;
+        const origin = shell.delegatedFrom;
+        if (
+          shell.linkOrigin?.sessionId !== verified.client.sessionId ||
+          !origin?.teamBaseRef ||
+          origin.threadId !== params.get("parent") ||
+          origin.environmentId !== params.get("environment")
+        ) {
+          return refusal(403, "wrong_task_owner");
+        }
+        if (
+          !shell.worktreePath ||
+          !shell.branch ||
+          shell.latestRunId === null ||
+          shell.latestRunId !== params.get("run")
+        ) {
+          return refusal(409, "task_checkout_changed");
+        }
+        return yield* git
+          .packTask({
+            cwd: shell.worktreePath,
+            branch: shell.branch,
+            baseSha: origin.teamBaseRef,
+          })
+          .pipe(
+            Effect.map(({ tip, bytes }) =>
+              withLinkExpiry(
+                HttpServerResponse.uint8Array(bytes, {
+                  contentType: "application/x-git-bundle",
+                  headers: { ...NO_STORE, "x-t3-team-head": tip },
+                }),
+                admitted.linkExpiresAt,
+              ),
+            ),
+            Effect.catch((error) =>
+              Effect.succeed(
+                error._tag === "HandoffTooLargeError"
+                  ? refusal(413, "bundle_too_large")
+                  : refusal(409, "task_checkout_unavailable"),
+              ),
+            ),
+          );
+      }),
+    );
+  }),
+);
+
 /** What an environment serves of its threads to the environments linked to it. */
-export const layer = Layer.mergeAll(streamRoute, historyRoute, itemRoute);
+export const layer = Layer.mergeAll(streamRoute, historyRoute, itemRoute, teamDeliveryRoute);

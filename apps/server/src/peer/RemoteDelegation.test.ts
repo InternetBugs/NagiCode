@@ -39,6 +39,12 @@ import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as SqlClient from "effect/sql/SqlClient";
 import { McpSchema, McpServer } from "effect/ai";
 
+import * as AgentGit from "../agentOrchestration/git.ts";
+import * as TeamStore from "../agentOrchestration/TeamStore.ts";
+import { newJob } from "../agentOrchestration/team.ts";
+import * as OrchestrationEventStore from "../persistence/OrchestrationEventStore.ts";
+import * as HandoffGit from "./handoff/HandoffGit.ts";
+import * as LinkThreadHttp from "./linkThreadHttp.ts";
 import * as ServerConfig from "../config.ts";
 import * as McpHttpServer from "../mcp/McpHttpServer.ts";
 import * as McpInvocationContext from "../mcp/McpInvocationContext.ts";
@@ -112,6 +118,7 @@ interface BoxThread {
   readonly delegatedFrom: Ref.Ref<ThreadLaunch.ThreadLaunchInput["delegatedFrom"] | null>;
   /** The model and modes it was launched with. */
   readonly launchedWith: Ref.Ref<LaunchedWith | null>;
+  readonly workspace: Ref.Ref<ThreadLaunch.ThreadLaunchWorkspaceStrategy | null>;
   /** The first message the thread there was launched with. */
   readonly message: Ref.Ref<string | null>;
   readonly status: Ref.Ref<OrchestrationV2Run["status"]>;
@@ -177,6 +184,7 @@ const makeBoxThread = Effect.gen(function* () {
     ),
     delegatedFrom: yield* Ref.make<ThreadLaunch.ThreadLaunchInput["delegatedFrom"] | null>(null),
     launchedWith: yield* Ref.make<LaunchedWith | null>(null),
+    workspace: yield* Ref.make<ThreadLaunch.ThreadLaunchWorkspaceStrategy | null>(null),
     message: yield* Ref.make<string | null>(null),
     status: yield* Ref.make<OrchestrationV2Run["status"]>("running"),
     reply: yield* Ref.make<string | null>("Working…"),
@@ -624,10 +632,12 @@ const boxToolkitLayer = (thread: BoxThread) => {
     sendToThread: (input) => there(mocked.sendToThread(input), (real) => real.sendToThread(input)),
   });
   const layerBoxLaunches = Layer.mock(ThreadLaunch.ThreadLaunchService)({
+    checkWorktreeBase: () => Effect.void,
     launch: (input) =>
       Ref.get(thread.runless).pipe(
         Effect.flatMap((runless) =>
           Ref.set(thread.launched, input.threadId!).pipe(
+            Effect.andThen(Ref.set(thread.workspace, input.workspaceStrategy)),
             Effect.andThen(Ref.set(thread.linkOrigin, input.linkOrigin ?? null)),
             Effect.andThen(Ref.set(thread.delegatedFrom, input.delegatedFrom ?? null)),
             Effect.andThen(Ref.set(thread.message, input.initialMessage?.text ?? null)),
@@ -775,6 +785,8 @@ const adapter = {
  * its own scope so a test can tear it down and build it again on the same
  * database, as a restart does.
  */
+const teamBaseSha = "a".repeat(40);
+const teamCheckout = { cwd: "/tmp/task", branch: "agent/task", baseSha: teamBaseSha, owned: true };
 const makeLaptop = (
   database: Context.Context<SqlClient.SqlClient>,
   offers: SubscriptionRef.SubscriptionRef<
@@ -811,10 +823,18 @@ const makeLaptop = (
       Layer.provide(CommandReceiptStore.layer.pipe(Layer.provide(layerDatabase))),
       Layer.provideMerge(Layer.merge(layerOrchestrator, ServerSettings.layerTest())),
     );
+    const returned = yield* Ref.make<ReadonlyArray<string>>([]);
     const layerHere = McpHttpServer.layerOrchestratorToolkit.pipe(
       Layer.provideMerge(McpHttpServer.layerInProcessMcpServer),
       Layer.provideMerge(
         RemoteDelegation.layer.pipe(
+          Layer.provide(FetchHttpClient.layer),
+          Layer.provide(
+            Layer.mock(HandoffGit.HandoffGit)({
+              receiveTask: (target, bundle) =>
+                Ref.update(returned, (prior) => [...prior, target.cwd, target.branch, bundle.tip]),
+            }),
+          ),
           Layer.provide(
             Layer.effect(
               ThreadManagement.ThreadManagementService,
@@ -851,6 +871,20 @@ const makeLaptop = (
           ),
         ),
       ),
+      Layer.provideMerge(TeamStore.layer),
+      Layer.provide(
+        Layer.mock(AgentGit.AgentOrchestrationGit)({
+          createTask: () => Effect.succeed(teamCheckout),
+          inspect: () =>
+            Effect.succeed({
+              isRepo: true,
+              headSha: teamBaseSha,
+              branch: teamCheckout.branch,
+              dirtyPaths: [],
+            }),
+        }),
+      ),
+      Layer.provide(ServerConfig.layerTest(process.cwd(), { prefix: "t3-laptop-teams-" })),
       Layer.provide(Layer.succeedContext(linking)),
       Layer.provide(Layer.mock(PeerLinkRequests.PeerLinkRequests)({})),
       Layer.provide(
@@ -876,6 +910,8 @@ const makeLaptop = (
     const here = yield* Layer.build(layerHere);
     const server = Context.get(here, McpServer.McpServer);
     return {
+      teams: Context.get(here, TeamStore.TeamStore),
+      returned,
       links: Context.get(linking, PeerLinks.PeerLinks),
       settings: Context.get(linking, ServerSettings.ServerSettingsService),
       orchestrator: Context.get(here, Orchestrator.OrchestratorV2),
@@ -1091,6 +1127,115 @@ const captureThreadReads = (
   };
   return { reads, fetch };
 };
+
+it.effect.each(["committed", "dirty"] as const)(
+  "settles a %s team checkout only after the peer returns it",
+  (state) =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const thread = yield* makeBoxThread;
+        const tip = "b".repeat(40);
+        const threads = Layer.mock(ThreadManagement.ThreadManagementService)({
+          getThreadShell: (id) =>
+            Effect.gen(function* () {
+              const origin = yield* Ref.get(thread.linkOrigin);
+              const delegatedFrom = yield* Ref.get(thread.delegatedFrom);
+              if (!origin || !delegatedFrom || id !== (yield* Ref.get(thread.launched)))
+                return null;
+              return {
+                ...liveThreadShell(id, { activeRunId: null }),
+                linkOrigin: { ...origin, access: "auto" as const },
+                delegatedFrom,
+                latestRunId: boxRunId,
+                worktreePath: "/remote/task",
+                branch: "remote/task",
+              };
+            }),
+        });
+        const routes = LinkThreadHttp.layer.pipe(
+          Layer.provide(
+            Layer.mock(HandoffGit.HandoffGit)({
+              packTask: () =>
+                state === "dirty"
+                  ? Effect.fail(new HandoffGit.HandoffGitStepError({ step: "status" }))
+                  : Effect.succeed({ tip, bytes: new Uint8Array([1]) }),
+            }),
+          ),
+        );
+        const peer = yield* servePeer(box, boxToolkitLayer(thread), routes).pipe(
+          Effect.provide(
+            Layer.merge(threads, Layer.mock(OrchestrationEventStore.OrchestrationEventStore)({})),
+          ),
+        );
+        const offers = yield* SubscriptionRef.make<
+          ReadonlyArray<ProviderContinuationRequests.ProviderContinuationRequest>
+        >([]);
+        const database = yield* SqlitePersistence.layerMemory.pipe(Layer.build);
+        const a = yield* makeLaptop(database, offers);
+        yield* linkTo(a.links, peer, "auto");
+        yield* seedParent(a);
+        const job = newJob({ id: "login", title: "Login", description: "Fix login" }, 0);
+        yield* a.teams.change(parentThreadId, (team) => ({
+          ...team,
+          status: "running",
+          enabled: true,
+          tasks: [job],
+          integration: {
+            cwd: "/tmp/team",
+            branch: "orchestration/login",
+            baseSha: teamBaseSha,
+            sourceCwd: "/tmp/app",
+            sourceBranch: "main",
+            sourceSha: teamBaseSha,
+          },
+        }));
+        const input = {
+          target: {
+            environmentId: box.environmentId,
+            providerInstanceId: instanceId,
+            model: modelSelection.model,
+          },
+          task: job.description,
+          clientRequestId: job.id,
+          isolation: "worktree",
+        };
+        expect((yield* a.call("delegate_task", input)).isError).toBe(true);
+        expect(yield* Ref.get(thread.launched)).toBeNull();
+        yield* a.teams.configure({
+          ...(yield* a.teams.read).settings,
+          remoteEnvironments: [box.environmentId],
+        });
+        const started = yield* a.call("delegate_task", input);
+        expect(started.isError, JSON.stringify(started.content)).toBe(false);
+        const { taskId } = started.structuredContent as { taskId: NodeId };
+        expect(yield* Ref.get(thread.workspace)).toMatchObject({
+          type: "worktree",
+          baseRef: teamBaseSha,
+          startFromOrigin: false,
+        });
+        expect((yield* a.call("delegate_task", input)).structuredContent).toMatchObject({ taskId });
+        expect((yield* a.teams.read).teams[0]?.tasks[0]).toMatchObject({
+          delegateId: taskId,
+          environmentId: box.environmentId,
+          attempts: 1,
+          model: modelSelection,
+        });
+        yield* Ref.set(thread.reply, "Completed on the box.");
+        yield* Ref.set(thread.status, "completed");
+        yield* Deferred.succeed(thread.finished, undefined);
+        const task = yield* taskResult(a, taskId);
+        if (state === "committed") {
+          expect(task?.status).toBe("completed");
+          expect(yield* Ref.get(a.returned)).toEqual([teamCheckout.cwd, teamCheckout.branch, tip]);
+        } else {
+          expect(task?.status).toBe("failed");
+          expect(task?.result).toContain("worktree");
+          expect(task?.result).toContain("Completed on the box.");
+          expect(yield* Ref.get(a.returned)).toEqual([]);
+        }
+      }),
+    ).pipe(Effect.provide(NodeHttpServer.layerTest)),
+);
 
 it.effect("a task delegated to the box wakes the laptop's parent when it ends there", () =>
   Effect.scoped(

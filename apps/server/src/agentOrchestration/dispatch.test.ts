@@ -1,6 +1,11 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { EnvironmentId, type OrchestratorMcpTarget, ProviderInstanceId, ThreadId } from "@t3tools/contracts";
+import {
+  EnvironmentId,
+  type OrchestratorMcpTarget,
+  ProviderInstanceId,
+  ThreadId,
+} from "@t3tools/contracts";
 import { assert, it } from "@effect/vitest";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
@@ -127,9 +132,15 @@ it.live("refuses work that the team plan does not cover", () =>
     const environmentId = EnvironmentId.make("peer");
     const remote = { remote: true, environmentId };
     assert.strictEqual(refusal(yield* gate(remote))?.code, "capability_denied");
-    yield* store.configure({ ...(yield* store.read).settings, remoteEnvironments: [environmentId] });
+    yield* store.configure({
+      ...(yield* store.read).settings,
+      remoteEnvironments: [environmentId],
+    });
     assert.strictEqual((yield* gate(remote)).type, "reserve");
-    assert.strictEqual(refusal(yield* gate({ ...remote, planMode: true }))?.code, "capability_denied");
+    assert.strictEqual(
+      refusal(yield* gate({ ...remote, planMode: true }))?.code,
+      "capability_denied",
+    );
     assert.match(refusal(yield* gate({ clientRequestId: "tests" }))?.message ?? "", /depends on/);
 
     yield* plan([job("login", { status: "working", childThreadId })]);
@@ -137,6 +148,12 @@ it.live("refuses work that the team plan does not cover", () =>
       refusal(yield* gate({ callerThreadId: childThreadId }))?.code,
       "capability_denied",
     );
+    yield* plan([job("login", { previousChildren: [childThreadId], role: "research" })]);
+    assert.strictEqual(
+      refusal(yield* gate({ callerThreadId: childThreadId }))?.code,
+      "capability_denied",
+    );
+    assert.strictEqual((yield* gate({ ...remote, planMode: true })).type, "reserve");
     yield* store.change(threadId, (team) => ({ ...team, enabled: false, status: "draining" }));
     assert.strictEqual(refusal(yield* gate({}))?.code, "capability_denied");
   }).pipe(Effect.scoped, Effect.provide(layer)),
@@ -170,13 +187,20 @@ it.live("takes one slot per task, keeps its worktree for a retry and records wha
     assert.isUndefined(replay?.checkout);
     assert.strictEqual(replay?.job.attempts, 1);
 
-    yield* recordTeamTask(store, threadId, "login", now, {
-      type: "dispatched",
-      childThreadId,
-      delegateId: "node:1",
-      model: model("actual"),
-      companionId: "ibuki",
-    }, "login");
+    yield* recordTeamTask(
+      store,
+      threadId,
+      "login",
+      now,
+      {
+        type: "dispatched",
+        childThreadId,
+        delegateId: "node:1",
+        model: model("actual"),
+        companionId: "ibuki",
+      },
+      "login",
+    );
     const running = yield* task("login");
     assert.strictEqual(running?.status, "working");
     assert.strictEqual(running?.childThreadId, childThreadId);
@@ -257,7 +281,6 @@ it.live("picks a team task's model from the most specific source", () =>
     );
     const attempts = (count: number) => ({ attempts: count });
 
-
     assert.strictEqual(pick(base, {}, none, none), undefined);
     assert.strictEqual(pick(base, {}, requested, none), "requested");
     assert.strictEqual(pick(base, {}, none, companion), "companion");
@@ -275,7 +298,10 @@ it.live("picks a team task's model from the most specific source", () =>
 
     assert.strictEqual(pick(fallen, attempts(0), requested, companion), "requested");
     assert.strictEqual(pick(fallen, attempts(2), none, companion), "preset");
-    assert.strictEqual(pick(fallen, { attempts: 1, delegateId: "old", model: model("actual") }, none, companion), "fallback");
+    assert.strictEqual(
+      pick(fallen, { attempts: 1, delegateId: "old", model: model("actual") }, none, companion),
+      "fallback",
+    );
     assert.strictEqual(pick(fallen, attempts(1), requested, companion), "fallback");
     assert.strictEqual(
       pick(fallen, { ...attempts(1), model: model("reassigned") }, requested, companion),

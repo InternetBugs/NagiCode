@@ -133,19 +133,18 @@ import * as ProviderInstanceRegistry from "../provider/ProviderInstanceRegistry.
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as ScheduledTaskService from "../scheduledTasks/ScheduledTaskService.ts";
 import * as ServerSettings from "../serverSettings.ts";
+import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import * as CompanionMemory from "../companion/Memory.ts";
 import { OFF_MESSAGE, refusalFailureCode, refusalMessage } from "../agentOrchestration/plan.ts";
 import * as AgentTeams from "../agentOrchestration/AgentTeams.ts";
 import * as TeamStore from "../agentOrchestration/TeamStore.ts";
 import {
   dispatchKey,
-  gateDispatch,
   teamCompanion,
   recordTeamTask,
   reserveTeamTask,
   taskBrief,
   teamDispatchTarget,
-  type DispatchRequest,
   type TeamTaskOutcome,
 } from "../agentOrchestration/dispatch.ts";
 import * as AgentOrchestrationGit from "../agentOrchestration/git.ts";
@@ -1560,17 +1559,6 @@ const make = Effect.gen(function* () {
     yield* Effect.serviceOption(AgentOrchestrationGit.AgentOrchestrationGit),
   );
   const remoteDelegation = yield* RemoteDelegation.RemoteDelegation;
-
-  /** The team's verdict on a dispatch, before anything is reserved. */
-  const readTeamGate = (request: DispatchRequest, now: number) =>
-    teamStoreService === undefined
-      ? Effect.undefined
-      : teamStoreService.read.pipe(
-          Effect.mapError((error) =>
-            failure("orchestration_error", `Unable to read the agent team: ${error.reason}`),
-          ),
-          Effect.map((ledger) => gateDispatch(ledger, request, now)),
-        );
 
   const requireProject = (projectId: ProjectId) =>
     projects.getById(projectId).pipe(
@@ -3294,34 +3282,12 @@ const make = Effect.gen(function* () {
         input.target === undefined
           ? undefined
           : PeerForwarding.remoteTarget(callerScope, input.target.environmentId);
-      if (input.target !== undefined && environmentId !== undefined) {
-        yield* requireCapability(callerScope);
-        const scope = yield* requireThreadScope(callerScope, "delegate_task");
-        const teamGate = yield* readTeamGate(
-          {
-            callerThreadId: scope.thread.threadId,
-            clientRequestId: input.clientRequestId,
-            isolation: input.isolation,
-            remote: true,
-            isRetry: false,
-          },
-          yield* Clock.currentTimeMillis,
-        );
-        if (teamGate?.type === "refuse") {
-          return yield* failure(teamGate.refusal.code, teamGate.refusal.message);
-        }
-        // The task's child runs as an ordinary thread there; this thread keeps the task.
-        const { taskId } = yield* remoteDelegation.delegate(scope, {
-          ...input,
-          ...(title === undefined ? {} : { title }),
-          target: { ...input.target, environmentId },
-        });
-        return yield* input.mode === "wait"
-          ? awaitTask(scope, taskId, taskId, input.timeoutMs)
-          : readTask(scope, taskId, false, true);
-      }
       const { scope, parent } = yield* loadThreadCaller(callerScope, "delegate_task");
+      if (parent.thread.delegatedFrom?.teamBaseRef !== undefined) {
+        return yield* failure("capability_denied", "Only the main window dispatches team tasks.");
+      }
       if (
+        environmentId === undefined &&
         input.target?.projectId !== undefined &&
         input.target.projectId !== parent.thread.projectId
       ) {
@@ -3343,14 +3309,23 @@ const make = Effect.gen(function* () {
           "Delegated tasks require an active run owned by this MCP provider session.",
         );
       }
-      const providers = yield* loadProviders;
       const key = yield* requestKey(input.clientRequestId);
       const commandId = stableCommandId({
         scope,
         requestKey: key,
-        operation: "delegate-task",
+        operation: environmentId === undefined ? "delegate-task" : "remote-delegate",
       });
       const isRetryOfAcceptedDelegation = yield* threadManagement.hasReceipt(commandId);
+      if (
+        isRetryOfAcceptedDelegation &&
+        (environmentId !== undefined || teamStoreService !== undefined)
+      ) {
+        const taskId = IdAllocator.derive.delegatedTaskNode({ commandId });
+        return yield* input.mode === "wait"
+          ? awaitTask(scope, taskId, key, input.timeoutMs)
+          : readTask(scope, taskId, false, true);
+      }
+      const planMode = parent.thread.interactionMode === "plan" || input.interactionMode === "plan";
       const now = yield* Clock.currentTimeMillis;
       // A team task is bound to its planned task id: the gate runs before any worktree,
       // companion or model lookup, because those decide what a team dispatch is allowed to be.
@@ -3363,9 +3338,13 @@ const make = Effect.gen(function* () {
                 callerThreadId: scope.thread.threadId,
                 clientRequestId: input.clientRequestId,
                 isolation: input.isolation,
-                remote: false,
-                planMode: parent.thread.interactionMode === "plan" || input.interactionMode === "plan",
-                parentThreadId: parent.thread.lineage.relationshipToParent === "subagent" ? parent.thread.lineage.parentThreadId : null,
+                remote: environmentId !== undefined,
+                environmentId,
+                planMode,
+                parentThreadId:
+                  parent.thread.lineage.relationshipToParent === "subagent"
+                    ? parent.thread.lineage.parentThreadId
+                    : null,
                 isRetry: isRetryOfAcceptedDelegation,
               },
               now,
@@ -3386,7 +3365,14 @@ const make = Effect.gen(function* () {
       const recordTeamOutcome = (outcome: TeamTaskOutcome) =>
         teamTask?.checkout === undefined || teamStoreService === undefined
           ? Effect.void
-          : recordTeamTask(teamStoreService, teamTask.team.threadId, teamTask.job.id, now, outcome, dispatchKey(teamTask.job));
+          : recordTeamTask(
+              teamStoreService,
+              teamTask.team.threadId,
+              teamTask.job.id,
+              now,
+              outcome,
+              dispatchKey(teamTask.job),
+            );
       // A reserved slot must not stay taken when the dispatch never happens.
       const recordTeamFailure = (error: { readonly message: string }) =>
         recordTeamOutcome({ type: "failed", reason: error.message });
@@ -3406,9 +3392,45 @@ const make = Effect.gen(function* () {
         teamTask === undefined
           ? undefined
           : teamDispatchTarget(teamTask.team, teamTask.job, input.target, companion?.target);
-      const task = teamTask === undefined ? input.task :
-        (companionId === null ? input.task : "[companion:" + companionId + "] " + input.task.replace(/^\s*\[companion:[\w-]+\]\s*/u, "")) +
-        "\n\n" + taskBrief(teamTask.job);
+      const task =
+        teamTask === undefined
+          ? input.task
+          : (companionId === null
+              ? input.task
+              : "[companion:" +
+                companionId +
+                "] " +
+                input.task.replace(/^\s*\[companion:[\w-]+\]\s*/u, "")) +
+            "\n\n" +
+            taskBrief(teamTask.job, planMode);
+      if (environmentId !== undefined) {
+        const { taskId } = yield* remoteDelegation
+          .delegate(scope, {
+            ...input,
+            clientRequestId: key,
+            task,
+            role: teamTask?.job.role ?? input.role,
+            ...(teamTitle === undefined ? {} : { title: teamTitle }),
+            target: {
+              ...(teamTarget ?? input.target),
+              environmentId,
+              ...(input.target?.projectId === undefined
+                ? {}
+                : { projectId: input.target.projectId }),
+            },
+            ...(teamTask?.checkout === undefined
+              ? {}
+              : {
+                  teamBaseRef: teamTask.checkout.baseSha,
+                  teamAssignment: { id: teamTask.job.id, companionId },
+                }),
+          })
+          .pipe(Effect.tapError(recordTeamFailure), Effect.uninterruptible);
+        return yield* input.mode === "wait"
+          ? awaitTask(scope, taskId, taskId, input.timeoutMs)
+          : readTask(scope, taskId, false, true);
+      }
+      const providers = yield* loadProviders.pipe(Effect.tapError(recordTeamFailure));
       const preference =
         companionMemory && !input.target && !isRetryOfAcceptedDelegation && teamTask === undefined
           ? yield* companionMemory
@@ -3423,7 +3445,7 @@ const make = Effect.gen(function* () {
             ? { providerInstanceId: preference.instanceId, model: preference.model }
             : input.target),
         providers,
-        cwd: yield* parentWorkspaceCwd(parent),
+        cwd: yield* parentWorkspaceCwd(parent).pipe(Effect.tapError(recordTeamFailure)),
         skipProjectEnablementFilter: isRetryOfAcceptedDelegation,
         skipAgentModeRefusal: isRetryOfAcceptedDelegation,
       }).pipe(Effect.tapError(recordTeamFailure));
@@ -3575,7 +3597,13 @@ const make = Effect.gen(function* () {
           }
           const taskId = taskEvent.event.payload.id;
           const childThreadId = taskEvent.event.payload.childThreadId;
-          yield* recordTeamOutcome({ type: "dispatched", childThreadId, delegateId: taskId, model: taskEvent.event.payload.modelSelection ?? target.modelSelection, companionId });
+          yield* recordTeamOutcome({
+            type: "dispatched",
+            childThreadId,
+            delegateId: taskId,
+            model: taskEvent.event.payload.modelSelection ?? target.modelSelection,
+            companionId,
+          });
           const childRunEvent = result.storedEvents.find(
             (stored) =>
               stored.event.type === "run.created" && stored.event.threadId === childThreadId,

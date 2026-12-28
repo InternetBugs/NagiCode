@@ -203,6 +203,8 @@ export function parseVaultAuthorizationHeader(header: string | undefined): strin
   return preimage.length >= 16 ? preimage : null;
 }
 
+type CryptoKey = Awaited<ReturnType<typeof globalThis.crypto.subtle.deriveKey>>;
+
 export async function deriveVaultEncryptionKey(syncKey: string): Promise<CryptoKey> {
   const keyMaterial = await globalThis.crypto.subtle.importKey(
     "raw",

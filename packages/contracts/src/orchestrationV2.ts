@@ -1,4 +1,5 @@
 import { OrchestrationMessageContext } from "./composerContext.ts";
+import { AgentTeamBootstrap } from "./agentTeam.ts";
 import { CompanionAuthor } from "./companion.ts";
 import { withRecordIdTable } from "./orchestrationV2IdTable.ts";
 import { withCompactShellWire } from "./orchestrationV2ShellWire.ts";
@@ -149,6 +150,7 @@ export const isMovedThreadId = (threadId: string) => threadId.startsWith("thread
  * this thread is that parent's subagent, run here instead of there.
  */
 export const OrchestrationV2DelegatedFrom = Schema.Struct({
+  teamBaseRef: Schema.optional(Schema.String),
   environmentId: EnvironmentId,
   threadId: ThreadId,
   title: Schema.String,
@@ -954,6 +956,7 @@ export const OrchestrationV2Run = Schema.Struct({
   ),
   delegatedCompletion: Schema.optional(OrchestrationV2DelegatedCompletionCohort),
   workspacePreparation: Schema.optional(OrchestrationV2ThreadLaunchWorkspaceStrategy),
+  agentTeam: Schema.optionalKey(AgentTeamBootstrap),
   /** Starts a new provider conversation; earlier runs stay visible but never reach the provider. */
   freshContext: Schema.optional(Schema.Boolean),
   /** The JSON Schema of the result this run was asked to return as data. */
@@ -1111,6 +1114,7 @@ const DedupedBodyMarker = Schema.optionalKey(Schema.Literal(true));
  * as there. Such a task has no `childThreadId`.
  */
 export const OrchestrationV2RemoteTaskChild = Schema.Struct({
+  teamBaseRef: Schema.optional(Schema.String),
   environmentId: EnvironmentId,
   threadId: ThreadId,
   label: Schema.String,
@@ -3518,6 +3522,7 @@ export const OrchestrationV2Command = Schema.Union([
         senderThreadId: Schema.optional(ThreadId),
         outputSchema: Schema.optional(Schema.Record(Schema.String, Schema.Json)),
         workspaceStrategy: Schema.optional(OrchestrationV2ThreadLaunchWorkspaceStrategy),
+        agentTeam: Schema.optionalKey(AgentTeamBootstrap),
       }),
     ),
   }),
@@ -3826,6 +3831,7 @@ export const OrchestrationV2Command = Schema.Union([
     dispatchMode: Schema.Union([
       Schema.Struct({
         type: Schema.Literal("defer_start"),
+        agentTeam: Schema.optionalKey(AgentTeamBootstrap),
         workspaceStrategy: Schema.optional(OrchestrationV2ThreadLaunchWorkspaceStrategy),
       }),
       Schema.Struct({ type: Schema.Literal("steer_active"), targetRunId: RunId }),
@@ -4430,6 +4436,7 @@ export const OrchestrationV2ArchivedShellSnapshot = withCompactShellWire(
 export type OrchestrationV2ArchivedShellSnapshot = typeof OrchestrationV2ArchivedShellSnapshot.Type;
 
 export const OrchestrationV2ThreadLaunchInput = Schema.Struct({
+  agentTeam: Schema.optionalKey(AgentTeamBootstrap),
   commandId: CommandId,
   creationSource: Schema.optional(OrchestrationV2CreationSource),
   threadId: Schema.optional(ThreadId),

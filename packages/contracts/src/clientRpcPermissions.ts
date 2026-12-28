@@ -14,7 +14,7 @@ import {
   mcpClientScopes,
 } from "./auth.ts";
 import { PeerLinkLinkPairingInput } from "./peerLink.ts";
-import { ORCHESTRATION_V2_WS_METHODS } from "./orchestrationV2.ts";
+import { ORCHESTRATION_V2_WS_METHODS, type OrchestrationV2Command } from "./orchestrationV2.ts";
 import { WS_METHODS } from "./rpc.ts";
 
 /** Incremental client enforcement; the server still authorizes every request. */
@@ -127,6 +127,25 @@ export function clientRpcRequiredScopes(
   method: string,
   input: unknown,
 ): readonly AuthEnvironmentScope[] {
+  if (
+    method === ORCHESTRATION_V2_WS_METHODS.launchThread &&
+    typeof input === "object" &&
+    input !== null &&
+    "agentTeam" in input &&
+    input.agentTeam !== undefined
+  ) {
+    return [AuthOrchestrationOperateScope, AuthSourceControlWriteScope];
+  }
+  if (method === ORCHESTRATION_V2_WS_METHODS.dispatchCommand && input) {
+    const command = input as OrchestrationV2Command;
+    if (
+      (command.type === "thread.create" && command.initialMessage?.agentTeam) ||
+      (command.type === "message.dispatch" &&
+        command.dispatchMode.type === "defer_start" &&
+        command.dispatchMode.agentTeam)
+    )
+      return [AuthOrchestrationOperateScope, AuthSourceControlWriteScope];
+  }
   if (method === WS_METHODS.agentTeamAction && input !== undefined) {
     if (typeof input === "object" && input !== null && "type" in input && input.type === "settings")
       return [AuthOrchestrationOperateScope, AuthSettingsWriteScope];

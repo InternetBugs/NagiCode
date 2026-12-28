@@ -2,6 +2,7 @@ import { msg } from "gt-i18n";
 import { translatableMessage } from "../errors/translatable.ts";
 import { remapComposerContextAttachments } from "@t3tools/shared/composerContextReferences";
 import {
+  type AgentTeamBootstrap,
   type ThreadLinkedPullRequest,
   CommandId,
   CheckpointId,
@@ -185,6 +186,7 @@ export interface SetThreadGroupInput extends ThreadCommandInput {
 }
 
 interface StartThreadBootstrap {
+  readonly agentTeam?: AgentTeamBootstrap;
   readonly createThread?: {
     readonly projectId: ProjectId;
     readonly title: string;
@@ -923,6 +925,7 @@ export const startThreadTurn = Effect.fn("EnvironmentCommands.startThreadTurn")(
                 : { branch: bootstrap.branch }),
             };
     const launch = request(ORCHESTRATION_V2_WS_METHODS.launchThread, {
+      ...(input.bootstrap?.agentTeam ? { agentTeam: input.bootstrap.agentTeam } : {}),
       commandId,
       creationSource: input.creationSource ?? "web",
       threadId: input.threadId,

@@ -124,6 +124,13 @@ export const AgentTeamState = Schema.Struct({
 });
 export type AgentTeamState = typeof AgentTeamState.Type;
 
+export const AgentTeamBootstrap = Schema.Struct({
+  concurrency: Concurrency,
+  preset: Schema.NullOr(Label),
+  includeChanges: Schema.optionalKey(Schema.Boolean),
+});
+export type AgentTeamBootstrap = typeof AgentTeamBootstrap.Type;
+
 export const AgentTeamAction = Schema.Union([
   Schema.Struct({
     type: Schema.Literal("configure"),
@@ -181,6 +188,16 @@ export const AgentTeamToolInput = Schema.Union([
     goal: Label,
     tasks: Schema.Array(PlannedTask),
   }),
+  Schema.Struct({ action: Schema.Literal("status") }),
+  Schema.Struct({ action: Schema.Literal("finish"), text: Label }),
+  Schema.Struct({
+    action: Schema.Literal("accept"),
+    taskId: Id,
+    verification: Label,
+    deliverySha: Schema.optionalKey(Schema.String),
+    approvePaths: Schema.optionalKey(Schema.Array(Id)),
+  }),
+  Schema.Struct({ action: Schema.Literal("revise"), taskId: Id, text: Label }),
   Schema.Struct({
     action: Schema.Literal("progress"),
     taskId: Schema.optionalKey(Id),
@@ -203,6 +220,11 @@ export const AgentTeamToolResult = Schema.Struct({
       status: AgentTeamTask.fields.status,
       childThreadId: Schema.NullOr(ThreadId),
       progress: Schema.String,
+      verification: Schema.String,
+      branch: Schema.NullOr(Schema.String),
+      worktreePath: Schema.NullOr(Schema.String),
+      deliverySha: Schema.optionalKey(Schema.String),
+      changedPaths: Schema.Array(Schema.String),
     }),
   ),
 });

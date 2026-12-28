@@ -360,6 +360,7 @@ import {
 } from "./preparingComposerImages";
 import { HELD_COMPOSER_SEND_BANNER_ID } from "./ComposerHeldSendBanner";
 import { ComposerControlsBar } from "./ComposerControlsBar";
+import { AgentTeamControl } from "./AgentTeamControl";
 import { ComposerTurnMetrics } from "./ComposerTurnMetrics";
 import type { TurnUsageMetrics } from "@t3tools/client-runtime/state/context-window";
 import { composerCommandKeyHandler } from "./composerCommandKey";
@@ -458,6 +459,7 @@ export interface ChatComposerHandle {
 }
 
 export interface ChatComposerProps {
+  agentTeam?: Pick<React.ComponentProps<typeof AgentTeamControl>, "team" | "isDraft" | "draftConfig">;
   composerDraftTarget: ScopedThreadRef | DraftId;
   environmentId: EnvironmentId;
   canOperateThread: boolean;
@@ -3162,6 +3164,15 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       : expandedControlsIconOnlyBlockCount;
   const composerControls = (
     <RuntimeModeLimitsTargetContext value={runtimeModeLimitsFor}>
+      {props.agentTeam ? (
+        <AgentTeamControl
+          key={composerDraftTargetKey}
+          {...props.agentTeam}
+          disabled={isSendBusy}
+          hidden={composerMenusClosed}
+          compact={composerControlsCollapsed}
+        />
+      ) : null}
       <ComposerControlsBar
         environmentId={environmentId}
         workspaceCwd={gitCwd}

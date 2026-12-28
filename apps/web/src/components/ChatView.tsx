@@ -48,6 +48,8 @@ import { useThreadLifecycle } from "./chat/useThreadLifecycle";
 import { useRightPanelActions } from "./chat/useRightPanelActions";
 import { type TerminalLaunchContext, useChatTerminalActions } from "./chat/useChatTerminalActions";
 import { useComposerSend } from "./chat/useComposerSend";
+import { useChatAgentTeam } from "./chat/useChatAgentTeam";
+import { AgentTeamSetupDialog } from "./chat/AgentTeamControl";
 import { useComposerResume } from "./chat/useComposerResume";
 import { ThreadFind, ThreadFindCanvas } from "./chat/ThreadFindProvider";
 import { closeThreadFindIn, openThreadFind, useThreadFindOpen } from "./chat/threadFindStore";
@@ -2144,6 +2146,14 @@ export default function ChatView(props: ChatViewProps) {
   }, [environmentId, gitStatusCwd, liveIsGitRepo]);
   const knownIsGitRepo = liveIsGitRepo ?? recallCheckoutIsRepo(environmentId, gitStatusCwd);
   const isGitRepo = knownIsGitRepo ?? true;
+  const agentTeam = useChatAgentTeam({
+    thread: routeThreadRef,
+    draftId: isLocalDraftThread ? draftId : null,
+    draftConfig: draftThread?.agentTeam,
+    active: Boolean(activeThread && activeProject && !isProviderSubagent),
+    isRepo: knownIsGitRepo,
+    dirty: gitStatusQuery.data?.hasWorkingTreeChanges === true,
+  });
   // A plain folder holding tracked repositories has turn diffs without being a Git repository.
   const diffAvailable =
     isGitRepo ||
@@ -3544,6 +3554,7 @@ export default function ChatView(props: ChatViewProps) {
   });
   const { onSend, captureDetachedSend } = useComposerSend({
     environmentId,
+    onAgentTeamSetupRequired: agentTeam.requestSetup,
     companionHelpers: companions?.canManage && companions.leadId ? companions.helpers : [],
     workspaceMissing: missingWorkspace !== null,
     routeThreadKey,
@@ -3580,7 +3591,7 @@ export default function ChatView(props: ChatViewProps) {
     isRevertingCheckpoint,
     threadDetailLoading,
     activeEnvironmentUnavailable,
-    isSendBusy,
+    isSendBusy: isSendBusy || agentTeam.busy,
     sendQueuesBehindSetup,
     isDraftHeroState,
     panelAnimationsActive,
@@ -4141,6 +4152,9 @@ export default function ChatView(props: ChatViewProps) {
           </header>
         )}
 
+        {agentTeam.setup ? (
+          <AgentTeamSetupDialog team={agentTeam} environmentId={environmentId} cwd={gitStatusCwd ?? workspacePath ?? null} />
+        ) : null}
         <div className="relative flex min-h-0 min-w-0 flex-1">
           <ThreadFindCanvas
             findOptions={{
@@ -4430,6 +4444,11 @@ export default function ChatView(props: ChatViewProps) {
                             ) : null}
                             {!composerMounted ? null : (
                               <ChatComposer
+                                agentTeam={{
+                                  team: agentTeam,
+                                  isDraft: isLocalDraftThread,
+                                  draftConfig: isLocalDraftThread ? draftThread?.agentTeam : undefined,
+                                }}
                                 canOperateThread={canOperateThread}
                                 reportedModelSelection={reportedModelSelection}
                                 multipleModelSelections={multipleModelSelections}
@@ -4463,6 +4482,7 @@ export default function ChatView(props: ChatViewProps) {
                                 canInterrupt={canInterruptRunningThread}
                                 isSendBusy={
                                   savingProjects ||
+                                  agentTeam.busy ||
                                   (isSendBusy && !sendQueuesBehindSetup) ||
                                   (setupQueueSendThreadKey !== null &&
                                     setupQueueSendThreadKey === activeThreadKey) ||

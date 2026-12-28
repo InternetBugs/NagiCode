@@ -54,7 +54,7 @@ workflows:
           export PATH="$HOME/.vite-plus/bin:$PATH"
           echo "PATH=$HOME/.vite-plus/bin:$PATH" >> "$CM_ENV"
           vp env use "$NODE_TARGET_VERSION"
-          vp install --filter=@t3tools/mobile...
+          vp install --filter=@t3tools/mobile... --filter=@t3tools/mobile-nitro...
 
       - name: Ensure CocoaPods is installed
         script: |

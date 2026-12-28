@@ -677,7 +677,7 @@ jobs:
       - name: Setup Vite+ & mobile dependencies
         uses: ./.github/actions/setup-ci-deps
         with:
-          install-args: --filter=@t3tools/mobile...
+          install-args: --filter=@t3tools/mobile... --filter=@t3tools/mobile-nitro...
 
       - name: Cache Gradle
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -820,7 +820,7 @@ jobs:
       - name: Setup Vite+ & mobile dependencies
         uses: ./.github/actions/setup-ci-deps
         with:
-          install-args: --filter=@t3tools/mobile...
+          install-args: --filter=@t3tools/mobile... --filter=@t3tools/mobile-nitro...
 
       - name: Ensure CocoaPods is installed
         run: |

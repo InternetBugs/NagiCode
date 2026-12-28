@@ -126,7 +126,7 @@ jobs:
       - name: Setup Vite+ & mobile dependencies
         uses: ./.github/actions/setup-ci-deps
         with:
-          install-args: --filter=@t3tools/mobile...
+          install-args: --filter=@t3tools/mobile... --filter=@t3tools/mobile-nitro...
 
       - name: Ensure CocoaPods is installed
         run: |

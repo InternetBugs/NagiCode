@@ -162,6 +162,82 @@ it("enables and disables team orchestration on the current draft before the firs
   expect(useComposerDraftStore.getState().getDraftSession(draftId)?.agentTeam).toBeUndefined();
 });
 
+it("keeps delivery choices and shows dependent work after a team drains", async () => {
+  const thread = threadWithHistory("team-delivery", 1);
+  using _environment = installFakeEnvironment([thread]);
+  const merged = {
+    id: "api",
+    title: "Service changes",
+    role: "implementation",
+    status: "merged",
+    description: "",
+    paths: [],
+    dependencies: [],
+    priority: 0,
+    childThreadId: null,
+    environmentId: null,
+    companionId: null,
+    model: null,
+    branch: null,
+    worktreePath: null,
+    commits: ["abc1234"],
+    changedPaths: ["api.ts"],
+    progress: "",
+    verification: "Checked",
+    attempts: 1,
+    updatedAt: 2,
+  };
+  using _team = answerRpc(WS_METHODS.subscribeAgentTeam, () =>
+    Stream.make({
+      threadId: thread.id,
+      revision: 3,
+      settings: DEFAULT_AGENT_TEAM_SETTINGS,
+      enabled: false,
+      status: "off",
+      goal: "Update settings",
+      concurrency: 5,
+      preset: null,
+      branch: "orchestration/settings",
+      worktreePath: null,
+      sourceBranch: "main",
+      startedAt: 1,
+      tokens: 0,
+      cost: null,
+      message: "",
+      tasks: [merged, { ...merged, id: "ui", title: "Settings changes", dependencies: ["api"] }],
+      activity: [
+        {
+          revision: 2,
+          at: 2,
+          fromTaskId: "api",
+          toTaskId: "ui",
+          text: "Use the settings endpoint",
+        },
+      ],
+    }).pipe(Stream.concat(Stream.never)),
+  );
+  __setClientSettingsForTests({
+    ...DEFAULT_CLIENT_SETTINGS,
+    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+  });
+  const router = getRouter(
+    createMemoryHistory({ initialEntries: [`/${ENVIRONMENT_ID}/${thread.id}`] }),
+  );
+  await router.load();
+  await using _app = await render(<AppRoot router={router} />, { router: false });
+  await vi.waitFor(() => expect(document.querySelector("[data-agent-team-panel]")).not.toBeNull());
+  const panel = page.elementLocator(document.querySelector("[data-agent-team-panel]")!);
+  await panel.getByRole("button", { name: /Agent team/ }).click();
+  await expect.element(panel.getByRole("button", { name: "Merge into main" })).toBeVisible();
+  await panel.getByRole("button", { name: /Activity/ }).click();
+  await expect.element(panel.getByText("Use the settings endpoint")).toBeVisible();
+  await panel.getByRole("button", { name: "Service changes" }).click();
+  await expect.element(panel.getByText("Resolve dependent tasks before reverting")).toBeVisible();
+  await expect
+    .element(panel.getByRole("button", { name: "Revert", exact: true }))
+    .not.toBeInTheDocument();
+});
+
 it("a new draft does not load its reserved thread before the server lists it", async () => {
   using _environment = installFakeEnvironment([]);
   using fetchSpy = vi.spyOn(globalThis, "fetch");

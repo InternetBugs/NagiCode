@@ -1,8 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
-import { deriveThreadSubagentsOverview } from "@t3tools/client-runtime/state/thread-subagents";
-import { environmentThreadDetails, environmentThreadShells } from "../../state/threads";
+import { environmentThreadDetails } from "../../state/threads";
 import { useSubagentStop } from "./useSubagentStop";
-import { companionConversation, companionPose } from "./companion-members";
+import { companionConversation, companionPose, companionStopTarget } from "./companion-members";
 import { useTeamTarget } from "./companion-target";
 import {
   companionChatTitle,
@@ -27,6 +26,7 @@ import {
   companionRoster,
   type EnvironmentId,
   type ThreadId,
+  type CompanionAssignment,
   type CompanionTeamCommand,
   type CompanionTeamLine,
 } from "@t3tools/contracts";
@@ -108,28 +108,16 @@ export function QuickQuestionButton(props: {
 }
 function StopHelper({
   environmentId,
-  threadId,
-  childThreadId,
+  task,
 }: {
   environmentId: EnvironmentId;
-  threadId: ThreadId;
-  childThreadId: ThreadId;
+  task: CompanionAssignment;
 }) {
-  const ref = { environmentId, threadId };
-  const resolve = useMessages();
+  const ref = { environmentId, threadId: task.threadId };
   const projection = useAtomValue(environmentThreadDetails.subagentsSourceAtom(ref));
-  const shells = useAtomValue(environmentThreadShells.descendantSubagentsAtom(ref));
-  const overview = deriveThreadSubagentsOverview({
-    currentThreadId: threadId,
-    projection,
-    shells,
-    resolve,
-  });
-  const row = overview.rows.find((item) => item.childThreadId === childThreadId);
   const stop = useSubagentStop({
     environmentId,
-    subagent: row?.rawSubagent ?? row?.subagent ?? null,
-    stopTarget: row?.stopTarget ?? null,
+    ...companionStopTarget(task, projection?.subagents),
   });
   const gt = useGT();
   return stop ? (
@@ -491,13 +479,7 @@ function TeamPanel({ environmentId, thread, canManage }: TeamProps & { canManage
               }
             />
           )}
-          {working?.childThreadId && (
-            <StopHelper
-              environmentId={environmentId}
-              threadId={threadId}
-              childThreadId={working.childThreadId}
-            />
-          )}
+          {working && <StopHelper key={working.id} environmentId={environmentId} task={working} />}
         </View>
       )}
       {expanded && lines.length > 0 && (

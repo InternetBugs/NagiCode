@@ -1,5 +1,4 @@
 import { useAtomValue } from "@effect/atom-react";
-import { deriveThreadSubagentsOverview } from "@t3tools/client-runtime/state/thread-subagents";
 import {
   environmentThreadDetails,
   environmentThreadShells,
@@ -18,7 +17,10 @@ import { useOpenSideChat } from "./threadInspectorContext.ts";
 import { randomUUID } from "../../platform/native.ts";
 import { Icon } from "../../ui/Icon.tsx";
 import { useSubagentStop } from "./useSubagentStop.ts";
-import { companionConversation } from "../../../../mobile/src/features/threads/companion-members.ts";
+import {
+  companionConversation,
+  companionStopTarget,
+} from "../../../../mobile/src/features/threads/companion-members.ts";
 import { companionApi } from "@t3tools/client-runtime/companion";
 import {
   companionNameFields,
@@ -269,28 +271,17 @@ function NitroTeamBubble({
 }
 function StopHelper({
   environmentId,
-  threadId,
-  childThreadId,
+  task,
 }: {
   environmentId: EnvironmentId;
-  threadId: ThreadId;
-  childThreadId: ThreadId;
+  task: CompanionAssignment;
 }) {
-  const ref = { environmentId, threadId };
   const resolve = useMessages();
+  const ref = { environmentId, threadId: task.threadId };
   const projection = useAtomValue(environmentThreadDetails.subagentsSourceAtom(ref));
-  const shells = useAtomValue(environmentThreadShells.descendantSubagentsAtom(ref));
-  const overview = deriveThreadSubagentsOverview({
-    currentThreadId: threadId,
-    projection,
-    shells,
-    resolve,
-  });
-  const row = overview.rows.find((item) => item.childThreadId === childThreadId);
   const stop = useSubagentStop({
     environmentId,
-    subagent: row?.rawSubagent ?? row?.subagent ?? null,
-    stopTarget: row?.stopTarget ?? null,
+    ...companionStopTarget(task, projection?.subagents),
   });
   const theme = useTheme();
   return stop ? (
@@ -659,13 +650,7 @@ function TeamPanel({
               </Text>
             </Pressable>
           )}
-          {working?.childThreadId && (
-            <StopHelper
-              environmentId={environmentId}
-              threadId={threadId}
-              childThreadId={working.childThreadId}
-            />
-          )}
+          {working && <StopHelper key={working.id} environmentId={environmentId} task={working} />}
         </View>
       )}
       {expanded && lines.length > 0 && (

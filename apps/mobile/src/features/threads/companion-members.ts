@@ -2,14 +2,18 @@ import type {
   EnvironmentProject,
   EnvironmentThreadShell,
 } from "@t3tools/client-runtime/state/shell";
+import { resolveSubagentStopTarget } from "@t3tools/client-runtime/state/thread-subagents";
 import {
   companionRoster,
+  isActiveCompanionTask,
+  NodeId,
   threadCompanions,
   type CompanionAssignment,
   type CompanionPortraitAction,
   type CompanionTeam,
   type CompanionTeamCommand,
   type EnvironmentId,
+  type OrchestrationV2Subagent,
   type ServerSettings,
   type ThreadId,
 } from "@t3tools/contracts";
@@ -187,6 +191,26 @@ export function companionConversation(
     : [];
   const canChat = (id: string) => id !== leadId && (invited.includes(id) || active.includes(id));
   return { leadId, invited, active, authors, helper, relevant, current, tasks, canChat };
+}
+
+export function companionStopTarget(
+  task: CompanionAssignment,
+  subagents: readonly OrchestrationV2Subagent[] | undefined,
+) {
+  const subagent = subagents?.find((item) => item.id === task.id) ?? null;
+  if (!isActiveCompanionTask(task)) return { subagent, stopTarget: null };
+  // Assignment IDs are the parent's subagent node IDs, including tasks without a child thread.
+  const stopTarget = subagent
+    ? subagent.threadId === task.threadId &&
+      subagent.runId === task.runId &&
+      subagent.childThreadId === task.childThreadId
+      ? resolveSubagentStopTarget(subagent)
+      : null
+    : {
+        kind: "subagent" as const,
+        input: { threadId: task.threadId, subagentId: NodeId.make(task.id) },
+      };
+  return { subagent, stopTarget };
 }
 
 export function companionPose(tasks: readonly CompanionAssignment[], helperId: string) {

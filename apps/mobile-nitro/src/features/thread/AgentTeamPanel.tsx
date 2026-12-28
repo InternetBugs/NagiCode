@@ -14,6 +14,8 @@ import { type M, msg } from "gt-i18n";
 import { type ComponentType, type ReactNode, useRef, useState } from "react";
 import { agentTeamDraftAtom, type AgentTeamDraft } from "./agentTeamDraft.ts";
 import { TeamGitSetup, type TeamGit } from "./AgentTeamGitSetup.tsx";
+import { TeamDelivery } from "./AgentTeamDelivery.tsx";
+import type { TeamReview } from "./AgentTeamChanges.tsx";
 import { GoalCard, TaskDetails, TaskSummary, type OpenChild } from "./AgentTeamTasks.tsx";
 
 export type TeamTarget = ScopedThreadRef & {
@@ -32,6 +34,7 @@ export interface TeamUI {
   Page: Container;
   Card: Container;
   Row: Container;
+  Code: ComponentType<{ children: string }>;
   Label: ComponentType<{ children: string; tone?: "title" | "error" | "muted" }>;
   Button: ComponentType<{
     label: string;
@@ -87,7 +90,16 @@ export function useAgentTeam(server: TeamServer, target: TeamTarget, m: M) {
   ]
     .filter(Boolean)
     .join(" · ");
-  return { state, pending, enabled, label, canEdit, failed: AsyncResult.isFailure(result) };
+  const allFinished = count > 0 && finished === count;
+  return {
+    state,
+    pending,
+    enabled,
+    label,
+    canEdit,
+    allFinished,
+    failed: AsyncResult.isFailure(result),
+  };
 }
 
 const isTeamError = Schema.is(AgentTeamError);
@@ -220,7 +232,9 @@ export function AgentTeamPanel(props: {
   target: TeamTarget;
   server: TeamServer;
   openChild: OpenChild;
+  openPullRequest: (url: string) => void;
   git: TeamGit;
+  review: TeamReview | null;
   registry: AtomRegistry.AtomRegistry;
   m: M;
   ui: TeamUI;
@@ -232,8 +246,18 @@ export function AgentTeamPanel(props: {
     m,
     ui: { Page, Card, Label, Button },
   } = props;
-  const { state, pending, enabled, label, canEdit, failed } = useAgentTeam(server, target, m);
-  const [busy, setBusy] = useState(false);
+  const { state, pending, enabled, label, canEdit, allFinished, failed } = useAgentTeam(
+    server,
+    target,
+    m,
+  );
+  const [saving, setSaving] = useState(false);
+  const gitAction = props.git.actions.stateAtom({
+    environmentId: target.environmentId,
+    cwd: state?.worktreePath ?? null,
+  });
+  const gitRunning = useAtomValue(gitAction, (action) => action.isRunning);
+  const busy = saving || gitRunning;
   const running = useRef(false);
   const [error, setError] = useState<string | null>(null);
   const [dirty, setDirty] = useState(false);
@@ -244,12 +268,29 @@ export function AgentTeamPanel(props: {
     setError(null);
     setTaskId(id);
   };
-  const run = async (input: ChatAction) => {
-    if (!canEdit || running.current) return false;
+  const runExclusive = async (operation: () => Promise<boolean>) => {
+    if (!canEdit || running.current || registry.get(gitAction).isRunning) return false;
+    if (allFinished) {
+      const latest = registry.get(
+        server.agentTeam({
+          environmentId: target.environmentId,
+          input: { threadId: target.threadId },
+        }),
+      );
+      if (!AsyncResult.isSuccess(latest) || latest.value.revision !== state?.revision) return false;
+    }
     running.current = true;
-    setBusy(true);
+    setSaving(true);
     setError(null);
     try {
+      return await operation();
+    } finally {
+      running.current = false;
+      setSaving(false);
+    }
+  };
+  const run = (input: ChatAction) =>
+    runExclusive(async () => {
       const result = await runAtomCommand(
         registry,
         server.agentTeamAction,
@@ -279,11 +320,7 @@ export function AgentTeamPanel(props: {
         );
       }
       return false;
-    } finally {
-      running.current = false;
-      setBusy(false);
-    }
-  };
+    });
 
   if (!state)
     return (
@@ -311,7 +348,7 @@ export function AgentTeamPanel(props: {
       </Page>
     );
 
-  const delivered = "deliveredToSource" in state && state.deliveredToSource === true;
+  const delivered = state.deliveredToSource === true;
   const controls = { state, target, m, ui: props.ui, canEdit: canEdit && !delivered, busy, run };
   const task = state.tasks.find((item) => item.id === taskId);
   if (task) {
@@ -335,7 +372,7 @@ export function AgentTeamPanel(props: {
       if (next && target.cwd) {
         if (running.current) return;
         running.current = true;
-        setBusy(true);
+        setSaving(true);
         try {
           const refs = await runAtomCommand(
             registry,
@@ -352,7 +389,7 @@ export function AgentTeamPanel(props: {
           }
         } finally {
           running.current = false;
-          setBusy(false);
+          setSaving(false);
         }
       }
       registry.set(agentTeamDraftAtom(target), next);
@@ -424,11 +461,24 @@ export function AgentTeamPanel(props: {
       ) : null}
       {!target.draft && !dirty && (enabled || state.tasks.length > 0) ? (
         <>
-          <GoalCard {...controls} />
+          <GoalCard {...controls} allFinished={allFinished} />
+          {allFinished && state.threadId === target.threadId ? (
+            <TeamDelivery
+              key={JSON.stringify([state.revision, canEdit])}
+              git={props.git}
+              openPullRequest={props.openPullRequest}
+              runExclusive={runExclusive}
+              registry={registry}
+              review={props.review}
+              {...controls}
+              finish={(type) => run({ type, threadId: target.threadId })}
+            />
+          ) : null}
           {state.tasks.map((item) => (
             <TaskSummary
               key={item.id}
               task={item}
+              allFinished={allFinished}
               ui={props.ui}
               m={m}
               onSelect={() => selectTask(item.id)}

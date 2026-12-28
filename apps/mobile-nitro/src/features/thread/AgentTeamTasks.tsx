@@ -60,34 +60,28 @@ const reassign = msg("Reassign");
 const sendBack = msg("Send back for changes");
 const instructions = msg("Add instructions");
 
-export function GoalCard(props: Controls) {
+export function GoalCard(props: Controls & { allFinished: boolean }) {
   const {
     ui: { Card, Label, Button, Row },
     state,
-    target,
     m,
     busy,
-    run,
+    allFinished,
   } = props;
-  const [confirming, setConfirming] = useState<"stop" | "deliver" | "keep" | null>(null);
+  const [confirming, setConfirming] = useState(false);
   const act = async (type: GoalCommand["type"]) => {
-    if (await run({ type, threadId: target.threadId })) setConfirming(null);
+    if (await props.run({ type, threadId: props.target.threadId })) setConfirming(false);
   };
   const resumable =
     state.status === "paused" || state.status === "stopped" || state.status === "blocked";
   const active = state.status === "running" || state.status === "ready";
-  const confirmations = {
-    stop: m(msg("Stop all tasks for this goal?")),
-    deliver: m(msg`Merge the team's work into ${{ branch: state.sourceBranch ?? "HEAD" }}?`),
-    keep: m(msg("Keep the team branch for later?")),
-  };
   return (
     <Card>
       <Label tone="title">{state.goal || m(msg("Overall goal"))}</Label>
-      {state.branch ? (
+      {!allFinished && state.branch ? (
         <Label>{[state.branch, state.sourceBranch].filter(Boolean).join(" → ")}</Label>
       ) : null}
-      {state.worktreePath ? <Label tone="muted">{state.worktreePath}</Label> : null}
+      {!allFinished && state.worktreePath ? <Label tone="muted">{state.worktreePath}</Label> : null}
       {state.tokens > 0 || state.cost !== null ? (
         <Label tone="muted">
           {[
@@ -98,18 +92,18 @@ export function GoalCard(props: Controls) {
             .join(" · ")}
         </Label>
       ) : null}
-      {props.canEdit && (state.enabled || state.status === "completed") ? (
+      {props.canEdit && state.enabled && !allFinished ? (
         confirming ? (
           <>
-            <Label>{confirmations[confirming]}</Label>
+            <Label>{m(msg("Stop all tasks for this goal?"))}</Label>
             <Row>
               <Button
                 disabled={busy}
                 label={m(confirm)}
-                tone={confirming === "stop" ? "danger" : "primary"}
-                onPress={() => void act(confirming)}
+                tone="danger"
+                onPress={() => void act("stop")}
               />
-              <Button disabled={busy} label={m(cancel)} onPress={() => setConfirming(null)} />
+              <Button disabled={busy} label={m(cancel)} onPress={() => setConfirming(false)} />
             </Row>
           </>
         ) : (
@@ -130,23 +124,8 @@ export function GoalCard(props: Controls) {
                 disabled={busy}
                 tone="danger"
                 label={m(stop)}
-                onPress={() => setConfirming("stop")}
+                onPress={() => setConfirming(true)}
               />
-            ) : null}
-            {state.branch && state.tasks.length > 0 ? (
-              <>
-                <Button
-                  disabled={busy}
-                  label={m(msg("Merge into target"))}
-                  tone="primary"
-                  onPress={() => setConfirming("deliver")}
-                />
-                <Button
-                  disabled={busy}
-                  label={m(msg("Keep branch"))}
-                  onPress={() => setConfirming("keep")}
-                />
-              </>
             ) : null}
           </Row>
         )
@@ -157,11 +136,13 @@ export function GoalCard(props: Controls) {
 
 export function TaskSummary({
   task,
+  allFinished,
   ui: { Card, Label, Button },
   m,
   onSelect,
 }: {
   task: AgentTeamTask;
+  allFinished: boolean;
   ui: TeamUI;
   m: M;
   onSelect: () => void;
@@ -174,7 +155,27 @@ export function TaskSummary({
           .filter(Boolean)
           .join(" · ")}
       </Label>
-      {task.progress ? (
+      {allFinished && task.commits.length > 0 ? (
+        <Label tone="muted">
+          {[
+            m(msg("Commits")),
+            ...task.commits.slice(0, 3).map((sha) => sha.slice(0, 8)),
+            task.commits.length > 3 ? "…" : null,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+        </Label>
+      ) : null}
+      {allFinished && task.verification ? (
+        <Label>
+          {[
+            m(msg("Verification")),
+            task.verification.length > 140
+              ? task.verification.slice(0, 140) + "…"
+              : task.verification,
+          ].join(" · ")}
+        </Label>
+      ) : task.progress ? (
         <Label>
           {task.progress.length > 140 ? task.progress.slice(0, 140) + "…" : task.progress}
         </Label>
@@ -296,11 +297,11 @@ function actionsFor(task: AgentTeamTask): TaskCommand["action"][] {
     case "merged":
       return ["revert"];
     case "review":
-    case "completed":
       return ["review", "message", "reassign"];
     case "merging":
-      return [];
+    case "completed":
     case "skipped":
+      return [];
     case "reverted":
     case "cancelled":
     case "failed":

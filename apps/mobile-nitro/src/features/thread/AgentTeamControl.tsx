@@ -1,17 +1,20 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
-import { AuthOrchestrationReadScope } from "@t3tools/contracts";
+import { AuthFilesystemReadScope, AuthOrchestrationReadScope } from "@t3tools/contracts";
 import { T3UIKit } from "app-t3uikit";
 import { Atom } from "effect/reactivity";
 import { type StackNavigationProp, useNavigation } from "nitro-ui-navigation";
 import type { DetailRoutes } from "../../routes.ts";
 import { environmentPresentations } from "../../state/environments.ts";
 import { useThreadInspectorPreviewOpener } from "./threadInspectorContext.ts";
+import { openThreadPullRequest } from "./git/threadGit.ts";
 import type { OpenChild } from "./AgentTeamTasks.tsx";
 import { renderRoot, Text, View, ViewController } from "nitro-ui-renderer";
 
 import { useMessages } from "../../i18n/messages.ts";
+import monoFont from "../../assets/fonts/MesloLGS-NF-Regular.ttf";
+import { reviewEnvironment } from "../../state/review.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
-import { randomUUID } from "../../platform/native.ts";
+import { openUrl, randomUUID } from "../../platform/native.ts";
 import { vcsEnvironment, vcsActionManager } from "../../state/vcs.ts";
 import { serverEnvironment, useEnvironmentScope } from "../../state/server.ts";
 import { Button } from "../../ui/Button.tsx";
@@ -63,6 +66,20 @@ const ui: TeamUI = {
       </Text>
     );
   },
+  Code({ children }) {
+    const theme = useTheme();
+    return (
+      <Text
+        font={monoFont}
+        fontSize={12}
+        lineHeight={18}
+        color={theme.foreground}
+        numberOfLines={0}
+      >
+        {children}
+      </Text>
+    );
+  },
   Button: (props) => <Button {...props} compact />,
   Field: ({ label, initial, onChange, editable }) => (
     <RequestField
@@ -74,22 +91,28 @@ const ui: TeamUI = {
   ),
 };
 
-const targetAtom = Atom.make<(TeamTarget & { openChild: OpenChild }) | null>(null).pipe(
-  Atom.keepAlive,
-);
+type SheetTarget = TeamTarget & { openChild: OpenChild; openPullRequest: (url: string) => void };
+const targetAtom = Atom.make<SheetTarget | null>(null).pipe(Atom.keepAlive);
 let sheet: ViewController | undefined;
 let native: T3UIKit | undefined;
 const uikit = () => (native ??= new T3UIKit());
 
 function TeamSheet() {
   const target = useAtomValue(targetAtom);
+  const canRead = useEnvironmentScope(target?.environmentId ?? null, AuthOrchestrationReadScope);
+  const canReadFiles = useEnvironmentScope(target?.environmentId ?? null, AuthFilesystemReadScope);
   const m = useMessages();
-  return target ? (
+  return target && canRead ? (
     <AgentTeamPanel
       target={target}
       server={serverEnvironment}
       git={{ vcs: vcsEnvironment, actions: vcsActionManager, randomUUID }}
       registry={appAtomRegistry}
+      review={canReadFiles ? reviewEnvironment : null}
+      openPullRequest={(url) => {
+        uikit().dismissSheet();
+        target.openPullRequest(url);
+      }}
       openChild={(child, title) => {
         uikit().dismissSheet();
         target.openChild(child, title);
@@ -100,9 +123,9 @@ function TeamSheet() {
   ) : null;
 }
 
-function openSheet(target: TeamTarget, title: string, openChild: OpenChild) {
+function openSheet(target: SheetTarget, title: string) {
   if (appAtomRegistry.get(targetAtom)) return;
-  appAtomRegistry.set(targetAtom, { ...target, openChild });
+  appAtomRegistry.set(targetAtom, target);
   if (!sheet) {
     sheet = new ViewController();
     renderRoot(
@@ -132,6 +155,15 @@ function TeamButton(target: TeamTarget) {
   const { enabled, label, state, canEdit } = useAgentTeam(serverEnvironment, target, m);
   const navigation = useNavigation<StackNavigationProp<DetailRoutes>>();
   const preview = useThreadInspectorPreviewOpener();
+  const openPullRequest = (url: string) => {
+    if (!navigation.isFocused()) return;
+    if (!target.projectId) return openUrl(url);
+    openThreadPullRequest(
+      navigation,
+      { environmentId: target.environmentId, projectId: target.projectId },
+      url,
+    );
+  };
   const openChild: OpenChild = (child, title) => {
     if (!navigation.isFocused()) return;
     const own = appAtomRegistry
@@ -162,7 +194,7 @@ function TeamButton(target: TeamTarget) {
         paddingRight: 8,
         flexShrink: 1,
       }}
-      onPress={() => openSheet(target, m(agentTeamTitle), openChild)}
+      onPress={() => openSheet({ ...target, openChild, openPullRequest }, m(agentTeamTitle))}
     >
       <Icon name="point.3.connected.trianglepath.dotted" size={16} color={color} />
       <Text

@@ -50,6 +50,7 @@ import { type TerminalLaunchContext, useChatTerminalActions } from "./chat/useCh
 import { useComposerSend } from "./chat/useComposerSend";
 import { useChatAgentTeam } from "./chat/useChatAgentTeam";
 import { AgentTeamSetupDialog } from "./chat/AgentTeamControl";
+import { AgentTeamPanel } from "./chat/AgentTeamPanel";
 import { useComposerResume } from "./chat/useComposerResume";
 import { ThreadFind, ThreadFindCanvas } from "./chat/ThreadFindProvider";
 import { closeThreadFindIn, openThreadFind, useThreadFindOpen } from "./chat/threadFindStore";
@@ -2146,14 +2147,6 @@ export default function ChatView(props: ChatViewProps) {
   }, [environmentId, gitStatusCwd, liveIsGitRepo]);
   const knownIsGitRepo = liveIsGitRepo ?? recallCheckoutIsRepo(environmentId, gitStatusCwd);
   const isGitRepo = knownIsGitRepo ?? true;
-  const agentTeam = useChatAgentTeam({
-    thread: routeThreadRef,
-    draftId: isLocalDraftThread ? draftId : null,
-    draftConfig: draftThread?.agentTeam,
-    active: Boolean(activeThread && activeProject && !isProviderSubagent),
-    isRepo: knownIsGitRepo,
-    dirty: gitStatusQuery.data?.hasWorkingTreeChanges === true,
-  });
   // A plain folder holding tracked repositories has turn diffs without being a Git repository.
   const diffAvailable =
     isGitRepo ||
@@ -3398,6 +3391,20 @@ export default function ChatView(props: ChatViewProps) {
   // A delegated task is a remote thread's subagent.
   const isSubagentThread =
     activeThread?.lineage.relationshipToParent === "subagent" || delegatedFrom !== null;
+  const agentTeam = useChatAgentTeam({
+    thread: routeThreadRef,
+    draftId: isLocalDraftThread ? draftId : null,
+    draftConfig: draftThread?.agentTeam,
+    active: Boolean(
+      activeThread &&
+      activeProject &&
+      !isProviderSubagent &&
+      !isSubagentThread &&
+      !activeThread.lineage.sideChat,
+    ),
+    isRepo: knownIsGitRepo,
+    dirty: gitStatusQuery.data?.hasWorkingTreeChanges === true,
+  });
   // Side chats do not nest or start from subagents, and older servers would fork a listed thread.
   const sideChatsOffered =
     !embedded &&
@@ -4152,8 +4159,24 @@ export default function ChatView(props: ChatViewProps) {
           </header>
         )}
 
+        {isServerThread && !rightPanelMaximized && !isThreadFindActive ? (
+          <AgentTeamPanel
+            key={routeThreadKey}
+            team={agentTeam}
+            thread={routeThreadRef}
+            companions={companions?.helpers ?? []}
+            providers={providerInstanceEntries}
+            settings={settings}
+            defaultModel={activeThread.modelSelection}
+            onOpenThread={onOpenRelatedThreadStable}
+          />
+        ) : null}
         {agentTeam.setup ? (
-          <AgentTeamSetupDialog team={agentTeam} environmentId={environmentId} cwd={gitStatusCwd ?? workspacePath ?? null} />
+          <AgentTeamSetupDialog
+            team={agentTeam}
+            thread={routeThreadRef}
+            cwd={gitStatusCwd ?? workspacePath ?? null}
+          />
         ) : null}
         <div className="relative flex min-h-0 min-w-0 flex-1">
           <ThreadFindCanvas
@@ -4447,7 +4470,9 @@ export default function ChatView(props: ChatViewProps) {
                                 agentTeam={{
                                   team: agentTeam,
                                   isDraft: isLocalDraftThread,
-                                  draftConfig: isLocalDraftThread ? draftThread?.agentTeam : undefined,
+                                  draftConfig: isLocalDraftThread
+                                    ? draftThread?.agentTeam
+                                    : undefined,
                                 }}
                                 canOperateThread={canOperateThread}
                                 reportedModelSelection={reportedModelSelection}

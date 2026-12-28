@@ -1,17 +1,27 @@
-import { T, useGT, useMessages } from "gt-react";
+import { T, useGT } from "gt-react";
 import { ChevronDownIcon, UsersRoundIcon } from "lucide-react";
 import { useState } from "react";
-import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
-import { isAtomCommandInterrupted, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
-import { type AgentTeamSettings, type EnvironmentId } from "@t3tools/contracts";
+import type { AgentTeamSettings, ScopedThreadRef } from "@t3tools/contracts";
 import type { DraftAgentTeam } from "~/composerDraftStore";
-import { useVcsInitAction } from "~/state/sourceControlActions";
+import { GitActionsControl } from "../GitActionsControl";
 import { Button } from "../ui/button";
-import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogPopup, DialogTitle } from "../ui/dialog";
-import { NumberField, NumberFieldDecrement, NumberFieldGroup, NumberFieldIncrement, NumberFieldInput } from "../ui/number-field";
+import {
+  Dialog,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogPopup,
+  DialogTitle,
+} from "../ui/dialog";
+import {
+  NumberField,
+  NumberFieldDecrement,
+  NumberFieldGroup,
+  NumberFieldIncrement,
+  NumberFieldInput,
+} from "../ui/number-field";
 import { Popover, PopoverPopup, PopoverTitle, PopoverTrigger } from "../ui/popover";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
-import { stackedThreadToast, toastManager } from "../ui/toast";
 import { ComposerControl, ComposerControlIcon } from "./ComposerControl";
 import { useComposerMenuProps } from "./composerEventScope";
 import type { ChatAgentTeam } from "./useChatAgentTeam";
@@ -36,29 +46,44 @@ function TeamOptions(props: {
   ];
   return (
     <div className="grid gap-3 text-xs">
-      <PopoverTitle><T>Agent team</T></PopoverTitle>
+      <PopoverTitle>
+        <T>Agent team</T>
+      </PopoverTitle>
       {presets.length > 0 || preset ? (
         <div className="grid gap-1.5">
-          <span><T>Team preset</T></span>
+          <span>
+            <T>Team preset</T>
+          </span>
           <Select
             value={preset ?? ""}
-            items={[{ value: "", label: gt`Default` }, ...presets.map(({name}) => ({ value: name, label: name }))]}
+            items={[
+              { value: "", label: gt`Default` },
+              ...presets.map(({ name }) => ({ value: name, label: name })),
+            ]}
             onValueChange={(name) => {
               const selected = presets.find((item) => item.name === name);
               setPreset(selected?.name ?? null);
               setLimit(selected?.concurrency ?? props.settings.concurrency);
             }}
           >
-            <SelectTrigger size="sm" aria-label={gt`Team preset`}><SelectValue /></SelectTrigger>
+            <SelectTrigger size="sm" aria-label={gt`Team preset`}>
+              <SelectValue />
+            </SelectTrigger>
             <SelectPopup>
               <SelectItem value="">{gt`Default`}</SelectItem>
-              {presets.map(({name}) => <SelectItem key={name} value={name}>{name}</SelectItem>)}
+              {presets.map(({ name }) => (
+                <SelectItem key={name} value={name}>
+                  {name}
+                </SelectItem>
+              ))}
             </SelectPopup>
           </Select>
         </div>
       ) : null}
       <div className="flex items-center justify-between gap-2">
-        <span><T>Parallel agents</T></span>
+        <span>
+          <T>Parallel agents</T>
+        </span>
         <div className="w-28">
           <NumberField size="sm" min={1} max={100} step={1} value={limit} onValueChange={setLimit}>
             <NumberFieldGroup>
@@ -73,10 +98,20 @@ function TeamOptions(props: {
         <Select
           items={baseline}
           value={includeChanges === undefined ? "ask" : includeChanges ? "include" : "clean"}
-          onValueChange={(value) => setIncludeChanges(value === "ask" ? undefined : value === "include")}
+          onValueChange={(value) =>
+            setIncludeChanges(value === "ask" ? undefined : value === "include")
+          }
         >
-          <SelectTrigger size="sm" aria-label={gt`Starting files`}><SelectValue /></SelectTrigger>
-          <SelectPopup>{baseline.map(({value, label}) => <SelectItem key={value} value={value}>{label}</SelectItem>)}</SelectPopup>
+          <SelectTrigger size="sm" aria-label={gt`Starting files`}>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectPopup>
+            {baseline.map(({ value, label }) => (
+              <SelectItem key={value} value={value}>
+                {label}
+              </SelectItem>
+            ))}
+          </SelectPopup>
         </Select>
       ) : null}
       <Button
@@ -84,7 +119,12 @@ function TeamOptions(props: {
         type="button"
         disabled={limit === null || !Number.isInteger(limit) || limit < 1 || limit > 100}
         onClick={() => {
-          if (limit !== null) props.onApply({ concurrency: limit, preset, ...(includeChanges === undefined ? {} : { includeChanges }) });
+          if (limit !== null)
+            props.onApply({
+              concurrency: limit,
+              preset,
+              ...(includeChanges === undefined ? {} : { includeChanges }),
+            });
         }}
       >
         {props.enabled ? gt`Apply` : gt`Enable agent team`}
@@ -106,6 +146,19 @@ export function AgentTeamControl(props: {
   const [open, setOpen] = useComposerMenuState(props.hidden || props.disabled || team.busy);
   const floating = useComposerMenuProps();
   const { state, enabled } = team;
+  if ((!state || !team.canEdit) && props.draftConfig) {
+    return (
+      <ComposerControl
+        aria-pressed
+        disabled={props.disabled}
+        aria-label={gt`Disable agent team`}
+        onClick={() => team.configure(null)}
+      >
+        <ComposerControlIcon icon={UsersRoundIcon} />
+        {props.draftConfig.concurrency}
+      </ComposerControl>
+    );
+  }
   if (!state || !team.canEdit) return null;
   const config = props.draftConfig ?? { concurrency: state.concurrency, preset: state.preset };
   const size = props.compact ? "xs" : "sm";
@@ -114,7 +167,11 @@ export function AgentTeamControl(props: {
   return (
     <div data-agent-team-control className="flex shrink-0 items-center">
       <ComposerControl
-        size={size} aria-pressed={enabled} disabled={disabled} title={label} aria-label={label}
+        size={size}
+        aria-pressed={enabled}
+        disabled={disabled}
+        title={label}
+        aria-label={label}
         className="px-1.5 aria-pressed:bg-primary/10 aria-pressed:text-primary"
         onClick={() => team.configure(enabled ? null : config)}
       >
@@ -122,15 +179,38 @@ export function AgentTeamControl(props: {
       </ComposerControl>
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger
-          render={<ComposerControl size={size} className="gap-0.5 px-1 tabular-nums" disabled={disabled}
-            aria-label={gt`Parallel agents: ${{count: config.concurrency}}`} title={gt`Agent team`} />}
+          render={
+            <ComposerControl
+              size={size}
+              className="gap-0.5 px-1 tabular-nums"
+              disabled={disabled}
+              aria-label={gt`Parallel agents: ${{ count: config.concurrency }}`}
+              title={gt`Agent team`}
+            />
+          }
         >
-          {config.concurrency}<ChevronDownIcon className="size-3" aria-hidden />
+          {config.concurrency}
+          <ChevronDownIcon className="size-3" aria-hidden />
         </PopoverTrigger>
-        <PopoverPopup side="top" align="start" width="sm" {...floating}
-          onKeyDown={(event) => { if (event.key === "Enter") event.stopPropagation(); }}>
-          <TeamOptions config={config} settings={state.settings} enabled={enabled} showBaseline={props.isDraft || !enabled}
-            onApply={(next) => { setOpen(false); team.configure(next); }} />
+        <PopoverPopup
+          side="top"
+          align="start"
+          width="sm"
+          {...floating}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") event.stopPropagation();
+          }}
+        >
+          <TeamOptions
+            config={config}
+            settings={state.settings}
+            enabled={enabled}
+            showBaseline={props.isDraft || !enabled}
+            onApply={(next) => {
+              setOpen(false);
+              team.configure(next);
+            }}
+          />
         </PopoverPopup>
       </Popover>
     </div>
@@ -139,48 +219,62 @@ export function AgentTeamControl(props: {
 
 export function AgentTeamSetupDialog(props: {
   team: ChatAgentTeam;
-  environmentId: EnvironmentId;
+  thread: ScopedThreadRef;
   cwd: string | null;
 }) {
   const gt = useGT();
-  const m = useMessages();
   const { team } = props;
-  const init = useVcsInitAction({ environmentId: props.environmentId, cwd: props.cwd });
   const setup = team.setup;
   if (!setup) return null;
   const dirty = setup.reason === "dirty";
-  const initialize = async () => {
-    const result = await init.run();
-    if (result._tag === "Success") team.dismissSetup();
-    else if (!isAtomCommandInterrupted(result)) {
-      toastManager.add(stackedThreadToast({
-        type: "error", title: gt`Git initialization failed`,
-        description: thrownErrorMessage(squashAtomCommandFailure(result), m) ?? gt`An error occurred.`,
-      }));
-    }
-  };
   return (
-    <Dialog open onOpenChange={(open) => { if (!open) team.dismissSetup(); }}>
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) team.dismissSetup();
+      }}
+    >
       <DialogPopup>
         <DialogHeader>
           <DialogTitle>{dirty ? gt`Include uncommitted changes?` : gt`Initialize Git`}</DialogTitle>
           <DialogDescription>
-            {dirty ? gt`Choose which files the agent team will start with.` : gt`Agent teams need a Git repository. Initialize Git here, then enable the team again.`}
+            {dirty
+              ? gt`Choose which files the agent team will start with.`
+              : gt`Agent teams need a Git repository with at least one commit. Initialize Git and commit the files you want to start with, then retry.`}
           </DialogDescription>
         </DialogHeader>
+        {!dirty && props.cwd ? (
+          <div className="px-6 py-2">
+            <GitActionsControl
+              target={{ key: props.cwd, cwd: props.cwd, name: props.cwd }}
+              threadRef={props.thread}
+              showChanges={false}
+            />
+          </div>
+        ) : null}
         <DialogFooter>
           <Button variant="ghost" onClick={team.dismissSetup}>{gt`Cancel`}</Button>
           {dirty ? (
             <>
-              <Button variant="outline" disabled={!team.canEdit} onClick={() => team.configure({ ...setup.config, includeChanges: false })}>
+              <Button
+                variant="outline"
+                disabled={!team.canEdit}
+                onClick={() => team.configure({ ...setup.config, includeChanges: false })}
+              >
                 {gt`Committed files only`}
               </Button>
-              <Button disabled={!team.canEdit} onClick={() => team.configure({ ...setup.config, includeChanges: true })}>
+              <Button
+                disabled={!team.canEdit}
+                onClick={() => team.configure({ ...setup.config, includeChanges: true })}
+              >
                 {gt`Include changes`}
               </Button>
             </>
           ) : (
-            <Button disabled={!team.canEdit || !props.cwd || init.isPending} onClick={initialize}>{gt`Initialize Git`}</Button>
+            <Button
+              disabled={!team.canEdit || !props.cwd}
+              onClick={() => team.configure(setup.config)}
+            >{gt`Retry`}</Button>
           )}
         </DialogFooter>
       </DialogPopup>

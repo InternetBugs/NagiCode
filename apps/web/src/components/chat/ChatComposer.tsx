@@ -459,7 +459,10 @@ export interface ChatComposerHandle {
 }
 
 export interface ChatComposerProps {
-  agentTeam?: Pick<React.ComponentProps<typeof AgentTeamControl>, "team" | "isDraft" | "draftConfig">;
+  agentTeam?: Pick<
+    React.ComponentProps<typeof AgentTeamControl>,
+    "team" | "isDraft" | "draftConfig"
+  >;
   composerDraftTarget: ScopedThreadRef | DraftId;
   environmentId: EnvironmentId;
   canOperateThread: boolean;

@@ -228,7 +228,10 @@ type UsageLimitsPanel = ReturnType<typeof useUsageLimitsPanel>;
 type TimelineFollow = ReturnType<typeof useTimelineFollow>;
 
 interface ComposerSendInput {
-  readonly onAgentTeamSetupRequired: (reason: "dirty" | "not_git", config: NonNullable<DraftSessionState["agentTeam"]>) => void;
+  readonly onAgentTeamSetupRequired: (
+    reason: "dirty" | "not_git",
+    config: NonNullable<DraftSessionState["agentTeam"]>,
+  ) => void;
   readonly companionHelpers: readonly CompanionAuthor[];
   readonly workspaceMissing?: boolean;
   readonly environmentId: EnvironmentId;
@@ -1054,8 +1057,15 @@ export function useComposerSend(input: ComposerSendInput) {
       return;
     }
     const threadIdForSend = activeThread.id;
-    if (isLocalDraftThread && draftThread?.agentTeam && !readEnvironmentScope(environmentId, AuthSourceControlWriteScope)) {
-      setThreadError(threadIdForSend, m(msg("Agent teams require permission to change source control.")));
+    if (
+      isLocalDraftThread &&
+      draftThread?.agentTeam &&
+      !readEnvironmentScope(environmentId, AuthSourceControlWriteScope)
+    ) {
+      setThreadError(
+        threadIdForSend,
+        m(msg("Agent teams require permission to change source control.")),
+      );
       return;
     }
     const sendSnapshot = snapshotComposerSend({
@@ -1962,7 +1972,11 @@ export function useComposerSend(input: ComposerSendInput) {
         const error = squashAtomCommandFailure(failure);
         const failureMessage = thrownErrorMessage(error, m) ?? m(msg("Failed to send message."));
         const teamError = /Agent orchestration: (dirty|not_git)/.exec(failureMessage)?.[1];
-        if (isLocalDraftThread && draftThread?.agentTeam && (teamError === "dirty" || teamError === "not_git")) {
+        if (
+          isLocalDraftThread &&
+          draftThread?.agentTeam &&
+          (teamError === "dirty" || teamError === "not_git")
+        ) {
           input.onAgentTeamSetupRequired(teamError, draftThread.agentTeam);
           setThreadError(threadIdForSend, m(msg("Review the agent team setup and send again.")));
         } else {

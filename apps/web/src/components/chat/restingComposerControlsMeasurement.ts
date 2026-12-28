@@ -87,7 +87,8 @@ export function measureRestingComposerControls(
   const separatorWidth = separator ? elementOuterWidth(separator) : 0;
   const overflow = controls.querySelector<HTMLElement>("[data-resting-controls-overflow]");
   const team = controls.querySelector<HTMLElement>("[data-agent-team-control]");
-  const fixedExtras = (separatorWidth > 0 ? separatorWidth + gap : 0) + (team ? elementOuterWidth(team) + gap : 0);
+  const fixedExtras =
+    (separatorWidth > 0 ? separatorWidth + gap : 0) + (team ? elementOuterWidth(team) + gap : 0);
   const blocks = Array.from(controls.querySelectorAll<HTMLElement>("[data-resting-block]"));
   const widths = blocks.map(controlBlockWidths);
   return {

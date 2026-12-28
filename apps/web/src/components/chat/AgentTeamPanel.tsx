@@ -1,0 +1,452 @@
+import type {
+  AgentTeamAction,
+  AgentTeamState,
+  AgentTeamTask,
+  CompanionAuthor,
+  EnvironmentId,
+  ModelSelection,
+  ScopedThreadRef,
+  ThreadId,
+} from "@t3tools/contracts";
+import { createModelSelection } from "@t3tools/shared/model";
+import { msg, useGT, useMessages } from "gt-react";
+import { ChevronDownIcon, ExternalLinkIcon, UsersRoundIcon } from "lucide-react";
+import { useState } from "react";
+import { requestConfirmDialog } from "~/confirmDialog";
+import { getAppModelOptionsForInstance } from "~/modelSelection";
+import type { ProviderInstanceEntry } from "~/providerInstances";
+import { GitActionsControl } from "../GitActionsControl";
+import { Button } from "../ui/button";
+import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collapsible";
+import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
+import { Textarea } from "../ui/textarea";
+import { ProviderModelPicker } from "./ProviderModelPicker";
+import type { ChatAgentTeam } from "./useChatAgentTeam";
+
+const statuses = {
+  off: msg("Off"),
+  ready: msg("Ready"),
+  running: msg("Running"),
+  draining: msg("Finishing active tasks"),
+  paused: msg("Paused"),
+  stopped: msg("Stopped"),
+  blocked: msg("Blocked"),
+  completed: msg("Completed"),
+  queued: msg("Queued"),
+  starting: msg("Starting"),
+  working: msg("Working"),
+  waiting: msg("Waiting"),
+  review: msg("In review"),
+  merging: msg("Merging"),
+  merged: msg("Merged"),
+  failed: msg("Failed"),
+  cancelled: msg("Cancelled"),
+  skipped: msg("Skipped"),
+  reverted: msg("Reverted"),
+} satisfies Record<AgentTeamState["status"] | AgentTeamTask["status"], string>;
+
+const roles = {
+  implementation: msg("Implementation"),
+  research: msg("Research"),
+  review: msg("Review"),
+  design: msg("Design"),
+  test: msg("Testing"),
+  general: msg("General"),
+} satisfies Record<AgentTeamTask["role"], string>;
+
+interface PanelProps {
+  team: ChatAgentTeam;
+  thread: ScopedThreadRef;
+  companions: readonly CompanionAuthor[];
+  providers: readonly ProviderInstanceEntry[];
+  settings: Parameters<typeof getAppModelOptionsForInstance>[0];
+  defaultModel: ModelSelection;
+  onOpenThread: (id: ThreadId, environmentId: EnvironmentId, intent: "primary") => void;
+}
+
+type TaskProps = PanelProps & { task: AgentTeamTask };
+type TaskAction = Extract<AgentTeamAction, { type: "task" }>;
+type TaskUpdate = Omit<TaskAction, "type" | "threadId" | "taskId">;
+
+function taskFinished(task: AgentTeamTask) {
+  return task.status === "completed" || task.status === "merged" || task.status === "skipped";
+}
+
+function TaskControls({
+  team,
+  task,
+  thread,
+  companions,
+  providers,
+  settings,
+  defaultModel,
+}: TaskProps) {
+  const gt = useGT();
+  const [note, setNote] = useState("");
+  const [editing, setEditing] = useState<"message" | "reassign" | null>(null);
+  const [model, setModel] = useState<ModelSelection | null>(null);
+  const [companionId, setCompanionId] = useState<string | null>(null);
+  const selected = model ?? task.model ?? defaultModel;
+  const run = (update: TaskUpdate) =>
+    team.run({
+      type: "task",
+      threadId: thread.threadId,
+      taskId: task.id,
+      ...update,
+    });
+  const sendNote = async () => {
+    if (await run({ action: "message", text: note.trim() })) {
+      setNote("");
+      setEditing(null);
+    }
+  };
+  const reassign = async () => {
+    if (
+      await run({
+        action: "reassign",
+        ...(model ? { model } : {}),
+        ...(companionId ? { companionId } : {}),
+      })
+    ) {
+      setEditing(null);
+      setModel(null);
+      setCompanionId(null);
+    }
+  };
+  const revert = async () => {
+    if (
+      await requestConfirmDialog(gt`Revert the changes from ${{ task: task.title }}?`, {
+        variant: "destructive",
+      })
+    ) {
+      await run({ action: "revert" });
+    }
+  };
+  const { status } = task;
+  const editable = !taskFinished(task) && status !== "merging";
+  const canRetry = ["failed", "blocked", "cancelled", "reverted"].includes(status);
+  const active = ["starting", "working", "waiting"].includes(status);
+  const canMessage = !active || (!!task.childThreadId && !task.environmentId);
+  const chooseCompanion = companions.map(({ id, name }) => ({ value: id, label: name }));
+  return (
+    <fieldset disabled={team.busy} className="grid min-w-0 gap-2">
+      <div className="flex flex-wrap items-center gap-1">
+        {status === "paused" ? (
+          <Button
+            size="xs"
+            variant="outline"
+            onClick={() => run({ action: "resume" })}
+          >{gt`Resume`}</Button>
+        ) : status === "queued" || active ? (
+          <Button
+            size="xs"
+            variant="outline"
+            onClick={() => run({ action: "pause" })}
+          >{gt`Pause`}</Button>
+        ) : null}
+        {canRetry ? (
+          <Button
+            size="xs"
+            variant="outline"
+            onClick={() => run({ action: "retry" })}
+          >{gt`Retry`}</Button>
+        ) : null}
+        {editable ? (
+          <>
+            <Button
+              size="xs"
+              variant="outline"
+              onClick={() => run({ action: "priority", priority: task.priority + 1 })}
+            >{gt`Raise priority`}</Button>
+            <Button
+              size="xs"
+              variant="outline"
+              onClick={() => run({ action: "priority", priority: task.priority - 1 })}
+            >{gt`Lower priority`}</Button>
+            <Button
+              size="xs"
+              variant="outline"
+              aria-pressed={editing === "reassign"}
+              onClick={() => setEditing(editing === "reassign" ? null : "reassign")}
+            >{gt`Reassign`}</Button>
+            <Button
+              size="xs"
+              variant="outline"
+              disabled={!canMessage}
+              aria-pressed={editing === "message"}
+              onClick={() => setEditing(editing === "message" ? null : "message")}
+            >{gt`Add instructions`}</Button>
+            <Button
+              size="xs"
+              variant="ghost"
+              onClick={() => run({ action: "skip" })}
+            >{gt`Skip`}</Button>
+            {active || status === "paused" ? (
+              <Button
+                size="xs"
+                variant="ghost"
+                onClick={() => run({ action: "stop" })}
+              >{gt`Stop`}</Button>
+            ) : null}
+          </>
+        ) : null}
+        {status === "review" ? (
+          <Button
+            size="xs"
+            variant="outline"
+            onClick={() => run({ action: "review" })}
+          >{gt`Request changes`}</Button>
+        ) : null}
+        {status === "merged" ? (
+          <Button size="xs" variant="outline" onClick={revert}>{gt`Revert`}</Button>
+        ) : null}
+      </div>
+      {editable && canMessage && editing === "message" ? (
+        <div className="flex items-end gap-2">
+          <Textarea
+            rows={2}
+            maxLength={32000}
+            value={note}
+            aria-label={gt`Add instructions`}
+            onChange={(event) => setNote(event.target.value)}
+          />
+          <Button size="sm" disabled={!note.trim()} onClick={sendNote}>{gt`Send`}</Button>
+        </div>
+      ) : null}
+      {editable && editing === "reassign" ? (
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          {chooseCompanion.length > 0 ? (
+            <Select
+              items={chooseCompanion}
+              value={companionId ?? task.companionId}
+              onValueChange={setCompanionId}
+            >
+              <SelectTrigger size="sm" aria-label={gt`Companion`}>
+                <SelectValue placeholder={gt`Companion`} />
+              </SelectTrigger>
+              <SelectPopup>
+                {chooseCompanion.map(({ value, label }) => (
+                  <SelectItem key={value} value={value}>
+                    {label}
+                  </SelectItem>
+                ))}
+              </SelectPopup>
+            </Select>
+          ) : null}
+          <ProviderModelPicker
+            environmentId={thread.environmentId}
+            activeInstanceId={selected.instanceId}
+            model={selected.model}
+            lockedProvider={null}
+            instanceEntries={providers}
+            modelOptionsByInstance={
+              new Map(
+                providers.map((entry) => [
+                  entry.instanceId,
+                  getAppModelOptionsForInstance(settings, entry),
+                ]),
+              )
+            }
+            onInstanceModelChange={(instanceId, modelName) =>
+              setModel(createModelSelection(instanceId, modelName))
+            }
+            size="xs"
+            disabled={team.busy}
+          />
+          <Button
+            size="xs"
+            disabled={!model && !companionId}
+            onClick={reassign}
+          >{gt`Apply`}</Button>
+        </div>
+      ) : null}
+    </fieldset>
+  );
+}
+
+function TaskRow(props: TaskProps) {
+  const gt = useGT();
+  const m = useMessages();
+  const { task, team, thread } = props;
+  const child = task.childThreadId;
+  const companion = props.companions.find((item) => item.id === task.companionId);
+  const info = [
+    [gt`Role`, m(roles[task.role])],
+    [gt`Priority`, task.priority.toString()],
+    [gt`Attempts`, task.attempts.toString()],
+    [gt`Model`, task.model && `${task.model.instanceId} / ${task.model.model}`],
+    [gt`Branch`, task.branch],
+    [gt`Worktree`, task.worktreePath],
+    [gt`Dependencies`, task.dependencies.join(", ")],
+    [gt`Scope`, task.paths.join("\n")],
+    [gt`Changed files`, task.changedPaths.join("\n")],
+    [gt`Commits`, task.commits.join("\n")],
+    [gt`Progress`, task.progress],
+    [gt`Verification`, task.verification],
+  ] as const;
+  return (
+    <Collapsible>
+      <div className="flex min-w-0 items-center gap-1 py-0.5">
+        <div className="@container min-w-0 flex-1">
+          <CollapsibleTrigger render={<Button variant="ghost" size="xs" />}>
+            <ChevronDownIcon aria-hidden className="in-data-closed:-rotate-90" />
+            <span className="max-w-[calc(100cqw-2.5rem)] truncate">{task.title}</span>
+          </CollapsibleTrigger>
+        </div>
+        {child ? (
+          <Button
+            variant="ghost"
+            size="xs"
+            aria-label={gt`Open agent for ${{ task: task.title }}`}
+            onClick={() =>
+              props.onOpenThread(child, task.environmentId ?? thread.environmentId, "primary")
+            }
+          >
+            <ExternalLinkIcon aria-hidden />
+            <span className="max-w-24 truncate">
+              {companion?.name ?? task.companionId ?? gt`Agent`}
+            </span>
+          </Button>
+        ) : null}
+        <span className="shrink-0 text-muted-foreground">{m(statuses[task.status])}</span>
+      </div>
+      <CollapsiblePanel animate={false}>
+        <div className="grid gap-2 px-2 pb-3 pt-1 wrap-anywhere">
+          {task.description ? <p className="whitespace-pre-wrap">{task.description}</p> : null}
+          <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1">
+            {info.map(([label, value]) =>
+              value ? (
+                <div className="contents" key={label}>
+                  <dt className="text-muted-foreground">{label}</dt>
+                  <dd className="whitespace-pre-wrap">{value}</dd>
+                </div>
+              ) : null,
+            )}
+          </dl>
+          {team.canEdit && !team.delivered ? <TaskControls {...props} /> : null}
+        </div>
+      </CollapsiblePanel>
+    </Collapsible>
+  );
+}
+
+export function AgentTeamPanel(props: PanelProps) {
+  const gt = useGT();
+  const m = useMessages();
+  const { team, thread } = props;
+  const { state } = team;
+  if (!state || (state.status === "off" && state.tasks.length === 0)) return null;
+  const { tasks, status, branch, worktreePath, sourceBranch } = state;
+  const done = tasks.filter(taskFinished).length;
+  const running = tasks.filter((task) =>
+    ["starting", "working", "waiting"].includes(task.status),
+  ).length;
+  const finished = tasks.length > 0 && done === tasks.length;
+  const { delivered } = team;
+  const canResume = status === "paused" || status === "stopped" || status === "blocked";
+  const action = (type: "pause" | "resume" | "stop" | "deliver" | "keep") =>
+    team.run({ type, threadId: thread.threadId });
+  return (
+    <section data-agent-team-panel className="shrink-0 border-b bg-background text-xs">
+      <div className="mx-auto w-full max-w-3xl px-3 py-1">
+        <Collapsible defaultOpen={status !== "completed" && status !== "off"}>
+          <div className="flex min-w-0 items-center justify-between gap-2">
+            <CollapsibleTrigger render={<Button variant="ghost" size="sm" />}>
+              <UsersRoundIcon aria-hidden />
+              <span className="max-w-32 truncate">{state.preset ?? gt`Agent team`}</span>
+              <span className="text-muted-foreground">{m(statuses[status])}</span>
+              <ChevronDownIcon aria-hidden className="in-data-closed:-rotate-90" />
+            </CollapsibleTrigger>
+            {tasks.length > 0 ? (
+              <span className="truncate tabular-nums text-muted-foreground">
+                {gt`${{ done }}/${{ total: tasks.length }} finished · ${{ running }}/${{ limit: state.concurrency }} active`}
+              </span>
+            ) : null}
+          </div>
+          <CollapsiblePanel animate={false}>
+            <div className="grid max-h-[36dvh] min-w-0 gap-2 overflow-y-auto overscroll-contain px-1 py-2 wrap-anywhere">
+              {state.goal ? <p className="font-medium whitespace-pre-wrap">{state.goal}</p> : null}
+              {delivered && sourceBranch ? (
+                <p className="text-muted-foreground">{gt`Merged into ${{ branch: sourceBranch }}`}</p>
+              ) : null}
+              {state.message ? (
+                <p role="status" className="whitespace-pre-wrap text-muted-foreground">
+                  {state.message}
+                </p>
+              ) : null}
+              <div className="flex flex-wrap items-center gap-1">
+                {branch ? (
+                  <code className="me-auto">
+                    {branch}
+                    {sourceBranch ? ` → ${sourceBranch}` : null}
+                  </code>
+                ) : null}
+                {team.canEdit && (state.enabled || status === "draining") && !delivered ? (
+                  <>
+                    {canResume ? (
+                      <Button
+                        size="xs"
+                        variant="outline"
+                        disabled={team.busy}
+                        onClick={() => action("resume")}
+                      >{gt`Resume`}</Button>
+                    ) : !finished ? (
+                      <Button
+                        size="xs"
+                        variant="outline"
+                        disabled={team.busy}
+                        onClick={() => action("pause")}
+                      >{gt`Pause`}</Button>
+                    ) : null}
+                    {status !== "stopped" && !finished ? (
+                      <Button
+                        size="xs"
+                        variant="outline"
+                        disabled={team.busy}
+                        onClick={() => action("stop")}
+                      >{gt`Stop`}</Button>
+                    ) : null}
+                    {finished && branch ? (
+                      <>
+                        {sourceBranch ? (
+                          <Button
+                            size="xs"
+                            disabled={team.busy}
+                            onClick={() => action("deliver")}
+                          >{gt`Merge into ${{ branch: sourceBranch }}`}</Button>
+                        ) : null}
+                        {status !== "completed" ? (
+                          <Button
+                            size="xs"
+                            variant="outline"
+                            disabled={team.busy}
+                            onClick={() => action("keep")}
+                          >{gt`Keep branch`}</Button>
+                        ) : null}
+                      </>
+                    ) : null}
+                  </>
+                ) : null}
+              </div>
+              {tasks.length > 0 ? (
+                <div className="min-w-0 divide-y">
+                  {tasks.map((task) => (
+                    <TaskRow key={task.id} {...props} task={task} />
+                  ))}
+                </div>
+              ) : null}
+              {worktreePath && branch && finished && !delivered ? (
+                <GitActionsControl
+                  target={{ key: worktreePath, cwd: worktreePath, name: branch }}
+                  threadRef={thread}
+                  owner={{ threadId: thread.threadId }}
+                  showChanges={false}
+                />
+              ) : null}
+            </div>
+          </CollapsiblePanel>
+        </Collapsible>
+      </div>
+    </section>
+  );
+}

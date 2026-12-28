@@ -941,7 +941,7 @@ function threadCreateInitialMessage(
   command: Extract<OrchestrationV2Command, { readonly type: "thread.create" }>,
 ): Extract<OrchestrationV2Command, { readonly type: "message.dispatch" }> | undefined {
   if (command.initialMessage === undefined) return undefined;
-  const { workspaceStrategy, ...message } = command.initialMessage;
+  const { workspaceStrategy, agentTeam, ...message } = command.initialMessage;
   return {
     ...message,
     type: "message.dispatch",
@@ -951,7 +951,7 @@ function threadCreateInitialMessage(
     dispatchMode:
       workspaceStrategy === undefined
         ? { type: "start_immediately" }
-        : { type: "defer_start", workspaceStrategy },
+        : { type: "defer_start", workspaceStrategy, ...(agentTeam ? { agentTeam } : {}) },
     createdBy: command.createdBy,
     creationSource: command.creationSource,
   };
@@ -9684,7 +9684,10 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           ? {}
           : { usageLimitContinuationOfRunId: command.usageLimitContinuationOfRunId }),
         ...(dispatchMode.type === "defer_start" && dispatchMode.workspaceStrategy !== undefined
-          ? { workspacePreparation: dispatchMode.workspaceStrategy }
+          ? {
+              workspacePreparation: dispatchMode.workspaceStrategy,
+              ...(dispatchMode.agentTeam ? { agentTeam: dispatchMode.agentTeam } : {}),
+            }
           : {}),
         ...(continuedTaskId === undefined ? {} : { delegatedTaskId: continuedTaskId }),
         ...wakeWorkStartedAt(projection, command),

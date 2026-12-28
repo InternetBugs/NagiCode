@@ -341,6 +341,7 @@ import * as UsageLimitSources from "./usage/UsageLimitSources.ts";
 import { requestUrl } from "./requestUrl.ts";
 
 const CONFIG_DISCOVERY_TIMEOUT = Duration.seconds(5);
+const isAgentTeamError = Schema.is(AgentTeamError);
 const isProviderUploadFeedbackError = Schema.is(ProviderUploadFeedbackError);
 const isOrchestratorThreadAlreadyExistsError = Schema.is(
   Orchestrator.OrchestratorThreadAlreadyExistsError,
@@ -2922,6 +2923,7 @@ export const layerWsRpc = (
                     ),
                     Effect.flatMap((workspaceStrategy) =>
                       ThreadMessageIntake.launchThread({
+                        ...(input.agentTeam ? { agentTeam: input.agentTeam } : {}),
                         additionalProjectIds: input.additionalProjectIds,
                         commandId: input.commandId,
                         ...(input.threadId === undefined ? {} : { threadId: input.threadId }),
@@ -2976,7 +2978,9 @@ export const layerWsRpc = (
                       new OrchestrationV2ThreadLaunchError({
                         commandId: input.commandId,
                         projectId: input.projectId,
-                        message: "Failed to launch thread",
+                        message: isAgentTeamError(cause.cause)
+                          ? cause.cause.message
+                          : "Failed to launch thread",
                         cause,
                         ...(isOrchestratorThreadAlreadyExistsError(cause.cause)
                           ? { threadIdTaken: true as const }
@@ -4629,6 +4633,7 @@ export const layer = Layer.unwrap(
   Effect.gen(function* () {
     const serverBrowser = yield* ServerBrowser.ServerBrowser;
     const companionMemory = yield* CompanionMemory.Memory;
+    const agentTeams = yield* AgentTeams.AgentTeams;
     const serverSelfUpdate = yield* ServerSelfUpdate.ServerSelfUpdate;
     const providerMaintenanceRunner = yield* ProviderMaintenanceRunner.ProviderMaintenanceRunner;
     const npmRelease = yield* NpmRelease.NpmRelease;
@@ -4721,7 +4726,12 @@ export const layer = Layer.unwrap(
               ),
               Layer.provide(Layer.succeed(NpmRelease.NpmRelease, npmRelease)),
               Layer.provide(Layer.succeed(ServerSelfUpdate.ServerSelfUpdate, serverSelfUpdate)),
-              Layer.provide(Layer.succeed(CompanionMemory.Memory, companionMemory)),
+              Layer.provide(
+                Layer.merge(
+                  Layer.succeed(CompanionMemory.Memory, companionMemory),
+                  Layer.succeed(AgentTeams.AgentTeams, agentTeams),
+                ),
+              ),
               // Share server-lifetime PR caches so WS mutations invalidate every client's HTTP diffs.
               Layer.provide(Layer.succeed(PullRequestService.PullRequestService, pullRequests)),
               Layer.provide(Layer.succeed(IssueService.IssueService, issues)),

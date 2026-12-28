@@ -285,6 +285,8 @@ const RPC_AGGREGATES = {
   [WS_METHODS.subscribeServerConfig]: "server",
   [WS_METHODS.subscribeServerLifecycle]: "server",
   [WS_METHODS.subscribeAuthAccess]: "auth",
+  [WS_METHODS.subscribeAgentTeam]: "agentTeam",
+  [WS_METHODS.agentTeamAction]: "agentTeam",
   [WS_METHODS.subscribeCompanionJournal]: "companion",
 } as const satisfies Readonly<Record<WsRpcMethod, string>>;
 

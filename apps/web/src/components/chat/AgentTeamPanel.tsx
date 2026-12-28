@@ -467,6 +467,27 @@ export function AgentTeamPanel(props: PanelProps) {
                   </>
                 ) : null}
               </div>
+              {state.activity?.length ? (
+                <Collapsible>
+                  <CollapsibleTrigger render={<Button variant="ghost" size="xs" />}>
+                    <ChevronDownIcon aria-hidden className="in-data-closed:-rotate-90" />
+                    {gt`Activity`} · {state.activity.length}
+                  </CollapsibleTrigger>
+                  <CollapsiblePanel>
+                    <ol className="grid gap-2 p-2">
+                      {state.activity.toReversed().map((event) => (
+                        <li key={event.revision}>
+                          <div className="text-muted-foreground">
+                            {new Date(event.at).toLocaleTimeString()} · {event.fromTaskId}
+                            {event.toTaskId ? ` → ${event.toTaskId}` : null}
+                          </div>
+                          <p className="whitespace-pre-wrap">{event.text}</p>
+                        </li>
+                      ))}
+                    </ol>
+                  </CollapsiblePanel>
+                </Collapsible>
+              ) : null}
               {tasks.length > 0 ? (
                 <div className="min-w-0 divide-y">
                   {tasks.map((task) => (

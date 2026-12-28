@@ -228,6 +228,36 @@ function Configuration(props: {
   );
 }
 
+function TeamActivity({
+  activity,
+  ui: { Button, Card, Label },
+  m,
+}: {
+  activity: NonNullable<AgentTeamState["activity"]>;
+  ui: TeamUI;
+  m: M;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <Card>
+      <Button
+        label={`${m(msg("Activity"))} · ${activity.length} ${open ? "▴" : "▾"}`}
+        tone="text"
+        onPress={() => setOpen(!open)}
+      />
+      {open
+        ? activity
+            .toReversed()
+            .map((event) => (
+              <Label key={event.revision}>
+                {`${new Date(event.at).toLocaleTimeString()} · ${event.fromTaskId}${event.toTaskId ? " → " + event.toTaskId : ""}\n${event.text}`}
+              </Label>
+            ))
+        : null}
+    </Card>
+  );
+}
+
 export function AgentTeamPanel(props: {
   target: TeamTarget;
   server: TeamServer;
@@ -473,6 +503,9 @@ export function AgentTeamPanel(props: {
               {...controls}
               finish={(type) => run({ type, threadId: target.threadId })}
             />
+          ) : null}
+          {state.activity?.length ? (
+            <TeamActivity activity={state.activity} ui={props.ui} m={m} />
           ) : null}
           {state.tasks.map((item) => (
             <TaskSummary

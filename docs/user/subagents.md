@@ -19,7 +19,7 @@ Each goal has an integration branch. Each task starts in a separate Git worktree
 
 Use the number beside the switch to set the concurrency limit for this chat. The default is five. Lowering the limit lets active tasks finish. In **Settings → Agent orchestration**, you can save team presets, choose role models and fallbacks, allow linked machines and set budgets. Closing the app lets work continue on the host while its server runs.
 
-Open the team panel to inspect a task's progress, branch, changed files and verification. If one Companion has several assignments, select the task before sending instructions. You can pause or retry individual tasks.
+Open the team panel to inspect a task's progress, branch, changed files and verification. If one Companion has several assignments, select the task before sending instructions. You can pause or retry individual tasks. Expand **Activity** to see recent progress reports and technical messages between tasks. The main agent decides who owns each assignment.
 
 - Turn off the switch to finish work already in progress and stop new assignments.
 - Pause the team to interrupt work and resume the same goal later.

@@ -15,7 +15,7 @@ export interface TeamGit {
     ReturnType<typeof createVcsEnvironmentAtoms>,
     "init" | "status" | "readRefs" | "refreshStatus"
   >;
-  actions: Pick<ReturnType<typeof createVcsActionManager>, "runStackedAction">;
+  actions: Pick<ReturnType<typeof createVcsActionManager>, "runStackedAction" | "stateAtom">;
   randomUUID: () => string;
 }
 

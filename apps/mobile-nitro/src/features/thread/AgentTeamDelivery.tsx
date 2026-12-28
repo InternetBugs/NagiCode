@@ -3,12 +3,17 @@ import { useState } from "react";
 import type { AgentTeamState } from "@t3tools/contracts";
 import type { AtomRegistry } from "effect/reactivity";
 import type { TeamTarget, TeamUI } from "./AgentTeamPanel.tsx";
+import type { TeamGit } from "./AgentTeamGitSetup.tsx";
+import { TeamPullRequest } from "./AgentTeamPullRequest.tsx";
 import { TeamChanges, type TeamReview } from "./AgentTeamChanges.tsx";
 
 export function TeamDelivery(props: {
   state: AgentTeamState;
   target: TeamTarget;
   review: TeamReview | null;
+  git: TeamGit;
+  openPullRequest: (url: string) => void;
+  runExclusive: (operation: () => Promise<boolean>) => Promise<boolean>;
   registry: AtomRegistry.AtomRegistry;
   m: M;
   ui: TeamUI;
@@ -22,7 +27,7 @@ export function TeamDelivery(props: {
     m,
     busy,
   } = props;
-  const [confirming, setConfirming] = useState<"deliver" | "keep" | null>(null);
+  const [confirming, setConfirming] = useState<"deliver" | "keep" | "create_pr" | null>(null);
   const [reviewing, setReviewing] = useState(false);
   const { branch, sourceBranch, worktreePath, tasks } = state;
   const integration =
@@ -65,7 +70,7 @@ export function TeamDelivery(props: {
           ) : null}
         </>
       ) : null}
-      {props.canEdit && integration ? (
+      {props.canEdit && integration && confirming !== "create_pr" ? (
         confirming ? (
           <>
             <Label>
@@ -106,6 +111,15 @@ export function TeamDelivery(props: {
             ) : null}
           </Row>
         )
+      ) : null}
+      {props.canEdit && integration && (!confirming || confirming === "create_pr") ? (
+        <TeamPullRequest
+          {...props}
+          cwd={integration.cwd}
+          branch={integration.branch}
+          confirming={confirming === "create_pr"}
+          onConfirming={(value) => setConfirming(value ? "create_pr" : null)}
+        />
       ) : null}
     </Card>
   );

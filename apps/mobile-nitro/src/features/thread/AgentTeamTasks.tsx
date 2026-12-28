@@ -297,11 +297,11 @@ function actionsFor(task: AgentTeamTask): TaskCommand["action"][] {
     case "merged":
       return ["revert"];
     case "review":
-    case "completed":
       return ["review", "message", "reassign"];
     case "merging":
-      return [];
+    case "completed":
     case "skipped":
+      return [];
     case "reverted":
     case "cancelled":
     case "failed":
@@ -472,9 +472,7 @@ export function TaskDetails(
         {task.description ? <Label>{task.description}</Label> : null}
         {props.error ? <Label tone="error">{props.error}</Label> : null}
       </Card>
-      {props.canEdit && (props.state.status !== "completed" || task.status === "merged") ? (
-        <TaskControls {...props} />
-      ) : null}
+      {props.canEdit ? <TaskControls {...props} /> : null}
       {details.map(([name, value]) =>
         value ? (
           <Card key={name}>

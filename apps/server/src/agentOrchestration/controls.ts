@@ -11,11 +11,13 @@ import { randomUuidV4 } from "@t3tools/provider-core/server/randomUuid";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 
+import type { RemoteDelegation } from "../peer/RemoteDelegation.ts";
 import type { ThreadManagementServiceShape } from "../orchestration-v2/ThreadManagementService.ts";
 import { getTeam, patchTask, queueAgain, revert, type Services } from "./lifecycle.ts";
 import { done, occupying, type Job, type Team } from "./team.ts";
 
 export interface Runtime extends Services {
+  readonly steerRemote?: RemoteDelegation["Service"]["steerTeamTask"];
   readonly threads?: Pick<
     ThreadManagementServiceShape,
     "dispatch" | "getThreadShell" | "getThreadRecords" | "sendToThread"
@@ -168,8 +170,15 @@ export const actOnTask = Effect.fn("AgentTeams.actOnTask")(function* (
   if (stopping && job.status === "starting" && !job.delegateId)
     return yield* new AgentTeamError({ reason: "busy" });
   if (action.action === "message" && occupying(job) && action.text?.trim()) {
-    if (!job.childThreadId || job.environmentId) return yield* unavailable();
-    yield* send(deps, job.childThreadId, action.text.trim(), null, true);
+    if (job.environmentId && job.delegateId && deps.steerRemote) {
+      if (!team.settings.remoteEnvironments.includes(job.environmentId))
+        return yield* new AgentTeamError({ reason: "permission" });
+      yield* deps
+        .steerRemote(threadId, NodeId.make(job.delegateId), action.text.trim())
+        .pipe(Effect.mapError(unavailable));
+    } else if (job.childThreadId && !job.environmentId) {
+      yield* send(deps, job.childThreadId, action.text.trim(), null, true);
+    } else return yield* unavailable();
   }
   const changed = yield* patchTask(deps, threadId, taskId, (current, now) =>
     current.delegateId === job.delegateId ? changeJob(current, action, now) : undefined,

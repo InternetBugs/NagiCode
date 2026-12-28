@@ -1172,7 +1172,7 @@ it.effect.each(["committed", "dirty"] as const)(
         >([]);
         const database = yield* SqlitePersistence.layerMemory.pipe(Layer.build);
         const a = yield* makeLaptop(database, offers);
-        yield* linkTo(a.links, peer, "auto");
+        yield* linkTo(a.links, peer, state === "committed" ? "full-access" : "auto");
         yield* seedParent(a);
         const job = newJob({ id: "login", title: "Login", description: "Fix login" }, 0);
         yield* a.teams.change(parentThreadId, (team) => ({
@@ -1220,10 +1220,27 @@ it.effect.each(["committed", "dirty"] as const)(
           attempts: 1,
           model: modelSelection,
         });
+        const steer = a.remote.steerTeamTask(
+          parentThreadId,
+          taskId,
+          "Please verify the login flow.",
+        );
+        if (state === "committed") {
+          yield* steer;
+          expect(yield* Ref.get(thread.sent)).toEqual(["Please verify the login flow."]);
+        } else {
+          expect((yield* Effect.flip(steer)).code).toBe("runtime_mode_escalation_denied");
+          expect(yield* Ref.get(thread.sent)).toEqual([]);
+        }
         yield* Ref.set(thread.reply, "Completed on the box.");
         yield* Ref.set(thread.status, "completed");
         yield* Deferred.succeed(thread.finished, undefined);
         const task = yield* taskResult(a, taskId);
+        const rejected = yield* Effect.flip(
+          a.remote.steerTeamTask(parentThreadId, taskId, "Too late"),
+        );
+        expect(rejected.code).toBe("task_not_found");
+        expect(yield* Ref.get(thread.sent)).toHaveLength(state === "committed" ? 1 : 0);
         if (state === "committed") {
           expect(task?.status).toBe("completed");
           expect(yield* Ref.get(a.returned)).toEqual([teamCheckout.cwd, teamCheckout.branch, tip]);

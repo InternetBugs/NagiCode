@@ -62,6 +62,7 @@ export function queueAgain(job: Job, now: number, note: string): Job {
   const {
     delegateId: _delegate,
     expectedDelegateId: _pending,
+    remoteChild: _remote,
     deliverySha: _delivery,
     pausedByTeam: _paused,
     ...prior

@@ -10,8 +10,8 @@ import {
   type OrchestratorMcpDelegateTaskInput,
   type OrchestratorMcpTaskCancelResult,
   type OrchestratorMcpThreadRun,
-  type OrchestratorMcpThreadSendInput,
-  type OrchestratorMcpThreadSendResult,
+  OrchestratorMcpThreadSendInput,
+  OrchestratorMcpThreadSendResult,
   type OrchestratorMcpThreadTimelineItem,
   type OrchestrationV2RemoteTaskChild,
   type OrchestrationV2Subagent,
@@ -92,6 +92,13 @@ const RemoteCapabilitiesTool = Tool.make("orchestrator_capabilities", {
   failureMode: "return",
 });
 
+const RemoteSendTool = Tool.make("t3_thread_send", {
+  parameters: OrchestratorMcpThreadSendInput,
+  success: OrchestratorMcpThreadSendResult,
+  failure: OrchestratorMcpFailure,
+  failureMode: "return",
+});
+
 /**
  * `delegate_task` to a linked environment. The task's child is an ordinary
  * thread there, launched through the link; the parent here records the task
@@ -101,6 +108,11 @@ const RemoteCapabilitiesTool = Tool.make("orchestrator_capabilities", {
 export class RemoteDelegation extends Context.Service<
   RemoteDelegation,
   {
+    readonly steerTeamTask: (
+      threadId: ThreadId,
+      taskId: NodeId,
+      text: string,
+    ) => Effect.Effect<void, OrchestratorMcpFailure>;
     readonly delegate: (
       scope: ThreadScope,
       input: OrchestratorMcpDelegateTaskInput & {
@@ -649,6 +661,11 @@ const make = Effect.gen(function* () {
             childThreadId: null,
             delegateId: taskId,
             model: launched.modelSelection,
+            remoteChild: {
+              threadId: remoteChild.threadId,
+              environmentId: remoteChild.environmentId,
+              label: remoteChild.label,
+            },
             companionId: input.teamAssignment.companionId,
           },
           key,
@@ -1327,6 +1344,30 @@ const make = Effect.gen(function* () {
     },
   );
 
+  const steerTeamTask: RemoteDelegation["Service"]["steerTeamTask"] = Effect.fn(
+    "RemoteDelegation.steerTeamTask",
+  )(function* (parentThreadId, taskId, text) {
+    const missing = new OrchestratorMcpFailure({
+      code: "task_not_found",
+      message: "That linked team task is no longer active.",
+    });
+    const { thread, task } = yield* readTask(parentThreadId, taskId).pipe(
+      Effect.mapError(() => missing),
+    );
+    const remote = task?.remoteChild;
+    if (!remote?.teamBaseRef || task?.id !== taskId || task.result !== null) return yield* missing;
+    const scope = followScope(
+      { threadId: parentThreadId, providerInstanceId: thread.providerInstanceId },
+      remote,
+    );
+    yield* forwarding.call(scope, RemoteSendTool, remote.environmentId, {
+      threadId: remote.threadId,
+      mode: "steer",
+      message: text,
+      clientRequestId: yield* random.uuidV4(),
+    });
+  });
+
   const runStatus = Effect.fn("RemoteDelegation.runStatus")(
     function* (scope: ThreadScope, task: OrchestrationV2Subagent) {
       const remote = task.remoteChild;
@@ -1367,7 +1408,7 @@ const make = Effect.gen(function* () {
       }).pipe(Effect.ignoreCause({ log: true })),
     );
 
-  return RemoteDelegation.of({ delegate, followUp, cancel, runStatus, start });
+  return RemoteDelegation.of({ delegate, followUp, cancel, steerTeamTask, runStatus, start });
 });
 
 /** A defect, logged, as a failure, so a retry covers it. */

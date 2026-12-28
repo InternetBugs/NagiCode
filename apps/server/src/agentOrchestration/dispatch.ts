@@ -204,6 +204,7 @@ export function dispatchedJob(
     ...job,
     status: "working",
     childThreadId: binding.childThreadId,
+    ...(binding.remoteChild ? { remoteChild: binding.remoteChild } : {}),
     delegateId: binding.delegateId,
     model: binding.model,
     companionId: binding.companionId,
@@ -230,6 +231,7 @@ export type TeamTaskOutcome =
   | {
       readonly type: "dispatched";
       readonly childThreadId: ThreadId | null;
+      readonly remoteChild?: Job["remoteChild"];
       readonly delegateId: string;
       readonly model: ModelSelection;
       readonly companionId: string | null;

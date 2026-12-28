@@ -19,6 +19,7 @@ import * as Schema from "effect/Schema";
 import type * as Stream from "effect/Stream";
 
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
+import * as RemoteDelegation from "../peer/RemoteDelegation.ts";
 import * as ProjectService from "../project/ProjectService.ts";
 import { configure, configureLocked, type Workspace } from "./bootstrap.ts";
 import { actOnTask, control, wake, type Runtime } from "./controls.ts";
@@ -86,6 +87,7 @@ export const reconcile = Effect.fn("AgentTeams.reconcile")(function* (deps: Runt
               {
                 type: "dispatched",
                 childThreadId: task.childThreadId,
+                remoteChild: task.remoteChild,
                 delegateId: task.id,
                 model,
                 companionId: current.companionId,
@@ -240,10 +242,12 @@ export const layer = Layer.effect(
     const git = yield* Git.AgentOrchestrationGit;
     const threads = yield* ThreadManagementService.ThreadManagementService;
     const projects = yield* ProjectService.ProjectService;
+    const remote = yield* RemoteDelegation.RemoteDelegation;
     return make({
       store,
       git,
       threads,
+      steerRemote: remote.steerTeamTask,
       source: (threadId) => sourceOf(threads, projects, threadId),
     });
   }),

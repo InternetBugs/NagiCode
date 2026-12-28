@@ -81,6 +81,9 @@ export const AgentTeamTask = Schema.Struct({
   dependencies: Schema.Array(Id),
   priority: Schema.Int,
   childThreadId: Schema.NullOr(ThreadId),
+  remoteChild: Schema.optionalKey(
+    Schema.Struct({ environmentId: EnvironmentId, threadId: ThreadId, label: Schema.String }),
+  ),
   environmentId: Schema.NullOr(EnvironmentId),
   companionId: Schema.NullOr(Id),
   model: Schema.NullOr(ModelSelection),

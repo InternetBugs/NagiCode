@@ -11,6 +11,8 @@ import { renderRoot, Text, View, ViewController } from "nitro-ui-renderer";
 
 import { useMessages } from "../../i18n/messages.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
+import { randomUUID } from "../../platform/native.ts";
+import { vcsEnvironment, vcsActionManager } from "../../state/vcs.ts";
 import { serverEnvironment, useEnvironmentScope } from "../../state/server.ts";
 import { Button } from "../../ui/Button.tsx";
 import { Icon } from "../../ui/Icon.tsx";
@@ -86,6 +88,7 @@ function TeamSheet() {
     <AgentTeamPanel
       target={target}
       server={serverEnvironment}
+      git={{ vcs: vcsEnvironment, actions: vcsActionManager, randomUUID }}
       registry={appAtomRegistry}
       openChild={(child, title) => {
         uikit().dismissSheet();

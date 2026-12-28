@@ -1441,6 +1441,7 @@ export function Composer(props: {
           {...props.threadRef}
           draft={props.onSend !== undefined}
           projectId={picks.projectId}
+          cwd={cwd}
         />
         <View layout={{ flexShrink: 1, minWidth: 0 }}>
           <TurnMetricsControl threadRef={props.threadRef} />

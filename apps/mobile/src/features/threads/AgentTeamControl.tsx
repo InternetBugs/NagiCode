@@ -17,6 +17,8 @@ import { Button } from "../../components/ui/Button";
 import { Sheet } from "../../components/ui/Sheet";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { serverEnvironment } from "../../state/server";
+import { uuidv4 } from "../../lib/uuid";
+import { vcsEnvironment, vcsActionManager } from "../../state/vcs";
 import { useEnvironmentScope } from "../../state/session";
 import { environmentPresentations } from "../../state/presentation";
 import { useOpenLinkedThread, useOpenLinkedThreadRead } from "./useOpenLinkedThread";
@@ -100,6 +102,7 @@ function TeamButton(target: TeamTarget) {
             target={target}
             ui={ui}
             server={serverEnvironment}
+            git={{ vcs: vcsEnvironment, actions: vcsActionManager, randomUUID: uuidv4 }}
             registry={appAtomRegistry}
             openChild={(child, title) => {
               setOpen(false);

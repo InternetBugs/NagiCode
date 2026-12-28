@@ -13,10 +13,12 @@ import { AsyncResult, type AtomRegistry } from "effect/reactivity";
 import { type M, msg } from "gt-i18n";
 import { type ComponentType, type ReactNode, useRef, useState } from "react";
 import { agentTeamDraftAtom, type AgentTeamDraft } from "./agentTeamDraft.ts";
+import { TeamGitSetup, type TeamGit } from "./AgentTeamGitSetup.tsx";
 import { GoalCard, TaskDetails, TaskSummary, type OpenChild } from "./AgentTeamTasks.tsx";
 
 export type TeamTarget = ScopedThreadRef & {
   draft: boolean;
+  cwd: string | null;
   projectId?: ProjectId | null | undefined;
 };
 export type TeamServer = Pick<
@@ -151,6 +153,7 @@ function Configuration(props: {
               disabled={busy}
               tone={preset === null ? "primary" : "secondary"}
               onPress={() => {
+                if (preset === null) return;
                 setPreset(null);
                 setLimit(String(defaults.concurrency));
               }}
@@ -162,6 +165,7 @@ function Configuration(props: {
                 disabled={busy}
                 tone={preset === option.name ? "primary" : "secondary"}
                 onPress={() => {
+                  if (preset === option.name) return;
                   setPreset(option.name);
                   setLimit(String(option.concurrency));
                 }}
@@ -216,6 +220,7 @@ export function AgentTeamPanel(props: {
   target: TeamTarget;
   server: TeamServer;
   openChild: OpenChild;
+  git: TeamGit;
   registry: AtomRegistry.AtomRegistry;
   m: M;
   ui: TeamUI;
@@ -232,6 +237,7 @@ export function AgentTeamPanel(props: {
   const running = useRef(false);
   const [error, setError] = useState<string | null>(null);
   const [dirty, setDirty] = useState(false);
+  const [needsGit, setNeedsGit] = useState(false);
   const [editing, setEditing] = useState(false);
   const [taskId, setTaskId] = useState<string | null>(null);
   const selectTask = (id: string | null) => {
@@ -262,6 +268,9 @@ export function AgentTeamPanel(props: {
           : undefined;
       if (input.type === "configure" && input.enabled && reason === "dirty") {
         setDirty(true);
+      } else if (input.type === "configure" && reason === "not_git" && target.cwd) {
+        setDirty(false);
+        setNeedsGit(true);
       } else {
         setError(
           reason === "not_git"
@@ -322,8 +331,32 @@ export function AgentTeamPanel(props: {
     target.draft && pending ? pending : { concurrency: state.concurrency, preset: state.preset };
   const save = async (next: AgentTeamDraft | null) => {
     if (!canEdit || busy) return;
-    if (target.draft) registry.set(agentTeamDraftAtom(target), next);
-    else if (
+    if (target.draft) {
+      if (next && target.cwd) {
+        if (running.current) return;
+        running.current = true;
+        setBusy(true);
+        try {
+          const refs = await runAtomCommand(
+            registry,
+            props.git.vcs.readRefs,
+            {
+              environmentId: target.environmentId,
+              input: { cwd: target.cwd, limit: 1, refresh: true },
+            },
+            { reportFailure: false },
+          );
+          if (refs._tag === "Success" && (!refs.value.isRepo || refs.value.totalCount === 0)) {
+            setNeedsGit(true);
+            return;
+          }
+        } finally {
+          running.current = false;
+          setBusy(false);
+        }
+      }
+      registry.set(agentTeamDraftAtom(target), next);
+    } else if (
       !(await run({
         type: "configure",
         threadId: target.threadId,
@@ -354,7 +387,7 @@ export function AgentTeamPanel(props: {
         {state.message ? <Label>{state.message}</Label> : null}
         {error ? <Label tone="error">{error}</Label> : null}
         {busy ? <Label tone="muted">{m(msg("Saving…"))}</Label> : null}
-        {enabled && canEdit && !dirty && !delivered ? (
+        {enabled && canEdit && !dirty ? (
           <Button
             label={editing ? m(cancel) : m(msg("Configure team"))}
             disabled={busy}
@@ -363,7 +396,18 @@ export function AgentTeamPanel(props: {
         ) : null}
         {!canEdit ? <Label tone="muted">{m(msg("Read only"))}</Label> : null}
       </Card>
-      {canEdit && !delivered && (!enabled || editing || dirty) ? (
+      {canEdit && needsGit && target.cwd ? (
+        <TeamGitSetup
+          git={props.git}
+          registry={registry}
+          target={target}
+          cwd={target.cwd}
+          m={m}
+          ui={props.ui}
+          onClose={() => setNeedsGit(false)}
+        />
+      ) : null}
+      {canEdit && (!enabled || editing || dirty) ? (
         <Configuration
           key={JSON.stringify(config)}
           ui={props.ui}
@@ -372,7 +416,7 @@ export function AgentTeamPanel(props: {
           state={state}
           config={config}
           enabled={enabled}
-          busy={busy}
+          busy={busy || needsGit}
           dirty={dirty}
           cancelDirty={() => setDirty(false)}
           save={(next) => void save(next)}

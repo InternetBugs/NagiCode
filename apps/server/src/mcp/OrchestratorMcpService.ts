@@ -3384,6 +3384,7 @@ const make = Effect.gen(function* () {
               serverSettings,
               parent.thread.id,
               parentRun.id,
+              parent.thread.projectId,
               teamTask.job,
               input.task,
               teamTask.team,

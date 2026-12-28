@@ -53,6 +53,7 @@ import * as PubSub from "effect/PubSub";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
+import * as TeamStore from "../agentOrchestration/TeamStore.ts";
 import * as Secrets from "../auth/ServerSecretStore.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import { companionIdentityInstructions, isCompanionInput } from "../orchestration-v2/companion.ts";
@@ -253,6 +254,7 @@ export const consecutiveSetbacks = (runs: ReadonlyArray<{ readonly status: strin
 const invitedChimeEvery = 5;
 const make = Effect.gen(function* () {
   const secrets = yield* Secrets.ServerSecretStore;
+  const teams = yield* TeamStore.TeamStore;
   const projections = yield* ProjectionStore.ProjectionStoreV2;
   const serverSettings = yield* ServerSettings.ServerSettingsService;
   const generation = yield* TextGeneration.TextGeneration;
@@ -1045,10 +1047,21 @@ const make = Effect.gen(function* () {
             event.startedAt ?? event.updatedAt,
           );
     if (!lead) return;
+    const taskScope =
+      previous?.scope ??
+      (yield* teams.read.pipe(
+        Effect.map((ledger) => {
+          const job = ledger.teams
+            .find((t) => t.threadId === event.threadId)
+            ?.tasks.find((job) => (job.delegateId ?? job.expectedDelegateId) === event.id);
+          return job ? { role: job.role, paths: job.paths.slice(0, 32) } : undefined;
+        }),
+        Effect.orElseSucceed(() => undefined),
+      ));
     let updated = false;
     const saved = yield* update((state) => {
       if (!allowed(state.preferences, { projectId, threadId: event.threadId })) return state;
-      const task = assignTask(state.team, settings, event, projectId, lead, at);
+      const task = assignTask(state.team, settings, event, projectId, lead, at, taskScope);
       if (!task) return state;
       if (!state.preferences.automatic) return state;
       updated = true;
@@ -2096,5 +2109,7 @@ export class Memory extends Context.Service<Memory, Effect.Success<typeof make>>
   "t3/companion/Memory",
 ) {}
 export const layer = Layer.effect(Memory, make).pipe(
-  Layer.provide(Layer.mergeAll(Secrets.layer, ProjectionStore.layer, layerIdentity)),
+  Layer.provide(
+    Layer.mergeAll(Secrets.layer, ProjectionStore.layer, layerIdentity, TeamStore.layer),
+  ),
 );

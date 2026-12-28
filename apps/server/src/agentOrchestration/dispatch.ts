@@ -2,6 +2,7 @@ import {
   AgentTeamError,
   companionRunAuthor,
   threadCompanions,
+  type ProjectId,
   type RunId,
   type EnvironmentId,
   type ModelSelection,
@@ -371,6 +372,7 @@ export const teamCompanion = Effect.fn("AgentOrchestration.teamCompanion")(funct
   settings: ServerSettings.ServerSettingsService["Service"],
   threadId: ThreadId,
   runId: RunId,
+  projectId: ProjectId,
   job: Job,
   prompt: string,
   assignment: Team,
@@ -384,7 +386,11 @@ export const teamCompanion = Effect.fn("AgentOrchestration.teamCompanion")(funct
   if (!lead) return;
   const preset = assignment.settings.presets.find(({ name }) => name === assignment.preset);
   const requested = job.companionId ? "[companion:" + job.companionId + "] " + prompt : prompt;
-  const id = chooseHelper(config, team, lead, requested, threadId, preset);
+  const id = chooseHelper(config, team, lead, requested, threadId, preset, {
+    projectId,
+    role: job.role,
+    paths: job.paths,
+  });
   if (!id) return;
   const model = team.roles.find((role) => role.id === id)?.model;
   return {

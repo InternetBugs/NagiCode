@@ -194,6 +194,30 @@ it("keeps a fixed pair's private impressions and scores intact in both direction
     chooseHelper(DEFAULT_SERVER_SETTINGS, state, "iroha", "[companion:iroha] review"),
     "hare",
   );
+  const work = {
+    projectId: task.projectId,
+    role: "implementation",
+    paths: ["apps/mobile/src/chat.ts"],
+  } as const;
+  const past = {
+    ...task,
+    helper: { id: "ibuki", name: "Helper" },
+    scope: { role: work.role, paths: ["apps/mobile"] },
+  };
+  const choose = (prompt: string, projectId = work.projectId, roles: Record<string, string> = {}) =>
+    chooseHelper(
+      DEFAULT_SERVER_SETTINGS,
+      { ...state, assignments: [past] },
+      "iroha",
+      prompt,
+      task.threadId,
+      { members: ["hare", "ibuki"], roles },
+      { ...work, projectId },
+    );
+  assert.strictEqual(choose("edit"), "ibuki");
+  assert.strictEqual(choose("edit", ProjectId.make("other")), "hare");
+  assert.strictEqual(choose("[companion:hare] edit"), "hare");
+  assert.strictEqual(choose("edit", work.projectId, { hare: "apps/mobile" }), "hare");
   const natural = { ...state, relationships: [{ ...fixed, natural: true }] };
   assert.isAbove(
     evolveRelationship(natural, task, 2).relationships[0]!.first.trust,

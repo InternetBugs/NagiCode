@@ -1,6 +1,7 @@
 import * as Schema from "effect/Schema";
 import { ProjectId, ThreadId, RunId } from "./baseSchemas.ts";
 import { ModelSelection } from "./modelSelection.ts";
+import { AgentTeamTask } from "./agentTeam.ts";
 import { CompanionAuthor } from "./companion.ts";
 import { activeCompanionId, companionRoster, type ServerSettings } from "./settings.ts";
 
@@ -62,6 +63,12 @@ export const CompanionAssignment = Schema.Struct({
   lead: CompanionAuthor,
   helper: CompanionAuthor,
   title: ShortText,
+  scope: Schema.optionalKey(
+    Schema.Struct({
+      role: AgentTeamTask.fields.role,
+      paths: AgentTeamTask.fields.paths,
+    }),
+  ),
   status: Schema.Literals(["working", "waiting", "completed", "failed", "cancelled"]),
   at: Schema.Number,
   progress: ShortText,

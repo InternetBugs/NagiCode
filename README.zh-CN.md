@@ -78,7 +78,7 @@ NagiCode 直接驱动你电脑上已安装的编程 Agent，把它们统一进�
 | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Windows**（`x64`）         | [下载安装包（`.exe`）](https://github.com/InternetBugs/NagiCode/releases)                                                                                                                                      |
 | **macOS**（`Apple Silicon`） | [下载应用（`.zip`）](https://github.com/InternetBugs/NagiCode/releases)                                                                                                                                        |
-| **Linux**（`x64 CLI`）       | [下载压缩包（`.tar.gz`）](https://github.com/InternetBugs/NagiCode/releases) 或[从源码运行](./docs/user/install.zh-CN.md#从源码运行)                                                                           |
+| **Linux**（`x64 / arm64`）   | [下载桌面端（`.AppImage` / `.deb`）或 CLI（`.tar.gz`）](https://github.com/InternetBugs/NagiCode/releases) 或[从源码运行](./docs/user/install.zh-CN.md#从源码运行)                                             |
 | **Android**（`ARM64`）       | [下载 APK](https://github.com/InternetBugs/NagiCode/releases)                                                                                                                                                  |
 | **iOS / iPadOS**             | [未签名 `.ipa`](https://github.com/InternetBugs/NagiCode/releases)，或添加 [Feather 订阅源](https://raw.githubusercontent.com/InternetBugs/NagiCode/feather/AltSource.json) 用自己的证书签名安装（含预发布版） |
 

@@ -78,7 +78,7 @@ NagiCode は手元のパソコンに導入済みのコーディングエージ�
 | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Windows**（`x64`）         | [インストーラーをダウンロード（`.exe`）](https://github.com/InternetBugs/NagiCode/releases)                                                                                                                                      |
 | **macOS**（`Apple Silicon`） | [アプリをダウンロード（`.zip`）](https://github.com/InternetBugs/NagiCode/releases)                                                                                                                                              |
-| **Linux**（`x64 CLI`）       | [アーカイブをダウンロード（`.tar.gz`）](https://github.com/InternetBugs/NagiCode/releases) または[ソースから起動](./docs/user/install.ja.md#ソースから起動)                                                                      |
+| **Linux**（`x64 / arm64`）   | [デスクトップ版（`.AppImage` / `.deb`）または CLI（`.tar.gz`）をダウンロード](https://github.com/InternetBugs/NagiCode/releases) または[ソースから起動](./docs/user/install.ja.md#ソースから起動)                                |
 | **Android**（`ARM64`）       | [APK をダウンロード](https://github.com/InternetBugs/NagiCode/releases)                                                                                                                                                          |
 | **iOS / iPadOS**             | [未署名 `.ipa`](https://github.com/InternetBugs/NagiCode/releases)、または [Feather 配信元](https://raw.githubusercontent.com/InternetBugs/NagiCode/feather/AltSource.json) を追加してご自身の証明書で署名（プレリリースを含む） |
 

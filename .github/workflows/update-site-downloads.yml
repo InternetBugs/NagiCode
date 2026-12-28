@@ -1,0 +1,109 @@
+name: Update website download links
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [".github/workflows/update-site-downloads.yml"]
+  release:
+    types: [published, edited, unpublished, deleted]
+  # Releases created by GITHUB_TOKEN don't trigger release events.
+  workflow_run:
+    workflows: ["Release NagiCode", "Pre-release Windows & Android", "Build macOS", "Build iOS"]
+    types: [completed]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: site-downloads
+  cancel-in-progress: false
+
+jobs:
+  update:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          ref: main
+
+      - name: List releases including pre-releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" > "$RUNNER_TEMP/releases.json"
+
+      - name: Refresh static download links in docs/site/index.html
+        shell: python
+        run: |
+          import json
+          import os
+          import re
+          from pathlib import Path
+
+          repo = os.environ["GITHUB_REPOSITORY"]
+          prefix = f"https://github.com/{repo}/releases/download/"
+          pages = json.loads(Path(os.environ["RUNNER_TEMP"], "releases.json").read_bytes())
+          releases = [
+              release
+              for page in pages
+              for release in page
+              if not release.get("draft") and release.get("published_at")
+          ]
+          releases.sort(key=lambda item: (item["published_at"], item.get("id", 0)), reverse=True)
+
+          def find_download_url(suffixes):
+              for release in releases:
+                  assets = [
+                      asset
+                      for asset in release.get("assets", [])
+                      if asset.get("state") == "uploaded"
+                      and asset.get("browser_download_url", "").startswith(prefix)
+                  ]
+                  for suffix in suffixes:
+                      for asset in assets:
+                          if asset["name"].endswith(suffix):
+                              return asset["browser_download_url"]
+              return None
+
+          html_path = Path("docs/site/index.html")
+          original = html_path.read_text(encoding="utf-8")
+          pattern = re.compile(
+              r'(<a\b[^>]*?\bhref=")([^"]*)("[^>]*?\bdata-suffix="([^"]+)"[^>]*>)',
+              re.DOTALL,
+          )
+          updates = []
+
+          def replace_link(match):
+              before, current_url, after, raw_suffixes = match.groups()
+              suffixes = [item.strip() for item in raw_suffixes.split(",") if item.strip()]
+              latest_url = find_download_url(suffixes)
+              if not latest_url or latest_url == current_url:
+                  return match.group(0)
+              updates.append((suffixes[0], current_url, latest_url))
+              return f"{before}{latest_url}{after}"
+
+          updated = pattern.sub(replace_link, original)
+          if not updates:
+              print("Website download links are already up to date.")
+          else:
+              html_path.write_text(updated, encoding="utf-8")
+              for suffix, old_url, new_url in updates:
+                  print(f"{suffix}: {old_url} -> {new_url}")
+
+      - name: Commit and push updated download links
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if git diff --quiet docs/site/index.html; then
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/site/index.html
+          git commit -m "chore(site): refresh download links for latest releases [skip ci]"
+          git pull --rebase origin main
+          git push origin HEAD:refs/heads/main

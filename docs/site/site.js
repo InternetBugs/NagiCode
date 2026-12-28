@@ -172,6 +172,7 @@ const translations = {
     awayText:
       "Set up Tailscale or a self-hosted relay before leaving your network. With a relay, your computer connects out to your server, so you can skip router port forwarding.",
     desktopGroup: "Desktop and CLI",
+    linuxDeb: "Linux .deb (x64)",
     setup:
       "Open Settings → Providers → Add provider → Show more. Search the ACP Registry or choose Local ACP command and enter the program path and arguments.",
     mobileSetup:
@@ -369,6 +370,7 @@ const translations = {
     awayText:
       "出かける前に Tailscale か自前の中継サーバーを設定します。中継を使う場合はパソコンから接続するので、自宅のルーターでポートを開放せずに済みます。",
     desktopGroup: "デスクトップ版と CLI",
+    linuxDeb: "Linux .deb (x64)",
     setup:
       "「設定 → プロバイダー → プロバイダーを追加 → さらに表示」を開きます。ACP Registry から追加するか、「ローカルの ACP コマンド」でパスと引数を入力します。",
     mobileSetup:
@@ -572,9 +574,23 @@ async function refreshDownloads() {
   );
   if (!response.ok) return;
   const releases = await response.json();
-  const files = releases.filter((release) => !release.draft).flatMap((release) => release.assets);
-  for (const link of document.querySelectorAll(".packages a")) {
-    const file = files.find((asset) => asset.name.endsWith(link.dataset.suffix));
+  const published = releases.filter((release) => !release.draft);
+  for (const link of document.querySelectorAll(".downloads a[data-suffix]")) {
+    const suffixes = link.dataset.suffix
+      .split(",")
+      .map((item) => item.trim())
+      .filter(Boolean);
+    let file;
+    for (const release of published) {
+      for (const suffix of suffixes) {
+        const match = (release.assets ?? []).find((asset) => asset.name.endsWith(suffix));
+        if (match) {
+          file = match;
+          break;
+        }
+      }
+      if (file) break;
+    }
     if (
       file?.browser_download_url.startsWith(
         "https://github.com/InternetBugs/NagiCode/releases/download/",

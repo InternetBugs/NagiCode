@@ -134,16 +134,8 @@ import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as ScheduledTaskService from "../scheduledTasks/ScheduledTaskService.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as CompanionMemory from "../companion/Memory.ts";
-import {
-  decided,
-  applyPlan,
-  applyProgress,
-  locateTeam,
-  OFF_MESSAGE,
-  refusalFailureCode,
-  refusalMessage,
-  toolResult,
-} from "../agentOrchestration/plan.ts";
+import { OFF_MESSAGE, refusalFailureCode, refusalMessage } from "../agentOrchestration/plan.ts";
+import * as AgentTeams from "../agentOrchestration/AgentTeams.ts";
 import * as TeamStore from "../agentOrchestration/TeamStore.ts";
 import {
   gateDispatch,
@@ -1559,6 +1551,7 @@ const make = Effect.gen(function* () {
   const gitDriver = yield* GitVcsDriver.GitVcsDriver;
   const serverSettings = yield* ServerSettings.ServerSettingsService;
   const companionMemory = Option.getOrNull(yield* Effect.serviceOption(CompanionMemory.Memory));
+  const teams = yield* Effect.serviceOption(AgentTeams.AgentTeams);
   const teamStore = yield* Effect.serviceOption(TeamStore.TeamStore);
   const teamStoreService = Option.getOrUndefined(teamStore);
   const teamGitService = Option.getOrUndefined(
@@ -3815,32 +3808,19 @@ const make = Effect.gen(function* () {
       };
     }),
     agentTeam: Effect.fn("OrchestratorMcpService.agentTeam")(function* (callerScope, input) {
-      const scope = yield* requireThreadScope(callerScope, "agent_team");
-      if (Option.isNone(teamStore)) {
-        return yield* failure("capability_denied", OFF_MESSAGE);
-      }
-      const ledger = yield* teamStore.value.read.pipe(
-        Effect.mapError((error) =>
-          failure("orchestration_error", `Unable to read the agent team: ${error.reason}`),
-        ),
-      );
-      const located = locateTeam(ledger, scope.thread.threadId);
-      if (located === undefined || !located.team.enabled) {
-        return yield* failure("capability_denied", OFF_MESSAGE);
-      }
-      const now = yield* Clock.currentTimeMillis;
-      const team = yield* teamStore.value
-        .change(located.team.threadId, (current) =>
-          decided(
-            input.action === "plan"
-              ? applyPlan(current, scope.thread.threadId, input, now)
-              : applyProgress(current, scope.thread.threadId, input, now),
-          ),
-        )
+      const { scope, parent } = yield* loadThreadCaller(callerScope, "agent_team");
+      const run = ThreadManagementService.latestActiveRun(parent);
+      if (!run || run.providerInstanceId !== scope.thread.providerInstanceId)
+        return yield* failure(
+          "parent_not_active",
+          "A team action requires the active provider turn.",
+        );
+      if (Option.isNone(teams)) return yield* failure("capability_denied", OFF_MESSAGE);
+      return yield* teams.value
+        .manage(scope.thread.threadId, input, parent.thread.interactionMode === "plan")
         .pipe(
           Effect.mapError((error) => failure(refusalFailureCode(error), refusalMessage(error))),
         );
-      return toolResult(team);
     }),
     createThreads: Effect.fn("OrchestratorMcpService.createThreads")(
       function* (callerScope, input) {

@@ -5,6 +5,7 @@
  * harness capture supplies the prompt and native tools; a cheap model plays the shell. See
  * README.md for how to run it and add cases.
  */
+import { COORDINATOR_RULES, TASK_RULES } from "../../apps/server/src/agentOrchestration/prompt.ts";
 import * as NodeChildProcess from "node:child_process";
 import * as NodeCrypto from "node:crypto";
 import * as NodeUtil from "node:util";
@@ -369,6 +370,7 @@ export const McpToolUseCase = Schema.Struct({
     forge: Schema.optional(Schema.Boolean),
     /** delegate_task `role` for a delegated child. T3 builds the child's first message from it. */
     delegateRole: Schema.optional(OrchestratorMcpTaskRole),
+    agentTeam: Schema.optional(Schema.String),
     context: Schema.optional(Schema.String),
     priorTurns: Schema.optional(
       Schema.Array(
@@ -1217,6 +1219,9 @@ export const buildMessages = (sample: Sample) => {
         });
   const native = role === "native-subagent";
   const notes = [
+    testCase.setup.agentTeam
+      ? [...(role === "top" ? COORDINATOR_RULES : TASK_RULES), testCase.setup.agentTeam].join("\n")
+      : undefined,
     native
       ? "You are a subagent started by the parent agent's Agent tool. Your final message goes to the parent agent, not to the user."
       : undefined,

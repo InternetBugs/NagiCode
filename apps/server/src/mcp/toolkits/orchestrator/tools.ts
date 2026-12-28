@@ -137,15 +137,15 @@ const TaskCancelTool = Tool.make("task_cancel", {
 
 const AgentTeamTool = Tool.make("agent_team", {
   description:
-    "Orchestration mode only (the switch in the chat input); ignore it in an ordinary chat. Main window, action `plan`: set `goal` and the task list; submit the whole plan again to add tasks, and tasks already started stay. Then dispatch each ready task with `delegate_task` (`isolation:'worktree'`, the task's id as `clientRequestId`). You are the coordinator: plan, dispatch, review, merge. Do not edit code, commit, or start work yourself. Task agent, action `progress`: report what was done, verified, or is blocking; no `taskId` needed, and never for another task.",
+    "Only in a chat with orchestration enabled. The lead uses plan to define the goal, tasks, dependencies and owned paths. Resubmitting preserves started work. Dispatch ready tasks via delegate_task in separate worktrees. Use status for results. After checking a delivery, accept its exact deliverySha with verification, or revise with feedback. Explicitly approvePaths only after reviewing exceptions. Finish with a verified summary. Children only report their own progress and verification.",
   parameters: AgentTeamToolInput,
   success: AgentTeamToolResult,
   failure: OrchestratorMcpFailure,
   failureMode: "return",
   dependencies,
 })
-  .annotate(Tool.Title, "Plan and report on the agent team")
-  .annotate(Tool.Destructive, false)
+  .annotate(Tool.Title, "Coordinate and review team tasks")
+  .annotate(Tool.Destructive, true)
   .annotate(Tool.Idempotent, false)
   .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
 

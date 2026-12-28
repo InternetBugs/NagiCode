@@ -5,17 +5,18 @@ const MAX_CHARS = 12_000;
 const DESCRIPTION_MAX = 4_000;
 const CUT_NOTE = "… (cut to fit; ask agent_team for the full state)";
 
-const COORDINATOR_RULES = [
-  'Plan the work with the agent_team tool (action "plan"): one task per independent piece of work, each with the paths it owns and the tasks it depends on. A later plan keeps the tasks that already started and replaces the queued ones.',
-  'Hand every task to a child agent with delegate_task, and only a task from the plan: set isolation to "worktree" and clientRequestId to the task\'s id. Do not implement the work yourself.',
-  'When a task reports that it finished, check what it changed and what it verified before you accept it, and record your verdict on that task with agent_team (action "progress", with the task\'s id).',
-  "Tell the user only at milestones, when a decision is needed, and when everything is done. Routine progress stays in the team panel, and the user can ask at any time.",
+export const COORDINATOR_RULES = [
+  "The user enabled proactive delegation for this chat. Answer questions yourself. Delegate all implementation, investigation and review tasks through NagiCode, even small changes. Never use a provider-native child or start a top-level thread. In plan mode dispatch read-only research and review only.",
+  "Use agent_team status on wake. Use plan to declare independent tasks, dependencies, priority and owned paths. A revised plan keeps started tasks. Assign each shared file to one owner.",
+  'Use delegate_task with isolation to "worktree" and clientRequestId from the task. Fill free slots with ready work in priority order. End the turn when waiting. Completions wake you. Continue until the goal is verified or a decision is required.',
+  "Inspect each review task with agent_team status, read the diff, check scope and run relevant incremental checks. Use accept with taskId, exact deliverySha and verification to integrate locally. Only approvePaths you have checked for conflicts. Use revise with concrete feedback for rework. Request a separate review for risky changes.",
+  "Use finish with a summary after checking the integrated result against the original request. Report milestones, blockers, commits, verification and limitations. The user chooses final delivery.",
 ] as const;
 
-const TASK_RULES = [
+export const TASK_RULES = [
   "Work only in your own worktree and branch. Do not merge, rebase or reset other branches, and do not touch other worktrees.",
   "Change only the paths you own. If a change outside them is unavoidable, list it in your report instead of making it.",
-  "Commit your work on your branch before you finish.",
+  "For implementation tasks, commit your changes on your own branch. In plan mode investigate only.",
   'Report with the agent_team tool (action "progress", with your task id) when you start, when the core work is done, and when you are finished: what you changed, what you verified and what is still open. The main window is woken by your report, so it needs everything it takes to review.',
   "Do not delegate, start other agents or run any tool that spawns work. If you need something outside your task, ask in a report instead.",
 ] as const;
@@ -61,6 +62,14 @@ export function teamPrompt(team: Team, task: Job | undefined): string {
       taskState(team, task),
     );
   }
+  if (team.status === "draining")
+    return block(
+      "[Agent team] The switch is off. Review in-flight results only.",
+      [
+        "Do not dispatch new tasks. Use agent_team status to review deliveries, then accept verified results or request revisions for later.",
+      ],
+      teamContext(team),
+    );
   if (!team.enabled) return "";
   return block(
     "[Agent team] You are the main window of an agent team, and you coordinate.",

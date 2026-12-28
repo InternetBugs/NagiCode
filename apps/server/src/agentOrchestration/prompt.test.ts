@@ -34,12 +34,12 @@ it("gives the main window the team state and the rules of dispatching", () => {
   assert.ok(prompt.includes("login"));
 });
 
-it("gives a main window with the switch off nothing, even while its tasks drain", () => {
+it("keeps the lead available for review while tasks drain", () => {
   const tasks = [job("login", { status: "working", childThreadId })];
   assert.strictEqual(teamPrompt(team({ enabled: false, status: "off", tasks }), undefined), "");
-  assert.strictEqual(
+  assert.include(
     teamPrompt(team({ enabled: false, status: "draining", tasks }), undefined),
-    "",
+    "Do not dispatch",
   );
 });
 

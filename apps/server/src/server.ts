@@ -937,6 +937,7 @@ const layerMakeRoutes = Layer.mergeAll(
     Layer.provide(McpOAuth.layerMcpClientAuthenticator),
     Layer.provide(ProjectionStoreV2.layer),
     Layer.provide(layerAgentOrchestration),
+    Layer.provide(layerAgentTeams),
   ),
   // Follows delegated tasks running in linked environments, including after a restart.
   Layer.effectDiscard(

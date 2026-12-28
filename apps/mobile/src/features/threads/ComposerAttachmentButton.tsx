@@ -14,6 +14,11 @@ const MEDIA_MENU_ACTIONS: MenuAction[] = [
   { id: "photos", title: msg("Photo Library"), image: "photo" },
 ];
 const FILES_MENU_ACTION: MenuAction = { id: "files", title: msg("Choose Files"), image: "folder" };
+const SIDE_CHAT_MENU_ACTION: MenuAction = {
+  id: "side-chat",
+  title: msg("New side chat"),
+  image: "plus.bubble",
+};
 
 export function ComposerAttachmentButton(props: {
   readonly disabled?: boolean;
@@ -22,12 +27,17 @@ export function ComposerAttachmentButton(props: {
   readonly children?: ReactNode;
   readonly onPickMedia: (source: ComposerMediaSource) => Promise<void>;
   readonly onPickFiles?: () => Promise<void>;
+  readonly onNewSideChat?: () => Promise<void>;
 }) {
   const gt = useGT();
   const m = useMessages();
   const { scale } = useAndroidControlSizing();
   const { camera, takePhoto } = useComposerCamera();
-  const label = props.children ? gt`Add image` : gt`Add attachment`;
+  const label = props.onNewSideChat
+    ? gt`Add an attachment or start a side chat`
+    : props.children
+      ? gt`Add image`
+      : gt`Add attachment`;
   const button = props.children ?? (
     <Pressable
       accessibilityLabel={label}
@@ -46,10 +56,9 @@ export function ComposerAttachmentButton(props: {
     </Pressable>
   );
 
-  const actions =
-    props.supportsFiles && props.onPickFiles
-      ? [...MEDIA_MENU_ACTIONS, FILES_MENU_ACTION]
-      : MEDIA_MENU_ACTIONS;
+  const actions = [...MEDIA_MENU_ACTIONS];
+  if (props.supportsFiles && props.onPickFiles) actions.push(FILES_MENU_ACTION);
+  if (props.onNewSideChat) actions.push(SIDE_CHAT_MENU_ACTION);
 
   return (
     <>
@@ -69,6 +78,8 @@ export function ComposerAttachmentButton(props: {
               void props.onPickMedia("library");
             } else if (nativeEvent.event === "files") {
               void props.onPickFiles?.();
+            } else if (nativeEvent.event === "side-chat") {
+              void props.onNewSideChat?.();
             }
           }}
         >

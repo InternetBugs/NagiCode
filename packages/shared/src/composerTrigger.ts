@@ -227,3 +227,9 @@ export function parseSideChatCommand(text: string): { prompt: string } | null {
   const match = /^\/(?:side|btw)(?=\s|$)[^\S\n]*([\s\S]*)$/i.exec(text.trim());
   return match ? { prompt: trimMessageText(match[1] ?? "") } : null;
 }
+
+export function prepareSideChatDraft(text: string): string {
+  const command = parseSideChatCommand(text);
+  if (!command) return `/side ${text}`;
+  return command.prompt === "" && !/\s$/.test(text) ? `${text} ` : text;
+}

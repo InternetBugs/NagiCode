@@ -13636,5 +13636,7 @@
   "f2be2d7f9198caf7": "Choose an available model for this companion in Settings, then try again.",
   "9345f1193ff465be": "Could not send your question. Try again.",
   "5bd9e28e9b62f833": "This connection is read-only. Ask the host for permission to start a chat.",
-  "e3a05286d2daa650": "Shorten your question to 500 characters or fewer."
+  "e3a05286d2daa650": "Shorten your question to 500 characters or fewer.",
+  "9f2a43af80632028": "New side chat",
+  "477850c2e588881f": "Add an attachment or start a side chat"
 }

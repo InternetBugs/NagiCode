@@ -38,17 +38,29 @@ const FILES_MENU_ITEM = {
   systemImage: "folder",
 } as const;
 
-/** apps/mobile's ComposerAttachmentButton: Take Photo / Photo Library / Choose Files. */
+const SIDE_CHAT_MENU_ITEM = {
+  id: "side-chat",
+  title: msg("New side chat"),
+  group: "",
+  on: false,
+  systemImage: "plus.bubble",
+} as const;
+
 export function AttachButton(props: {
   readonly size: number;
   readonly enabled: boolean;
   /** Without server config only photos can be offered. */
   readonly supportsFiles: boolean;
   readonly onPick: (source: "media" | "camera" | "files") => void;
+  readonly onNewSideChat: (() => void) | null;
 }) {
   const theme = useTheme();
   const m = useMessages();
-  const items = props.supportsFiles ? [...MEDIA_MENU, FILES_MENU_ITEM] : MEDIA_MENU;
+  const items = [
+    ...MEDIA_MENU,
+    ...(props.supportsFiles ? [FILES_MENU_ITEM] : []),
+    ...(props.onNewSideChat ? [SIDE_CHAT_MENU_ITEM] : []),
+  ];
   return (
     <View
       layout={{
@@ -61,11 +73,16 @@ export function AttachButton(props: {
       <Icon name="plus" size={20} color={props.enabled ? theme.foreground : theme.tertiary} />
       {props.enabled ? (
         <MenuOverlay
-          accessibilityTitle={m(msg("Add attachment"))}
+          accessibilityTitle={
+            props.onNewSideChat
+              ? m(msg("Add an attachment or start a side chat"))
+              : m(msg("Add attachment"))
+          }
           items={items.map((item) => ({ ...item, title: m(item.title) }))}
           onSelect={(id) => {
             const item = items.find((candidate) => candidate.id === id);
-            if (item !== undefined) props.onPick(item.id);
+            if (item?.id === "side-chat") props.onNewSideChat?.();
+            else if (item !== undefined) props.onPick(item.id);
           }}
         />
       ) : null}

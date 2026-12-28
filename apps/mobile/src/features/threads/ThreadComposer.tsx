@@ -6,6 +6,7 @@ import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell
 import { settlePromise, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import { AsyncResult } from "effect/reactivity";
 import { isSkillReloadCommand } from "@t3tools/client-runtime/providerSkills";
+import { prepareSideChatDraft } from "@t3tools/shared/composerTrigger";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useAtomValue } from "@effect/atom-react";
@@ -460,6 +461,14 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     ...(props.onFreshSession === undefined ? {} : { onFreshSession: props.onFreshSession }),
     offersSideChat: props.offersSideChat === true,
   });
+  const composeSideChat = async () => {
+    await inputRef.current?.flushPendingInput();
+    if (!inputRef.current) return;
+    const text = prepareSideChatDraft(getComposerDraftSnapshot(composerDraftKey).text);
+    onChangeDraftMessage(text);
+    composerMenu.onSelectionChange({ start: text.length, end: text.length });
+    inputRef.current.focus();
+  };
   const voiceInput = useVoiceInputController({
     ownerKey: composerDraftKey,
     label: props.selectedThread.title || gt`Untitled thread`,
@@ -939,6 +948,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                 supportsFiles={props.serverConfig !== null}
                 onPickMedia={props.onPickDraftMedia}
                 onPickFiles={props.onPickDraftFiles}
+                {...(props.offersSideChat ? { onNewSideChat: composeSideChat } : {})}
               />
               <Animated.View
                 className="min-w-0 flex-1"

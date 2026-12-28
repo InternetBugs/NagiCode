@@ -48,6 +48,7 @@ import {
   isClearComposerCommand,
   isTriggerAtPromptStart,
   parseSideChatCommand,
+  prepareSideChatDraft,
   replaceTextRange,
 } from "@t3tools/shared/composerTrigger";
 import { isUsageLimitsCommand } from "@t3tools/shared/usageLimits";
@@ -816,11 +817,22 @@ export function Composer(props: {
     sendOpen && (phase === "recording" || transcribing) && !dictation.sendQueued;
   const controls = props.run?.controls;
   const redirectsApproval = (props.run?.approvals.length ?? 0) > 0;
+  // A redirect's text answers its approval, so a command there is that text.
+  const threadCommand =
+    props.run !== undefined &&
+    props.onSend === undefined &&
+    queuedEdit === null &&
+    !redirectsApproval;
+  const offersSideChat =
+    threadCommand &&
+    canOperate &&
+    !props.run?.userInput &&
+    local.sideChatUnavailableReason === null;
   // `/side`, `/clear`, `/usage` and Codex's `/feedback` run here, so they never queue or steer.
   const draftRunsLocally = composerRunsDraftLocally({
     text: draft,
     holdsOnlyText: attachments.length === 0,
-    sideChat: props.run !== undefined && props.onSend === undefined && !redirectsApproval,
+    sideChat: threadCommand,
     usageLimits: local.offersUsageLimits,
     codexFeedback: local.codexFeedback && !redirectsApproval,
     freshSession: local.offersFreshSession && !redirectsApproval,
@@ -862,12 +874,6 @@ export function Composer(props: {
     const text = trimMessageText(draftRef.current);
     const records = composerDraftContext(composerKey, text);
     const approvals = props.run?.approvals ?? [];
-    // A redirect's text answers its approval, so a command there is that text.
-    const threadCommand =
-      props.run !== undefined &&
-      props.onSend === undefined &&
-      queuedEdit === null &&
-      approvals.length === 0;
     if (queuedEdit !== null && parseSideChatCommand(text)) {
       void showAlert(
         "Queued message not updated",
@@ -1229,11 +1235,16 @@ export function Composer(props: {
     }
   };
 
+  const composeSideChat = () => {
+    replaceDraft(prepareSideChatDraft(draftRef.current));
+    editor.current?.focus();
+  };
   const attachButton = (
     <AttachButton
       size={BUTTON}
       enabled={editable && !dictating}
       supportsFiles={hasServerConfig}
+      onNewSideChat={offersSideChat ? composeSideChat : null}
       onPick={(source) => void pickDraftAttachments({ key: composerKey, environmentId, source })}
     />
   );

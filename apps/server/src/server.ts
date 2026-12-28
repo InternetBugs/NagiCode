@@ -590,7 +590,19 @@ const layerTaskFolders = TaskFolders.layer.pipe(
   Layer.provide(layerGitWorkflow),
 );
 
+// Built once and shared by the websocket layer, the MCP server and the turn start service, so
+// every surface reads and writes the same team store.
+const layerAgentOrchestration = Layer.merge(
+  TeamStore.layer,
+  AgentOrchestrationGit.layer.pipe(
+    Layer.provide(GitVcsDriver.layer),
+    Layer.provide(VcsProcess.layer),
+    Layer.provide(layerServerSettings),
+  ),
+);
+
 const layerOrchestrationV2Runtime = RuntimeLayer.layerProduction.pipe(
+  Layer.provide(layerAgentOrchestration),
   Layer.provide(CompanionMemory.layer),
   Layer.provide(
     WorkflowForge.layer.pipe(
@@ -828,15 +840,6 @@ const layerRuntimeCoreDependencies = layerRuntimeCoreDependenciesBase.pipe(
   Layer.provideMerge(layerAuth),
   Layer.provideMerge(Layer.mergeAll(AssetSigner.layer, WorkspacePreviewRevisions.layer)),
   Layer.provideMerge(ServerSecretStore.layer),
-);
-
-const layerAgentOrchestration = Layer.merge(
-  TeamStore.layer,
-  AgentOrchestrationGit.layer.pipe(
-    Layer.provide(GitVcsDriver.layer),
-    Layer.provide(VcsProcess.layer),
-    Layer.provide(layerServerSettings),
-  ),
 );
 
 const layerAgentTeams = AgentTeams.layer.pipe(Layer.provide(layerAgentOrchestration));

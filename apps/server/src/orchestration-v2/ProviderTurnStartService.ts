@@ -88,6 +88,9 @@ import {
 import { isProviderCommand, outputInstructions } from "./runOutput.ts";
 import { companionPrompt, isCompanionInput } from "./companion.ts";
 import { Memory } from "../companion/Memory.ts";
+import { locateTeam } from "../agentOrchestration/plan.ts";
+import { teamPrompt } from "../agentOrchestration/prompt.ts";
+import * as TeamStore from "../agentOrchestration/TeamStore.ts";
 import { invokesPersonaSkill, readPersonaSkill } from "../companion/personaSkill.ts";
 import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
@@ -486,6 +489,7 @@ export const layer: Layer.Layer<
     const backgroundCompactions = yield* BackgroundCompactionService.BackgroundCompactions;
     const serverSettings = yield* ServerSettings.ServerSettingsService;
     const memory = Option.getOrNull(yield* Effect.serviceOption(Memory));
+    const teamStore = Option.getOrNull(yield* Effect.serviceOption(TeamStore.TeamStore));
     const personaInstructions = readPersonaSkill.pipe(
       Effect.provideService(FileSystem.FileSystem, fileSystem),
       Effect.provideService(Path.Path, path),
@@ -1760,6 +1764,8 @@ export const layer: Layer.Layer<
       }).pipe(Effect.provideService(ProjectionStore.ProjectionStoreV2, projectionStore));
       // Part of the user text, so every way a turn starts carries it, after the user's own words.
       let userText = promptText;
+      // Inline context, which the user does not see; a turn without a prompt sends none.
+      let teamNote = "";
       if (!goalCommand && !isProviderCommand(providerMessage)) {
         if (run.outputSchema !== undefined) {
           userText = `${promptText}\n\n${outputInstructions(run.outputSchema)}`;
@@ -1829,6 +1835,11 @@ export const layer: Layer.Layer<
               userText = [instructions, userText].join("\n\n");
           }
         }
+      }
+      if (teamStore !== null && !slashCommand && !isProviderCommand(providerMessage)) {
+        const ledger = yield* teamStore.read.pipe(Effect.orElseSucceed(() => null));
+        const located = ledger === null ? undefined : locateTeam(ledger, projection.thread.id);
+        if (located !== undefined) teamNote = teamPrompt(located.team, located.task);
       }
       // The provider turn marks cancellation work delivered; restart continuations use their own text or resume natively.
       const noteContinuation = isRestartNoteContinuation(
@@ -2813,6 +2824,8 @@ export const layer: Layer.Layer<
         retryHandoff.attachments.length > 0 ||
         sideChatHandoff !== undefined ||
         restartNote !== "" ||
+        // Team context rides inline, which only the delivery session adds.
+        teamNote !== "" ||
         noteContinuation;
       // Pending context turns the resume into a prompted turn, which needs no native resume.
       if (
@@ -3096,7 +3109,7 @@ export const layer: Layer.Layer<
             ),
             ...(sideChatContext === "" || sideChatHandoff === undefined ? [] : [sideChatHandoff]),
           ];
-          const context = [delivery.context, sideChatContext, restartNote]
+          const context = [delivery.context, sideChatContext, restartNote, compact ? "" : teamNote]
             .filter((part) => part !== "")
             .join("\n\n");
           const { restartContinuationOfRunId: _resumedRunId, ...promptedInput } = turnInput;

@@ -487,7 +487,7 @@ function TeamPanel({
     invited,
     leadId,
     task,
-    choices,
+    options,
     reason,
   } = conversation;
   if (!helper) {
@@ -516,7 +516,6 @@ function TeamPanel({
   const name = roster.get(helper)?.name ?? helper;
   const chatEnabled = (id: string) => !draft && !sideChat && conversation.canChat(id);
   const childThreadId = task?.childThreadId;
-  const showChoices = choices.length > 1 || (choices.length === 1 && choices[0]?.id !== task?.id);
   const choose = (next: CompanionTarget | null) => {
     setQuestion("");
     setError(null);
@@ -675,10 +674,10 @@ function TeamPanel({
           </Pressable>
         </View>
       )}
-      {expanded && showChoices && (
+      {expanded && options.length > 0 && (
         <ScrollView layout={{ flex: undefined, maxHeight: 120 }}>
           <ScrollViewContent layout={{ gap: 4 }}>
-            {choices.map((choice) => (
+            {options.map((choice) => (
               <Pressable
                 key={choice.id}
                 layout={{ padding: 8 }}
@@ -692,7 +691,7 @@ function TeamPanel({
                 }}
               >
                 <Text fontSize={13} color={theme.foreground} numberOfLines={2}>
-                  {choice.title || choice.id}
+                  {choice.label}
                 </Text>
               </Pressable>
             ))}
@@ -713,7 +712,7 @@ function TeamPanel({
       )}
       {expanded && !reason && (
         <View layout={{ flexDirection: "row", flexWrap: "wrap", gap: 12, alignItems: "center" }}>
-          {chatEnabled(helper) && choices.length <= 1 && (
+          {chatEnabled(helper) && options.length === 0 && (
             <Pressable
               onPress={() =>
                 void openChat({ environmentId, threadId }, { id: helper, name }, openSideChat)

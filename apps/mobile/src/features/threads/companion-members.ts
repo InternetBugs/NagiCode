@@ -199,25 +199,23 @@ export function companionConversation(
   const helper = target?.helperId ?? active[0] ?? recent?.helper.id ?? invited[0];
   const selected = helper ? resolve(helper, target?.assignmentId) : null;
   const choices = selected?.choices ?? [];
+  const validHelper = helper && helper !== leadId && roster.has(helper);
+  const choosing = target !== null && target.assignmentId === undefined;
   const unavailable =
-    target &&
-    (target.leadId !== leadId ||
-      target.helperId === leadId ||
-      !roster.has(target.helperId) ||
-      (!selected?.task && !invited.includes(target.helperId)));
-  const reason =
-    selected?.reason ??
-    (unavailable
-      ? "task_unavailable"
-      : target && target.assignmentId === undefined
-        ? "choose_task"
-        : null);
+    target && (!validHelper || target.leadId !== leadId || (choosing && !choices.length));
+  const reason = unavailable
+    ? "task_unavailable"
+    : choosing
+      ? "choose_task"
+      : (selected?.reason ?? null);
   const task = reason ? undefined : selected?.task;
-  const current = task
-    ? [task]
-    : target || !recent
-      ? []
-      : tasks.filter((item) => item.runId === recent.runId);
+  const focused = task ?? recent;
+  const current =
+    !target && focused ? tasks.filter((item) => item.runId === focused.runId) : task ? [task] : [];
+  const options =
+    validHelper && target && (choices.length > 1 || choices[0]?.id !== task?.id)
+      ? companionTaskOptions(choices)
+      : [];
   const canChat = (id: string) => id !== leadId && (invited.includes(id) || active.includes(id));
   const needsChoice = (id: string) => resolve(id).choices.length > 1;
   return {
@@ -228,12 +226,25 @@ export function companionConversation(
     tasks,
     current,
     task,
-    choices,
+    options,
     reason,
     canChat,
     needsChoice,
     pick,
   };
+}
+
+function companionTaskOptions(choices: readonly CompanionAssignment[]) {
+  const titles = new Set<string>();
+  const repeated = new Set<string>();
+  for (const choice of choices) {
+    if (titles.has(choice.title)) repeated.add(choice.title);
+    titles.add(choice.title);
+  }
+  return choices.map(({ id, title }) => ({
+    id,
+    label: title && repeated.has(title) ? id + " · " + title : title || id,
+  }));
 }
 
 export function companionStopTarget(

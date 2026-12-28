@@ -348,7 +348,7 @@ function TeamPanel({ environmentId, thread, canManage }: TeamProps & { canManage
     invited,
     leadId,
     task,
-    choices,
+    options,
     reason,
   } = conversation;
   if (!helper) {
@@ -380,7 +380,6 @@ function TeamPanel({ environmentId, thread, canManage }: TeamProps & { canManage
   const name = roster.get(helper)?.name ?? helper;
   const chatEnabled = (id: string) => !thread.lineage.sideChat && conversation.canChat(id);
   const childThreadId = task?.childThreadId;
-  const showChoices = choices.length > 1 || (choices.length === 1 && choices[0]?.id !== task?.id);
   return (
     <View className="gap-2 rounded-2xl border border-border/60 bg-background px-2 py-2">
       {expanded && (
@@ -494,13 +493,13 @@ function TeamPanel({ environmentId, thread, canManage }: TeamProps & { canManage
           {m(mentionFailureMessage(reason))}
         </AppText>
       )}
-      {expanded && showChoices && (
+      {expanded && options.length > 0 && (
         <ScrollView
           style={{ maxHeight: keyboard ? 80 : 120 }}
           nestedScrollEnabled
           keyboardShouldPersistTaps="handled"
         >
-          {choices.map((choice) => (
+          {options.map((choice) => (
             <Pressable
               key={choice.id}
               accessibilityRole="button"
@@ -516,7 +515,7 @@ function TeamPanel({ environmentId, thread, canManage }: TeamProps & { canManage
               }}
             >
               <AppText className="text-sm" numberOfLines={2}>
-                {choice.title || choice.id}
+                {choice.label}
               </AppText>
             </Pressable>
           ))}
@@ -536,7 +535,7 @@ function TeamPanel({ environmentId, thread, canManage }: TeamProps & { canManage
       )}
       {expanded && !reason && (
         <View className="flex-row flex-wrap items-center gap-2">
-          {chatEnabled(helper) && choices.length <= 1 && (
+          {chatEnabled(helper) && options.length === 0 && (
             <Button
               size="compact"
               label={m(openChatLabel)}

@@ -137,7 +137,7 @@ const TaskCancelTool = Tool.make("task_cancel", {
 
 const AgentTeamTool = Tool.make("agent_team", {
   description:
-    "Only in a chat with orchestration enabled. The lead uses plan to define the goal, tasks, dependencies and owned paths. Resubmitting preserves started work. Dispatch ready tasks via delegate_task in separate worktrees. Use status for results. After checking a delivery, accept its exact deliverySha with verification, or revise with feedback. Explicitly approvePaths only after reviewing exceptions. Finish with a verified summary. Children only report their own progress and verification.",
+    "Only in a chat with orchestration enabled. The lead uses plan to define the goal, tasks, dependencies and owned paths. Resubmitting preserves started work. Dispatch ready tasks via delegate_task in separate worktrees. Use status for results. After checking a delivery, accept its exact deliverySha with verification, or revise with feedback. Explicitly approvePaths only after reviewing exceptions. Finish with a verified summary. Children report their own progress and verification. For interface or dependency questions they can message an active peer from status by taskId, or omit taskId to ask the lead. Only the lead assigns work.",
   parameters: AgentTeamToolInput,
   success: AgentTeamToolResult,
   failure: OrchestratorMcpFailure,

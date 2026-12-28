@@ -31,9 +31,11 @@ export const send = Effect.fn("AgentTeams.send")(function* (
   deps: Runtime,
   threadId: ThreadId,
   text: string,
-  model?: ModelSelection | null,
-  user = false,
-  restart = false,
+  options: {
+    model?: ModelSelection | null;
+    mode?: "auto" | "steer" | "restart";
+    user?: boolean;
+  } = {},
 ) {
   if (!deps.threads) return;
   const shell = yield* deps.threads.getThreadShell(threadId).pipe(Effect.mapError(unavailable));
@@ -47,10 +49,10 @@ export const send = Effect.fn("AgentTeams.send")(function* (
       messageId: MessageId.make("team:" + key),
       text,
       attachments: [],
-      mode: restart ? "restart" : "auto",
-      createdBy: user ? "user" : "system",
+      mode: options.mode ?? "auto",
+      createdBy: options.user ? "user" : "system",
       creationSource: "server",
-      ...(model ? { modelSelection: model } : {}),
+      ...(options.model ? { modelSelection: options.model } : {}),
     })
     .pipe(Effect.mapError(unavailable));
 });
@@ -155,6 +157,24 @@ function changeJob(job: Job, action: TaskAction, now: number): Job | undefined {
   }
 }
 
+export const steerTask = Effect.fn("AgentTeams.steerTask")(function* (
+  deps: Runtime,
+  team: Team,
+  job: Job,
+  text: string,
+  user: boolean,
+) {
+  if (job.environmentId && job.delegateId && deps.steerRemote) {
+    if (!team.settings.remoteEnvironments.includes(job.environmentId))
+      return yield* new AgentTeamError({ reason: "permission" });
+    return yield* deps
+      .steerRemote(team.threadId, NodeId.make(job.delegateId), text)
+      .pipe(Effect.mapError(unavailable));
+  }
+  if (!job.childThreadId || job.environmentId || !deps.threads) return yield* unavailable();
+  yield* send(deps, job.childThreadId, text, { mode: "steer", user });
+});
+
 export const actOnTask = Effect.fn("AgentTeams.actOnTask")(function* (
   deps: Runtime,
   action: TaskAction,
@@ -170,15 +190,7 @@ export const actOnTask = Effect.fn("AgentTeams.actOnTask")(function* (
   if (stopping && job.status === "starting" && !job.delegateId)
     return yield* new AgentTeamError({ reason: "busy" });
   if (action.action === "message" && occupying(job) && action.text?.trim()) {
-    if (job.environmentId && job.delegateId && deps.steerRemote) {
-      if (!team.settings.remoteEnvironments.includes(job.environmentId))
-        return yield* new AgentTeamError({ reason: "permission" });
-      yield* deps
-        .steerRemote(threadId, NodeId.make(job.delegateId), action.text.trim())
-        .pipe(Effect.mapError(unavailable));
-    } else if (job.childThreadId && !job.environmentId) {
-      yield* send(deps, job.childThreadId, action.text.trim(), null, true);
-    } else return yield* unavailable();
+    yield* steerTask(deps, team, job, action.text.trim(), true);
   }
   const changed = yield* patchTask(deps, threadId, taskId, (current, now) =>
     current.delegateId === job.delegateId ? changeJob(current, action, now) : undefined,

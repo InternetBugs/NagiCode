@@ -67,9 +67,7 @@ export const recover = Effect.fn("AgentTeams.recover")(function* (
       deps,
       threadId,
       "[Agent team] Resume after " + reason + ". Check the persisted plan and continue the goal.",
-      model,
-      false,
-      reason === "timeout",
+      { model, mode: reason === "timeout" ? "restart" : "auto" },
     );
     return;
   }

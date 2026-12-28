@@ -131,7 +131,25 @@ export function applyProgress(
     eventAt: now,
     updatedAt: now,
   };
-  return { ...team, tasks: team.tasks.with(team.tasks.indexOf(task), updated) };
+  const next = { ...team, tasks: team.tasks.with(team.tasks.indexOf(task), updated) };
+  return own && text ? addActivity(next, own.id, text, now) : next;
+}
+
+export function addActivity(
+  team: Team,
+  fromTaskId: string,
+  text: string,
+  at: number,
+  toTaskId?: string,
+): Team {
+  const entry = {
+    revision: team.revision + 1,
+    fromTaskId,
+    text: text.slice(0, 2000),
+    at,
+    ...(toTaskId ? { toTaskId } : {}),
+  };
+  return { ...team, activity: [...(team.activity ?? []).slice(-31), entry] };
 }
 
 function appendProgress(existing: string, text: string): string {
@@ -144,7 +162,22 @@ export function toolResult(team: Team, caller: ThreadId = team.threadId): AgentT
     goal: team.goal,
     status: team.status,
     branch: team.branch,
-    available: Math.max(0, team.concurrency - team.tasks.filter(occupying).length),
+    available:
+      caller === team.threadId
+        ? Math.max(0, team.concurrency - team.tasks.filter(occupying).length)
+        : 0,
+    ...(caller === team.threadId
+      ? {}
+      : {
+          peers: team.tasks
+            .filter(
+              (job) =>
+                job.childThreadId !== caller &&
+                occupying(job) &&
+                (job.childThreadId || job.remoteChild),
+            )
+            .map(({ id, title }) => ({ id, title })),
+        }),
     tasks: team.tasks
       .filter((job) => caller === team.threadId || job.childThreadId === caller)
       .toSorted((left, right) => right.priority - left.priority)

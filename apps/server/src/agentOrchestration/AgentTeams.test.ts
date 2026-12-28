@@ -1,6 +1,12 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { AgentTeamError, NodeId, type AgentTeamState, ThreadId } from "@t3tools/contracts";
+import {
+  AgentTeamError,
+  EnvironmentId,
+  NodeId,
+  type AgentTeamState,
+  ThreadId,
+} from "@t3tools/contracts";
 import { assert, it } from "@effect/vitest";
 import * as DateTime from "effect/DateTime";
 import { observeTask } from "./lifecycle.ts";
@@ -249,6 +255,73 @@ it.live(
       assert.notStrictEqual(next.tasks[0]?.clientRequestId, firstPlan.tasks[0]?.clientRequestId);
       assert.strictEqual(next.tasks[0]?.status, "queued");
     }).pipe(Effect.scoped, Effect.provide(layer)),
+);
+
+it.live("routes technical notes only to another active task of the same team", () =>
+  Effect.gen(function* () {
+    const store = yield* TeamStore.TeamStore;
+    const git = yield* Git.AgentOrchestrationGit;
+    const childThreadId = ThreadId.make("thread:team-sender");
+    const environmentId = EnvironmentId.make("test-peer");
+    const sent: string[] = [];
+    const { manage } = make({
+      store,
+      git,
+      source: () => Effect.fail(new AgentTeamError({ reason: "missing" })),
+      steerRemote: (owner, delegate, text) =>
+        Effect.sync(() => {
+          assert.strictEqual(owner, threadId);
+          assert.strictEqual(delegate, "remote-job");
+          sent.push(text);
+        }),
+    });
+    yield* store.configure({
+      ...(yield* store.read).settings,
+      remoteEnvironments: [environmentId],
+    });
+    yield* store.change(threadId, (team) => ({
+      ...team,
+      enabled: true,
+      status: "running",
+      tasks: [
+        {
+          ...newJob({ id: "api", title: "API", description: "" }, 1),
+          childThreadId,
+          status: "working",
+        },
+        {
+          ...newJob({ id: "ui", title: "UI", description: "" }, 1),
+          environmentId,
+          delegateId: "remote-job",
+          status: "working",
+          remoteChild: {
+            environmentId,
+            threadId: ThreadId.make("thread:linked-child"),
+            label: "Peer",
+          },
+        },
+      ],
+    }));
+    const status = yield* manage(childThreadId, { action: "status" }, false);
+    assert.deepStrictEqual(status.peers, [{ id: "ui", title: "UI" }]);
+    assert.deepStrictEqual(
+      status.tasks.map((job) => job.id),
+      ["api"],
+    );
+    const note = { action: "message", taskId: "ui", text: "Use /settings" } as const;
+    const result = yield* manage(childThreadId, note, false);
+    assert.strictEqual(result.available, 0);
+    assert.strictEqual((yield* store.read).teams[0]?.activity?.[0]?.fromTaskId, "api");
+    for (const taskId of ["api", "other-team"]) {
+      yield* Effect.flip(manage(childThreadId, { ...note, taskId }, false));
+    }
+    yield* store.change(threadId, (team) => ({
+      ...team,
+      tasks: team.tasks.map((job) => (job.id === "ui" ? { ...job, status: "completed" } : job)),
+    }));
+    yield* Effect.flip(manage(childThreadId, note, false));
+    assert.deepStrictEqual(sent, ['[Agent team] Technical note from task "api": Use /settings']);
+  }).pipe(Effect.scoped, Effect.provide(layer)),
 );
 
 it.live("applies task controls to the named task and refuses the ones without a child run", () =>

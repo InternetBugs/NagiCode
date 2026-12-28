@@ -125,6 +125,17 @@ export const AgentTeamState = Schema.Struct({
   cost: Schema.NullOr(Schema.Number),
   message: Description,
   tasks: Schema.Array(AgentTeamTask),
+  activity: Schema.optionalKey(
+    Schema.Array(
+      Schema.Struct({
+        revision: Schema.Int,
+        at: Schema.Number,
+        fromTaskId: Id,
+        toTaskId: Schema.optionalKey(Id),
+        text: Description,
+      }),
+    ),
+  ),
 });
 export type AgentTeamState = typeof AgentTeamState.Type;
 
@@ -193,6 +204,11 @@ export const AgentTeamToolInput = Schema.Union([
     tasks: Schema.Array(PlannedTask),
   }),
   Schema.Struct({ action: Schema.Literal("status") }),
+  Schema.Struct({
+    action: Schema.Literal("message"),
+    taskId: Schema.optionalKey(Id),
+    text: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(2000)),
+  }),
   Schema.Struct({ action: Schema.Literal("finish"), text: Label }),
   Schema.Struct({
     action: Schema.Literal("accept"),
@@ -217,6 +233,7 @@ export const AgentTeamToolResult = Schema.Struct({
   branch: Schema.NullOr(Schema.String),
   /** Free concurrency slots, so the main window knows how many tasks it may start. */
   available: Schema.Int,
+  peers: Schema.optionalKey(Schema.Array(Schema.Struct({ id: Id, title: Label }))),
   tasks: Schema.Array(
     Schema.Struct({
       id: Id,

@@ -23,11 +23,19 @@ import * as ThreadManagementService from "../orchestration-v2/ThreadManagementSe
 import * as RemoteDelegation from "../peer/RemoteDelegation.ts";
 import * as ProjectService from "../project/ProjectService.ts";
 import { configure, configureLocked, type Workspace } from "./bootstrap.ts";
-import { actOnTask, control, wake, type Runtime } from "./controls.ts";
+import { actOnTask, control, send, steerTask, wake, type Runtime } from "./controls.ts";
 import { dispatchedJob } from "./dispatch.ts";
 import * as Git from "./git.ts";
 import { accept, finish, getTeam, observeTask, patchTask, queueAgain } from "./lifecycle.ts";
-import { applyPlan, applyProgress, decided, locateTeam, OFF_MESSAGE, toolResult } from "./plan.ts";
+import {
+  addActivity,
+  applyPlan,
+  applyProgress,
+  decided,
+  locateTeam,
+  OFF_MESSAGE,
+  toolResult,
+} from "./plan.ts";
 import * as TeamStore from "./TeamStore.ts";
 import { availableSlots, leadModel, occupying, type Team } from "./team.ts";
 
@@ -172,7 +180,12 @@ export const make = (deps: Deps) => {
     if (!located || (!located.team.enabled && located.team.status !== "draining"))
       return yield* new AgentTeamError({ reason: "blocked", cause: OFF_MESSAGE });
     const id = located.team.threadId;
-    if (located.task && input.action !== "progress" && input.action !== "status")
+    if (
+      located.task &&
+      input.action !== "progress" &&
+      input.action !== "status" &&
+      input.action !== "message"
+    )
       return yield* new AgentTeamError({ reason: "permission" });
     const now = yield* Clock.currentTimeMillis;
     if (input.action === "progress") {
@@ -192,6 +205,32 @@ export const make = (deps: Deps) => {
               ...toolResult(team, caller),
               available: located.task ? 0 : availableSlots(ledger, team, now),
             };
+          case "message": {
+            const from = team.tasks.find((job) => job.childThreadId === caller);
+            if (!from || !occupying(from) || !["running", "draining"].includes(team.status))
+              return yield* new AgentTeamError({ reason: "permission" });
+            const text = input.text.trim();
+            if (!text || input.taskId === from.id)
+              return yield* new AgentTeamError({ reason: "invalid" });
+            const note =
+              '[Agent team] Technical note from task "' +
+              from.id.replace(/["\s]+/gu, " ") +
+              '": ' +
+              text;
+            if (input.taskId === undefined) {
+              if (!deps.threads) return yield* new AgentTeamError({ reason: "unavailable" });
+              yield* send(deps, id, note);
+            } else {
+              const recipient = team.tasks.find((job) => job.id === input.taskId);
+              if (!recipient || !occupying(recipient))
+                return yield* new AgentTeamError({ reason: "missing" });
+              yield* steerTask(deps, team, recipient, note, false);
+            }
+            const saved = yield* deps.store.change(id, (current) =>
+              addActivity(current, from.id, text, now, input.taskId),
+            );
+            return toolResult(saved, caller);
+          }
           case "plan": {
             if (team.status === "completed") {
               if (input.goal === team.goal) return toolResult(team);

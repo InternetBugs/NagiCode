@@ -5,6 +5,7 @@ import {
   type AgentTeamState,
   type ThreadId,
 } from "@t3tools/contracts";
+import * as KeyedLock from "@t3tools/shared/KeyedLock";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -25,6 +26,7 @@ const isAgentTeamError = Schema.is(AgentTeamError);
 export class TeamStore extends Context.Service<
   TeamStore,
   {
+    readonly withLock: KeyedLock.KeyedLock<ThreadId>["withLock"];
     readonly read: Effect.Effect<Ledger, AgentTeamError>;
     readonly subscribe: (id: ThreadId | null) => Stream.Stream<AgentTeamState, AgentTeamError>;
     readonly change: (
@@ -65,6 +67,7 @@ function snapshot(data: Ledger, id: ThreadId | null): AgentTeamState {
 const make = Effect.gen(function* () {
   const storage = yield* Secrets.ServerSecretStore;
   const lock = yield* Semaphore.make(1);
+  const operations = yield* KeyedLock.make<ThreadId>();
   const updates = yield* PubSub.sliding<void>(1);
   let data: Ledger | undefined;
 
@@ -147,7 +150,14 @@ const make = Effect.gen(function* () {
         );
       }).pipe(lock.withPermits(1)),
     );
-  return TeamStore.of({ read: lock.withPermits(1)(read), change, configure, subscribe, forget });
+  return TeamStore.of({
+    withLock: operations.withLock,
+    read: lock.withPermits(1)(read),
+    change,
+    configure,
+    subscribe,
+    forget,
+  });
 });
 
 export const layer = Layer.effect(TeamStore, make).pipe(Layer.provide(Secrets.layer));

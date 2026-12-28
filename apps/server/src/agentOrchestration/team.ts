@@ -30,6 +30,10 @@ const Job = Schema.Struct({
   delegateId: Schema.optionalKey(Schema.String),
   baseSha: Schema.optionalKey(Schema.String),
   receipt: Schema.optionalKey(Receipt),
+  deliverySha: Schema.optionalKey(Schema.String),
+  pausedByTeam: Schema.optionalKey(Schema.Boolean),
+  previousChildren: Schema.optionalKey(Schema.Array(ThreadId)),
+  approvedPaths: Schema.optionalKey(Schema.Array(Schema.String)),
   previousStatus: Schema.optionalKey(AgentTeamTask.fields.status),
   eventAt: Schema.optionalKey(Schema.Number),
 });
@@ -203,8 +207,8 @@ export function canReserve(
     (environmentLimit !== null &&
       ledger.teams.reduce((n, t) => n + t.tasks.filter(occupying).length, 0) >= environmentLimit) ||
     (maxTasks !== null &&
-      !team.tasks.some((item) => item.id === task.id) &&
-      team.tasks.length >= maxTasks)
+      task.attempts === 0 &&
+      team.tasks.filter((item) => item.attempts > 0).length >= maxTasks)
   )
     return "capacity";
   if (task.status !== "queued" && task.status !== "failed") return "busy";

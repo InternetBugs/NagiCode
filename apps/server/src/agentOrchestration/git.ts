@@ -529,6 +529,13 @@ const make = Effect.gen(function* () {
     }
     const changedPaths = yield* pathsChanged(cwd, beforeSha, headSha);
     yield* assertClean(cwd, null, headSha);
+    const checked = yield* git(
+      cwd,
+      ["diff", "--check", "--no-ext-diff", "--no-textconv", beforeSha, headSha, "--"],
+      { allowNonZeroExit: true },
+    );
+    if (checked.exitCode !== 0)
+      return yield* new AgentOrchestrationGitError({ reason: "validation" });
     const passed = yield* proposal.validate({ cwd, headSha, changedPaths });
     if (passed !== true) return yield* new AgentOrchestrationGitError({ reason: "validation" });
     yield* assertClean(cwd, null, headSha);

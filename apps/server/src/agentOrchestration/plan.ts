@@ -46,13 +46,25 @@ export function applyPlan(
   now: number,
 ): Team | TeamToolRefusal {
   if (!team.enabled) return OFF;
-  if (team.tasks.some((job) => job.childThreadId === callerThreadId)) {
+  if (team.threadId !== callerThreadId) {
     return {
       reason: "permission",
       message: 'Only the main window plans the team. A task reports with action "progress".',
     };
   }
-  const started = team.tasks.filter((job) => job.status !== "queued");
+  if (team.status === "paused" || team.status === "stopped" || team.status === "completed") {
+    return { reason: "blocked", message: "Resume the team before changing its plan." };
+  }
+  if (
+    input.tasks.some((job) => job.id.length > 256) ||
+    new Set(input.tasks.map((job) => job.id)).size !== input.tasks.length
+  ) {
+    return {
+      reason: "invalid",
+      message: "Use unique task identifiers no longer than 256 characters.",
+    };
+  }
+  const started = team.tasks.filter((job) => job.status !== "queued" || job.attempts > 0);
   const startedIds = new Set(started.map((job) => job.id));
   const tasks = [
     ...started,
@@ -80,7 +92,7 @@ export function applyProgress(
   input: ProgressInput,
   now: number,
 ): Team | TeamToolRefusal {
-  if (!team.enabled) return OFF;
+  if (!team.enabled && team.status !== "draining") return OFF;
   const own = team.tasks.find((job) => job.childThreadId === callerThreadId);
   const task = input.taskId === undefined ? own : team.tasks.find((job) => job.id === input.taskId);
   if (task === undefined) {
@@ -88,7 +100,7 @@ export function applyProgress(
       ? { reason: "invalid", message: "Pass the task's id." }
       : { reason: "missing", message: `The team has no task "${input.taskId}".` };
   }
-  if (own !== undefined && own.id !== task.id) {
+  if (callerThreadId !== team.threadId && own?.id !== task.id) {
     return {
       reason: "permission",
       message: "A task can only report on itself. The main window reports for other tasks.",
@@ -111,13 +123,14 @@ function appendProgress(existing: string, text: string): string {
   return next.length > PROGRESS_MAX ? next.slice(next.length - PROGRESS_MAX) : next;
 }
 
-export function toolResult(team: Team): AgentTeamToolResult {
+export function toolResult(team: Team, caller: ThreadId = team.threadId): AgentTeamToolResult {
   return {
     goal: team.goal,
     status: team.status,
     branch: team.branch,
     available: Math.max(0, team.concurrency - team.tasks.filter(occupying).length),
     tasks: team.tasks
+      .filter((job) => caller === team.threadId || job.childThreadId === caller)
       .toSorted((left, right) => right.priority - left.priority)
       .map((job) => ({
         id: job.id,
@@ -125,6 +138,11 @@ export function toolResult(team: Team): AgentTeamToolResult {
         status: job.status,
         childThreadId: job.childThreadId,
         progress: job.progress.slice(-PROGRESS_TAIL),
+        verification: job.verification.slice(-PROGRESS_TAIL),
+        branch: job.branch,
+        worktreePath: job.worktreePath,
+        ...(job.deliverySha === undefined ? {} : { deliverySha: job.deliverySha }),
+        changedPaths: job.changedPaths,
       })),
   };
 }

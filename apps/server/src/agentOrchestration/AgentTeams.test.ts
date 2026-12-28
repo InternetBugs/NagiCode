@@ -1,7 +1,9 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { AgentTeamError, type AgentTeamState, ThreadId } from "@t3tools/contracts";
+import { AgentTeamError, NodeId, type AgentTeamState, ThreadId } from "@t3tools/contracts";
 import { assert, it } from "@effect/vitest";
+import * as DateTime from "effect/DateTime";
+import { observeTask } from "./lifecycle.ts";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -139,6 +141,103 @@ it.live("publishes every change to subscribers and only captures changes when as
   }).pipe(Effect.scoped, Effect.provide(layer)),
 );
 
+it.live(
+  "reviews one committed checkout at a time and delivers only the verified integration head",
+  () =>
+    Effect.gen(function* () {
+      const { cwd, store, git, teams, write, read, run } = yield* fixture;
+      const { act, manage } = teams(cwd);
+      const setup = act({ type: "configure", threadId, enabled: true });
+      const [one, two] = yield* Effect.all([setup, setup], { concurrency: 2 });
+      assert.strictEqual(one.branch, two.branch);
+      yield* act({ type: "configure", threadId, enabled: false });
+      assert.strictEqual((yield* setup).branch, one.branch);
+      yield* manage(
+        threadId,
+        {
+          action: "plan",
+          goal: "Update app",
+          tasks: [
+            { id: "a", title: "App", description: "Edit app", paths: ["src"] },
+            { id: "b", title: "Check", description: "Review app", dependencies: ["a"] },
+          ],
+        },
+        false,
+      );
+      const integration = (yield* store.read).teams[0]!.integration!;
+      const checkout = yield* git.createTask({ integration, id: "a", title: "App" });
+      yield* write(checkout.cwd, "app.txt", "changed\n");
+      yield* run(checkout.cwd, "commit", "-qam", "Update app");
+      const deliverySha = yield* run(checkout.cwd, "rev-parse", "HEAD");
+      const childThreadId = ThreadId.make("thread:review-child");
+      const id = NodeId.make("node:review");
+      yield* store.change(threadId, (team) => ({
+        ...team,
+        tasks: team.tasks.map((job) =>
+          job.id === "a"
+            ? {
+                ...job,
+                status: "working" as const,
+                attempts: 1,
+                delegateId: id,
+                childThreadId,
+                baseSha: checkout.baseSha,
+                worktreePath: checkout.cwd,
+                branch: checkout.branch,
+              }
+            : job,
+        ),
+      }));
+      const finished = {
+        id,
+        threadId,
+        origin: "app_owned" as const,
+        status: "completed" as const,
+        result: "Checked app",
+        updatedAt: yield* DateTime.now,
+      };
+      yield* observeTask({ store, git }, finished);
+      const verdict = {
+        action: "accept" as const,
+        taskId: "a",
+        deliverySha,
+        verification: "Checked app.txt",
+      };
+      assert.strictEqual(
+        (yield* Effect.flip(manage(childThreadId, verdict, false))).reason,
+        "permission",
+      );
+      assert.strictEqual(
+        (yield* Effect.flip(manage(threadId, verdict, true))).reason,
+        "permission",
+      );
+      assert.strictEqual(
+        (yield* Effect.flip(manage(threadId, { ...verdict, deliverySha: checkout.baseSha }, false)))
+          .reason,
+        "conflict",
+      );
+      assert.strictEqual(
+        (yield* Effect.flip(manage(threadId, verdict, false))).reason,
+        "permission",
+      );
+      const result = yield* manage(threadId, { ...verdict, approvePaths: ["app.txt"] }, false);
+      assert.strictEqual(result.tasks[0]?.status, "merged");
+      yield* observeTask({ store, git }, finished);
+      assert.strictEqual(yield* read(integration.cwd, "app.txt"), "changed\n");
+      assert.strictEqual(yield* read(cwd, "app.txt"), "base\n");
+      assert.strictEqual(
+        (yield* Effect.flip(act({ type: "deliver", threadId }))).reason,
+        "blocked",
+      );
+      yield* act({ type: "task", threadId, taskId: "b", action: "skip" });
+      yield* manage(threadId, { action: "finish", text: "Checked integrated app." }, false);
+      assert.strictEqual(yield* read(cwd, "app.txt"), "base\n");
+      yield* act({ type: "deliver", threadId });
+      yield* act({ type: "deliver", threadId });
+      assert.strictEqual(yield* read(cwd, "app.txt"), "changed\n");
+    }).pipe(Effect.scoped, Effect.provide(layer)),
+);
+
 it.live("applies task controls to the named task and refuses the ones without a child run", () =>
   Effect.gen(function* () {
     const { cwd, store, teams } = yield* fixture;
@@ -174,7 +273,7 @@ it.live("applies task controls to the named task and refuses the ones without a 
 
     assert.strictEqual((yield* act({ type: "pause", threadId })).status, "paused");
     assert.strictEqual((yield* act({ type: "resume", threadId })).status, "running");
-    assert.strictEqual((yield* act({ type: "keep", threadId })).status, "completed");
+    assert.strictEqual((yield* Effect.flip(act({ type: "keep", threadId }))).reason, "blocked");
 
     const settings = yield* act({
       type: "settings",

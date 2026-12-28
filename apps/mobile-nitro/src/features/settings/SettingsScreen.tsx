@@ -105,6 +105,8 @@ function selectedSettingsRowId(detail: SelectedSplitDetail | null): string | nul
       return "providers";
     case "ServerSettings":
       return typeof detail.params.page === "string" ? detail.params.page : null;
+    case "AgentTeam":
+      return "agent-team";
     case "ScheduledTasks":
     case "ScheduledTask":
       return "scheduled-tasks";
@@ -389,6 +391,21 @@ function settingsSections(input: {
             msg({ context: "settings search keyword" })`auto-settle`,
           ],
           open: serverPage("threads"),
+        },
+        {
+          id: "agent-team",
+          icon: "person.2",
+          title: m(msg("Agent orchestration")),
+          disabled: noServer,
+          terms: [
+            msg("Team presets"),
+            msg("Team budgets"),
+            msg("Merge strategy"),
+            msg("Timeouts and retries"),
+            msg("Models by role and retry order"),
+            msg("Default concurrency (1–100)"),
+          ],
+          open: openPage("AgentTeam"),
         },
         {
           id: "scheduled-tasks",

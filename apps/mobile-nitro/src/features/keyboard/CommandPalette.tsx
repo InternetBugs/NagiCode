@@ -111,6 +111,7 @@ const ACTION_ICONS: Readonly<Record<string, string>> = {
   appearance: "paintbrush",
   threadRows: "text.alignleft",
   environments: "desktopcomputer",
+  agentTeam: "person.2",
   scheduledTasks: "clock",
   usage: "chart.bar.xaxis",
   archive: "archivebox",
@@ -430,6 +431,13 @@ function CommandPaletteContent() {
         title: m(msg("Manage environments")),
         searchTerms: ["connections", "server", "remote"],
         run: () => openAppLink({ kind: "settings", screen: { name: "Environments" } }),
+      },
+      {
+        key: "agentTeam",
+        kind: "action",
+        title: m(msg("Agent orchestration")),
+        searchTerms: ["team", "agents", "concurrency", "budget", "models"],
+        run: () => openAppLink({ kind: "settings", screen: { name: "AgentTeam" } }),
       },
       {
         key: "scheduledTasks",

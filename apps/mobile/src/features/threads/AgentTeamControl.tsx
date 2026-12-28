@@ -23,9 +23,18 @@ import { uuidv4 } from "../../lib/uuid";
 import { vcsEnvironment, vcsActionManager } from "../../state/vcs";
 import { useEnvironmentScope } from "../../state/session";
 import { environmentPresentations } from "../../state/presentation";
+import { CompanionAvatar } from "./MobileCompanion";
 import { useOpenLinkedThread, useOpenLinkedThreadRead } from "./useOpenLinkedThread";
 
 const ui: TeamUI = {
+  Avatar: ({ environmentId, author, status }) => (
+    <CompanionAvatar
+      environmentId={environmentId}
+      author={author}
+      action={status === "working" ? "coding" : status === "completed" ? "success" : status}
+      size={24}
+    />
+  ),
   Page({ children }) {
     const insets = useSafeAreaInsets();
     return (

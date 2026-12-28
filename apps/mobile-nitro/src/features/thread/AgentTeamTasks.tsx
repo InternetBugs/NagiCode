@@ -134,14 +134,26 @@ export function GoalCard(props: Controls & { allFinished: boolean }) {
   );
 }
 
+function avatarStatus(status: AgentTeamTask["status"]) {
+  if (status === "completed" || status === "merged") return "completed";
+  if (status === "working" || status === "starting") return "working";
+  if (status === "waiting" || status === "paused" || status === "blocked") return "waiting";
+  if (status === "failed") return "failed";
+  return "idle";
+}
+
 export function TaskSummary({
   task,
+  environmentId,
+  companionName,
   allFinished,
-  ui: { Card, Label, Button },
+  ui: { Card, Label, Button, Row, Avatar },
   m,
   onSelect,
 }: {
   task: AgentTeamTask;
+  environmentId: TeamTarget["environmentId"];
+  companionName: string | undefined;
   allFinished: boolean;
   ui: TeamUI;
   m: M;
@@ -149,6 +161,16 @@ export function TaskSummary({
 }) {
   return (
     <Card>
+      {task.companionId && companionName ? (
+        <Row>
+          <Avatar
+            environmentId={environmentId}
+            author={{ id: task.companionId, name: companionName }}
+            status={avatarStatus(task.status)}
+          />
+          <Label>{companionName}</Label>
+        </Row>
+      ) : null}
       <Label tone="title">{task.title}</Label>
       <Label tone="muted">
         {[m(status[task.status]), m(roles[task.role]), task.model?.model]

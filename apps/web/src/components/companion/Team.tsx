@@ -183,6 +183,15 @@ const selectAsyncData = <A,>(result: AsyncResult.AsyncResult<A, unknown>): A | n
 
 function helperAction(tasks: readonly CompanionAssignment[]): Action {
   if (tasks.some((task) => !task.settled && task.status === "waiting")) return "waiting";
+  const working = tasks.filter(isActiveCompanionTask);
+  if (working.some((task) => task.scope?.role === "implementation")) return "coding";
+  if (working.some((task) => task.scope?.role === "test")) return "running";
+  if (working.some((task) => task.scope?.role === "research" || task.scope?.role === "review"))
+    return "reading";
+  if (working.length) return "thinking";
+  const latest = tasks.at(-1);
+  if (latest?.scope && latest.status === "completed") return "success";
+  if (latest?.scope && latest.status === "failed") return "failed";
   return tasks.some((task) => !task.settled) ? "thinking" : "idle";
 }
 

@@ -2,6 +2,9 @@ import { useAtomValue } from "@effect/atom-react";
 import { runAtomCommand, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import type { createServerEnvironmentAtoms } from "@t3tools/client-runtime/state/server";
 import {
+  companionRoster,
+  type CompanionAuthor,
+  type EnvironmentId,
   type AgentTeamAction,
   AgentTeamError,
   type AgentTeamState,
@@ -31,6 +34,11 @@ type ChatAction = Exclude<AgentTeamAction, { type: "settings" }>;
 type Container = ComponentType<{ children: ReactNode }>;
 
 export interface TeamUI {
+  Avatar: ComponentType<{
+    environmentId: EnvironmentId;
+    author: CompanionAuthor;
+    status: "idle" | "working" | "waiting" | "completed" | "failed";
+  }>;
   Page: Container;
   Card: Container;
   Row: Container;
@@ -281,6 +289,7 @@ export function AgentTeamPanel(props: {
     target,
     m,
   );
+  const settings = useAtomValue(server.settingsValueAtom(target.environmentId));
   const [saving, setSaving] = useState(false);
   const gitAction = props.git.actions.stateAtom({
     environmentId: target.environmentId,
@@ -378,6 +387,10 @@ export function AgentTeamPanel(props: {
       </Page>
     );
 
+  const roster =
+    settings?.companion?.enabled && settings.companion.subagentPersonaEnabled
+      ? companionRoster(settings)
+      : null;
   const delivered = state.deliveredToSource === true;
   const controls = { state, target, m, ui: props.ui, canEdit: canEdit && !delivered, busy, run };
   const task = state.tasks.find((item) => item.id === taskId);
@@ -511,6 +524,8 @@ export function AgentTeamPanel(props: {
             <TaskSummary
               key={item.id}
               task={item}
+              environmentId={target.environmentId}
+              companionName={item.companionId ? roster?.get(item.companionId)?.name : undefined}
               allFinished={allFinished}
               ui={props.ui}
               m={m}

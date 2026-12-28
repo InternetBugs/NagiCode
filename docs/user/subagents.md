@@ -17,7 +17,7 @@ Turn on **Agent team** in the composer before sending a goal. The switch applies
 
 Each goal has an integration branch. Each task starts in a separate Git worktree. If your checkout has uncommitted changes, choose whether to include a snapshot of them, use the last commit, or cancel. New tasks start from the latest integrated commit. A linked machine needs the base commit in its copy of the repository.
 
-Use the number beside the switch to set the concurrency limit for this chat. The default is five. Lowering the limit lets active tasks finish. In **Settings → Agent orchestration**, you can save team presets, choose role models and fallbacks, allow linked machines and set budgets. Closing the app lets work continue on the host while its server runs.
+Use the number beside the switch to set the concurrency limit for this chat. The default is five. Lowering the limit lets active tasks finish. In **Settings → Agent orchestration**, you can save team presets, choose role models and fallbacks, allow linked machines and set budgets. To give a Companion a preferred module, enter its project-relative folder in the member’s preset role. For example, use `apps/mobile` to prefer that member for changes under that folder. With Companion memory enabled, the team can also reuse a previous helper for the same module and role in this project. Closing the app lets work continue on the host while its server runs.
 
 Open the team panel to inspect a task's progress, branch, changed files and verification. If one Companion has several assignments, select the task before sending instructions. You can pause or retry individual tasks. Expand **Activity** to see recent progress reports and technical messages between tasks. The main agent decides who owns each assignment.
 

@@ -29,9 +29,20 @@ import {
   type TeamUI,
   useAgentTeam,
 } from "./AgentTeamPanel.tsx";
+import { Portrait } from "./CompanionTeamPanel.tsx";
 import { RequestField } from "./RequestCards.tsx";
 
 const ui: TeamUI = {
+  Avatar: ({ environmentId, author, status }) => (
+    <Portrait
+      id={author.id}
+      name={author.name}
+      environmentId={environmentId}
+      status={status}
+      avatar
+      avatarSize={24}
+    />
+  ),
   Page: ({ children }) => (
     <ScrollPage paddingTop={16} paddingHorizontal={16} paddingBottom={32} gap={12}>
       {children}

@@ -30,6 +30,7 @@ import { Atom } from "effect/reactivity";
 import { msg } from "gt-i18n";
 
 import { m as mNow } from "../i18n/messages.ts";
+import { AgentTeamDraft } from "../features/thread/agentTeamDraft.ts";
 import { t3Platform } from "../platform/native.ts";
 import { discardAttachmentFiles, uploadAttachmentsForSend } from "./composerAttachments.ts";
 import { environmentShell } from "./environments.ts";
@@ -67,6 +68,7 @@ const QueuedAttachment = Schema.Struct({
 });
 
 const QueuedNewChat = Schema.Struct({
+  agentTeam: Schema.optional(AgentTeamDraft),
   environmentId: EnvironmentId,
   threadId: ThreadId,
   messageId: MessageId,
@@ -360,6 +362,7 @@ async function deliver(chat: QueuedNewChat) {
           runtimeMode: chat.runtimeMode,
           interactionMode: chat.interactionMode,
           bootstrap: {
+            ...(chat.agentTeam ? { agentTeam: chat.agentTeam } : {}),
             createThread: {
               projectId: chat.projectId,
               ...(chat.additionalProjectIds?.length

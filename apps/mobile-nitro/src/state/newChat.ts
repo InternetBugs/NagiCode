@@ -20,6 +20,7 @@ import { Atom } from "effect/reactivity";
 import { msg } from "gt-i18n";
 
 import { buildModelOptions, findModelOption } from "../features/modelPicker/modelOptions.ts";
+import { queuedAgentTeam } from "../features/thread/agentTeamDraft.ts";
 import { m as mNow } from "../i18n/messages.ts";
 import { randomUUID } from "../platform/native.ts";
 import type { DraftAttachment } from "./composerAttachments.ts";
@@ -249,6 +250,7 @@ export async function startNewChat(input: {
     mNow,
   );
   const outcome = await enqueueNewChat({
+    ...queuedAgentTeam(appAtomRegistry, { environmentId, threadId: draft.threadId }),
     environmentId,
     threadId: draft.threadId,
     messageId: MessageId.make(randomUUID()),

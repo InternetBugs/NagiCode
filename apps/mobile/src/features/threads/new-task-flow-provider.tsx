@@ -45,6 +45,7 @@ import {
 import { scopedProjectKey } from "../../lib/scopedEntities";
 import { useAtomValue } from "@effect/atom-react";
 import { appAtomRegistry } from "../../state/atom-registry";
+import { queuedAgentTeam } from "../../../../mobile-nitro/src/features/thread/agentTeamDraft";
 import { projectEnvironment } from "../../state/projects";
 import { useLinkedEnvironments } from "../../state/peerLinks";
 import { useEnvironmentQuery } from "../../state/query";
@@ -891,6 +892,10 @@ export function NewTaskFlowProvider(
       ),
       interactionMode: DEFAULT_PROVIDER_INTERACTION_MODE,
       creation: {
+        ...queuedAgentTeam(appAtomRegistry, {
+          environmentId: selectedProject.environmentId,
+          threadId: ThreadId.make(metadata.threadId),
+        }),
         projectId: selectedProject.id,
         ...(!isScratchDraft &&
         !workspaceSelection.worktreePath &&

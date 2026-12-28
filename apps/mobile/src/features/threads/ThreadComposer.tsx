@@ -105,6 +105,7 @@ import {
 } from "./composerSendPresentation";
 import { useSubmitAfterNativeImages } from "./useSubmitAfterNativeImages";
 import { ComposerCommandPopover } from "./ComposerCommandPopover";
+import { AgentTeamControl } from "./AgentTeamControl";
 import { ComposerPopoverAnchor } from "./ComposerPopoverAnchor";
 import { ComposerQueuedEditAttachments } from "./ComposerQueuedEdit";
 import { useComposerCommandMenu } from "./use-composer-command-menu";
@@ -877,17 +878,24 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
           />
         ) : null}
 
-        {props.turnMetricsLabel != null ? (
-          <View className="px-4 pb-1">
-            <Text
-              className="text-xs text-foreground-muted"
-              numberOfLines={1}
-              accessibilityLabel={props.turnMetricsLabel}
-            >
-              {props.turnMetricsLabel}
-            </Text>
-          </View>
-        ) : null}
+        <View className="flex-row items-center justify-between">
+          <AgentTeamControl
+            environmentId={props.environmentId}
+            threadId={props.selectedThread.id}
+            draft={Boolean(props.isDraft)}
+          />
+          {props.turnMetricsLabel != null ? (
+            <View className="min-w-0 shrink px-2">
+              <Text
+                className="text-xs text-foreground-muted"
+                numberOfLines={1}
+                accessibilityLabel={props.turnMetricsLabel}
+              >
+                {props.turnMetricsLabel}
+              </Text>
+            </View>
+          ) : null}
+        </View>
 
         <ComposerSurface
           animateLayout={false}

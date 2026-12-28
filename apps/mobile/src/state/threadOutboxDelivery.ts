@@ -1195,6 +1195,7 @@ export function createThreadOutboxDelivery(): {
     const deliveryResult = yield* deliveryCommand(threadEnvironment.startTurn, {
       environmentId: queuedMessage.environmentId,
       input: buildProjectThreadStartTurnInput({
+        agentTeam: creation.agentTeam,
         projectId: creation.projectId,
         additionalProjectIds: creation.additionalProjectIds,
         projectCwd,

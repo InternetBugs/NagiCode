@@ -5,6 +5,7 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
 import { Agent, type InteractionUpdate } from "@cursor/sdk";
+import { SqliteLocalAgentStore } from "@cursor/sdk/sqlite";
 import { toolOutputImages } from "@t3tools/shared/toolOutput";
 import {
   CheckpointId,
@@ -2597,28 +2598,35 @@ describe("CursorAdapterV2", () => {
         USERPROFILE: home,
         CURSOR_CONFIG_DIR: path.join(home, ".cursor"),
       });
-      const agent = yield* Effect.acquireRelease(
-        Effect.promise(() =>
-          Agent.create(
-            makeCursorAgentOptions({
-              apiKey: "synthetic-cursor-api-key",
-              modelSelection: {
-                instanceId: ProviderInstanceId.make("cursor"),
-                model: "composer-2",
-              },
-              runtimePolicy: {
-                runtimeMode: "full-access",
-                interactionMode: "default",
-                cwd: workspace,
-              },
-              threadId: ThreadId.make("cursor-ancestor-rules-thread"),
-              platform: "linux",
-            }),
-          ),
-        ),
-        (agent) => Effect.sync(() => agent.close()),
+      const options = makeCursorAgentOptions({
+        apiKey: "synthetic-cursor-api-key",
+        modelSelection: {
+          instanceId: ProviderInstanceId.make("cursor"),
+          model: "composer-2",
+        },
+        runtimePolicy: {
+          runtimeMode: "full-access",
+          interactionMode: "default",
+          cwd: workspace,
+        },
+        threadId: ThreadId.make("cursor-ancestor-rules-thread"),
+        platform: "linux",
+      });
+      const store = yield* Effect.acquireRelease(
+        Effect.promise(() => SqliteLocalAgentStore.open({ workspaceRef: workspace })),
+        (store) => Effect.promise(() => store.dispose()),
       );
-      yield* Effect.promise(() => agent.send("What is 17 + 25?"));
+      const agent = yield* Effect.acquireDisposable(
+        Effect.promise(() => Agent.create({ ...options, local: { ...options.local, store } })),
+      );
+      yield* Effect.acquireRelease(
+        Effect.promise(() => agent.send("What is 17 + 25?")),
+        (run) =>
+          Effect.promise(async () => {
+            await run.cancel();
+            await run.wait();
+          }),
+      );
 
       const context = yield* Deferred.await(backend.requestContext);
       assert.isTrue(context.includes("Ancestor markdown fixture."));

@@ -579,9 +579,11 @@ export const makeCursorAgentSdkRunner = Effect.fn("makeCursorAgentSdkRunner")(fu
       yield* Effect.tryPromise({
         try: async () => {
           const cwd = typeof options.local?.cwd === "string" ? options.local.cwd : undefined;
-          const platform = await sdk
-            .load()
-            .createAgentPlatform(cwd === undefined ? {} : { workspaceRef: cwd });
+          // Without the session store the SDK caches a second SQLite handle for the process lifetime.
+          const platform = await sdk.load().createAgentPlatform({
+            ...(cwd === undefined ? {} : { workspaceRef: cwd }),
+            ...(options.local?.store === undefined ? {} : { localStore: options.local.store }),
+          });
           const release = await platform.prewarmLocalWorkspace({
             ...(options.apiKey === undefined ? {} : { apiKey: options.apiKey }),
             local: {
@@ -654,9 +656,6 @@ export const makeCursorAgentSdkRunner = Effect.fn("makeCursorAgentSdkRunner")(fu
         try: sdk.load,
         catch: (cause) => runnerError(cause, `agent.${input.operation}`),
       });
-      if (input.options.local?.sandboxOptions?.enabled === false) {
-        yield* primeCursorSandboxSupport(input.options);
-      }
       const protocolLogger = protocolLoggerFor(input);
       const log = (event: CursorAgentSdkProtocolLogEvent) =>
         protocolLogger === undefined ? Effect.void : protocolLogger(event);
@@ -707,6 +706,9 @@ export const makeCursorAgentSdkRunner = Effect.fn("makeCursorAgentSdkRunner")(fu
             };
 
       const { storePlatform, agent } = yield* Effect.gen(function* () {
+        if (effectiveOptions.local?.sandboxOptions?.enabled === false) {
+          yield* primeCursorSandboxSupport(effectiveOptions);
+        }
         const resolvedStorePlatform =
           input.operation === "resume" &&
           storeCwd !== undefined &&

@@ -15,6 +15,8 @@ import { useState } from "react";
 import { requestConfirmDialog } from "~/confirmDialog";
 import { getAppModelOptionsForInstance } from "~/modelSelection";
 import type { ProviderInstanceEntry } from "~/providerInstances";
+import { useLinkedThreadOpener } from "~/state/linkedThreadView";
+import { CompanionAvatar } from "../companion/CompanionAvatar";
 import { GitActionsControl } from "../GitActionsControl";
 import { Button } from "../ui/button";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collapsible";
@@ -126,7 +128,7 @@ function TaskControls({
   const editable = !taskFinished(task) && status !== "merging";
   const canRetry = ["failed", "blocked", "cancelled", "reverted"].includes(status);
   const active = ["starting", "working", "waiting"].includes(status);
-  const canMessage = !active || (!!task.childThreadId && !task.environmentId);
+  const canMessage = !active || !!task.childThreadId || !!task.remoteChild;
   const chooseCompanion = companions.map(({ id, name }) => ({ value: id, label: name }));
   return (
     <fieldset disabled={team.busy} className="grid min-w-0 gap-2">
@@ -269,6 +271,7 @@ function TaskRow(props: TaskProps) {
   const m = useMessages();
   const { task, team, thread } = props;
   const child = task.childThreadId;
+  const linked = useLinkedThreadOpener(thread, task.remoteChild, task.title);
   const companion = props.companions.find((item) => item.id === task.companionId);
   const info = [
     [gt`Role`, m(roles[task.role])],
@@ -293,18 +296,29 @@ function TaskRow(props: TaskProps) {
             <span className="max-w-[calc(100cqw-2.5rem)] truncate">{task.title}</span>
           </CollapsibleTrigger>
         </div>
-        {child ? (
+        {child || linked ? (
           <Button
             variant="ghost"
             size="xs"
             aria-label={gt`Open agent for ${{ task: task.title }}`}
             onClick={() =>
-              props.onOpenThread(child, task.environmentId ?? thread.environmentId, "primary")
+              child
+                ? props.onOpenThread(child, thread.environmentId, "primary")
+                : linked?.open("primary")
             }
           >
-            <ExternalLinkIcon aria-hidden />
+            {companion ? (
+              <CompanionAvatar
+                environmentId={thread.environmentId}
+                companionId={companion.id}
+                name={companion.name}
+                size={18}
+              />
+            ) : (
+              <ExternalLinkIcon aria-hidden />
+            )}
             <span className="max-w-24 truncate">
-              {companion?.name ?? task.companionId ?? gt`Agent`}
+              {companion?.name ?? task.remoteChild?.label ?? gt`Agent`}
             </span>
           </Button>
         ) : null}
@@ -366,6 +380,29 @@ export function AgentTeamPanel(props: PanelProps) {
           <CollapsiblePanel animate={false}>
             <div className="grid max-h-[36dvh] min-w-0 gap-2 overflow-y-auto overscroll-contain px-1 py-2 wrap-anywhere">
               {state.goal ? <p className="font-medium whitespace-pre-wrap">{state.goal}</p> : null}
+              {finished ? (
+                <dl className="flex flex-wrap gap-x-4 gap-y-1 text-muted-foreground">
+                  <div className="flex gap-1">
+                    <dt>{gt`Commits`}</dt>
+                    <dd>{new Set(tasks.flatMap((task) => task.commits)).size}</dd>
+                  </div>
+                  <div className="flex gap-1">
+                    <dt>{gt`Changed files`}</dt>
+                    <dd>{new Set(tasks.flatMap((task) => task.changedPaths)).size}</dd>
+                  </div>
+                  <div className="flex gap-1">
+                    <dt>{gt`Verification`}</dt>
+                    <dd>
+                      {
+                        tasks.filter(
+                          (task) => task.status !== "skipped" && task.verification.trim(),
+                        ).length
+                      }
+                      /{tasks.filter((task) => task.status !== "skipped").length}
+                    </dd>
+                  </div>
+                </dl>
+              ) : null}
               {delivered && sourceBranch ? (
                 <p className="text-muted-foreground">{gt`Merged into ${{ branch: sourceBranch }}`}</p>
               ) : null}
@@ -407,7 +444,7 @@ export function AgentTeamPanel(props: PanelProps) {
                       >{gt`Stop`}</Button>
                     ) : null}
                     {finished && branch ? (
-                      <>
+                      <div className="flex flex-wrap gap-1">
                         {sourceBranch ? (
                           <Button
                             size="xs"
@@ -423,7 +460,7 @@ export function AgentTeamPanel(props: PanelProps) {
                             onClick={() => action("keep")}
                           >{gt`Keep branch`}</Button>
                         ) : null}
-                      </>
+                      </div>
                     ) : null}
                   </>
                 ) : null}

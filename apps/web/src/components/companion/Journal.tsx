@@ -700,7 +700,7 @@ export function Journal({
               {diary ? (
                 <DiaryReader
                   entries={entries}
-                  activeId={activeId}
+                  environmentId={environmentId}
                   journal={journal}
                   progress={liveStatus.diaryProgress}
                   openSettings={() => setView("settings")}

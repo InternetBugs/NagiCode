@@ -1,4 +1,9 @@
-import type { CompanionDiary, CompanionJournal, CompanionJournalCommand } from "@t3tools/contracts";
+import type {
+  CompanionDiary,
+  CompanionJournal,
+  CompanionJournalCommand,
+  EnvironmentId,
+} from "@t3tools/contracts";
 import { useGT, T } from "gt-react";
 import {
   CalendarDaysIcon,
@@ -12,19 +17,19 @@ import { tickTextContent } from "~/lib/tickTextContent";
 import { ensureLocalApi } from "~/localApi";
 import { Button } from "../ui/button";
 import { Calendar } from "../ui/calendar";
-import { Face } from "./Face";
+import { CompanionAvatar } from "./CompanionAvatar";
 
 export function DiaryReader({
   journal,
   entries,
-  activeId,
+  environmentId,
   progress,
   openSettings,
   execute,
 }: {
   journal: CompanionJournal;
   entries: readonly CompanionDiary[];
-  activeId: string;
+  environmentId: EnvironmentId;
   progress: CompanionJournal["diaryProgress"];
   openSettings: () => void;
   execute: (command: CompanionJournalCommand) => void;
@@ -143,11 +148,12 @@ export function DiaryReader({
           >
             <div className="mb-5 flex items-center gap-3">
               <div className="flex size-11 items-center justify-center overflow-hidden rounded-full bg-background/80 font-serif text-xl">
-                {entry.author.id === activeId ? (
-                  <Face action="idle" name={entry.author.name} size={42} />
-                ) : (
-                  entry.author.name.slice(0, 1)
-                )}
+                <CompanionAvatar
+                  environmentId={environmentId}
+                  companionId={entry.author.id}
+                  name={entry.author.name}
+                  size={42}
+                />
               </div>
               <div className="min-w-0 flex-1">
                 <h3 className="font-serif text-xl font-semibold wrap-anywhere">

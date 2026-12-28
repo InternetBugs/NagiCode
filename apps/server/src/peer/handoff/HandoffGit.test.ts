@@ -985,7 +985,7 @@ it.layer(layer)("handing a thread's git work to another checkout", (it) => {
 
           // Configure Git hooks on the destination repo, via a branch-scoped includeIf, and via
           // GIT_TEMPLATE_DIR in an isolated VcsProcess env to prove hooks and templates stay off.
-          const hookMarker = path.join(root, "configured-hook-ran");
+          const hookMarker = path.join(root, "configured-hook-ran").replaceAll("\\", "/");
           const scopedHookConfig = path.join(root, "scoped-hooks.gitconfig");
           const templateDir = path.join(root, "git-template");
           yield* fileSystem.makeDirectory(templateDir, { recursive: true });
@@ -1793,7 +1793,7 @@ it.layer(layer)("handing a thread's git work to another checkout", (it) => {
         const path = yield* Path.Path;
         // A developer's global core.hooksPath must not receive the hooks this test installs.
         const home = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-handoff-home-" });
-        const globalHooks = path.join(home, "global-hooks");
+        const globalHooks = path.join(home, "global-hooks").replaceAll("\\", "/");
         yield* fileSystem.makeDirectory(globalHooks);
         yield* fileSystem.writeFileString(
           path.join(home, "gitconfig"),
@@ -1810,7 +1810,7 @@ it.layer(layer)("handing a thread's git work to another checkout", (it) => {
         );
         const { laptop, box, outDir } = yield* repos;
         yield* workOnLaptop(laptop);
-        const ran = path.join(path.dirname(box), "hook-ran");
+        const ran = path.join(path.dirname(box), "hook-ran").replaceAll("\\", "/");
         const installHook = (repo: string, name: string) =>
           Effect.gen(function* () {
             // `--git-path hooks` would follow a global core.hooksPath; keep hooks in this repo.

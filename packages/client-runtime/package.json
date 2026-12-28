@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./agent-team-settings": "./src/agentTeamSettings.ts",
     "./mobile-terminal-input": "./src/mobileTerminalInput.ts",
     "./pairing": "./src/connection/pairing.ts",
     "./read-aloud": "./src/readAloud.ts",

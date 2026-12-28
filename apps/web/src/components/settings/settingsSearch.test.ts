@@ -121,9 +121,9 @@ describe("searchSettings", () => {
     ]);
     expect(
       searchSettings("remote pairing")
-        .slice(0, 2)
+        .slice(0, 3)
         .map((item) => item.id),
-    ).toEqual(["network-access", "connections-environment"]);
+    ).toEqual(["network-access", "self-relay", "connections-environment"]);
   });
 
   it("hides settings whose controls are unavailable", () => {

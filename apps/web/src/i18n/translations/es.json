@@ -18468,13 +18468,6 @@
   "c7cbf68c5346e288": "No se pudo eliminar la instancia del proveedor",
   "e2b388715f77b641": "Proveedor eliminado, pero quedan archivos gestionados",
   "07d441d36e89e44a": "Falló la limpieza del binario gestionado.",
-  "589d377cc1945adc": [
-    "¿Restablecer el proveedor ",
-    ["provider"],
-    " a sus valores predeterminados?"
-  ],
-  "a8c47158ab868bc5": "También se desactivará.",
-  "83df3974f69b8f9e": "No se pudo restablecer la instancia del proveedor",
   "0886ab613479add3": "Actualizando proveedores",
   "70637b2572ccdabd": "Permisos limitados",
   "edfb4e1dda239c75": [
@@ -18493,11 +18486,6 @@
   "0992fd545f355637": "Aumentar el intervalo de comprobación de estado de proveedores",
   "dafdcff7a36c60ef": "Cuenta de Grok Build",
   "5c1087e4c251fd0e": "Usando CURSOR_API_KEY. Quítala del entorno de este proveedor para iniciar sesión en el navegador.",
-  "8692642720160391": [
-    "Restablecer los ajustes del proveedor ",
-    ["provider"],
-    " al valor predeterminado"
-  ],
   "5f4280344b1853ea": "Actualizar estado del proveedor",
   "2aa206bd0360e04e": ["Configuración de ", ["name"]],
   "adee23dfba3ea5b5": "Dispositivo que ejecuta este proveedor.",

@@ -18388,9 +18388,6 @@
   "c7cbf68c5346e288": "Kunde inte ta bort leverantörsinstansen",
   "e2b388715f77b641": "Leverantören togs bort, men hanterade filer finns kvar",
   "07d441d36e89e44a": "Rensningen av den hanterade binärfilen misslyckades.",
-  "589d377cc1945adc": ["Återställa leverantören ", ["provider"], " till standardvärdena?"],
-  "a8c47158ab868bc5": "Den stängs också av.",
-  "83df3974f69b8f9e": "Kunde inte återställa leverantörsinstansen",
   "0886ab613479add3": "Uppdaterar leverantörer",
   "70637b2572ccdabd": "Begränsade behörigheter",
   "edfb4e1dda239c75": [
@@ -18409,7 +18406,6 @@
   "0992fd545f355637": "Öka intervall för leverantörens hälsokontroll",
   "dafdcff7a36c60ef": "Grok Build-konto",
   "5c1087e4c251fd0e": "Använder CURSOR_API_KEY. Ta bort den från leverantörens miljö för att logga in via webbläsaren.",
-  "8692642720160391": ["Återställ leverantörsinställningar för ", ["provider"], " till standard"],
   "5f4280344b1853ea": "Uppdatera leverantörsstatus",
   "2aa206bd0360e04e": ["Konfiguration av ", ["name"]],
   "adee23dfba3ea5b5": "Enheten som kör den här leverantören.",

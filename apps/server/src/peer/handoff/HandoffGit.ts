@@ -41,6 +41,17 @@ const NON_INTERACTIVE_ENV: NodeJS.ProcessEnv = {
 
 const isTimeoutError = Schema.is(VcsProcessTimeoutError);
 
+interface TaskCheckout {
+  readonly cwd: string;
+  readonly branch: string;
+  readonly baseSha: string;
+}
+
+interface TaskBundle {
+  readonly tip: string;
+  readonly bytes: Uint8Array;
+}
+
 /** The work a thread hands off: its branch tip and the working tree on top of it. */
 export interface HandoffPackage {
   /** The git bundle: commits not on any remote, plus the snapshot commit. */
@@ -163,6 +174,11 @@ export type HandoffGitError =
 export class HandoffGit extends Context.Service<
   HandoffGit,
   {
+    readonly packTask: (checkout: TaskCheckout) => Effect.Effect<TaskBundle, HandoffGitError>;
+    readonly receiveTask: (
+      checkout: TaskCheckout,
+      bundle: TaskBundle,
+    ) => Effect.Effect<void, HandoffGitError>;
     /** Whether `cwd` is a git checkout with a commit, which `pack` needs. */
     readonly canPack: (cwd: string) => Effect.Effect<boolean>;
     /**
@@ -1336,6 +1352,111 @@ const make = Effect.gen(function* () {
     };
   });
 
+  // A delegation returns only commits after its agreed base. Never snapshot or clean a dirty checkout.
+  const taskGit = Effect.fn("HandoffGit.taskGit")(function* (checkout: TaskCheckout) {
+    const { cwd, branch, baseSha } = checkout;
+    const env = {
+      ...(yield* noHooksEnvFor(cwd)),
+      GIT_NO_REPLACE_OBJECTS: "1",
+      GIT_NO_LAZY_FETCH: "1",
+      ...NON_INTERACTIVE_ENV,
+    };
+    const run = (...args: string[]) =>
+      git(cwd, [...NO_HOOKS_ARGS, ...args], { env }).pipe(
+        Effect.map(({ stdout }) => stdout.trim()),
+      );
+    const head = Effect.gen(function* () {
+      if (
+        !/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(baseSha) ||
+        (yield* run("symbolic-ref", "HEAD")) !== "refs/heads/" + branch
+      ) {
+        return yield* new HandoffGitStepError({
+          step: "verify",
+          detail: "The task checkout no longer matches the assigned branch or base.",
+        });
+      }
+      const tip = yield* run("rev-parse", "HEAD");
+      yield* run("merge-base", "--is-ancestor", baseSha, tip);
+      if (
+        yield* run("status", "--porcelain", "--untracked-files=all", "--ignore-submodules=none")
+      ) {
+        return yield* new HandoffGitStepError({
+          step: "status",
+          detail: "The task worktree has uncommitted changes.",
+        });
+      }
+      return tip;
+    });
+    return { run, head };
+  });
+
+  const bundleFile = fileSystem.makeTempDirectoryScoped({ prefix: "t3-task-" }).pipe(
+    Effect.map((dir) => path.join(dir, "task.bundle")),
+    Effect.mapError((cause) => new HandoffGitStepError({ step: "bundle", cause })),
+  );
+
+  const packTask: HandoffGit["Service"]["packTask"] = Effect.fn("HandoffGit.packTask")(function* (
+    checkout,
+  ) {
+    const { run, head } = yield* taskGit(checkout);
+    const tip = yield* head;
+    if (tip === checkout.baseSha) return { tip, bytes: new Uint8Array() };
+    const pointers = yield* lfsPointerBlobs(checkout.cwd, tip);
+    if (pointers.size > 0) {
+      const base = yield* lfsPointerBlobs(checkout.cwd, checkout.baseSha);
+      if ([...pointers].some((oid) => !base.has(oid))) {
+        return yield* new HandoffGitStepError({
+          step: "lfs",
+          detail: "New Git LFS objects remain on the peer.",
+        });
+      }
+    }
+    const file = yield* bundleFile;
+    yield* run("bundle", "create", file, "HEAD", "^" + checkout.baseSha);
+    if ((yield* head) !== tip || (yield* run("bundle", "list-heads", file)) !== tip + " HEAD") {
+      return yield* new HandoffBranchDivergedError({ branch: checkout.branch });
+    }
+    const size = yield* fileSystem.stat(file).pipe(
+      Effect.map((stat) => Number(stat.size)),
+      Effect.mapError((cause) => new HandoffGitStepError({ step: "stat", cause })),
+    );
+    if (size > MAX_HANDOFF_BUNDLE_BYTES) {
+      return yield* new HandoffTooLargeError({ bundleBytes: size });
+    }
+    const bytes = yield* fileSystem
+      .readFile(file)
+      .pipe(Effect.mapError((cause) => new HandoffGitStepError({ step: "read", cause })));
+    return { tip, bytes };
+  }, Effect.scoped);
+
+  const receiveTask: HandoffGit["Service"]["receiveTask"] = Effect.fn("HandoffGit.receiveTask")(
+    function* (checkout, { tip, bytes }) {
+      const { branch, baseSha } = checkout;
+      const { head, run } = yield* taskGit(checkout);
+      const previous = yield* head;
+      if (!/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(tip) || bytes.length > MAX_HANDOFF_BUNDLE_BYTES) {
+        return yield* new HandoffGitStepError({ step: "verify" });
+      }
+      if (previous === tip) return;
+      if (previous !== baseSha) return yield* new HandoffBranchDivergedError({ branch });
+      const file = yield* bundleFile;
+      yield* fileSystem
+        .writeFile(file, bytes)
+        .pipe(Effect.mapError((cause) => new HandoffGitStepError({ step: "write", cause })));
+      yield* run("bundle", "verify", file);
+      if ((yield* run("bundle", "list-heads", file)) !== tip + " HEAD") {
+        return yield* new HandoffGitStepError({ step: "verify" });
+      }
+      // Unbundle writes objects only. The peer cannot choose which local ref advances.
+      yield* run("-c", "transfer.fsckObjects=true", "bundle", "unbundle", file);
+      yield* run("merge-base", "--is-ancestor", baseSha, tip);
+      if ((yield* head) !== previous) return yield* new HandoffBranchDivergedError({ branch });
+      yield* run("merge", "--ff-only", "--no-autostash", "--no-overwrite-ignore", tip);
+      if ((yield* head) !== tip) return yield* new HandoffBranchDivergedError({ branch });
+    },
+    Effect.scoped,
+  );
+
   const canPack: HandoffGit["Service"]["canPack"] = (cwd) =>
     ok(cwd, ["rev-parse", "--verify", "HEAD"]).pipe(Effect.orElseSucceed(() => false));
 
@@ -2335,7 +2456,7 @@ const make = Effect.gen(function* () {
     );
   });
 
-  return HandoffGit.of({ canPack, pack, apply });
+  return HandoffGit.of({ canPack, pack, apply, packTask, receiveTask });
 });
 
 export const layer = Layer.effect(HandoffGit, make);

@@ -4,6 +4,8 @@ import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 
+import * as HostProcess from "@t3tools/shared/HostProcess";
+import { gitForWindowsBash } from "@t3tools/shared/shell";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 
 import { type CliShimTarget, renderCliShim } from "./DesktopCliShim.ts";
@@ -32,8 +34,18 @@ const writeShim = (root: string, target: CliShimTarget) => {
   return shim;
 };
 
+// Windows cannot launch a POSIX shebang script without an explicit interpreter.
+const gitBash =
+  HostProcess.Platform.defaultValue() === "win32"
+    ? process.env.PATH?.split(NodePath.delimiter)
+        .map((dir) => NodePath.join(dir, "git.exe"))
+        .filter((file) => NodeFS.existsSync(file))
+        .map((file) => gitForWindowsBash(file))
+        .find((file) => file !== undefined)
+    : undefined;
+
 const run = (shim: string, args: ReadonlyArray<string>, env: NodeJS.ProcessEnv = {}) =>
-  NodeChildProcess.spawnSync(shim, args, {
+  NodeChildProcess.spawnSync(gitBash ?? shim, gitBash ? [shim, ...args] : args, {
     encoding: "utf8",
     env: { PATH: process.env.PATH, ...env },
   });
@@ -85,7 +97,11 @@ describe("renderCliShim", () => {
     const result = run(shim, ["--version"]);
     expect(result.status).toBe(3);
     expect(result.stdout).toContain(`appimage=${appImage}`);
-    const closedStdin = NodeChildProcess.spawnSync("sh", ["-c", '"$0" --version <&-', shim]);
+    const closedStdin = NodeChildProcess.spawnSync(gitBash ?? "sh", [
+      "-c",
+      '"$0" --version <&-',
+      shim,
+    ]);
     expect(closedStdin.status).toBe(3);
   });
 
@@ -149,7 +165,14 @@ describe("renderCliShim", () => {
     });
     expect(run(shim, []).stdout).toContain(`home=${root}/home`);
     expect(run(shim, [], { T3CODE_HOME: "/elsewhere" }).stdout).toContain("home=/elsewhere");
-    const relative = NodeChildProcess.spawnSync("./bin/t3", [], { cwd: root, encoding: "utf8" });
+    const relative = NodeChildProcess.spawnSync(
+      gitBash ?? "./bin/t3",
+      gitBash ? ["./bin/t3"] : [],
+      {
+        cwd: root,
+        encoding: "utf8",
+      },
+    );
     expect(relative.stdout).toContain(`cli=${shim}`);
   });
 

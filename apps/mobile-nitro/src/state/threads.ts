@@ -218,6 +218,7 @@ export const environmentProjects = createEnvironmentProjectAtoms({
 });
 
 export const childThreadApprovalsAtom = createChildThreadApprovalsAtom({
+  presentationAtom: environmentPresentations.presentationAtom,
   childThreadInputsAtom: environmentThreadShells.childThreadInputsAtom,
   pendingRequestsAtom: environmentThreadDetails.pendingRequestsAtom,
 });

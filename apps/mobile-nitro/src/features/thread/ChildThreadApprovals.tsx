@@ -36,24 +36,24 @@ function ChildApproval(props: { readonly entry: ChildThreadApproval }) {
 export function ChildThreadApprovals(props: { readonly threadRef: ScopedThreadRef }) {
   const approvals = useAtomValue(childThreadApprovalsAtom(props.threadRef));
   if (approvals.length === 0) return null;
-  if (approvals.length === 1) {
-    const only = approvals[0]!;
-    return <ChildApproval entry={only} />;
-  }
+  const cards = approvals.map((entry) => (
+    <ChildApproval
+      key={JSON.stringify([
+        entry.thread.environmentId,
+        entry.thread.threadId,
+        entry.approval.requestId,
+      ])}
+      entry={entry}
+    />
+  ));
+  if (cards.length === 1) return cards[0]!;
   return (
     <ScrollView
       contentInsetAdjustmentBehavior="never"
       isNestedScrollingEnabled
       layout={{ maxHeight: 280 }}
     >
-      <ScrollViewContent layout={{ gap: 10 }}>
-        {approvals.map((entry) => (
-          <ChildApproval
-            key={`${entry.thread.environmentId}:${entry.thread.threadId}:${entry.approval.requestId}`}
-            entry={entry}
-          />
-        ))}
-      </ScrollViewContent>
+      <ScrollViewContent layout={{ gap: 10 }}>{cards}</ScrollViewContent>
     </ScrollView>
   );
 }

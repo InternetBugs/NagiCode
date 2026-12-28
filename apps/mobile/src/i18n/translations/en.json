@@ -1,4 +1,8 @@
 {
+  "9516469816dd9c81": "View task",
+  "2bd06ef9d252e1c0": "Team goal completed",
+  "59cf03893b8a2e8b": "Decision needed",
+  "d7f367fb5e98a8a4": "Agent team blocked",
   "8d3daf45a168468e": "Initial commit",
   "c56091c7b49d0ffe": "Multi-agent needs a Git repository with at least one commit.",
   "23fe393e3c366f16": "Initialize Git",

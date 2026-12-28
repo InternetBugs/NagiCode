@@ -3,14 +3,21 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import {
   EventId,
+  MessageId,
   NodeId,
   type OrchestrationV2DomainEvent,
   type OrchestrationV2ProviderTurn,
+  ProjectId,
   ProviderDriverKind,
   ProviderInstanceId,
+  ProviderSessionId,
   ProviderThreadId,
   ProviderTurnId,
+  RunId,
+  RuntimeRequestId,
+  type ServerProvider,
   ThreadId,
+  TurnItemId,
   type TurnTokenUsage,
 } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
@@ -172,6 +179,142 @@ it.effect("enforces the known cost even when a different model has no rate", () 
   }).pipe(Effect.provide(layer)),
 );
 
+const epoch = DateTime.makeUnsafe(0);
+const resetAt = DateTime.formatIso(DateTime.makeUnsafe(60_000));
+
+const seedRun = Effect.fn("ResourcesTest.seedRun")(function* (
+  threadId: ThreadId,
+  status: "running" | "failed",
+) {
+  const store = yield* ProjectionStore.ProjectionStoreV2;
+  const runId = RunId.make(`run:${threadId}`);
+  const nodeId = NodeId.make(`node:${threadId}`);
+  const modelSelection = { instanceId: primary, model: "model" };
+  const event = { threadId, occurredAt: epoch, id: EventId.make(`event:${threadId}`) };
+  yield* store.apply({
+    ...event,
+    type: "thread.created",
+    payload: {
+      id: threadId,
+      projectId: ProjectId.make("project:team"),
+      title: threadId,
+      createdBy: "user",
+      creationSource: "web",
+      providerInstanceId: primary,
+      modelSelection,
+      interactionMode: "default",
+      runtimeMode: "full-access",
+      branch: null,
+      worktreePath: null,
+      activeProviderThreadId: null,
+      forkedFrom: null,
+      lineage: { rootThreadId: threadId, parentThreadId: null, relationshipToParent: null },
+      createdAt: epoch,
+      updatedAt: epoch,
+      archivedAt: null,
+      settledOverride: null,
+      settledAt: null,
+      lastVisitedAt: null,
+      deletedAt: null,
+    },
+  });
+  yield* store.apply({
+    ...event,
+    runId,
+    nodeId,
+    type: "run.created",
+    payload: {
+      id: runId,
+      threadId,
+      rootNodeId: nodeId,
+      ordinal: 1,
+      providerInstanceId: primary,
+      modelSelection,
+      status,
+      providerThreadId: null,
+      userMessageId: MessageId.make(`message:${threadId}`),
+      activeAttemptId: null,
+      requestedAt: epoch,
+      startedAt: epoch,
+      completedAt: status === "failed" ? epoch : null,
+      checkpointId: null,
+      contextHandoffId: null,
+    },
+  });
+  const item = {
+    id: TurnItemId.make(`item:${threadId}`),
+    threadId,
+    runId,
+    nodeId,
+    providerThreadId: null,
+    providerTurnId: null,
+    nativeItemRef: null,
+    parentItemId: null,
+    ordinal: 1,
+    title: null,
+    startedAt: epoch,
+    updatedAt: epoch,
+  };
+  if (status === "failed") {
+    yield* store.apply({
+      ...event,
+      runId,
+      nodeId,
+      type: "turn-item.updated",
+      payload: {
+        ...item,
+        type: "error",
+        status,
+        completedAt: epoch,
+        failure: {
+          class: "usage_limit",
+          message: "Limit reached",
+          resetAt,
+          code: "usageLimitExceeded",
+          retryable: null,
+        },
+      },
+    });
+  }
+  return {
+    runId,
+    approval: (state: "pending" | "resolved") =>
+      store.apply({
+        ...event,
+        nodeId,
+        type: "runtime-request.updated",
+        payload: {
+          id: RuntimeRequestId.make(`approval:${threadId}`),
+          nodeId,
+          providerTurnId: null,
+          nativeRequestRef: null,
+          kind: "command",
+          status: state,
+          responseCapability: {
+            type: "live",
+            providerSessionId: ProviderSessionId.make("session"),
+          },
+          createdAt: epoch,
+          resolvedAt: state === "pending" ? null : epoch,
+        },
+      }),
+    tool: (state: "running" | "completed") =>
+      store.apply({
+        ...event,
+        nodeId,
+        runId,
+        type: "turn-item.updated",
+        payload: {
+          ...item,
+          type: "command_execution",
+          status: state,
+          input: "build",
+          completedAt: state === "running" ? null : epoch,
+        },
+      }),
+  };
+});
+
 it.effect("checks elapsed time without a new event and counts distinct started tasks only", () =>
   Effect.gen(function* () {
     const { store, team, check } = yield* fixture;
@@ -197,4 +340,155 @@ it.effect("checks elapsed time without a new event and counts distinct started t
     yield* check();
     assert.equal((yield* team).status, "paused");
   }).pipe(Effect.provide(layer)),
+);
+
+it.effect("persists activity once per sweep and waits for approval and running tools", () =>
+  Effect.gen(function* () {
+    const { store, team, check, observe } = yield* fixture;
+    const { approval, tool } = yield* seedRun(child, "running");
+    yield* store.configure({
+      ...(yield* team).settings,
+      checkAfterMinutes: 2,
+      recoverAfterMinutes: 4,
+    });
+    yield* TestClock.adjust("2 minutes");
+    assert.deepEqual(yield* check(), []);
+    const idle = yield* team;
+    assert.include(idle.message, "Build");
+    yield* observe(turn(child, {}, 120_000));
+    yield* observe(turn(child, {}, 110_000));
+    yield* observe({ ...turn(child, {}, 121_000), cleanup: true });
+    assert.equal((yield* team).revision, idle.revision);
+    yield* TestClock.adjust("1 minute");
+    yield* check();
+    const active = yield* team;
+    assert.equal(active.message, "");
+    assert.equal(active.tasks[0]?.eventAt, 120_000);
+    yield* TestClock.adjust("3 minutes");
+    yield* approval("pending");
+    assert.deepEqual(yield* check(), []);
+    assert.include((yield* team).message, "response");
+    yield* approval("resolved");
+    yield* tool("running");
+    assert.deepEqual(yield* check(), []);
+    yield* tool("completed");
+    assert.deepEqual(yield* check(), [
+      {
+        threadId: lead,
+        taskId: "build",
+        childThreadId: child,
+        reason: "timeout",
+        model: null,
+      },
+    ]);
+    assert.deepEqual(yield* check(), []);
+    yield* seedRun(lead, "running");
+    assert.deepEqual(yield* check(), [
+      {
+        threadId: lead,
+        taskId: null,
+        childThreadId: null,
+        reason: "timeout",
+        model: null,
+      },
+    ]);
+  }).pipe(Effect.provide(layer)),
+);
+
+it.effect("prioritizes the lead and skips exhausted fallback models before resuming a child", () =>
+  Effect.gen(function* () {
+    const providers: ServerProvider[] = [];
+    const { store, team, check } = yield* fixture.pipe(
+      Effect.updateService(ProviderRegistry.ProviderRegistry, (registry) => ({
+        ...registry,
+        getProviders: Effect.succeed(providers),
+      })),
+    );
+    const first = { instanceId: primary, model: "depleted" };
+    const second = { instanceId: backup, model: "next" };
+    const childModel = { instanceId: backup, model: "worker" };
+    yield* store.configure({
+      ...(yield* team).settings,
+      fallbacks: { lead: [first, second], implementation: [childModel] },
+    });
+    const checkedAt = DateTime.formatIso(epoch);
+    const provider: ServerProvider = {
+      instanceId: backup,
+      driver: ProviderDriverKind.make("example"),
+      enabled: true,
+      installed: true,
+      version: null,
+      status: "ready",
+      auth: { status: "authenticated" },
+      checkedAt,
+      models: [],
+      slashCommands: [],
+      skills: [],
+    };
+    providers.push(provider, {
+      ...provider,
+      instanceId: primary,
+      usageLimits: {
+        checkedAt,
+        windows: [{ id: "all", kind: "session", label: "All", usedPercent: 100 }],
+      },
+    });
+    for (const id of [lead, child]) {
+      yield* seedRun(id, "failed");
+    }
+    assert.deepEqual(yield* check(), [
+      {
+        threadId: lead,
+        taskId: null,
+        childThreadId: null,
+        reason: "usage-limit",
+        model: second,
+      },
+    ]);
+    yield* TestClock.adjust("1 minute");
+    assert.deepEqual(yield* check(), [
+      {
+        threadId: lead,
+        taskId: "build",
+        childThreadId: child,
+        reason: "usage-limit",
+        model: childModel,
+      },
+    ]);
+  }).pipe(Effect.provide(layer)),
+);
+
+it.effect(
+  "waits for a real quota reset and leaves an armed continuation to the recovery worker",
+  () =>
+    Effect.gen(function* () {
+      const { team, check } = yield* fixture;
+      const projections = yield* ProjectionStore.ProjectionStoreV2;
+      const { runId } = yield* seedRun(child, "failed");
+      const thread = yield* projections.getThread(child);
+      const metadata = {
+        id: EventId.make("event:recovery"),
+        type: "thread.metadata-updated" as const,
+        threadId: child,
+        occurredAt: epoch,
+      };
+      assert.deepEqual(yield* check(), []);
+      assert.include((yield* team).message, "quota");
+      yield* TestClock.adjust("1 minute");
+      yield* projections.apply({
+        ...metadata,
+        payload: { ...thread, limitRecovery: { runId, resetAt, autoResume: true, snooze: false } },
+      });
+      assert.deepEqual(yield* check(), []);
+      yield* projections.apply({ ...metadata, payload: thread });
+      assert.deepEqual(yield* check(), [
+        {
+          threadId: lead,
+          taskId: "build",
+          childThreadId: child,
+          reason: "usage-limit",
+          model: null,
+        },
+      ]);
+    }).pipe(Effect.provide(layer)),
 );

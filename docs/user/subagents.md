@@ -25,7 +25,7 @@ Open the team panel to inspect a task's progress, branch, changed files and veri
 - Pause the team to interrupt work and resume the same goal later.
 - Stop the team to end the run and keep the worktrees and task records.
 
-Review the integrated changes before choosing how to deliver them. You can keep the branch for later or merge it into the original branch. On web and desktop, use the integration branch’s Git actions to open a pull request. If the original checkout has changed, review it again before merging.
+Review the integrated changes before choosing how to deliver them. You can keep the branch for later or merge it into the original branch. To open a pull request, use the Git actions for the integration branch or choose the pull request option in the mobile delivery panel. If the original checkout has changed, review it again before merging.
 
 ## Follow and manage subagents
 

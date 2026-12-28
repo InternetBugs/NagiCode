@@ -418,7 +418,9 @@ export function AgentTeamPanel(props: PanelProps) {
                     {sourceBranch ? ` → ${sourceBranch}` : null}
                   </code>
                 ) : null}
-                {team.canEdit && (state.enabled || status === "draining") && !delivered ? (
+                {team.canEdit &&
+                (finished || state.enabled || status === "draining") &&
+                !delivered ? (
                   <>
                     {canResume ? (
                       <Button

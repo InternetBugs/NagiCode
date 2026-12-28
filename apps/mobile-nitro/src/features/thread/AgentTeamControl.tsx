@@ -1,5 +1,5 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
-import { AuthOrchestrationReadScope } from "@t3tools/contracts";
+import { AuthFilesystemReadScope, AuthOrchestrationReadScope } from "@t3tools/contracts";
 import { T3UIKit } from "app-t3uikit";
 import { Atom } from "effect/reactivity";
 import { type StackNavigationProp, useNavigation } from "nitro-ui-navigation";
@@ -10,6 +10,8 @@ import type { OpenChild } from "./AgentTeamTasks.tsx";
 import { renderRoot, Text, View, ViewController } from "nitro-ui-renderer";
 
 import { useMessages } from "../../i18n/messages.ts";
+import monoFont from "../../assets/fonts/MesloLGS-NF-Regular.ttf";
+import { reviewEnvironment } from "../../state/review.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
 import { randomUUID } from "../../platform/native.ts";
 import { vcsEnvironment, vcsActionManager } from "../../state/vcs.ts";
@@ -63,6 +65,20 @@ const ui: TeamUI = {
       </Text>
     );
   },
+  Code({ children }) {
+    const theme = useTheme();
+    return (
+      <Text
+        font={monoFont}
+        fontSize={12}
+        lineHeight={18}
+        color={theme.foreground}
+        numberOfLines={0}
+      >
+        {children}
+      </Text>
+    );
+  },
   Button: (props) => <Button {...props} compact />,
   Field: ({ label, initial, onChange, editable }) => (
     <RequestField
@@ -83,6 +99,7 @@ const uikit = () => (native ??= new T3UIKit());
 
 function TeamSheet() {
   const target = useAtomValue(targetAtom);
+  const canReadFiles = useEnvironmentScope(target?.environmentId ?? null, AuthFilesystemReadScope);
   const m = useMessages();
   return target ? (
     <AgentTeamPanel
@@ -90,6 +107,7 @@ function TeamSheet() {
       server={serverEnvironment}
       git={{ vcs: vcsEnvironment, actions: vcsActionManager, randomUUID }}
       registry={appAtomRegistry}
+      review={canReadFiles ? reviewEnvironment : null}
       openChild={(child, title) => {
         uikit().dismissSheet();
         target.openChild(child, title);

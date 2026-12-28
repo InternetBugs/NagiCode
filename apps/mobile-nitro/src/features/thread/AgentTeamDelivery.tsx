@@ -1,10 +1,15 @@
 import { msg, type M } from "gt-i18n";
 import { useState } from "react";
 import type { AgentTeamState } from "@t3tools/contracts";
-import type { TeamUI } from "./AgentTeamPanel.tsx";
+import type { AtomRegistry } from "effect/reactivity";
+import type { TeamTarget, TeamUI } from "./AgentTeamPanel.tsx";
+import { TeamChanges, type TeamReview } from "./AgentTeamChanges.tsx";
 
 export function TeamDelivery(props: {
   state: AgentTeamState;
+  target: TeamTarget;
+  review: TeamReview | null;
+  registry: AtomRegistry.AtomRegistry;
   m: M;
   ui: TeamUI;
   canEdit: boolean;
@@ -18,7 +23,12 @@ export function TeamDelivery(props: {
     busy,
   } = props;
   const [confirming, setConfirming] = useState<"deliver" | "keep" | null>(null);
+  const [reviewing, setReviewing] = useState(false);
   const { branch, sourceBranch, worktreePath, tasks } = state;
+  const integration =
+    branch && worktreePath && worktreePath !== props.target.cwd && branch !== sourceBranch
+      ? { cwd: worktreePath, branch, sourceBranch, environmentId: props.target.environmentId }
+      : null;
   const commits = new Set(tasks.flatMap((task) => task.commits)).size;
   const verified = tasks.filter((task) => task.verification.trim()).length;
   const kept = state.status === "completed" && !state.deliveredToSource;
@@ -38,7 +48,24 @@ export function TeamDelivery(props: {
       {branch ? <Label>{[branch, sourceBranch].filter(Boolean).join(" → ")}</Label> : null}
       {worktreePath ? <Label tone="muted">{worktreePath}</Label> : null}
       {kept ? <Label>{m(msg("Branch kept"))}</Label> : null}
-      {props.canEdit && branch && worktreePath ? (
+      {integration && props.review && !confirming ? (
+        <>
+          <Button
+            label={reviewing ? m(msg("Hide changes")) : m(msg("Review changes"))}
+            onPress={() => setReviewing(!reviewing)}
+          />
+          {reviewing ? (
+            <TeamChanges
+              {...integration}
+              review={props.review}
+              registry={props.registry}
+              ui={props.ui}
+              m={m}
+            />
+          ) : null}
+        </>
+      ) : null}
+      {props.canEdit && integration ? (
         confirming ? (
           <>
             <Label>

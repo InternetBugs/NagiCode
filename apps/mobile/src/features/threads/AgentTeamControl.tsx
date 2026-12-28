@@ -1,4 +1,4 @@
-import { AuthOrchestrationReadScope } from "@t3tools/contracts";
+import { AuthFilesystemReadScope, AuthOrchestrationReadScope } from "@t3tools/contracts";
 import { useMessages } from "gt-react-native";
 import { useState } from "react";
 import { ScrollView, View } from "react-native";
@@ -16,6 +16,7 @@ import { AppText, AppTextInput } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
 import { Sheet } from "../../components/ui/Sheet";
 import { appAtomRegistry } from "../../state/atom-registry";
+import { reviewEnvironment } from "../../state/review";
 import { serverEnvironment } from "../../state/server";
 import { uuidv4 } from "../../lib/uuid";
 import { vcsEnvironment, vcsActionManager } from "../../state/vcs";
@@ -56,6 +57,11 @@ const ui: TeamUI = {
       {children}
     </AppText>
   ),
+  Code: ({ children }) => (
+    <AppText selectable className="font-mono text-xs leading-relaxed text-foreground">
+      {children}
+    </AppText>
+  ),
   Button: (props) => <Button {...props} size="compact" />,
   Field: ({ label, initial, onChange, editable }) => (
     <AppTextInput
@@ -83,6 +89,7 @@ export function AgentTeamControl(target: TeamTarget) {
 function TeamButton(target: TeamTarget) {
   const m = useMessages();
   const { enabled, label, canEdit, state } = useAgentTeam(serverEnvironment, target, m);
+  const canReadFiles = useEnvironmentScope(target.environmentId, AuthFilesystemReadScope);
   const [open, setOpen] = useState(false);
   const openThread = useOpenLinkedThread();
   const openLinked = useOpenLinkedThreadRead();
@@ -104,6 +111,7 @@ function TeamButton(target: TeamTarget) {
             server={serverEnvironment}
             git={{ vcs: vcsEnvironment, actions: vcsActionManager, randomUUID: uuidv4 }}
             registry={appAtomRegistry}
+            review={canReadFiles ? reviewEnvironment : null}
             openChild={(child, title) => {
               setOpen(false);
               const remote = child.environmentId !== target.environmentId;

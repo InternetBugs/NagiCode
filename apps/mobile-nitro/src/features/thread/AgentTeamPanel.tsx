@@ -15,6 +15,7 @@ import { type ComponentType, type ReactNode, useRef, useState } from "react";
 import { agentTeamDraftAtom, type AgentTeamDraft } from "./agentTeamDraft.ts";
 import { TeamGitSetup, type TeamGit } from "./AgentTeamGitSetup.tsx";
 import { TeamDelivery } from "./AgentTeamDelivery.tsx";
+import type { TeamReview } from "./AgentTeamChanges.tsx";
 import { GoalCard, TaskDetails, TaskSummary, type OpenChild } from "./AgentTeamTasks.tsx";
 
 export type TeamTarget = ScopedThreadRef & {
@@ -33,6 +34,7 @@ export interface TeamUI {
   Page: Container;
   Card: Container;
   Row: Container;
+  Code: ComponentType<{ children: string }>;
   Label: ComponentType<{ children: string; tone?: "title" | "error" | "muted" }>;
   Button: ComponentType<{
     label: string;
@@ -231,6 +233,7 @@ export function AgentTeamPanel(props: {
   server: TeamServer;
   openChild: OpenChild;
   git: TeamGit;
+  review: TeamReview | null;
   registry: AtomRegistry.AtomRegistry;
   m: M;
   ui: TeamUI;
@@ -442,6 +445,8 @@ export function AgentTeamPanel(props: {
           {allFinished && state.threadId === target.threadId ? (
             <TeamDelivery
               key={state.revision}
+              registry={registry}
+              review={props.review}
               {...controls}
               finish={(type) => run({ type, threadId: target.threadId })}
             />

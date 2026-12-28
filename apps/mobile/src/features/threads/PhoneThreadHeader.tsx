@@ -28,7 +28,7 @@ import {
   useTeamAccess,
   CompanionAvatar,
 } from "./MobileCompanion";
-import { QuickQuestionButton } from "./CompanionTeamPanel";
+import { CompanionTaskCount, QuickQuestionButton } from "./CompanionTeamPanel";
 import {
   companionChatTitle,
   quickQuestionLabel,
@@ -91,9 +91,9 @@ function HeaderCast({
     return () => animation.stop();
   }, [scale, small]);
   const settings = useAtomValue(serverEnvironment.settingsValueAtom(environmentId));
-  const { helperId, toggle } = useTeamTarget(environmentId, threadId);
+  const { target, select } = useTeamTarget(environmentId, threadId);
   const conversation =
-    team.data && settings ? companionConversation(settings, team.data, threadId, undefined) : null;
+    team.data && settings ? companionConversation(settings, team.data, threadId, target) : null;
   const tasks = conversation?.tasks ?? [];
   const helpers = !conversation?.leadId
     ? []
@@ -177,7 +177,7 @@ function HeaderCast({
             </View>
           ) : null}
         </View>
-        {helpers.length > 0 && (
+        {conversation && helpers.length > 0 && (
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
@@ -185,25 +185,28 @@ function HeaderCast({
             contentContainerStyle={{ alignItems: "flex-end", gap: 4 }}
           >
             {helpers.map((author) => {
-              const { action, at } = companionPose(tasks, author.id);
-              const chat = !thread.lineage.sideChat && conversation?.canChat(author.id);
+              const { action, at, count } = companionPose(tasks, author.id);
+              const chat = !thread.lineage.sideChat && conversation.canChat(author.id);
+              const selected = target?.helperId === author.id;
+              const ask = () => select(selected ? null : conversation.pick(author.id));
+              const directChat = chat && !(enabled && conversation.needsChoice(author.id));
               return (
                 <View key={author.id} className="relative">
                   <Pressable
                     accessibilityRole="button"
                     accessibilityLabel={m(
-                      chat ? companionChatTitle(author.name) : quickQuestionLabel(author.name),
+                      directChat
+                        ? companionChatTitle(author.name)
+                        : quickQuestionLabel(author.name),
                     )}
                     onPress={() =>
-                      chat ? openChat({ environmentId, threadId }, author) : toggle(author.id)
+                      directChat ? openChat({ environmentId, threadId }, author) : ask()
                     }
                   >
                     <View
                       className={[
                         "rounded-xl border px-2",
-                        helperId === author.id
-                          ? "border-primary/40 bg-primary/10"
-                          : "border-transparent",
+                        selected ? "border-primary/40 bg-primary/10" : "border-transparent",
                       ].join(" ")}
                     >
                       <MobileCompanion
@@ -214,13 +217,10 @@ function HeaderCast({
                         completedAt={at}
                       />
                     </View>
+                    <CompanionTaskCount count={count} />
                   </Pressable>
                   {chat && (
-                    <QuickQuestionButton
-                      name={author.name}
-                      canManage={enabled}
-                      onPress={() => toggle(author.id)}
-                    />
+                    <QuickQuestionButton name={author.name} canManage={enabled} onPress={ask} />
                   )}
                 </View>
               );

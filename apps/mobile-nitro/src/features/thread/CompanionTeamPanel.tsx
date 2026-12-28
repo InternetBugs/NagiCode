@@ -1,5 +1,4 @@
 import { useAtomValue } from "@effect/atom-react";
-import { deriveThreadSubagentsOverview } from "@t3tools/client-runtime/state/thread-subagents";
 import {
   environmentThreadDetails,
   environmentThreadShells,
@@ -9,6 +8,7 @@ import {
   createCompanionChatOpener,
   mentionFailureMessage,
   openChatLabel,
+  viewTaskLabel,
   quickQuestionLabel,
   quickQuestionPermission,
   runPanelCommand,
@@ -18,7 +18,12 @@ import { useOpenSideChat } from "./threadInspectorContext.ts";
 import { randomUUID } from "../../platform/native.ts";
 import { Icon } from "../../ui/Icon.tsx";
 import { useSubagentStop } from "./useSubagentStop.ts";
-import { companionConversation } from "../../../../mobile/src/features/threads/companion-members.ts";
+import {
+  companionConversation,
+  companionPose,
+  companionStopTarget,
+  type CompanionTarget,
+} from "../../../../mobile/src/features/threads/companion-members.ts";
 import { companionApi } from "@t3tools/client-runtime/companion";
 import {
   companionNameFields,
@@ -27,6 +32,7 @@ import {
 import { provideAtomRuntime } from "@t3tools/client-runtime/state/runtime";
 import {
   companionDialogue,
+  isActiveCompanionTask,
   activeCompanionId,
   IROHA_COMPANION_ID,
   HARE_COMPANION_ID,
@@ -269,28 +275,17 @@ function NitroTeamBubble({
 }
 function StopHelper({
   environmentId,
-  threadId,
-  childThreadId,
+  task,
 }: {
   environmentId: EnvironmentId;
-  threadId: ThreadId;
-  childThreadId: ThreadId;
+  task: CompanionAssignment;
 }) {
-  const ref = { environmentId, threadId };
   const resolve = useMessages();
+  const ref = { environmentId, threadId: task.threadId };
   const projection = useAtomValue(environmentThreadDetails.subagentsSourceAtom(ref));
-  const shells = useAtomValue(environmentThreadShells.descendantSubagentsAtom(ref));
-  const overview = deriveThreadSubagentsOverview({
-    currentThreadId: threadId,
-    projection,
-    shells,
-    resolve,
-  });
-  const row = overview.rows.find((item) => item.childThreadId === childThreadId);
   const stop = useSubagentStop({
     environmentId,
-    subagent: row?.rawSubagent ?? row?.subagent ?? null,
-    stopTarget: row?.stopTarget ?? null,
+    ...companionStopTarget(task, projection?.subagents),
   });
   const theme = useTheme();
   return stop ? (
@@ -308,7 +303,13 @@ export function CompanionTeamPanel(props: TeamProps) {
   const read = useEnvironmentScope(props.environmentId, AuthOrchestrationReadScope);
   const canManage = write && manage && read;
   if (!read || (!canManage && (!props.threadId || props.draft || props.sideChat))) return null;
-  return <TeamPanel {...props} canManage={canManage} />;
+  return (
+    <TeamPanel
+      key={JSON.stringify([props.environmentId, props.threadId])}
+      {...props}
+      canManage={canManage}
+    />
+  );
 }
 function TeamPanel({
   environmentId,
@@ -321,20 +322,18 @@ function TeamPanel({
   const openSideChat = useOpenSideChat();
   const prepared = useAtomValue(environmentSession.preparedConnectionValueAtom(environmentId));
   const settings = useAtomValue(serverEnvironment.settingsValueAtom(environmentId));
-  const team = useAtomValue(
-    draft
-      ? serverEnvironment.companionDirectory(environmentId)
-      : canManage
-        ? serverEnvironment.companionTeam(environmentId)(threadId)
-        : serverEnvironment.companionRoster(environmentId)(threadId),
-    (result) => AsyncResult.getOrElse(result, () => null),
-  );
+  const teamAtom = draft
+    ? serverEnvironment.companionDirectory(environmentId)
+    : canManage
+      ? serverEnvironment.companionTeam(environmentId)(threadId)
+      : serverEnvironment.companionRoster(environmentId)(threadId);
+  const team = useAtomValue(teamAtom, (result) => AsyncResult.getOrElse(result, () => null));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [question, setQuestion] = useState("");
-  const [target, setTarget] = useState<string>();
-  const [showQuestions, setExpanded] = useState(false);
-  const expanded = canManage && showQuestions;
+  const [chosen, setChosen] = useState<string>();
+  const [target, select] = useState<CompanionTarget | null>(null);
+  const expanded = canManage && target !== null;
   const m = useMessages();
   const theme = useTheme();
   const navigation = useNavigation<StackNavigationProp<DetailRoutes>>();
@@ -365,10 +364,8 @@ function TeamPanel({
   const roster = companionRoster(settings);
   const lead = activeCompanionId(settings);
   const others = [...roster.keys()].filter((id) => id !== lead);
-  const conversation = threadId
-    ? companionConversation(settings, team, threadId, expanded ? target : undefined)
-    : null;
-  const friend = others.find((id) => id === target) ?? others[0];
+  const conversation = threadId ? companionConversation(settings, team, threadId, target) : null;
+  const friend = others.find((id) => id === chosen) ?? others[0];
   if (!friend) return null;
   const relationship = companionRelationship(team, lead, friend);
   if (!threadId) {
@@ -410,7 +407,7 @@ function TeamPanel({
               key={id}
               title={roster.get(lead)!.name + " ↔ " + roster.get(id)!.name}
               icon={id === friend ? "checkmark" : "person"}
-              onPress={() => setTarget(id)}
+              onPress={() => setChosen(id)}
             />
           ))}
           {(
@@ -482,7 +479,17 @@ function TeamPanel({
       </View>
     );
   }
-  const { helper, authors: cast, relevant, tasks, current, invited, leadId } = conversation;
+  const {
+    helper,
+    authors: cast,
+    tasks,
+    current,
+    invited,
+    leadId,
+    task,
+    options,
+    reason,
+  } = conversation;
   if (!helper) {
     if (!canManage) return null;
     const author = cast[0]!;
@@ -505,13 +512,15 @@ function TeamPanel({
       </Pressable>
     );
   }
-  const { latest, speaker } = companionDialogue(current);
-  const { lines } = companionDialogue(relevant);
-  const name = roster.get(helper)!.name;
+  const { latest, speaker, lines } = companionDialogue(current);
+  const name = roster.get(helper)?.name ?? helper;
   const chatEnabled = (id: string) => !draft && !sideChat && conversation.canChat(id);
-  const working = relevant.findLast(
-    (task) => !task.settled && (task.status === "working" || task.status === "waiting"),
-  );
+  const childThreadId = task?.childThreadId;
+  const choose = (next: CompanionTarget | null) => {
+    setQuestion("");
+    setError(null);
+    select(next);
+  };
   return (
     <View
       layout={{ gap: 8, padding: 8 }}
@@ -535,15 +544,16 @@ function TeamPanel({
           {cast.map((author) => {
             const isLead = author.id === leadId;
             const active = speaker === author.id;
-            const task = tasks.findLast((task) => task.helper.id === author.id);
+            const { count, status } = companionPose(tasks, author.id);
+            const directChat =
+              chatEnabled(author.id) && !(canManage && conversation.needsChoice(author.id));
             const speech = latest.get(author.id)?.text;
             const ask = () => {
               if (!canManage) {
                 void showAlert(m(quickQuestionLabel(author.name)), m(quickQuestionPermission));
                 return;
               }
-              setExpanded(author.id !== helper || !expanded);
-              setTarget(author.id);
+              choose(expanded && author.id === helper ? null : conversation.pick(author.id));
             };
             return (
               <View key={author.id} layout={{ minWidth: 140, flex: 1 }}>
@@ -564,7 +574,7 @@ function TeamPanel({
                         );
                       return;
                     }
-                    if (chatEnabled(author.id))
+                    if (directChat)
                       void openChat({ environmentId, threadId }, author, openSideChat);
                     else ask();
                   }}
@@ -587,11 +597,28 @@ function TeamPanel({
                       id={author.id}
                       name={author.name}
                       environmentId={environmentId}
-                      status={isLead ? leadStatus : (task?.status ?? "idle")}
+                      status={isLead ? leadStatus : (status ?? "idle")}
                     />
                     <Text fontSize={12} color={theme.foreground} numberOfLines={1}>
                       {isLead ? author.name : "@" + author.name}
                     </Text>
+                    {count > 1 && (
+                      <View
+                        layout={{
+                          position: "absolute",
+                          left: 0,
+                          top: 0,
+                          minWidth: 24,
+                          padding: 4,
+                          alignItems: "center",
+                        }}
+                        style={{ background: theme.threadSelected, cornerRadius: 12 }}
+                      >
+                        <Text fontSize={13} color={theme.primary}>
+                          {String(count)}
+                        </Text>
+                      </View>
+                    )}
                   </View>
                   {!expanded && speech && (
                     <View
@@ -636,8 +663,56 @@ function TeamPanel({
         </ScrollViewContent>
       </ScrollView>
       {expanded && (
+        <View layout={{ flexDirection: "row", gap: 8, alignItems: "center" }}>
+          <Text layout={{ flex: 1 }} fontSize={13} color={theme.secondary}>
+            {reason ? m(mentionFailureMessage(reason)) : "@" + name}
+          </Text>
+          <Pressable onPress={() => choose(null)}>
+            <Text fontSize={13} color={theme.primary}>
+              {m(msg("Done"))}
+            </Text>
+          </Pressable>
+        </View>
+      )}
+      {expanded && options.length > 0 && (
+        <ScrollView layout={{ flex: undefined, maxHeight: 120 }}>
+          <ScrollViewContent layout={{ gap: 4 }}>
+            {options.map((choice) => (
+              <Pressable
+                key={choice.id}
+                layout={{ padding: 8 }}
+                style={{
+                  background: task?.id === choice.id ? theme.threadSelected : theme.subtle,
+                  cornerRadius: 10,
+                }}
+                onPress={() => {
+                  if (!busy && task?.id !== choice.id)
+                    choose({ leadId, helperId: helper, assignmentId: choice.id });
+                }}
+              >
+                <Text fontSize={13} color={theme.foreground} numberOfLines={2}>
+                  {choice.label}
+                </Text>
+              </Pressable>
+            ))}
+          </ScrollViewContent>
+        </ScrollView>
+      )}
+      {expanded && task && (task.runId || childThreadId) && (
+        <View layout={{ gap: 4 }}>
+          <Text fontSize={14} color={theme.foreground} numberOfLines={2}>
+            {task.title || task.id}
+          </Text>
+          {!!task.progress && (
+            <Text fontSize={13} color={theme.secondary} numberOfLines={3}>
+              {task.progress}
+            </Text>
+          )}
+        </View>
+      )}
+      {expanded && !reason && (
         <View layout={{ flexDirection: "row", flexWrap: "wrap", gap: 12, alignItems: "center" }}>
-          {chatEnabled(helper) && (
+          {chatEnabled(helper) && options.length === 0 && (
             <Pressable
               onPress={() =>
                 void openChat({ environmentId, threadId }, { id: helper, name }, openSideChat)
@@ -659,17 +734,24 @@ function TeamPanel({
               </Text>
             </Pressable>
           )}
-          {working?.childThreadId && (
-            <StopHelper
-              environmentId={environmentId}
-              threadId={threadId}
-              childThreadId={working.childThreadId}
-            />
+          {task && childThreadId && (
+            <Pressable
+              onPress={() =>
+                openSideChat({ environmentId, threadId: childThreadId }, task.title || task.id)
+              }
+            >
+              <Text fontSize={13} color={theme.primary}>
+                {m(viewTaskLabel)}
+              </Text>
+            </Pressable>
+          )}
+          {task && isActiveCompanionTask(task) && (
+            <StopHelper key={task.id} environmentId={environmentId} task={task} />
           )}
         </View>
       )}
       {expanded && lines.length > 0 && (
-        <ScrollView layout={{ flex: undefined, maxHeight: 168 }}>
+        <ScrollView key={task?.id} layout={{ flex: undefined, maxHeight: 168 }}>
           <ScrollViewContent layout={{ gap: 6 }}>
             {lines.map((line) => (
               <NitroTeamBubble
@@ -683,12 +765,12 @@ function TeamPanel({
           </ScrollViewContent>
         </ScrollView>
       )}
-      {expanded && (
+      {expanded && !reason && (
         <Pressable
           onPress={() => {
             if (!busy)
               void prompt({
-                title: "@" + name,
+                title: "@" + name + (task?.title ? " · " + task.title : ""),
                 initialValue: question,
                 confirmText: m(msg("Send")),
               }).then((text) => {
@@ -698,7 +780,29 @@ function TeamPanel({
                   setError(msg("Shorten your question to 500 characters or fewer."));
                   return;
                 }
-                run({ type: "mention", threadId, helperId: helper, text: text.trim() });
+                // The team can change while the native prompt is open.
+                const latestSettings = appAtomRegistry.get(
+                  serverEnvironment.settingsValueAtom(environmentId),
+                );
+                const latestTeam = AsyncResult.getOrElse(appAtomRegistry.get(teamAtom), () => null);
+                const latest =
+                  latestSettings && latestTeam
+                    ? companionConversation(latestSettings, latestTeam, threadId, target)
+                    : null;
+                if (!latest || latest.reason) {
+                  void showAlert(
+                    m(msg("Ask about this task")),
+                    m(mentionFailureMessage(latest?.reason ?? "task_unavailable")),
+                  );
+                  return;
+                }
+                run({
+                  type: "mention",
+                  threadId,
+                  helperId: helper,
+                  assignmentId: task?.id ?? null,
+                  text: text.trim(),
+                });
               });
           }}
         >

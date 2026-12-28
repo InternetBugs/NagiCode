@@ -2,14 +2,19 @@ import type {
   EnvironmentProject,
   EnvironmentThreadShell,
 } from "@t3tools/client-runtime/state/shell";
+import { resolveSubagentStopTarget } from "@t3tools/client-runtime/state/thread-subagents";
 import {
   companionRoster,
+  companionTaskTarget,
+  isActiveCompanionTask,
+  NodeId,
   threadCompanions,
   type CompanionAssignment,
   type CompanionPortraitAction,
   type CompanionTeam,
   type CompanionTeamCommand,
   type EnvironmentId,
+  type OrchestrationV2Subagent,
   type ServerSettings,
   type ThreadId,
 } from "@t3tools/contracts";
@@ -156,42 +161,117 @@ export function companionSidebar(
   };
 }
 
+export type CompanionTarget = {
+  readonly leadId: string;
+  readonly helperId: string;
+  readonly assignmentId: string | null | undefined;
+};
+
 export function companionConversation(
   settings: Settings,
   team: CompanionTeam,
   threadId: ThreadId,
-  target: string | undefined,
+  target: CompanionTarget | null,
 ) {
   const { leadId, invited, active, authors, roster } = companionMembers(settings, team, threadId);
+  if (!leadId) return null;
   const tasks = team.assignments.filter(
-    (task) => task.threadId === threadId && task.status !== "cancelled",
+    (task) => task.threadId === threadId && task.lead.id === leadId && task.status !== "cancelled",
   );
   const recent = tasks.findLast(
-    (task) =>
-      !task.settled &&
-      task.lead.id === leadId &&
-      task.helper.id !== leadId &&
-      roster.has(task.helper.id),
+    (task) => !task.settled && task.helper.id !== leadId && roster.has(task.helper.id),
   );
   if (recent && !authors.some((author) => author.id === recent.helper.id))
     authors.push(recent.helper);
-  const helper =
-    authors.find((author) => author.id === target && author.id !== leadId)?.id ??
-    active[0] ??
-    recent?.helper.id ??
-    invited[0];
-  const relevant = tasks.filter((task) => task.helper.id === helper);
-  const focused = relevant.at(-1);
-  const current = focused
-    ? tasks.filter((task) => task.lead.id === focused.lead.id && task.runId === focused.runId)
-    : [];
+
+  const resolve = (helperId: string, assignmentId?: string | null) =>
+    companionTaskTarget(tasks, {
+      threadId,
+      leadId,
+      helperId,
+      invited: invited.includes(helperId),
+      assignmentId,
+    });
+  const pick = (helperId: string): CompanionTarget => {
+    const { task, reason } = resolve(helperId);
+    return { leadId, helperId, assignmentId: reason ? undefined : (task?.id ?? null) };
+  };
+  const helper = target?.helperId ?? active[0] ?? recent?.helper.id ?? invited[0];
+  const selected = helper ? resolve(helper, target?.assignmentId) : null;
+  const choices = selected?.choices ?? [];
+  const validHelper = helper && helper !== leadId && roster.has(helper);
+  const choosing = target !== null && target.assignmentId === undefined;
+  const unavailable =
+    target && (!validHelper || target.leadId !== leadId || (choosing && !choices.length));
+  const reason = unavailable
+    ? "task_unavailable"
+    : choosing
+      ? "choose_task"
+      : (selected?.reason ?? null);
+  const task = reason ? undefined : selected?.task;
+  const focused = task ?? recent;
+  const current =
+    !target && focused ? tasks.filter((item) => item.runId === focused.runId) : task ? [task] : [];
+  const options =
+    validHelper && target && (choices.length > 1 || choices[0]?.id !== task?.id)
+      ? companionTaskOptions(choices)
+      : [];
   const canChat = (id: string) => id !== leadId && (invited.includes(id) || active.includes(id));
-  return { leadId, invited, active, authors, helper, relevant, current, tasks, canChat };
+  const needsChoice = (id: string) => resolve(id).choices.length > 1;
+  return {
+    leadId,
+    invited,
+    authors,
+    helper,
+    tasks,
+    current,
+    task,
+    options,
+    reason,
+    canChat,
+    needsChoice,
+    pick,
+  };
+}
+
+function companionTaskOptions(choices: readonly CompanionAssignment[]) {
+  const titles = new Set<string>();
+  const repeated = new Set<string>();
+  for (const choice of choices) {
+    if (titles.has(choice.title)) repeated.add(choice.title);
+    titles.add(choice.title);
+  }
+  return choices.map(({ id, title }) => ({
+    id,
+    label: title && repeated.has(title) ? id + " · " + title : title || id,
+  }));
+}
+
+export function companionStopTarget(
+  task: CompanionAssignment,
+  subagents: readonly OrchestrationV2Subagent[] | undefined,
+) {
+  const subagent = subagents?.find((item) => item.id === task.id) ?? null;
+  if (!isActiveCompanionTask(task)) return { subagent, stopTarget: null };
+  // Assignment IDs are the parent's subagent node IDs, including tasks without a child thread.
+  const stopTarget = subagent
+    ? subagent.threadId === task.threadId &&
+      subagent.runId === task.runId &&
+      subagent.childThreadId === task.childThreadId
+      ? resolveSubagentStopTarget(subagent)
+      : null
+    : {
+        kind: "subagent" as const,
+        input: { threadId: task.threadId, subagentId: NodeId.make(task.id) },
+      };
+  return { subagent, stopTarget };
 }
 
 export function companionPose(tasks: readonly CompanionAssignment[], helperId: string) {
   const group = tasks.filter((task) => task.helper.id === helperId);
-  const task = group.findLast((task) => task.status === "working") ?? group.at(-1);
+  const active = group.filter(isActiveCompanionTask);
+  const task =
+    active.findLast((task) => task.status === "working") ?? active.at(-1) ?? group.at(-1);
   const last = task?.lines.at(-1);
   const action: CompanionPortraitAction =
     task?.status === "working"
@@ -203,5 +283,5 @@ export function companionPose(tasks: readonly CompanionAssignment[], helperId: s
         : task?.status === "failed"
           ? "failed"
           : "waiting";
-  return { action, at: last?.at ?? task?.at ?? null };
+  return { action, at: last?.at ?? task?.at ?? null, count: active.length, status: task?.status };
 }

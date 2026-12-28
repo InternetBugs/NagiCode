@@ -303,7 +303,11 @@ export function agentTeamForm(
       fields: presetFields(
         preset,
         roster,
-        (patch) => update({ presets: settings.presets.with(index, { ...preset, ...patch }) }),
+        (patch) => {
+          const presets = [...settings.presets];
+          presets[index] = { ...preset, ...patch };
+          update({ presets });
+        },
         () => update({ presets: settings.presets.filter((_, i) => i !== index) }),
         m,
       ),

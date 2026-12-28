@@ -883,6 +883,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
             environmentId={props.environmentId}
             threadId={props.selectedThread.id}
             draft={Boolean(props.isDraft)}
+            projectId={props.selectedThread.projectId}
           />
           {props.turnMetricsLabel != null ? (
             <View className="min-w-0 shrink px-2">

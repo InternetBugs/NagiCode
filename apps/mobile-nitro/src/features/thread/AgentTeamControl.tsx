@@ -2,6 +2,11 @@ import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { AuthOrchestrationReadScope } from "@t3tools/contracts";
 import { T3UIKit } from "app-t3uikit";
 import { Atom } from "effect/reactivity";
+import { type StackNavigationProp, useNavigation } from "nitro-ui-navigation";
+import type { DetailRoutes } from "../../routes.ts";
+import { environmentPresentations } from "../../state/environments.ts";
+import { useThreadInspectorPreviewOpener } from "./threadInspectorContext.ts";
+import type { OpenChild } from "./AgentTeamTasks.tsx";
 import { renderRoot, Text, View, ViewController } from "nitro-ui-renderer";
 
 import { useMessages } from "../../i18n/messages.ts";
@@ -67,7 +72,9 @@ const ui: TeamUI = {
   ),
 };
 
-const targetAtom = Atom.make<TeamTarget | null>(null).pipe(Atom.keepAlive);
+const targetAtom = Atom.make<(TeamTarget & { openChild: OpenChild }) | null>(null).pipe(
+  Atom.keepAlive,
+);
 let sheet: ViewController | undefined;
 let native: T3UIKit | undefined;
 const uikit = () => (native ??= new T3UIKit());
@@ -80,15 +87,19 @@ function TeamSheet() {
       target={target}
       server={serverEnvironment}
       registry={appAtomRegistry}
+      openChild={(child, title) => {
+        uikit().dismissSheet();
+        target.openChild(child, title);
+      }}
       ui={ui}
       m={m}
     />
   ) : null;
 }
 
-function openSheet(target: TeamTarget, title: string) {
+function openSheet(target: TeamTarget, title: string, openChild: OpenChild) {
   if (appAtomRegistry.get(targetAtom)) return;
-  appAtomRegistry.set(targetAtom, target);
+  appAtomRegistry.set(targetAtom, { ...target, openChild });
   if (!sheet) {
     sheet = new ViewController();
     renderRoot(
@@ -116,6 +127,25 @@ function TeamButton(target: TeamTarget) {
   const m = useMessages();
   const theme = useTheme();
   const { enabled, label, state, canEdit } = useAgentTeam(serverEnvironment, target, m);
+  const navigation = useNavigation<StackNavigationProp<DetailRoutes>>();
+  const preview = useThreadInspectorPreviewOpener();
+  const openChild: OpenChild = (child, title) => {
+    if (!navigation.isFocused()) return;
+    const own = appAtomRegistry
+      .get(environmentPresentations.presentationsAtom)
+      .get(child.environmentId);
+    if (child.environmentId !== target.environmentId && own?.connection.phase !== "connected") {
+      const linked = {
+        ...child,
+        title,
+        viaEnvironmentId: target.environmentId,
+        label: own?.entry.target.label ?? String(child.environmentId),
+      };
+      if (preview) preview({ type: "linkedThread", ...linked });
+      else navigation.push("LinkedThread", linked);
+    } else if (preview) preview({ type: "thread", ...child, title });
+    else navigation.push("Thread", { ...child, title, subtitle: "" });
+  };
   if (!canEdit && !enabled && !state?.tasks.length) return null;
   const color = enabled ? theme.primaryText : theme.muted;
   return (
@@ -129,7 +159,7 @@ function TeamButton(target: TeamTarget) {
         paddingRight: 8,
         flexShrink: 1,
       }}
-      onPress={() => openSheet(target, m(agentTeamTitle))}
+      onPress={() => openSheet(target, m(agentTeamTitle), openChild)}
     >
       <Icon name="point.3.connected.trianglepath.dotted" size={16} color={color} />
       <Text

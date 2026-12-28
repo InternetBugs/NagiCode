@@ -1437,7 +1437,11 @@ export function Composer(props: {
       <View
         layout={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}
       >
-        <AgentTeamControl {...props.threadRef} draft={props.onSend !== undefined} />
+        <AgentTeamControl
+          {...props.threadRef}
+          draft={props.onSend !== undefined}
+          projectId={picks.projectId}
+        />
         <View layout={{ flexShrink: 1, minWidth: 0 }}>
           <TurnMetricsControl threadRef={props.threadRef} />
         </View>

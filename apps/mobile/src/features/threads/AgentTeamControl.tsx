@@ -18,6 +18,8 @@ import { Sheet } from "../../components/ui/Sheet";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { serverEnvironment } from "../../state/server";
 import { useEnvironmentScope } from "../../state/session";
+import { environmentPresentations } from "../../state/presentation";
+import { useOpenLinkedThread, useOpenLinkedThreadRead } from "./useOpenLinkedThread";
 
 const ui: TeamUI = {
   Page({ children }) {
@@ -56,6 +58,7 @@ const ui: TeamUI = {
   Field: ({ label, initial, onChange, editable }) => (
     <AppTextInput
       accessibilityLabel={label}
+      placeholder={label}
       defaultValue={initial}
       editable={editable}
       onChangeText={onChange}
@@ -79,6 +82,8 @@ function TeamButton(target: TeamTarget) {
   const m = useMessages();
   const { enabled, label, canEdit, state } = useAgentTeam(serverEnvironment, target, m);
   const [open, setOpen] = useState(false);
+  const openThread = useOpenLinkedThread();
+  const openLinked = useOpenLinkedThreadRead();
   if (!canEdit && !enabled && !state?.tasks.length) return null;
   return (
     <>
@@ -96,6 +101,25 @@ function TeamButton(target: TeamTarget) {
             ui={ui}
             server={serverEnvironment}
             registry={appAtomRegistry}
+            openChild={(child, title) => {
+              setOpen(false);
+              const remote = child.environmentId !== target.environmentId;
+              const own = appAtomRegistry
+                .get(environmentPresentations.presentationsAtom)
+                .get(child.environmentId);
+              if (remote && own?.connection.phase !== "connected") {
+                openLinked(
+                  child,
+                  {
+                    viaEnvironmentId: target.environmentId,
+                    label: own?.entry.target.label ?? String(child.environmentId),
+                  },
+                  title,
+                );
+              } else {
+                openThread(child);
+              }
+            }}
             m={m}
           />
         </Sheet>

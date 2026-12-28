@@ -6,17 +6,22 @@ import {
   AgentTeamError,
   type AgentTeamState,
   type ScopedThreadRef,
+  type ProjectId,
 } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 import { AsyncResult, type AtomRegistry } from "effect/reactivity";
 import { type M, msg } from "gt-i18n";
 import { type ComponentType, type ReactNode, useRef, useState } from "react";
 import { agentTeamDraftAtom, type AgentTeamDraft } from "./agentTeamDraft.ts";
+import { GoalCard, TaskDetails, TaskSummary, type OpenChild } from "./AgentTeamTasks.tsx";
 
-export type TeamTarget = ScopedThreadRef & { draft: boolean };
-type Server = Pick<
+export type TeamTarget = ScopedThreadRef & {
+  draft: boolean;
+  projectId?: ProjectId | null | undefined;
+};
+export type TeamServer = Pick<
   ReturnType<typeof createServerEnvironmentAtoms>,
-  "agentTeam" | "agentTeamAction"
+  "agentTeam" | "agentTeamAction" | "configValueAtom" | "settingsValueAtom"
 >;
 type ChatAction = Exclude<AgentTeamAction, { type: "settings" }>;
 type Container = ComponentType<{ children: ReactNode }>;
@@ -52,7 +57,7 @@ const stateLabels = {
   completed: msg("Completed"),
 } satisfies Record<AgentTeamState["status"], string>;
 
-export function useAgentTeam(server: Server, target: TeamTarget, m: M) {
+export function useAgentTeam(server: TeamServer, target: TeamTarget, m: M) {
   const { environmentId, threadId, draft } = target;
   const result = useAtomValue(
     server.agentTeam({
@@ -209,7 +214,8 @@ function Configuration(props: {
 
 export function AgentTeamPanel(props: {
   target: TeamTarget;
-  server: Server;
+  server: TeamServer;
+  openChild: OpenChild;
   registry: AtomRegistry.AtomRegistry;
   m: M;
   ui: TeamUI;
@@ -227,6 +233,11 @@ export function AgentTeamPanel(props: {
   const [error, setError] = useState<string | null>(null);
   const [dirty, setDirty] = useState(false);
   const [editing, setEditing] = useState(false);
+  const [taskId, setTaskId] = useState<string | null>(null);
+  const selectTask = (id: string | null) => {
+    setError(null);
+    setTaskId(id);
+  };
   const run = async (input: ChatAction) => {
     if (!canEdit || running.current) return false;
     running.current = true;
@@ -291,6 +302,22 @@ export function AgentTeamPanel(props: {
       </Page>
     );
 
+  const delivered = "deliveredToSource" in state && state.deliveredToSource === true;
+  const controls = { state, target, m, ui: props.ui, canEdit: canEdit && !delivered, busy, run };
+  const task = state.tasks.find((item) => item.id === taskId);
+  if (task) {
+    return (
+      <TaskDetails
+        key={task.id}
+        {...controls}
+        server={server}
+        task={task}
+        openChild={props.openChild}
+        error={error}
+        onBack={() => selectTask(null)}
+      />
+    );
+  }
   const config =
     target.draft && pending ? pending : { concurrency: state.concurrency, preset: state.preset };
   const save = async (next: AgentTeamDraft | null) => {
@@ -323,10 +350,11 @@ export function AgentTeamPanel(props: {
               .join(" · ")}
           </Label>
         ) : null}
+        {delivered ? <Label>{m(msg("Merged into target"))}</Label> : null}
         {state.message ? <Label>{state.message}</Label> : null}
         {error ? <Label tone="error">{error}</Label> : null}
         {busy ? <Label tone="muted">{m(msg("Saving…"))}</Label> : null}
-        {enabled && canEdit && !dirty ? (
+        {enabled && canEdit && !dirty && !delivered ? (
           <Button
             label={editing ? m(cancel) : m(msg("Configure team"))}
             disabled={busy}
@@ -335,7 +363,7 @@ export function AgentTeamPanel(props: {
         ) : null}
         {!canEdit ? <Label tone="muted">{m(msg("Read only"))}</Label> : null}
       </Card>
-      {canEdit && (!enabled || editing || dirty) ? (
+      {canEdit && !delivered && (!enabled || editing || dirty) ? (
         <Configuration
           key={JSON.stringify(config)}
           ui={props.ui}
@@ -349,6 +377,20 @@ export function AgentTeamPanel(props: {
           cancelDirty={() => setDirty(false)}
           save={(next) => void save(next)}
         />
+      ) : null}
+      {!target.draft && !dirty && (enabled || state.tasks.length > 0) ? (
+        <>
+          <GoalCard {...controls} />
+          {state.tasks.map((item) => (
+            <TaskSummary
+              key={item.id}
+              task={item}
+              ui={props.ui}
+              m={m}
+              onSelect={() => selectTask(item.id)}
+            />
+          ))}
+        </>
       ) : null}
     </Page>
   );

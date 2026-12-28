@@ -251,6 +251,7 @@ def run_build_mode() -> int:
 
         try:
             _, poll_body = api_request("GET", poll_url, token)
+            poll_decoded = json.loads(poll_body.decode("utf-8"))
             transient_errors = 0
             not_found_count = 0
         except urllib.error.HTTPError as exc:
@@ -267,16 +268,15 @@ def run_build_mode() -> int:
             detail = exc.read().decode("utf-8", errors="replace")[:500]
             print(f"::error::Failed to poll Codemagic build {build_id} (HTTP {exc.code}): {detail}", file=sys.stderr)
             return 1
-        except urllib.error.URLError as exc:
+        except (urllib.error.URLError, json.JSONDecodeError, UnicodeDecodeError) as exc:
             if transient_errors < 5:
                 transient_errors += 1
-                print(f"Transient network error while polling ({exc}); retrying...", flush=True)
+                print(f"Transient poll error ({exc}); retrying...", flush=True)
                 time.sleep(poll_interval)
                 continue
-            print(f"::error::Repeated network errors while polling Codemagic build {build_id}: {exc}", file=sys.stderr)
+            print(f"::error::Repeated errors while polling Codemagic build {build_id}: {exc}", file=sys.stderr)
             return 1
 
-        poll_decoded = json.loads(poll_body.decode("utf-8"))
         data = poll_decoded.get("data") if isinstance(poll_decoded.get("data"), dict) else poll_decoded
         cur_status = str(data.get("status") or "unknown")
         elapsed_s = int(time.monotonic() - started_at)

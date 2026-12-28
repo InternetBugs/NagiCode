@@ -9,7 +9,6 @@ workflows:
       xcode: latest
       cocoapods: default
       vars:
-        MOBILE_VERSION: ""
         MOBILE_VERSION_CODE: "6"
         NODE_OPTIONS: "--max-old-space-size=4096"
         EXPO_NO_GIT_STATUS: "1"
@@ -142,7 +141,6 @@ workflows:
       groups:
         - macos_signing
       vars:
-        DESKTOP_VERSION: ""
         MACOS_ARCH: "arm64"
         MACOS_TARGET: "zip"
         INCLUDE_CLI: "false"

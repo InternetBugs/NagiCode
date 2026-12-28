@@ -93,6 +93,41 @@ const repos = Effect.gen(function* () {
   return { root, origin, laptop, box, outDir };
 });
 
+it.live("returns a committed team task only to its clean, unchanged branch", () =>
+  Effect.gen(function* () {
+    const { laptop, box } = yield* repos;
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const git = yield* HandoffGit.HandoffGit;
+    const baseSha = yield* sh(laptop, ["rev-parse", "HEAD"]);
+    const local = { cwd: laptop, branch: "agent/login", baseSha };
+    const remote = { cwd: box, branch: "peer/login", baseSha };
+    yield* sh(laptop, ["checkout", "-qb", local.branch]);
+    yield* sh(box, ["checkout", "-qb", remote.branch]);
+    const empty = yield* git.packTask(remote);
+    yield* git.receiveTask(local, empty);
+    yield* fs.writeFileString(path.join(box, "app.ts"), "committed on peer\n");
+    assert.match((yield* Effect.flip(git.packTask(remote))).message, /uncommitted/);
+    yield* sh(box, ["commit", "-qam", "peer change"]);
+    const bundle = yield* git.packTask(remote);
+    yield* fs.writeFileString(path.join(laptop, "app.ts"), "local work\n");
+    assert.match((yield* Effect.flip(git.receiveTask(local, bundle))).message, /uncommitted/);
+    assert.equal(yield* fs.readFileString(path.join(laptop, "app.ts")), "local work\n");
+    yield* sh(laptop, ["commit", "-qam", "local work"]);
+    yield* Effect.flip(git.receiveTask(local, bundle));
+    yield* sh(laptop, ["checkout", "-qb", "agent/other", baseSha]);
+    yield* Effect.flip(git.receiveTask(local, bundle));
+    const fresh = { ...local, branch: "agent/other" };
+    yield* Effect.flip(git.receiveTask(fresh, { ...bundle, tip: "a".repeat(40) }));
+    assert.equal(yield* sh(laptop, ["rev-parse", "HEAD"]), baseSha);
+    yield* git.receiveTask(fresh, bundle);
+    yield* git.receiveTask(fresh, bundle);
+    assert.equal(yield* sh(laptop, ["rev-parse", "HEAD"]), bundle.tip);
+    assert.equal(yield* fs.readFileString(path.join(laptop, "app.ts")), "committed on peer\n");
+    assert.equal(yield* sh(laptop, ["rev-parse", "main"]), baseSha);
+  }).pipe(Effect.scoped, Effect.provide(layer)),
+);
+
 /** The laptop's thread: an unpushed commit on a branch, then uncommitted work. */
 const workOnLaptop = (laptop: string) =>
   Effect.gen(function* () {
@@ -1910,11 +1945,9 @@ it.layer(layer)("handing a thread's git work to another checkout", (it) => {
         yield* workOnLaptop(laptop);
         const packed = yield* handoff.pack({ cwd: laptop, handoffId: "h4", outDir });
         assert.isFalse(
-          (yield* sh(packed.bundlePath.replace(/\/[^/]+$/, ""), [
-            "bundle",
-            "list-heads",
-            packed.bundlePath,
-          ])).includes(yield* sh(laptop, ["rev-parse", "main"])),
+          (yield* sh(outDir, ["bundle", "list-heads", packed.bundlePath])).includes(
+            yield* sh(laptop, ["rev-parse", "main"]),
+          ),
         );
         const applied = yield* handoff.apply({
           repoRoot: box,

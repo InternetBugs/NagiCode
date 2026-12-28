@@ -122,8 +122,8 @@ it("a task reports on itself and never on another task", () => {
   const current = team({
     status: "running",
     tasks: [
-      job("login", { childThreadId }),
-      job("settings", { childThreadId: otherChildThreadId }),
+      job("login", { childThreadId, status: "working" }),
+      job("settings", { childThreadId: otherChildThreadId, status: "working" }),
     ],
   });
   const own = applyProgress(
@@ -134,8 +134,13 @@ it("a task reports on itself and never on another task", () => {
   );
   assert.ok(!("reason" in own));
   assert.strictEqual(own.tasks[0]?.progress, "core done");
+  const accepted = team({ tasks: [job("login", { childThreadId, status: "merged" })] });
+  assert.deepStrictEqual(
+    applyProgress(accepted, childThreadId, { action: "progress", verification: "stale" }, 13),
+    { reason: "blocked", message: "This assignment is no longer active." },
+  );
   assert.strictEqual(own.tasks[0]?.verification, "vp test run passed");
-  assert.strictEqual(own.tasks[0]?.status, "queued");
+  assert.strictEqual(own.tasks[0]?.status, "working");
 
   const appended = applyProgress(own, childThreadId, { action: "progress", text: "second" }, 10);
   assert.ok(!("reason" in appended));

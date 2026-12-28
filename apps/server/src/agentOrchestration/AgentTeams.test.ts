@@ -284,8 +284,25 @@ it.live("applies task controls to the named task and refuses the ones without a 
       "unavailable",
     );
 
+    yield* store.change(threadId, (team) => ({
+      ...team,
+      tasks: [
+        ...team.tasks,
+        ...["stop", "skip", "resume"].map((id) => ({
+          ...newJob({ id, title: id, description: "" }, now),
+          status: "working" as const,
+        })),
+      ],
+    }));
     assert.strictEqual((yield* act({ type: "pause", threadId })).status, "paused");
-    assert.strictEqual((yield* act({ type: "resume", threadId })).status, "running");
+    yield* act({ type: "task", threadId, taskId: "stop", action: "stop" });
+    yield* act({ type: "task", threadId, taskId: "skip", action: "skip" });
+    const resumed = yield* act({ type: "resume", threadId });
+    assert.strictEqual(resumed.status, "running");
+    assert.deepStrictEqual(
+      resumed.tasks.slice(-3).map((item) => item.status),
+      ["cancelled", "skipped", "queued"],
+    );
     assert.strictEqual((yield* Effect.flip(act({ type: "keep", threadId }))).reason, "blocked");
 
     const settings = yield* act({

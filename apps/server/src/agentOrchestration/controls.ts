@@ -119,9 +119,9 @@ function changeJob(job: Job, action: TaskAction, now: number): Job | undefined {
       return { ...current, status: "paused", previousStatus: job.status };
     case "stop":
       if (!occupying(job) && job.status !== "paused") return undefined;
-      return { ...current, status: "cancelled" };
+      return { ...current, status: "cancelled", pausedByTeam: false };
     case "skip":
-      return { ...current, status: "skipped" };
+      return { ...current, status: "skipped", pausedByTeam: false };
     case "priority":
       return action.priority === undefined ? undefined : { ...current, priority: action.priority };
     case "review":
@@ -216,7 +216,9 @@ export const control = Effect.fn("AgentTeams.control")(function* (
         message: "",
         leadRetries: 0,
         tasks: current.tasks.map((job) =>
-          job.pausedByTeam ? queueAgain(job, now, "Resume the team goal.") : job,
+          job.status === "paused" && job.pausedByTeam
+            ? queueAgain(job, now, "Resume the team goal.")
+            : job,
         ),
       };
     }
@@ -226,7 +228,7 @@ export const control = Effect.fn("AgentTeams.control")(function* (
       ...current,
       status: action === "pause" ? "paused" : "stopped",
       tasks: current.tasks.map((job) =>
-        occupying(job) || job.pausedByTeam
+        occupying(job) || (job.status === "paused" && job.pausedByTeam)
           ? {
               ...job,
               status: action === "pause" ? ("paused" as const) : ("cancelled" as const),

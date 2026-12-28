@@ -76,7 +76,9 @@ export function gateDispatch(
   if (
     ledger.teams.some(
       (team) =>
-        (team.threadId === request.parentThreadId && team.integration !== undefined) ||
+        (team.threadId === request.parentThreadId &&
+          team.integration !== undefined &&
+          (team.enabled || team.status === "draining")) ||
         team.tasks.some(
           (job) =>
             job.childThreadId === request.callerThreadId ||

@@ -119,6 +119,9 @@ export function applyProgress(
       message: "A task can only report on itself. The main window reports for other tasks.",
     };
   }
+  if (callerThreadId !== team.threadId && !occupying(task)) {
+    return { reason: "blocked", message: "This assignment is no longer active." };
+  }
   const text = input.text?.trim();
   const updated: Job = {
     ...task,

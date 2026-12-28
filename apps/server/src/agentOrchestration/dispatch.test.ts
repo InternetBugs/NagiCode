@@ -156,6 +156,17 @@ it.live("refuses work that the team plan does not cover", () =>
     assert.strictEqual((yield* gate({ ...remote, planMode: true })).type, "reserve");
     yield* store.change(threadId, (team) => ({ ...team, enabled: false, status: "draining" }));
     assert.strictEqual(refusal(yield* gate({}))?.code, "capability_denied");
+    const ordinaryChild = {
+      parentThreadId: threadId,
+      callerThreadId: ThreadId.make("thread:new-child"),
+    };
+    assert.strictEqual(refusal(yield* gate(ordinaryChild))?.code, "capability_denied");
+    yield* store.change(threadId, (team) => ({ ...team, status: "off" }));
+    assert.strictEqual((yield* gate(ordinaryChild)).type, "passthrough");
+    assert.strictEqual(
+      refusal(yield* gate({ callerThreadId: childThreadId }))?.code,
+      "capability_denied",
+    );
   }).pipe(Effect.scoped, Effect.provide(layer)),
 );
 

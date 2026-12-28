@@ -1,9 +1,10 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { ThreadId } from "@t3tools/contracts";
+import { type OrchestratorMcpTarget, ProviderInstanceId, ThreadId } from "@t3tools/contracts";
 import { assert, it } from "@effect/vitest";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
@@ -16,15 +17,14 @@ import { make } from "./AgentTeams.ts";
 import {
   type DispatchDecision,
   type DispatchRequest,
-  dispatchedJob,
-  failedJob,
   gateDispatch,
-  openTaskCheckout,
-  reservedJob,
+  recordTeamTask,
+  reserveTeamTask,
   taskBrief,
+  teamDispatchTarget,
 } from "./dispatch.ts";
 import * as Git from "./git.ts";
-import { type Job, newJob } from "./team.ts";
+import { type Job, newJob, type Team } from "./team.ts";
 import * as TeamStore from "./TeamStore.ts";
 
 const threadId = ThreadId.make("thread:dispatch-test");
@@ -49,6 +49,8 @@ const request = (overrides: Partial<DispatchRequest> = {}): DispatchRequest => (
 
 const refusal = (decision: DispatchDecision) =>
   decision.type === "refuse" ? decision.refusal : null;
+
+const model = (id: string) => ({ instanceId: ProviderInstanceId.make(id), model: id });
 
 const fixture = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
@@ -90,7 +92,9 @@ const fixture = Effect.gen(function* () {
   const gate = Effect.fn("fixture.gate")(function* (overrides: Partial<DispatchRequest>) {
     return gateDispatch(yield* store.read, request(overrides), yield* Clock.currentTimeMillis);
   });
-  return { git, store, plan, job, now, gate, run, act };
+  const task = (id: string) =>
+    Effect.map(store.read, (ledger) => ledger.teams[0]?.tasks.find((item) => item.id === id));
+  return { git, store, plan, job, now, gate, run, act, task };
 });
 
 it.live("leaves ordinary threads and children of ordinary threads alone", () =>
@@ -129,42 +133,128 @@ it.live("refuses work that the team plan does not cover", () =>
   }).pipe(Effect.scoped, Effect.provide(layer)),
 );
 
-it.live("keeps a reserved task's worktree for a replay and records what happened", () =>
+it.live("takes one slot per task, keeps its worktree for a retry and records what happened", () =>
   Effect.gen(function* () {
-    const { gate, git, job, now, plan, run, store } = yield* fixture;
+    const { git, job, now, plan, run, store, task } = yield* fixture;
     yield* plan([job("login", { paths: ["src/login"] })]);
-    const decision = yield* gate({});
-    assert.strictEqual(decision.type, "reserve");
-    if (decision.type !== "reserve") return;
 
-    const checkout = yield* openTaskCheckout(git, decision.team, decision.job);
+    const reserved = yield* reserveTeamTask(store, git, request({}), now);
+    const checkout = reserved?.checkout;
+    assert.isDefined(checkout);
+    if (reserved === undefined || checkout === undefined) return;
     assert.match(checkout.branch, /^agent\//);
     assert.strictEqual(
       yield* run(checkout.cwd, "rev-parse", "HEAD"),
-      decision.team.integration?.baseSha,
+      reserved.team.integration?.baseSha,
     );
+    const started = yield* task("login");
+    assert.strictEqual(started?.status, "starting");
+    assert.strictEqual(started?.attempts, 1);
+    assert.strictEqual(started?.worktreePath, checkout.cwd);
+    assert.strictEqual(started?.branch, checkout.branch);
 
-    const reserved = reservedJob(decision.job, checkout, now, false);
-    assert.strictEqual(reserved.status, "starting");
-    assert.strictEqual(reserved.attempts, 1);
-    yield* store.change(threadId, (team) => ({ ...team, tasks: [reserved] }));
+    const second = yield* Effect.exit(reserveTeamTask(store, git, request({}), now));
+    assert.isTrue(Exit.isFailure(second));
+    assert.strictEqual((yield* task("login"))?.attempts, 1);
 
-    const replay = yield* gate({ isRetry: true });
-    assert.strictEqual(replay.type, "reuse");
-    if (replay.type !== "reuse") return;
-    const again = yield* openTaskCheckout(git, replay.team, replay.job);
-    assert.strictEqual(again.cwd, checkout.cwd);
-    assert.isFalse(again.owned);
+    const replay = yield* reserveTeamTask(store, git, request({ isRetry: true }), now);
+    assert.isUndefined(replay?.checkout);
+    assert.strictEqual(replay?.job.attempts, 1);
 
-    const running = dispatchedJob(reserved, { childThreadId, delegateId: "node:1" }, now);
-    assert.strictEqual(running.status, "working");
-    assert.strictEqual(running.childThreadId, childThreadId);
+    yield* recordTeamTask(store, threadId, "login", now, {
+      type: "dispatched",
+      childThreadId,
+      delegateId: "node:1",
+    });
+    const running = yield* task("login");
+    assert.strictEqual(running?.status, "working");
+    assert.strictEqual(running?.childThreadId, childThreadId);
+    assert.strictEqual(running?.delegateId, "node:1");
 
-    const failed = failedJob(running, "provider unavailable", now);
-    assert.strictEqual(failed.status, "failed");
-    assert.match(failed.progress, /provider unavailable/);
+    yield* recordTeamTask(store, threadId, "login", now, {
+      type: "failed",
+      reason: "provider unavailable",
+    });
+    const failed = yield* task("login");
+    assert.strictEqual(failed?.status, "failed");
+    assert.match(failed?.progress ?? "", /provider unavailable/);
 
-    assert.match(taskBrief(reserved), /src\/login/);
-    assert.match(taskBrief(reserved), /agent_team/);
+    const retried = yield* reserveTeamTask(store, git, request({}), now);
+    assert.isFalse(retried?.checkout?.owned);
+    assert.strictEqual(retried?.checkout?.cwd, checkout.cwd);
+    assert.strictEqual((yield* task("login"))?.attempts, 2);
+
+    const briefJob = yield* task("login");
+    if (briefJob === undefined) return;
+    assert.match(taskBrief(briefJob), /src\/login/);
+    assert.match(taskBrief(briefJob), /agent_team/);
+    assert.notMatch(taskBrief(job("tests")), /You own these paths/);
+  }).pipe(Effect.scoped, Effect.provide(layer)),
+);
+
+it.live("picks a team task's model from the most specific source", () =>
+  Effect.gen(function* () {
+    const { job, plan, store } = yield* fixture;
+    yield* plan([job("login")]);
+    const base: Team | undefined = (yield* store.read).teams[0];
+    if (base === undefined) return;
+    const requested = { model: "requested" };
+    const companion = { model: "companion" };
+    const withSettings = (settings: Partial<Team["settings"]>, preset: string | null = null) => ({
+      ...base,
+      preset,
+      settings: { ...base.settings, ...settings },
+    });
+    const preset = {
+      name: "squad",
+      members: [],
+      roles: {},
+      models: { implementation: model("preset") },
+      concurrency: 5,
+    };
+    const pick = (
+      team: Team,
+      overrides: Partial<Job>,
+      ask: OrchestratorMcpTarget | undefined,
+      friend: OrchestratorMcpTarget | undefined,
+    ) => teamDispatchTarget(team, { ...job("login", overrides), ...overrides }, ask, friend)?.model;
+    const none = undefined;
+    const role = withSettings({ models: { implementation: model("role") } });
+    const squad = withSettings(
+      { models: { implementation: model("role") }, presets: [preset] },
+      "squad",
+    );
+    const fallen = withSettings(
+      {
+        models: { implementation: model("role") },
+        presets: [preset],
+        fallbacks: { implementation: [model("fallback")] },
+      },
+      "squad",
+    );
+    const attempts = (count: number) => ({ attempts: count });
+
+    // What the coordinator passed in only fills a gap the team has no answer for.
+    assert.strictEqual(pick(base, {}, none, none), undefined);
+    assert.strictEqual(pick(base, {}, requested, none), "requested");
+    assert.strictEqual(pick(base, {}, none, companion), "companion");
+    assert.strictEqual(pick(base, {}, requested, companion), "companion");
+    assert.strictEqual(pick(base, { model: model("reassigned") }, none, none), "reassigned");
+
+    assert.strictEqual(pick(role, { companionId: "ibuki" }, none, none), undefined);
+    assert.strictEqual(pick(role, {}, none, none), "role");
+    assert.strictEqual(pick(role, {}, none, companion), "companion");
+    assert.strictEqual(pick(role, {}, requested, none), "role");
+
+    assert.strictEqual(pick(squad, {}, none, none), "preset");
+    assert.strictEqual(pick(squad, {}, requested, companion), "preset");
+
+    assert.strictEqual(pick(fallen, attempts(0), requested, companion), "preset");
+    assert.strictEqual(pick(fallen, attempts(2), requested, companion), "preset");
+    assert.strictEqual(pick(fallen, attempts(1), requested, companion), "fallback");
+    assert.strictEqual(
+      pick(fallen, { ...attempts(1), model: model("reassigned") }, requested, companion),
+      "reassigned",
+    );
   }).pipe(Effect.scoped, Effect.provide(layer)),
 );

@@ -1,3 +1,4 @@
+import { randomUuidV4 } from "@t3tools/provider-core/server/randomUuid";
 import { sanitizeBranchFragment } from "@t3tools/shared/git";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as KeyedLock from "@t3tools/shared/KeyedLock";
@@ -136,7 +137,9 @@ export class AgentOrchestrationGit extends Context.Service<
     readonly revert: (
       input: Validation & { readonly receipt: MergeReceipt },
     ) => GitEffect<MergeReceipt>;
-    readonly cleanup: (input: TaskInput & { readonly receipt: MergeReceipt }) => GitEffect<boolean>;
+    readonly cleanup: (
+      input: TaskInput & { readonly receipt?: MergeReceipt },
+    ) => GitEffect<boolean>;
     readonly deliver: (
       input: MergeInput & {
         readonly targetBranch: string;
@@ -392,10 +395,10 @@ const make = Effect.gen(function* () {
 
   const createTask: AgentOrchestrationGit["Service"]["createTask"] = Effect.fn(
     "AgentOrchestrationGit.createTask",
-  )(function* ({ integration, id, title }) {
+  )(function* ({ integration, title }) {
     const baseSha = yield* checkoutHead(integration, integration, true);
     const group = integration.branch.split("-").at(-1);
-    const branch = `agent/${group}/${slug(title)}-${shortId(id)}`;
+    const branch = `agent/${group}/${slug(title)}-${shortId(yield* randomUuidV4)}`;
     return { ...(yield* create(integration.sourceCwd, branch, baseSha)), owned: true };
   });
 
@@ -758,9 +761,11 @@ const make = Effect.gen(function* () {
       )
         return false;
       const current = yield* taskHead(integration, task, false);
-      if (current !== receipt.deliverySha) return false;
-      const head = yield* checkoutHead(integration, integration, false);
-      yield* checkReceipt(integration, receipt, head);
+      if (current !== (receipt?.deliverySha ?? task.baseSha)) return false;
+      if (receipt) {
+        const head = yield* checkoutHead(integration, integration, false);
+        yield* checkReceipt(integration, receipt, head);
+      }
       const status = yield* git(task.cwd, [
         "status",
         "--porcelain",

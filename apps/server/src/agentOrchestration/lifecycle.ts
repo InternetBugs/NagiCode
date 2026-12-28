@@ -218,7 +218,18 @@ export const accept = Effect.fn("AgentTeams.accept")(function* (
       updatedAt: now,
     };
   });
-  if (empty) return pending;
+  const cleanup = Effect.fn("AgentTeams.cleanup")(function* (
+    saved: Team,
+    receipt?: Git.MergeReceipt,
+  ) {
+    if (!team.settings.cleanup) return saved;
+    const removed = yield* deps.git
+      .cleanup({ integration, task, ...(receipt ? { receipt } : {}) })
+      .pipe(Effect.orElseSucceed(() => false));
+    if (!removed) return saved;
+    return yield* patchTask(deps, threadId, job.id, (item) => ({ ...item, worktreePath: null }));
+  });
+  if (empty) return yield* cleanup(pending);
   const merged = yield* deps.git
     .merge({
       integration,
@@ -250,12 +261,7 @@ export const accept = Effect.fn("AgentTeams.accept")(function* (
       integrationHead: merged.afterSha,
     };
   });
-  if (!team.settings.cleanup) return saved;
-  const removed = yield* deps.git
-    .cleanup({ integration, task, receipt: merged })
-    .pipe(Effect.orElseSucceed(() => false));
-  if (!removed) return saved;
-  return yield* patchTask(deps, threadId, job.id, (item) => ({ ...item, worktreePath: null }));
+  return yield* cleanup(saved, merged);
 });
 
 export const revert = Effect.fn("AgentTeams.revert")(function* (

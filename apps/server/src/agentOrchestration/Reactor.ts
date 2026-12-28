@@ -144,7 +144,7 @@ export const layer = Layer.effectDiscard(
           current === job
             ? {
                 ...job,
-                status: "failed",
+                status: job.attempts > team.settings.retries ? "blocked" : "failed",
                 updatedAt: time,
                 progress:
                   "The earlier dispatch ended before a child was recorded. Check its receipt before retrying.",

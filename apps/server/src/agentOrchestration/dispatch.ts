@@ -257,7 +257,12 @@ export function recordTeamTask(
           : outcome.type === "reserved"
             ? checkoutJob(job, outcome.checkout, now)
             : dispatchedJob(job, outcome, now);
-      return replaceJob(team, updated);
+      return replaceJob(
+        team,
+        updated.status === "failed" && updated.attempts > team.settings.retries
+          ? { ...updated, status: "blocked" }
+          : updated,
+      );
     })
     .pipe(
       Effect.asVoid,
@@ -369,7 +374,7 @@ export const teamCompanion = Effect.fn("AgentOrchestration.teamCompanion")(funct
   assignment: Team,
 ) {
   const config = yield* settings.getSettings;
-  if (!config.companion?.enabled) return;
+  if (!config.companion?.enabled || !config.companion.subagentPersonaEnabled) return;
   const team = yield* memory.team({ type: "read" });
   if (!team) return;
   const author = companionRunAuthor(team, threadId, runId);

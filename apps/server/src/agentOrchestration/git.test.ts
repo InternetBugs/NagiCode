@@ -103,7 +103,11 @@ it.live("records the exact task commits and refuses shared, foreign or switched 
     const { git, cwd, run, commit, create } = yield* fixture;
     const integration = yield* git.createIntegration(create);
     const task = yield* git.createTask({ integration, id: "part-1", title: "Worker" });
+    const review = yield* git.createTask({ integration, id: "part-1", title: "Worker" });
+    assert.notEqual(review.branch, task.branch);
+    assert.isTrue(yield* git.cleanup({ integration, task: review }));
     const headSha = yield* commit(task.cwd, "worker.txt", "done");
+    assert.isFalse(yield* git.cleanup({ integration, task }));
     const attached = yield* git.attachTask({ integration, ...task });
     assert.isFalse(attached.owned);
     assert.deepEqual(yield* git.delivery({ integration, task: attached }), {

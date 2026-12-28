@@ -1475,6 +1475,12 @@ describe("CodexAdapterV2 session initialize", () => {
 });
 
 describe("CodexAdapterV2 post-settle continuation", () => {
+  const orchestratorReplayOptions = {
+    runEffectWorker: false,
+    // These transcripts start with the plain user message, without a companion profile.
+    settings: { companion: null },
+  };
+
   // The harness notifies after every recorded event or continuation, so a wait
   // re-checks exactly when the state it reads changes. Subscribing before the
   // first check means a change that lands in between is not lost.
@@ -5834,7 +5840,7 @@ describe("CodexAdapterV2 post-settle continuation", () => {
             ProviderReplayHarness.layerWithRegistry(
               { name: "codex-capacity-retry", runtimePolicyOverride: { cwd } },
               CodexAdapterV2Testkit.layer({ transcript: localTranscript, driver }),
-              { runEffectWorker: false },
+              orchestratorReplayOptions,
             ),
           ),
         );
@@ -7957,7 +7963,7 @@ describe("CodexAdapterV2 post-settle continuation", () => {
               transcript: localTranscript,
               driver: replayDriver,
             }),
-            { runEffectWorker: false },
+            orchestratorReplayOptions,
           ),
         ),
       );
@@ -8057,7 +8063,7 @@ describe("CodexAdapterV2 post-settle continuation", () => {
             CodexAdapterV2Testkit.layer({
               transcript: withConfigReads(localTranscript, "Background stop untracked"),
             }),
-            { runEffectWorker: false },
+            orchestratorReplayOptions,
           ),
         ),
       );

@@ -100,6 +100,14 @@ const SETTINGS_SEARCH_TERMS = {
     msg({ context: "settings search keyword" })`text to speech`,
     msg({ context: "settings search keyword" })`speech provider`,
   ],
+  SettingsAgentTeam: [
+    msg("Team presets"),
+    msg("Team budgets"),
+    msg("Merge strategy"),
+    msg("Timeouts and retries"),
+    msg("Models by role and retry order"),
+    msg("Default concurrency (1–100)"),
+  ],
   SettingsScheduledTasks: [
     msg({ context: "settings search keyword" })`automations`,
     msg({ context: "settings search keyword" })`schedule`,

@@ -51,6 +51,7 @@ import {
   ThreadCompanionsSheet,
 } from "../features/thread/ThreadCompanionsSheet.tsx";
 import { ThreadHandoffSheet } from "../features/thread/ThreadHandoffSheet.tsx";
+import { ThreadProjectsScreen } from "../features/thread/ThreadProjectsScreen.tsx";
 import { ThreadPullRequestsScreen } from "../features/thread/ThreadPullRequestsScreen.tsx";
 import { ThreadScreen } from "../features/thread/ThreadScreen.tsx";
 import { ThreadWorkspaceSheet } from "../features/thread/ThreadWorkspaceSheet.tsx";
@@ -332,6 +333,11 @@ export function detailScreens(m: MessageResolver) {
               ? m(msg("Change project folder"))
               : m(msg("Choose a workspace folder")),
         })}
+      />
+      <DetailStack.Screen
+        name="ThreadProjects"
+        component={ThreadProjectsScreen}
+        options={{ title: m(msg("Choose project")) }}
       />
       <DetailStack.Screen
         name="NativeChildWork"

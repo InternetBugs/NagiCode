@@ -247,6 +247,12 @@ export type DetailRoutes = AddProjectRoutes & {
     readonly projectIds?: readonly string[];
   };
   ThreadHandoff: { readonly environmentId: EnvironmentId; readonly threadId: ThreadId };
+  /** The other projects a thread or a new-thread draft includes. `threadId` null for a draft. */
+  ThreadProjects: {
+    readonly environmentId: EnvironmentId;
+    readonly projectId: ProjectId;
+    readonly threadId: ThreadId | null;
+  };
   ThreadWorkspace: {
     readonly environmentId: EnvironmentId;
     readonly threadId: ThreadId;

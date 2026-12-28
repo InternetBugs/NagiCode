@@ -75,10 +75,12 @@ function middleEllipsis(text: string): string {
   return `${text.slice(0, head)}…${text.slice(text.length - (SUBTITLE_MAX_CHARS - 1 - head))}`;
 }
 
-function PickerRow(props: {
+/** A picker's row: a leading icon, a name and its path, with a chevron or a custom accessory. */
+export function PickerRow(props: {
   readonly leading: React.ReactNode;
   readonly title: string;
   readonly subtitle: string;
+  readonly accessory?: React.ReactNode;
   readonly disabled?: boolean;
   readonly onPress: () => void;
 }) {
@@ -119,7 +121,7 @@ function PickerRow(props: {
           {middleEllipsis(props.subtitle)}
         </Text>
       </View>
-      <Icon name="chevron.right" size={12} color={theme.chevron} />
+      {props.accessory ?? <Icon name="chevron.right" size={12} color={theme.chevron} />}
     </View>
   );
   return props.disabled === true ? row : <Pressable onPress={props.onPress}>{row}</Pressable>;

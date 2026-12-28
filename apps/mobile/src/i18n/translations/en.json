@@ -1,4 +1,13 @@
 {
+  "fdf19f2b7b8243e0": "Could not load the team branch changes.",
+  "1820d5c823cda540": "Hide diff",
+  "e612d792adabecfe": "Final delivery",
+  "5c15d17e7661e794": ["Tasks: ", ["count"]],
+  "5e0a91faafb60cd4": ["Commits: ", ["count"]],
+  "a8170093dfb9b2f6": ["Verification recorded: ", ["count"]],
+  "7eca5941cd50da38": "Branch kept",
+  "ae9586d021d67a5b": "Hide changes",
+  "4d371dbb6f3a4814": ["Push ", ["branch"], " and create ", ["shortLabel"], "?"],
   "9516469816dd9c81": "View task",
   "2bd06ef9d252e1c0": "Team goal completed",
   "59cf03893b8a2e8b": "Decision needed",

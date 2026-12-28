@@ -1,4 +1,13 @@
 {
+  "fdf19f2b7b8243e0": "Det gick inte att läsa in ändringarna i teamets gren.",
+  "1820d5c823cda540": "Dölj diff",
+  "e612d792adabecfe": "Slutleverans",
+  "5c15d17e7661e794": ["Uppgifter: ", ["count"]],
+  "5e0a91faafb60cd4": ["Incheckningar: ", ["count"]],
+  "a8170093dfb9b2f6": ["Registrerade kontroller: ", ["count"]],
+  "7eca5941cd50da38": "Grenen behölls",
+  "ae9586d021d67a5b": "Dölj ändringar",
+  "4d371dbb6f3a4814": ["Skicka ", ["branch"], " och skapa ", ["shortLabel"], "?"],
   "9516469816dd9c81": "Visa uppgift",
   "2bd06ef9d252e1c0": "Teamets mål har uppnåtts",
   "59cf03893b8a2e8b": "Beslut krävs",

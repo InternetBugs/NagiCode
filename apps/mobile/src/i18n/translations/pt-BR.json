@@ -1,4 +1,13 @@
 {
+  "fdf19f2b7b8243e0": "Não foi possível carregar as alterações da branch da equipe.",
+  "1820d5c823cda540": "Ocultar diferenças",
+  "e612d792adabecfe": "Entrega final",
+  "5c15d17e7661e794": ["Tarefas: ", ["count"]],
+  "5e0a91faafb60cd4": ["Commits: ", ["count"]],
+  "a8170093dfb9b2f6": ["Verificações registradas: ", ["count"]],
+  "7eca5941cd50da38": "Branch mantida",
+  "ae9586d021d67a5b": "Ocultar alterações",
+  "4d371dbb6f3a4814": ["Enviar ", ["branch"], " e criar ", ["shortLabel"], "?"],
   "9516469816dd9c81": "Ver tarefa",
   "2bd06ef9d252e1c0": "Objetivo da equipe concluído",
   "59cf03893b8a2e8b": "Decisão necessária",

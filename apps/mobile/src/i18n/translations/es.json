@@ -1,4 +1,13 @@
 {
+  "fdf19f2b7b8243e0": "No se pudieron cargar los cambios de la rama del equipo.",
+  "1820d5c823cda540": "Ocultar diferencias",
+  "e612d792adabecfe": "Entrega final",
+  "5c15d17e7661e794": ["Tareas: ", ["count"]],
+  "5e0a91faafb60cd4": ["Commits: ", ["count"]],
+  "a8170093dfb9b2f6": ["Verificaciones registradas: ", ["count"]],
+  "7eca5941cd50da38": "Rama conservada",
+  "ae9586d021d67a5b": "Ocultar cambios",
+  "4d371dbb6f3a4814": ["¿Enviar ", ["branch"], " y crear ", ["shortLabel"], "?"],
   "9516469816dd9c81": "Ver tarea",
   "2bd06ef9d252e1c0": "Objetivo del equipo completado",
   "59cf03893b8a2e8b": "Se necesita una decisión",

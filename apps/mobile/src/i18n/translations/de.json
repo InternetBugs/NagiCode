@@ -1,4 +1,13 @@
 {
+  "fdf19f2b7b8243e0": "Änderungen am Team-Branch konnten nicht geladen werden.",
+  "1820d5c823cda540": "Diff ausblenden",
+  "e612d792adabecfe": "Abschluss",
+  "5c15d17e7661e794": ["Aufgaben: ", ["count"]],
+  "5e0a91faafb60cd4": ["Commits: ", ["count"]],
+  "a8170093dfb9b2f6": ["Prüfungen dokumentiert: ", ["count"]],
+  "7eca5941cd50da38": "Branch beibehalten",
+  "ae9586d021d67a5b": "Änderungen ausblenden",
+  "4d371dbb6f3a4814": [["branch"], " pushen und ", ["shortLabel"], " erstellen?"],
   "9516469816dd9c81": "Aufgabe anzeigen",
   "2bd06ef9d252e1c0": "Teamziel erreicht",
   "59cf03893b8a2e8b": "Entscheidung erforderlich",

@@ -1,4 +1,13 @@
 {
+  "fdf19f2b7b8243e0": "Nie udało się wczytać zmian w gałęzi zespołu.",
+  "1820d5c823cda540": "Ukryj różnice",
+  "e612d792adabecfe": "Wynik końcowy",
+  "5c15d17e7661e794": ["Zadania: ", ["count"]],
+  "5e0a91faafb60cd4": ["Commity: ", ["count"]],
+  "a8170093dfb9b2f6": ["Zapisane weryfikacje: ", ["count"]],
+  "7eca5941cd50da38": "Zachowano gałąź",
+  "ae9586d021d67a5b": "Ukryj zmiany",
+  "4d371dbb6f3a4814": ["Wypchnąć ", ["branch"], " i utworzyć ", ["shortLabel"], "?"],
   "9516469816dd9c81": "Zobacz zadanie",
   "2bd06ef9d252e1c0": "Cel zespołu osiągnięty",
   "59cf03893b8a2e8b": "Potrzebna decyzja",

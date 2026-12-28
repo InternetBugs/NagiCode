@@ -1,7 +1,12 @@
 import { useAtomValue } from "@effect/atom-react";
 import { environmentThreadDetails } from "../../state/threads";
 import { useSubagentStop } from "./useSubagentStop";
-import { companionConversation, companionPose, companionStopTarget } from "./companion-members";
+import {
+  companionConversation,
+  companionPose,
+  companionStopTarget,
+  type CompanionTarget,
+} from "./companion-members";
 import { useTeamTarget } from "./companion-target";
 import {
   companionChatTitle,
@@ -13,6 +18,7 @@ import {
   sideChatAuthor,
 } from "../../../../mobile-nitro/src/features/thread/companionChat";
 import { useCompanionChat } from "./useCompanionChat";
+import { useOpenLinkedThread } from "./useOpenLinkedThread";
 import {
   companionNameFields,
   companionNicknameFields,
@@ -21,6 +27,7 @@ import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell
 import { provideAtomRuntime } from "@t3tools/client-runtime/state/runtime";
 import {
   companionDialogue,
+  isActiveCompanionTask,
   activeCompanionId,
   companionRelationship,
   companionRoster,
@@ -79,6 +86,15 @@ function MobileTeamBubble({
         {line.author?.name ?? <T>You</T>}
       </AppText>
       <AppText className="text-sm leading-snug text-foreground">{line.text}</AppText>
+    </View>
+  );
+}
+
+export function CompanionTaskCount({ count }: { count: number }) {
+  if (count < 2) return null;
+  return (
+    <View className="absolute left-0 top-0 min-w-6 items-center rounded-full bg-primary px-1.5 py-1">
+      <AppText className="text-xs font-t3-medium text-primary-foreground">{count}</AppText>
     </View>
   );
 }
@@ -153,6 +169,7 @@ export function CompanionTeamPanel(props: TeamProps) {
 function TeamPanel({ environmentId, thread, canManage }: TeamProps & { canManage: boolean }) {
   const threadId = thread?.id ?? null;
   const openChat = useCompanionChat();
+  const openTask = useOpenLinkedThread();
   const prepared = useAtomValue(environmentSession.preparedConnectionValueAtom(environmentId));
   const settings = useAtomValue(serverEnvironment.settingsValueAtom(environmentId));
   const team = useAtomValue(
@@ -164,7 +181,7 @@ function TeamPanel({ environmentId, thread, canManage }: TeamProps & { canManage
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [chosen, setChosen] = useState<string>();
-  const { helperId: target, toggle } = useTeamTarget(environmentId, threadId);
+  const { target, select } = useTeamTarget(environmentId, threadId);
   const expanded = canManage && target !== null;
   const dialogue = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const followDialogue = useRef(true);
@@ -173,7 +190,8 @@ function TeamPanel({ environmentId, thread, canManage }: TeamProps & { canManage
   const m = useMessages();
   const gt = useGT();
   const keyboard = useKeyboardState((state) => state.isVisible);
-  const [question, setQuestion] = useState("");
+  const [draft, setDraft] = useState<{ target: CompanionTarget; text: string }>();
+  const question = draft?.target === target ? draft.text : "";
   if (!team || !settings?.companion?.enabled || Option.isNone(prepared)) return null;
   const run = (command: CompanionTeamCommand) => {
     if (busy || !canManage) return;
@@ -187,7 +205,7 @@ function TeamPanel({ environmentId, thread, canManage }: TeamProps & { canManage
       (reason) => {
         if (reason) alert(m(mentionFailureMessage(reason)));
         else if (command.type === "mention")
-          setQuestion((previous) => (previous === command.text ? "" : previous));
+          setDraft((previous) => (previous === draft ? undefined : previous));
         setBusy(false);
       },
       () => {
@@ -201,9 +219,7 @@ function TeamPanel({ environmentId, thread, canManage }: TeamProps & { canManage
   const roster = companionRoster(settings);
   const lead = activeCompanionId(settings);
   const others = [...roster.keys()].filter((id) => id !== lead);
-  const conversation = threadId
-    ? companionConversation(settings, team, threadId, target ?? undefined)
-    : null;
+  const conversation = threadId ? companionConversation(settings, team, threadId, target) : null;
   const friend = others.find((id) => id === chosen) ?? others[0];
   if (!friend) return null;
   const relationship = companionRelationship(team, lead, friend);
@@ -324,7 +340,17 @@ function TeamPanel({ environmentId, thread, canManage }: TeamProps & { canManage
       </View>
     );
   }
-  const { helper, authors: cast, relevant, tasks, current, invited, leadId } = conversation;
+  const {
+    helper,
+    authors: cast,
+    tasks,
+    current,
+    invited,
+    leadId,
+    task,
+    choices,
+    reason,
+  } = conversation;
   if (!helper) {
     if (!canManage || phone || keyboard) return null;
     return (
@@ -350,21 +376,19 @@ function TeamPanel({ environmentId, thread, canManage }: TeamProps & { canManage
     );
   }
   if (phone && !expanded) return null;
-  const { latest, speaker } = companionDialogue(current);
-  const { lines } = companionDialogue(relevant);
-  const name = roster.get(helper)!.name;
+  const { latest, speaker, lines } = companionDialogue(current);
+  const name = roster.get(helper)?.name ?? helper;
   const chatEnabled = (id: string) => !thread.lineage.sideChat && conversation.canChat(id);
-  const working = relevant.findLast(
-    (task) => !task.settled && (task.status === "working" || task.status === "waiting"),
-  );
+  const childThreadId = task?.childThreadId;
+  const showChoices = choices.length > 1 || (choices.length === 1 && choices[0]?.id !== task?.id);
   return (
     <View className="gap-2 rounded-2xl border border-border/60 bg-background px-2 py-2">
-      {phone && (
+      {expanded && (phone || reason === "task_unavailable") && (
         <View className="flex-row items-center justify-between gap-2 px-1">
           <AppText className="text-xs font-t3-medium text-foreground-muted" numberOfLines={1}>
             {"@" + name}
           </AppText>
-          <Button size="compact" label={gt`Done`} onPress={() => toggle(helper)} />
+          <Button size="compact" label={gt`Done`} onPress={() => select(null)} />
         </View>
       )}
       {!phone && (
@@ -377,11 +401,13 @@ function TeamPanel({ environmentId, thread, canManage }: TeamProps & { canManage
             const isLead = author.id === leadId;
             const ask = () => {
               followDialogue.current = true;
-              toggle(author.id);
+              select(target?.helperId === author.id ? null : conversation.pick(author.id));
             };
             const active = speaker === author.id;
             const speech = latest.get(author.id)?.text;
-            const { action, at } = companionPose(tasks, author.id);
+            const { action, at, count } = companionPose(tasks, author.id);
+            const directChat =
+              chatEnabled(author.id) && !(canManage && conversation.needsChoice(author.id));
             return (
               <View key={author.id} className="min-w-36 flex-1">
                 <Pressable
@@ -390,7 +416,7 @@ function TeamPanel({ environmentId, thread, canManage }: TeamProps & { canManage
                     isLead
                       ? gt`Manage companions`
                       : m(
-                          chatEnabled(author.id)
+                          directChat
                             ? companionChatTitle(author.name)
                             : quickQuestionLabel(author.name),
                         )
@@ -405,8 +431,7 @@ function TeamPanel({ environmentId, thread, canManage }: TeamProps & { canManage
                           gt`Manage companions`,
                           gt`This connection does not have permission to manage the environment.`,
                         );
-                    } else if (chatEnabled(author.id))
-                      openChat({ environmentId, threadId }, author);
+                    } else if (directChat) openChat({ environmentId, threadId }, author);
                     else ask();
                   }}
                 >
@@ -436,6 +461,7 @@ function TeamPanel({ environmentId, thread, canManage }: TeamProps & { canManage
                       {isLead ? author.name : "@" + author.name}
                     </AppText>
                   </View>
+                  <CompanionTaskCount count={count} />
                   {!expanded && speech && (
                     <View
                       className={[
@@ -460,9 +486,54 @@ function TeamPanel({ environmentId, thread, canManage }: TeamProps & { canManage
           })}
         </ScrollView>
       )}
-      {expanded && (
+      {expanded && reason && (
+        <AppText className="text-sm text-foreground-muted">
+          {m(mentionFailureMessage(reason))}
+        </AppText>
+      )}
+      {expanded && showChoices && (
+        <ScrollView
+          style={{ maxHeight: keyboard ? 80 : 120 }}
+          nestedScrollEnabled
+          keyboardShouldPersistTaps="handled"
+        >
+          {choices.map((choice) => (
+            <Pressable
+              key={choice.id}
+              accessibilityRole="button"
+              accessibilityState={{ selected: task?.id === choice.id }}
+              disabled={busy}
+              className={
+                task?.id === choice.id ? "rounded-xl bg-primary/10 px-3 py-2" : "px-3 py-2"
+              }
+              onPress={() => {
+                if (task?.id === choice.id) return;
+                followDialogue.current = true;
+                select({ leadId, helperId: helper, assignmentId: choice.id });
+              }}
+            >
+              <AppText className="text-sm" numberOfLines={2}>
+                {choice.title || choice.id}
+              </AppText>
+            </Pressable>
+          ))}
+        </ScrollView>
+      )}
+      {expanded && task && (task.runId || childThreadId) && (
+        <View className="gap-1 px-1">
+          <AppText className="text-sm font-t3-medium" numberOfLines={2}>
+            {task.title || task.id}
+          </AppText>
+          {!!task.progress && (
+            <AppText className="text-sm text-foreground-muted" numberOfLines={3}>
+              {task.progress}
+            </AppText>
+          )}
+        </View>
+      )}
+      {expanded && !reason && (
         <View className="flex-row flex-wrap items-center gap-2">
-          {chatEnabled(helper) && (
+          {chatEnabled(helper) && choices.length <= 1 && (
             <Button
               size="compact"
               label={m(openChatLabel)}
@@ -479,11 +550,21 @@ function TeamPanel({ environmentId, thread, canManage }: TeamProps & { canManage
               }
             />
           )}
-          {working && <StopHelper key={working.id} environmentId={environmentId} task={working} />}
+          {childThreadId && (
+            <Button
+              size="compact"
+              label={gt`View task`}
+              onPress={() => openTask({ environmentId, threadId: childThreadId })}
+            />
+          )}
+          {task && isActiveCompanionTask(task) && (
+            <StopHelper key={task.id} environmentId={environmentId} task={task} />
+          )}
         </View>
       )}
       {expanded && lines.length > 0 && (
         <ScrollView
+          key={task?.id}
           ref={dialogue}
           style={{ maxHeight: keyboard ? 94 : 168 }}
           contentContainerStyle={{ gap: 6 }}
@@ -507,14 +588,15 @@ function TeamPanel({ environmentId, thread, canManage }: TeamProps & { canManage
           ))}
         </ScrollView>
       )}
-      {expanded && (
+      {expanded && !reason && (
         <View className="flex-row items-center gap-2">
           <AppTextInput
+            key={JSON.stringify([helper, target.assignmentId])}
             className="flex-1"
             maxLength={500}
             placeholder={"@" + name}
             value={question}
-            onChangeText={setQuestion}
+            onChangeText={(text) => setDraft({ target, text })}
           />
           <Button
             size="compact"
@@ -522,7 +604,13 @@ function TeamPanel({ environmentId, thread, canManage }: TeamProps & { canManage
             loading={busy}
             disabled={!question.trim()}
             onPress={() => {
-              run({ type: "mention", threadId, helperId: helper, text: question });
+              run({
+                type: "mention",
+                threadId,
+                helperId: helper,
+                assignmentId: task?.id ?? null,
+                text: question.trim(),
+              });
             }}
           />
         </View>

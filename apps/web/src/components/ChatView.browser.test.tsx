@@ -14,6 +14,7 @@ import * as Stream from "effect/Stream";
 import { expect, it, vi } from "vite-plus/test";
 import { cdp, page, userEvent } from "vite-plus/test/browser";
 
+import appStyles from "~/index.css?inline";
 import { AppRoot } from "~/AppRoot";
 // The route loads ChatView lazily, and its first transform (React Compiler over ~4k lines)
 // takes 6-11s; importing it here keeps that out of the test's timeout.
@@ -162,8 +163,22 @@ it("enables and disables team orchestration on the current draft before the firs
   expect(useComposerDraftStore.getState().getDraftSession(draftId)?.agentTeam).toBeUndefined();
 });
 
-it("keeps delivery choices and shows dependent work after a team drains", async () => {
-  const thread = threadWithHistory("team-delivery", 1);
+it("keeps team delivery and dependency details below tasks across layout changes", async () => {
+  const viewport = { width: window.innerWidth, height: window.innerHeight };
+  await using _viewport = {
+    [Symbol.asyncDispose]: () => page.viewport(viewport.width, viewport.height),
+  };
+  await page.viewport(2048, 900);
+  const history = threadWithHistory("team-delivery", 1);
+  const thread = {
+    ...history,
+    runs: history.runs.map((run) => ({ ...run, status: "running" as const, completedAt: null })),
+    items: history.items.map((item) =>
+      item.type === "assistant_message"
+        ? { ...item, type: "file_search" as const, pattern: "settings" }
+        : item,
+    ),
+  };
   using _environment = installFakeEnvironment([thread]);
   const merged = {
     id: "api",
@@ -224,14 +239,34 @@ it("keeps delivery choices and shows dependent work after a team drains", async 
     createMemoryHistory({ initialEntries: [`/${ENVIRONMENT_ID}/${thread.id}`] }),
   );
   await router.load();
-  await using _app = await render(<AppRoot router={router} />, { router: false });
+  await using _app = await render(
+    <>
+      <style>{appStyles}</style>
+      <AppRoot router={router} />
+    </>,
+    { router: false },
+  );
   await vi.waitFor(() => expect(document.querySelector("[data-agent-team-panel]")).not.toBeNull());
-  const panel = page.elementLocator(document.querySelector("[data-agent-team-panel]")!);
+  const teamCard = document.querySelector("[data-agent-team-panel]")!;
+  const panel = page.elementLocator(teamCard);
   await panel.getByRole("button", { name: /Agent team/ }).click();
   await expect.element(panel.getByRole("button", { name: "Merge into main" })).toBeVisible();
+  await vi.waitFor(() => {
+    const taskCard = document.querySelector("[data-thread-task-card]")!.getBoundingClientRect();
+    const team = teamCard.getBoundingClientRect();
+    expect(team.top).toBeGreaterThan(taskCard.bottom);
+    expect(team.left).toBe(taskCard.left);
+    expect(team.width).toBe(taskCard.width);
+  });
   await panel.getByRole("button", { name: /Activity/ }).click();
   await expect.element(panel.getByText("Use the settings endpoint")).toBeVisible();
   await panel.getByRole("button", { name: "Service changes" }).click();
+  await expect.element(panel.getByText("Resolve dependent tasks before reverting")).toBeVisible();
+  await page.viewport(860, 760);
+  await vi.waitFor(() => {
+    const summary = document.querySelector("[data-thread-task-summary]")!.getBoundingClientRect();
+    expect(teamCard.getBoundingClientRect().top).toBeGreaterThanOrEqual(summary.bottom);
+  });
   await expect.element(panel.getByText("Resolve dependent tasks before reverting")).toBeVisible();
   await expect
     .element(panel.getByRole("button", { name: "Revert", exact: true }))

@@ -4159,18 +4159,6 @@ export default function ChatView(props: ChatViewProps) {
           </header>
         )}
 
-        {isServerThread && !rightPanelMaximized && !isThreadFindActive ? (
-          <AgentTeamPanel
-            key={routeThreadKey}
-            team={agentTeam}
-            thread={routeThreadRef}
-            companions={companions?.helpers ?? []}
-            providers={providerInstanceEntries}
-            settings={settings}
-            defaultModel={activeThread.modelSelection}
-            onOpenThread={onOpenRelatedThreadStable}
-          />
-        ) : null}
         {agentTeam.setup ? (
           <AgentTeamSetupDialog
             team={agentTeam}
@@ -4834,6 +4822,24 @@ export default function ChatView(props: ChatViewProps) {
                     turnMetrics: activeThreadTurnMetrics,
                   }}
                   taskList={detailsTaskList}
+                  agentTeamPanel={
+                    isServerThread &&
+                    !rightPanelMaximized &&
+                    !isThreadFindActive &&
+                    agentTeam.state &&
+                    (agentTeam.state.status !== "off" || agentTeam.state.tasks.length > 0) ? (
+                      <AgentTeamPanel
+                        key={routeThreadKey}
+                        team={agentTeam}
+                        thread={routeThreadRef}
+                        companions={companions?.helpers ?? []}
+                        providers={providerInstanceEntries}
+                        settings={settings}
+                        defaultModel={activeThread.modelSelection}
+                        onOpenThread={onOpenRelatedThreadStable}
+                      />
+                    ) : null
+                  }
                   taskActivity={
                     activeActivityRun && !backgroundThread && !isDraftHeroState
                       ? {

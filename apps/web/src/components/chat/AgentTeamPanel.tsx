@@ -24,6 +24,7 @@ import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collaps
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { Textarea } from "../ui/textarea";
 import { ProviderModelPicker } from "./ProviderModelPicker";
+import { ThreadDetailsControl } from "./ThreadDetailsControl";
 import type { ChatAgentTeam } from "./useChatAgentTeam";
 
 const statuses = {
@@ -219,7 +220,7 @@ function TaskControls({
         ) : null}
       </div>
       {editable && canMessage && editing === "message" ? (
-        <div className="flex items-end gap-2">
+        <div className="flex flex-wrap items-end justify-end gap-2">
           <Textarea
             rows={2}
             maxLength={32000}
@@ -304,11 +305,13 @@ function TaskRow(props: TaskProps) {
   ] as const;
   return (
     <Collapsible>
-      <div className="flex min-w-0 items-center gap-1 py-0.5">
-        <div className="@container min-w-0 flex-1">
-          <CollapsibleTrigger render={<Button variant="ghost" size="xs" />}>
+      <div className="flex min-w-0 flex-wrap items-center gap-x-1 py-1">
+        <div className="@container min-w-0 flex-[1_1_8rem]">
+          <CollapsibleTrigger render={<Button variant="ghost" size="xs-multiline" />}>
             <ChevronDownIcon aria-hidden className="in-data-closed:-rotate-90" />
-            <span className="max-w-[calc(100cqw-2.5rem)] truncate">{task.title}</span>
+            <span className="max-w-[calc(100cqw-2.5rem)] text-start whitespace-normal wrap-anywhere">
+              {task.title}
+            </span>
           </CollapsibleTrigger>
         </div>
         {child || linked ? (
@@ -332,17 +335,17 @@ function TaskRow(props: TaskProps) {
             ) : (
               <ExternalLinkIcon aria-hidden />
             )}
-            <span className="max-w-24 truncate">
+            <span className="max-w-[min(6rem,calc(100cqw-3rem))] truncate">
               {companion?.name ?? task.remoteChild?.label ?? gt`Agent`}
             </span>
           </Button>
         ) : null}
-        <span className="shrink-0 text-muted-foreground">{m(statuses[task.status])}</span>
+        <span className="ms-auto px-1 text-muted-foreground">{m(statuses[task.status])}</span>
       </div>
       <CollapsiblePanel animate={false}>
-        <div className="grid gap-2 px-2 pb-3 pt-1 wrap-anywhere">
+        <div className="grid min-w-0 grid-cols-1 gap-2 px-1 pb-3 pt-1 wrap-anywhere">
           {task.description ? <p className="whitespace-pre-wrap">{task.description}</p> : null}
-          <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1">
+          <dl className="grid grid-cols-1 gap-x-3 gap-y-1 @min-[14rem]:grid-cols-[fit-content(40%)_minmax(0,1fr)]">
             {info.map(([label, value]) =>
               value ? (
                 <div className="contents" key={label}>
@@ -364,7 +367,7 @@ export function AgentTeamPanel(props: PanelProps) {
   const m = useMessages();
   const { team, thread } = props;
   const { state } = team;
-  if (!state || (state.status === "off" && state.tasks.length === 0)) return null;
+  if (!state) return null;
   const { tasks, status, branch, worktreePath, sourceBranch } = state;
   const done = tasks.filter(taskFinished).length;
   const running = tasks.filter((task) =>
@@ -376,152 +379,161 @@ export function AgentTeamPanel(props: PanelProps) {
   const action = (type: "pause" | "resume" | "stop" | "deliver" | "keep") =>
     team.run({ type, threadId: thread.threadId });
   return (
-    <section data-agent-team-panel className="shrink-0 border-b bg-background text-xs">
-      <div className="mx-auto w-full max-w-3xl px-3 py-1">
-        <Collapsible defaultOpen={status !== "completed" && status !== "off"}>
-          <div className="flex min-w-0 items-center justify-between gap-2">
-            <CollapsibleTrigger render={<Button variant="ghost" size="sm" />}>
-              <UsersRoundIcon aria-hidden />
-              <span className="max-w-32 truncate">{state.preset ?? gt`Agent team`}</span>
-              <span className="text-muted-foreground">{m(statuses[status])}</span>
-              <ChevronDownIcon aria-hidden className="in-data-closed:-rotate-90" />
-            </CollapsibleTrigger>
-            {tasks.length > 0 ? (
-              <span className="truncate tabular-nums text-muted-foreground">
-                {gt`${{ done }}/${{ total: tasks.length }} finished · ${{ running }}/${{ limit: state.concurrency }} active`}
-              </span>
-            ) : null}
+    <section
+      data-agent-team-panel
+      className="dropdown-glass @container mx-auto flex min-h-16 w-full max-w-(--chat-content-max-width) flex-col overflow-hidden rounded-2xl text-xs"
+    >
+      <Collapsible
+        className="flex min-h-0 flex-col overflow-y-auto overscroll-contain"
+        defaultOpen={status !== "completed" && status !== "off"}
+      >
+        <div className="shrink-0 p-2 pb-1">
+          <CollapsibleTrigger render={<ThreadDetailsControl part="row" />}>
+            <UsersRoundIcon aria-hidden className="size-4 text-muted-foreground" />
+            <span className="min-w-0 flex-1 truncate">{state.preset ?? gt`Agent team`}</span>
+            <span className="max-w-1/3 truncate text-xs font-normal text-muted-foreground @max-[13rem]:hidden">
+              {m(statuses[status])}
+            </span>
+            <ChevronDownIcon
+              aria-hidden
+              className="size-3.5 text-muted-foreground in-data-closed:-rotate-90"
+            />
+          </CollapsibleTrigger>
+          <div className="px-2.5 pb-1 tabular-nums text-muted-foreground">
+            <span className="@min-[13rem]:hidden">{m(statuses[status])} </span>
+            {tasks.length > 0
+              ? gt`${{ done }}/${{ total: tasks.length }} finished · ${{ running }}/${{ limit: state.concurrency }} active`
+              : null}
           </div>
-          <CollapsiblePanel animate={false}>
-            <div className="grid max-h-[36dvh] min-w-0 gap-2 overflow-y-auto overscroll-contain px-1 py-2 wrap-anywhere">
-              {state.goal ? <p className="font-medium whitespace-pre-wrap">{state.goal}</p> : null}
-              {finished ? (
-                <dl className="flex flex-wrap gap-x-4 gap-y-1 text-muted-foreground">
-                  <div className="flex gap-1">
-                    <dt>{gt`Commits`}</dt>
-                    <dd>{new Set(tasks.flatMap((task) => task.commits)).size}</dd>
-                  </div>
-                  <div className="flex gap-1">
-                    <dt>{gt`Changed files`}</dt>
-                    <dd>{new Set(tasks.flatMap((task) => task.changedPaths)).size}</dd>
-                  </div>
-                  <div className="flex gap-1">
-                    <dt>{gt`Verification`}</dt>
-                    <dd>
-                      {
-                        tasks.filter(
-                          (task) => task.status !== "skipped" && task.verification.trim(),
-                        ).length
-                      }
-                      /{tasks.filter((task) => task.status !== "skipped").length}
-                    </dd>
-                  </div>
-                </dl>
-              ) : null}
-              {delivered && sourceBranch ? (
-                <p className="text-muted-foreground">{gt`Merged into ${{ branch: sourceBranch }}`}</p>
-              ) : null}
-              {state.message ? (
-                <p role="status" className="whitespace-pre-wrap text-muted-foreground">
-                  {state.message}
-                </p>
-              ) : null}
-              <div className="flex flex-wrap items-center gap-1">
-                {branch ? (
-                  <code className="me-auto">
-                    {branch}
-                    {sourceBranch ? ` → ${sourceBranch}` : null}
-                  </code>
-                ) : null}
-                {team.canEdit &&
-                (finished || state.enabled || status === "draining") &&
-                !delivered ? (
-                  <>
-                    {canResume ? (
-                      <Button
-                        size="xs"
-                        variant="outline"
-                        disabled={team.busy}
-                        onClick={() => action("resume")}
-                      >{gt`Resume`}</Button>
-                    ) : !finished ? (
-                      <Button
-                        size="xs"
-                        variant="outline"
-                        disabled={team.busy}
-                        onClick={() => action("pause")}
-                      >{gt`Pause`}</Button>
-                    ) : null}
-                    {status !== "stopped" && !finished ? (
-                      <Button
-                        size="xs"
-                        variant="outline"
-                        disabled={team.busy}
-                        onClick={() => action("stop")}
-                      >{gt`Stop`}</Button>
-                    ) : null}
-                    {finished && branch ? (
-                      <div className="flex flex-wrap gap-1">
-                        {sourceBranch ? (
-                          <Button
-                            size="xs"
-                            disabled={team.busy}
-                            onClick={() => action("deliver")}
-                          >{gt`Merge into ${{ branch: sourceBranch }}`}</Button>
-                        ) : null}
-                        {status !== "completed" ? (
-                          <Button
-                            size="xs"
-                            variant="outline"
-                            disabled={team.busy}
-                            onClick={() => action("keep")}
-                          >{gt`Keep branch`}</Button>
-                        ) : null}
-                      </div>
-                    ) : null}
-                  </>
-                ) : null}
-              </div>
-              {state.activity?.length ? (
-                <Collapsible>
-                  <CollapsibleTrigger render={<Button variant="ghost" size="xs" />}>
-                    <ChevronDownIcon aria-hidden className="in-data-closed:-rotate-90" />
-                    {gt`Activity`} · {state.activity.length}
-                  </CollapsibleTrigger>
-                  <CollapsiblePanel>
-                    <ol className="grid gap-2 p-2">
-                      {state.activity.toReversed().map((event) => (
-                        <li key={event.revision}>
-                          <div className="text-muted-foreground">
-                            {new Date(event.at).toLocaleTimeString()} · {event.fromTaskId}
-                            {event.toTaskId ? ` → ${event.toTaskId}` : null}
-                          </div>
-                          <p className="whitespace-pre-wrap">{event.text}</p>
-                        </li>
-                      ))}
-                    </ol>
-                  </CollapsiblePanel>
-                </Collapsible>
-              ) : null}
-              {tasks.length > 0 ? (
-                <div className="min-w-0 divide-y">
-                  {tasks.map((task) => (
-                    <TaskRow key={task.id} {...props} task={task} />
-                  ))}
+        </div>
+        <CollapsiblePanel animate={false} className="min-h-10 overflow-y-auto overscroll-contain">
+          <div className="grid min-w-0 grid-cols-1 gap-2 px-3 pt-1 pb-3 wrap-anywhere">
+            {state.goal ? <p className="font-medium whitespace-pre-wrap">{state.goal}</p> : null}
+            {finished ? (
+              <dl className="flex flex-wrap gap-x-4 gap-y-1 text-muted-foreground">
+                <div className="flex gap-1">
+                  <dt>{gt`Commits`}</dt>
+                  <dd>{new Set(tasks.flatMap((task) => task.commits)).size}</dd>
                 </div>
+                <div className="flex gap-1">
+                  <dt>{gt`Changed files`}</dt>
+                  <dd>{new Set(tasks.flatMap((task) => task.changedPaths)).size}</dd>
+                </div>
+                <div className="flex gap-1">
+                  <dt>{gt`Verification`}</dt>
+                  <dd>
+                    {
+                      tasks.filter((task) => task.status !== "skipped" && task.verification.trim())
+                        .length
+                    }
+                    /{tasks.filter((task) => task.status !== "skipped").length}
+                  </dd>
+                </div>
+              </dl>
+            ) : null}
+            {delivered && sourceBranch ? (
+              <p className="text-muted-foreground">{gt`Merged into ${{ branch: sourceBranch }}`}</p>
+            ) : null}
+            {state.message ? (
+              <p role="status" className="whitespace-pre-wrap text-muted-foreground">
+                {state.message}
+              </p>
+            ) : null}
+            <div className="flex flex-wrap items-center gap-1">
+              {branch ? (
+                <code className="me-auto">
+                  {branch}
+                  {sourceBranch ? ` → ${sourceBranch}` : null}
+                </code>
               ) : null}
-              {worktreePath && branch && finished && !delivered ? (
-                <GitActionsControl
-                  target={{ key: worktreePath, cwd: worktreePath, name: branch }}
-                  threadRef={thread}
-                  owner={{ threadId: thread.threadId }}
-                  showChanges={false}
-                />
+              {team.canEdit &&
+              (finished || state.enabled || status === "draining") &&
+              !delivered ? (
+                <>
+                  {canResume ? (
+                    <Button
+                      size="xs"
+                      variant="outline"
+                      disabled={team.busy}
+                      onClick={() => action("resume")}
+                    >{gt`Resume`}</Button>
+                  ) : !finished ? (
+                    <Button
+                      size="xs"
+                      variant="outline"
+                      disabled={team.busy}
+                      onClick={() => action("pause")}
+                    >{gt`Pause`}</Button>
+                  ) : null}
+                  {status !== "stopped" && !finished ? (
+                    <Button
+                      size="xs"
+                      variant="outline"
+                      disabled={team.busy}
+                      onClick={() => action("stop")}
+                    >{gt`Stop`}</Button>
+                  ) : null}
+                  {finished && branch ? (
+                    <div className="flex flex-wrap gap-1">
+                      {sourceBranch ? (
+                        <Button
+                          size="xs-multiline"
+                          disabled={team.busy}
+                          onClick={() => action("deliver")}
+                        >{gt`Merge into ${{ branch: sourceBranch }}`}</Button>
+                      ) : null}
+                      {status !== "completed" ? (
+                        <Button
+                          size="xs"
+                          variant="outline"
+                          disabled={team.busy}
+                          onClick={() => action("keep")}
+                        >{gt`Keep branch`}</Button>
+                      ) : null}
+                    </div>
+                  ) : null}
+                </>
               ) : null}
             </div>
-          </CollapsiblePanel>
-        </Collapsible>
-      </div>
+            {state.activity?.length ? (
+              <Collapsible>
+                <CollapsibleTrigger render={<Button variant="ghost" size="xs" />}>
+                  <ChevronDownIcon aria-hidden className="in-data-closed:-rotate-90" />
+                  {gt`Activity`} · {state.activity.length}
+                </CollapsibleTrigger>
+                <CollapsiblePanel>
+                  <ol className="grid gap-2 p-2">
+                    {state.activity.toReversed().map((event) => (
+                      <li key={event.revision}>
+                        <div className="text-muted-foreground">
+                          {new Date(event.at).toLocaleTimeString()} · {event.fromTaskId}
+                          {event.toTaskId ? ` → ${event.toTaskId}` : null}
+                        </div>
+                        <p className="whitespace-pre-wrap">{event.text}</p>
+                      </li>
+                    ))}
+                  </ol>
+                </CollapsiblePanel>
+              </Collapsible>
+            ) : null}
+            {tasks.length > 0 ? (
+              <div className="min-w-0 divide-y">
+                {tasks.map((task) => (
+                  <TaskRow key={task.id} {...props} task={task} />
+                ))}
+              </div>
+            ) : null}
+            {worktreePath && branch && finished && !delivered ? (
+              <GitActionsControl
+                target={{ key: worktreePath, cwd: worktreePath, name: branch }}
+                threadRef={thread}
+                owner={{ threadId: thread.threadId }}
+                showChanges={false}
+              />
+            ) : null}
+          </div>
+        </CollapsiblePanel>
+      </Collapsible>
     </section>
   );
 }

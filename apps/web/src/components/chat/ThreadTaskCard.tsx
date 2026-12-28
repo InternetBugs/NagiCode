@@ -1,4 +1,5 @@
 import { useGT } from "gt-react";
+import type { ReactNode } from "react";
 import { useChatCanvas } from "./ChatCanvasContext";
 import { DETAILS_CARD_CLEARANCE } from "./chatCanvasLayout";
 import { ThreadDetailsTasks } from "./ThreadDetailsTasks";
@@ -32,23 +33,41 @@ function taskCardPlacement(canvas: NonNullable<ReturnType<typeof useChatCanvas>>
   return { left: rightEdge - width, top, width, maxHeight };
 }
 
-export function ThreadTaskCard({
-  tasks,
+export function ThreadTaskCards({
   placement,
+  children,
 }: {
-  tasks: ThreadTasks;
-  placement: NonNullable<ReturnType<typeof taskCardPlacement>>;
+  placement: ReturnType<typeof taskCardPlacement>;
+  children: ReactNode;
 }) {
+  return (
+    <div
+      style={
+        placement
+          ? {
+              ...placement,
+              maxHeight: `min(${placement.maxHeight}px, var(--thread-task-card-max-height, 100%))`,
+            }
+          : undefined
+      }
+      className={
+        placement
+          ? "absolute z-20 flex flex-col gap-3"
+          : "chat-composer-lane order-first flex max-h-[36dvh] shrink-0 flex-col"
+      }
+    >
+      {children}
+    </div>
+  );
+}
+
+export function ThreadTaskCard({ tasks }: { tasks: ThreadTasks }) {
   const gt = useGT();
   return (
     <aside
       data-thread-task-card
       aria-label={gt`Tasks`}
-      style={{
-        ...placement,
-        maxHeight: `min(${placement.maxHeight}px, var(--thread-task-card-max-height, 100%))`,
-      }}
-      className="dropdown-glass absolute z-20 flex flex-col overflow-hidden rounded-2xl"
+      className="dropdown-glass flex min-h-14 flex-col overflow-hidden rounded-2xl"
     >
       <ThreadDetailsTasks tasks={tasks} display="card" />
     </aside>

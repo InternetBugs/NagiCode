@@ -45,7 +45,13 @@ const toggle = (team: Team, action: ConfigureAction): Team => {
   return {
     ...team,
     enabled: action.enabled,
-    status: action.enabled ? resumed : draining ? "draining" : "off",
+    status: action.enabled
+      ? resumed
+      : draining
+        ? "draining"
+        : team.status === "completed" || team.status === "stopped"
+          ? team.status
+          : "off",
     concurrency: action.concurrency ?? team.concurrency,
     preset: action.preset === undefined ? team.preset : action.preset,
   };
@@ -97,6 +103,7 @@ export const configure = Effect.fn("AgentTeams.configure")(
       preset,
       ...(action.includeChanges === undefined ? {} : { includeChanges: action.includeChanges }),
       integration,
+      integrationHead: integration.baseSha,
       branch: integration.branch,
       worktreePath: integration.cwd,
       sourceBranch: integration.sourceBranch,

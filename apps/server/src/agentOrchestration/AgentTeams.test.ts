@@ -232,7 +232,7 @@ it.live(
       yield* act({ type: "task", threadId, taskId: "b", action: "skip" });
       yield* manage(threadId, { action: "finish", text: "Checked integrated app." }, false);
       assert.strictEqual(yield* read(cwd, "app.txt"), "base\n");
-      yield* act({ type: "deliver", threadId });
+      assert.isTrue((yield* act({ type: "deliver", threadId })).deliveredToSource);
       yield* act({ type: "deliver", threadId });
       assert.strictEqual(yield* read(cwd, "app.txt"), "changed\n");
     }).pipe(Effect.scoped, Effect.provide(layer)),

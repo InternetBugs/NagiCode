@@ -49,6 +49,8 @@ export const Team = Schema.Struct({
     Schema.Struct({ tokens: Schema.Number, cost: Schema.NullOr(Schema.Number) }),
   ),
   delivered: Schema.optionalKey(Receipt),
+  integrationHead: Schema.optionalKey(Schema.String),
+  lastWakeRevision: Schema.optionalKey(Schema.Number),
 });
 export type Team = typeof Team.Type;
 export const Ledger = Schema.Struct({

@@ -223,12 +223,16 @@ export const accept = Effect.fn("AgentTeams.accept")(function* (
       ),
       Effect.mapError(gitFailure),
     );
-  const saved = yield* patchTask(deps, threadId, job.id, (item, now) => ({
-    ...item,
-    status: "merged",
-    receipt: merged,
-    updatedAt: now,
-  }));
+  const updatedAt = yield* Clock.currentTimeMillis;
+  const saved = yield* deps.store.change(threadId, (current) => {
+    const item = current.tasks.find((task) => task.id === job.id);
+    if (!item || item.deliverySha !== deliverySha)
+      return new AgentTeamError({ reason: "conflict" });
+    return {
+      ...replaceJob(current, { ...item, status: "merged", receipt: merged, updatedAt }),
+      integrationHead: merged.afterSha,
+    };
+  });
   if (!team.settings.cleanup) return saved;
   const removed = yield* deps.git
     .cleanup({ integration, task, receipt: merged })
@@ -256,7 +260,7 @@ export const revert = Effect.fn("AgentTeams.revert")(function* (
     )
   )
     return yield* new AgentTeamError({ reason: "blocked" });
-  yield* deps.git
+  const reverted = yield* deps.git
     .revert({
       integration: team.integration,
       receipt: job.receipt,
@@ -268,6 +272,7 @@ export const revert = Effect.fn("AgentTeams.revert")(function* (
   return yield* deps.store.change(threadId, (current) => ({
     ...replaceJob(current, { ...job, status: "reverted", updatedAt: now }),
     status: current.enabled ? "running" : "off",
+    integrationHead: reverted.afterSha,
   }));
 });
 
@@ -285,6 +290,8 @@ export const finish = Effect.fn("AgentTeams.finish")(function* (
   const state = yield* deps.git.inspect(integration.cwd).pipe(Effect.mapError(gitFailure));
   if (!state.headSha || state.branch !== integration.branch || state.dirtyPaths.length)
     return yield* new AgentTeamError({ reason: "dirty" });
+  if (team.integrationHead && team.integrationHead !== state.headSha)
+    return yield* new AgentTeamError({ reason: "conflict" });
   if (deliver && !integration.sourceBranch) return yield* new AgentTeamError({ reason: "invalid" });
   const receipt =
     deliver && integration.sourceBranch
@@ -305,7 +312,7 @@ export const finish = Effect.fn("AgentTeams.finish")(function* (
       ...current,
       status: "completed",
       message: message || current.message,
-      ...(receipt ? { delivered: receipt } : {}),
+      ...(receipt ? { delivered: receipt, deliveredToSource: true } : {}),
     };
   });
 });

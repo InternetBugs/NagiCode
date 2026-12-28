@@ -62,6 +62,7 @@ import * as CloudSpeech from "./speech/CloudSpeech.ts";
 import { speechHttpApiLayer } from "./speech/http.ts";
 import * as CompanionHttp from "./companion/http.ts";
 import * as AgentOrchestrationGit from "./agentOrchestration/git.ts";
+import * as AgentTeamReactor from "./agentOrchestration/Reactor.ts";
 import * as AgentTeams from "./agentOrchestration/AgentTeams.ts";
 import * as TeamStore from "./agentOrchestration/TeamStore.ts";
 import * as CompanionMemory from "./companion/Memory.ts";
@@ -939,6 +940,7 @@ const layerMakeRoutes = Layer.mergeAll(
     Layer.provide(layerAgentOrchestration),
     Layer.provide(layerAgentTeams),
   ),
+  AgentTeamReactor.layer.pipe(Layer.provide(layerAgentOrchestration)),
   // Follows delegated tasks running in linked environments, including after a restart.
   Layer.effectDiscard(
     RemoteDelegation.RemoteDelegation.pipe(Effect.flatMap((remote) => remote.start())),

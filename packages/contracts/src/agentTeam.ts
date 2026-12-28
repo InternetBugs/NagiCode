@@ -116,6 +116,7 @@ export const AgentTeamState = Schema.Struct({
   branch: Schema.NullOr(Schema.String),
   worktreePath: Schema.NullOr(Schema.String),
   sourceBranch: Schema.NullOr(Schema.String),
+  deliveredToSource: Schema.optionalKey(Schema.Boolean),
   startedAt: Schema.NullOr(Schema.Number),
   tokens: Schema.Number,
   cost: Schema.NullOr(Schema.Number),

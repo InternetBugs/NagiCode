@@ -15,7 +15,7 @@ import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 import * as Secrets from "../auth/ServerSecretStore.ts";
-import { initialTeam, Ledger, type Team } from "./team.ts";
+import { initialTeam, Ledger, occupying, type Team } from "./team.ts";
 
 const codec = Schema.fromJsonString(Ledger);
 const encode = Schema.encodeEffect(codec);
@@ -63,6 +63,22 @@ function snapshot(data: Ledger, id: ThreadId | null): AgentTeamState {
   }
   return data.teams.find((item) => item.threadId === id) ?? initialTeam(id, data.settings);
 }
+
+export const stopTeam = Effect.fn("TeamStore.stopTeam")(function* (
+  store: TeamStore["Service"],
+  threadId: ThreadId,
+) {
+  yield* store.change(threadId, (team) => {
+    if (!["ready", "running", "draining", "blocked"].includes(team.status)) return team;
+    return {
+      ...team,
+      status: "stopped",
+      tasks: team.tasks.map((job) =>
+        occupying(job) ? { ...job, status: "cancelled" as const } : job,
+      ),
+    };
+  });
+});
 
 const make = Effect.gen(function* () {
   const storage = yield* Secrets.ServerSecretStore;

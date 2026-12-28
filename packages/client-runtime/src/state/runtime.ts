@@ -1018,7 +1018,13 @@ export function createEnvironmentCommand<R, ER, Input, A, E>(
     execute: (target, registry) =>
       runInEnvironment(
         target.environmentId,
-        options.execute(target.input, registry, target.environmentId),
+        // Multi-step commands such as first send can select a protected RPC from the payload.
+        options.execute(target.input, registry, target.environmentId).pipe(
+          Effect.provideService(RpcPermissionGuard, {
+            authorize: (id, method, payload) =>
+              createCommandPermissions(runtime, method).authorize(registry, id, payload),
+          }),
+        ),
       ),
   });
 }
@@ -1180,17 +1186,13 @@ export function createEnvironmentRpcCommand<
       };
       let started: Started | undefined;
       // Routing requires consent on the origin as well as the actual destination.
-      // The transport check below deliberately checks the destination again.
+      // The transport guard in createEnvironmentCommand checks the destination again.
       return permissions.authorize(registry, environmentId, input).pipe(
         Effect.andThen(() => {
           started = options.onStart?.(target, registry);
           return (
             options.execute?.(input, registry, environmentId) ?? requestGuarded(options.tag, input)
           );
-        }),
-        Effect.provideService(RpcPermissionGuard, {
-          authorize: (id, method, payload) =>
-            createCommandPermissions(runtime, method).authorize(registry, id, payload),
         }),
         Effect.tap(
           (result) => options.onSuccess?.(target, registry, result, started) ?? Effect.void,

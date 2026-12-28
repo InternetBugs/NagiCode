@@ -117,8 +117,9 @@ vi.mock(import("~/rpc/requestLatencyState"), async (original) => ({
   trackRpcRequestSent: () => {},
 }));
 
-it("enables and disables team orchestration on the current draft before the first send", async () => {
+it("lets a draft toggle team orchestration and launch with it on the first send", async () => {
   using _environment = installFakeEnvironment([]);
+  using launch = holdRpc(ORCHESTRATION_V2_WS_METHODS.launchThread, Effect.interrupt);
   using _team = answerRpc(WS_METHODS.subscribeAgentTeam, () =>
     Stream.make({
       threadId: null,
@@ -161,6 +162,18 @@ it("enables and disables team orchestration on the current draft before the firs
   await disable.click();
   await expect.element(enable).toBeVisible();
   expect(useComposerDraftStore.getState().getDraftSession(draftId)?.agentTeam).toBeUndefined();
+
+  await enable.click();
+  await expect.element(disable).toBeVisible();
+  await page.getByTestId("composer-editor").click();
+  await insertText("Start the team");
+  await userEvent.keyboard("{Enter}");
+  await vi.waitFor(() =>
+    expect(launch.calls).toMatchObject([
+      { agentTeam: { concurrency: 5, preset: null }, initialMessage: { text: "Start the team" } },
+    ]),
+  );
+  launch.release();
 });
 
 it("keeps team delivery and dependency details below tasks across layout changes", async () => {

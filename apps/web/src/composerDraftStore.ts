@@ -10,6 +10,7 @@ import {
 } from "./components/chat/composerDraftHistoryCache";
 import { elementContextToPreviewAnnotation } from "./lib/elementContext";
 import {
+  AgentTeamState,
   ResponseContextRecord,
   ElementContextDetails,
   DEFAULT_MODEL,
@@ -428,6 +429,13 @@ type LegacyPersistedComposerDraftStoreState = PersistedComposerDraftStoreState &
   LegacyStickyModelFields &
   LegacyV2StoreFields;
 
+const DraftAgentTeam = Schema.Struct({
+  concurrency: AgentTeamState.fields.concurrency,
+  preset: AgentTeamState.fields.preset,
+  includeChanges: Schema.optionalKey(Schema.Boolean),
+});
+export type DraftAgentTeam = typeof DraftAgentTeam.Type;
+
 const PersistedDraftThreadState = Schema.Struct({
   threadId: ThreadId,
   environmentId: Schema.String,
@@ -447,6 +455,7 @@ const PersistedDraftThreadState = Schema.Struct({
     Schema.Struct({ url: Schema.String, branch: Schema.String }),
   ),
   worktreeRepositories: Schema.optionalKey(Schema.Array(Schema.String)),
+  agentTeam: Schema.optionalKey(DraftAgentTeam),
   additionalProjectIds: Schema.optionalKey(Schema.Array(ProjectId)),
   group: Schema.optionalKey(ThreadGroup),
   promotedTo: Schema.optionalKey(
@@ -554,6 +563,7 @@ export interface DraftSessionState {
    * until the user chooses, which leaves the choice to the server's default.
    */
   worktreeRepositories?: ReadonlyArray<string>;
+  agentTeam?: DraftAgentTeam;
   additionalProjectIds?: ReadonlyArray<ProjectId>;
   /**
    * The thread group this draft joins when sent ("New thread in group"). A group draft is its
@@ -675,6 +685,7 @@ interface ComposerDraftStoreState {
       loadBalancedEnvironmentId?: EnvironmentId | null;
       checkoutPullRequest?: DraftCheckoutPullRequest | null;
       worktreeRepositories?: ReadonlyArray<string> | null;
+      agentTeam?: DraftAgentTeam | null;
       additionalProjectIds?: ReadonlyArray<ProjectId>;
     },
   ) => void;
@@ -1859,6 +1870,7 @@ function createDraftThreadState(
       ? { workspaceExplicit: true as const }
       : {}),
     ...(checkoutPullRequest ? { checkoutPullRequest } : {}),
+    ...(existingThread?.agentTeam && !projectChanged ? { agentTeam: existingThread.agentTeam } : {}),
     ...(!projectChanged && !nextWorktreePath && existingThread?.additionalProjectIds?.length
       ? { additionalProjectIds: existingThread.additionalProjectIds }
       : {}),
@@ -1926,6 +1938,7 @@ function draftThreadsEqual(left: DraftThreadState | undefined, right: DraftThrea
     left.worktreePath === right.worktreePath &&
     left.envMode === right.envMode &&
     left.startFromOrigin === right.startFromOrigin &&
+    left.agentTeam === right.agentTeam &&
     left.workspaceExplicit === right.workspaceExplicit &&
     checkoutPullRequestsEqual(left.checkoutPullRequest, right.checkoutPullRequest) &&
     sameSelection(left.additionalProjectIds, right.additionalProjectIds) &&
@@ -2107,6 +2120,9 @@ function normalizePersistedDraftThreads(
         worktreePath: normalizedWorktreePath,
         envMode: normalizeDraftThreadEnvMode(candidateDraftThread.envMode, normalizedWorktreePath),
         startFromOrigin,
+        ...(Schema.is(DraftAgentTeam)(candidateDraftThread.agentTeam)
+          ? { agentTeam: candidateDraftThread.agentTeam }
+          : {}),
         ...(candidateDraftThread.workspaceExplicit === true ? { workspaceExplicit: true } : {}),
         ...(candidateDraftThread.environmentSelection === "manual" ||
         candidateDraftThread.environmentSelection === "auto"
@@ -2915,6 +2931,7 @@ function toHydratedDraftThreadState(
     worktreePath: persistedDraftThread.worktreePath,
     envMode: persistedDraftThread.envMode,
     startFromOrigin: persistedDraftThread.startFromOrigin,
+    ...(persistedDraftThread.agentTeam ? { agentTeam: persistedDraftThread.agentTeam } : {}),
     ...(persistedDraftThread.workspaceExplicit ? { workspaceExplicit: true } : {}),
     ...(persistedDraftThread.environmentSelection
       ? { environmentSelection: persistedDraftThread.environmentSelection }
@@ -3204,6 +3221,12 @@ const composerDraftStore = create<ComposerDraftStoreState>()(
               projectChanged || nextWorktreePath
                 ? undefined
                 : (options.additionalProjectIds ?? existing.additionalProjectIds);
+            const agentTeam =
+              options.agentTeam === undefined
+                ? projectChanged
+                  ? undefined
+                  : existing.agentTeam
+                : options.agentTeam;
             const worktreeRepositories =
               options.worktreeRepositories === undefined
                 ? projectChanged
@@ -3239,6 +3262,7 @@ const composerDraftStore = create<ComposerDraftStoreState>()(
               ...(checkoutPullRequest ? { checkoutPullRequest } : {}),
               ...(additionalProjectIds?.length ? { additionalProjectIds } : {}),
               ...(worktreeRepositories ? { worktreeRepositories } : {}),
+              ...(agentTeam ? { agentTeam } : {}),
               ...(existing.group ? { group: existing.group } : {}),
               promotedTo: existing.promotedTo ?? null,
             };
@@ -3255,6 +3279,7 @@ const composerDraftStore = create<ComposerDraftStoreState>()(
               nextDraftThread.worktreePath === existing.worktreePath &&
               nextDraftThread.envMode === existing.envMode &&
               nextDraftThread.startFromOrigin === existing.startFromOrigin &&
+              nextDraftThread.agentTeam === existing.agentTeam &&
               nextDraftThread.workspaceExplicit === existing.workspaceExplicit &&
               checkoutPullRequestsEqual(
                 nextDraftThread.checkoutPullRequest,

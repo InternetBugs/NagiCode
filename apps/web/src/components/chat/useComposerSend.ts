@@ -1652,6 +1652,7 @@ export function useComposerSend(input: ComposerSendInput) {
           ? {
               ...(isLocalDraftThread
                 ? {
+                    ...(draftThread?.agentTeam ? { agentTeam: draftThread.agentTeam } : {}),
                     createThread: {
                       projectId: activeProject.id,
                       title,

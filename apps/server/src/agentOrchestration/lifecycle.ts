@@ -36,7 +36,7 @@ export function gitFailure(cause: Git.AgentOrchestrationGitError) {
   }
 }
 
-export function checkout(job: Job): Git.TaskCheckout | undefined {
+function checkout(job: Job): Git.TaskCheckout | undefined {
   if (!job.worktreePath || !job.branch || !job.baseSha) return undefined;
   return { cwd: job.worktreePath, branch: job.branch, baseSha: job.baseSha, owned: true };
 }

@@ -19,7 +19,7 @@ import * as TeamStore from "./TeamStore.ts";
 const warn = (error: AgentTeamError) =>
   Effect.logWarning("Agent team operation failed", { reason: error.reason });
 
-export const observe = Effect.fn("AgentTeams.observe")(function* (
+const observe = Effect.fn("AgentTeams.observe")(function* (
   deps: Runtime,
   event: OrchestrationV2DomainEvent,
 ) {
@@ -41,7 +41,7 @@ const recoverMerge = Effect.fn("AgentTeams.recoverMerge")(function* (deps: Runti
   }
 });
 
-export const recover = Effect.fn("AgentTeams.recover")(function* (
+const recover = Effect.fn("AgentTeams.recover")(function* (
   deps: Runtime,
   request: Resources.Recovery,
 ) {

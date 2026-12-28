@@ -11,7 +11,7 @@ import { makeComponentLogger } from "./DesktopObservability.ts";
 const { logInfo, logWarning } = makeComponentLogger("desktop-cli-shim");
 
 export const MARKER = "Written by NagiCode: runs the desktop app's bundled nagic CLI.";
-export const LEGACY_MARKER = "Written by T3 Code: runs the desktop app's bundled t3 CLI.";
+const LEGACY_MARKER = "Written by T3 Code: runs the desktop app's bundled t3 CLI.";
 
 export const hasOurMarker = (content: string) =>
   content.includes(MARKER) || content.includes(LEGACY_MARKER);

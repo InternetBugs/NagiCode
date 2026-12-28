@@ -66,9 +66,7 @@ function setCatalog(environmentId: EnvironmentId, catalog: CompanionPackCatalog)
   }));
 }
 
-export function refreshCompanionPacks(
-  environmentId: EnvironmentId,
-): Promise<CompanionPackCatalog | null> {
+function refreshCompanionPacks(environmentId: EnvironmentId): Promise<CompanionPackCatalog | null> {
   const existing = inFlightCatalogs.get(environmentId);
   if (existing) return existing;
   const api = packConnection(environmentId, false);

@@ -1,7 +1,7 @@
 import type { CompanionPortraitAction } from "@t3tools/contracts";
 import { releaseAssetUrl } from "./cliRelease.ts";
 
-export const COMPANION_PACK_REPOSITORY = "InternetBugs/NagiCode-companions";
+const COMPANION_PACK_REPOSITORY = "InternetBugs/NagiCode-companions";
 export const COMPANION_PACK_DEFAULT_BASE_URL = `https://github.com/${COMPANION_PACK_REPOSITORY}/releases/download`;
 export const COMPANION_PACK_BASE_URL_ENV = "T3CODE_COMPANION_PACK_BASE_URL";
 

@@ -103,8 +103,8 @@ export const COMPANION_OCCASIONS = [
   "followUp",
   "diary",
 ] as const;
-export const DEFAULT_COMPANION_DAILY_CALLS = 20;
-export const DEFAULT_COMPANION_DAILY_TOKENS = 40_000;
+const DEFAULT_COMPANION_DAILY_CALLS = 20;
+const DEFAULT_COMPANION_DAILY_TOKENS = 40_000;
 export const CompanionPreferences = Schema.Struct({
   automatic: Schema.Boolean,
   reactionContext: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
@@ -191,7 +191,7 @@ export const CompanionJournal = Schema.Struct({
 });
 export type CompanionJournal = typeof CompanionJournal.Type;
 export const CompanionGreetingLine = Schema.String.check(Schema.isMaxLength(160));
-export const COMPANION_REACTION_KEYS = ["working", "success", "failed", "happy", "idle"] as const;
+const COMPANION_REACTION_KEYS = ["working", "success", "failed", "happy", "idle"] as const;
 export type CompanionReaction = (typeof COMPANION_REACTION_KEYS)[number];
 export const CompanionReactionRequest = Schema.Struct({
   mood: Schema.Literals(COMPANION_REACTION_KEYS),
@@ -327,7 +327,7 @@ export const CompanionPortraitCompanionParams = Schema.Struct({
   companionId: CompanionPortraitId,
 });
 
-export const COMPANION_PACK_TIERS = ["standard", "hd"] as const;
+const COMPANION_PACK_TIERS = ["standard", "hd"] as const;
 export const CompanionPackTier = Schema.Literals(COMPANION_PACK_TIERS);
 export type CompanionPackTier = typeof CompanionPackTier.Type;
 

@@ -62,7 +62,7 @@ const reasonMessage = (reason: AgentTeamError["reason"]): string =>
   reasonMessages[reason] ?? "This task cannot start right now.";
 
 /** A refusal as a reason the store's error type can carry; its text rides in the error's cause. */
-export function refusalReason(code: Refusal["code"]): AgentTeamError["reason"] {
+function refusalReason(code: Refusal["code"]): AgentTeamError["reason"] {
   return code === "capability_denied" ? "permission" : "invalid";
 }
 
@@ -153,7 +153,7 @@ export function gateDispatch(
 }
 
 /** The checkout a task works in: its own from the integration head, or the one a failed attempt left behind. */
-export function openTaskCheckout(
+function openTaskCheckout(
   git: Git.AgentOrchestrationGit["Service"],
   team: Team,
   job: Job,
@@ -174,7 +174,7 @@ export function openTaskCheckout(
 }
 
 /** The task while it holds a slot, before its worktree exists. */
-export function slotJob(job: Job, now: number, isRetry: boolean): Job {
+function slotJob(job: Job, now: number, isRetry: boolean): Job {
   return {
     ...job,
     key: dispatchKey(job),
@@ -187,7 +187,7 @@ export function slotJob(job: Job, now: number, isRetry: boolean): Job {
 }
 
 /** The same task once its checkout is known. */
-export function checkoutJob(job: Job, checkout: Git.TaskCheckout, now: number): Job {
+function checkoutJob(job: Job, checkout: Git.TaskCheckout, now: number): Job {
   return {
     ...job,
     branch: checkout.branch,
@@ -216,7 +216,7 @@ export function dispatchedJob(
   };
 }
 
-export function failedJob(job: Job, reason: string, now: number): Job {
+function failedJob(job: Job, reason: string, now: number): Job {
   return {
     ...job,
     status: "failed",

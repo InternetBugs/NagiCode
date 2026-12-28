@@ -200,7 +200,7 @@ export function toolResult(team: Team, caller: ThreadId = team.threadId): AgentT
 }
 
 /** The store fails with AgentTeamError alone, so a refusal's code and message must survive in its reason and cause. */
-export const teamToolError = (refusal: TeamToolRefusal): AgentTeamError =>
+const teamToolError = (refusal: TeamToolRefusal): AgentTeamError =>
   new AgentTeamError({ reason: refusal.reason, cause: refusal.message });
 
 export const decided = (result: Team | TeamToolRefusal): Team | AgentTeamError =>

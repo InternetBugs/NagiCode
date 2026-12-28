@@ -1,6 +1,3 @@
-// oxlint-disable-next-line effecttsgo/node-builtin-import -- a synchronous digest keeps retry ids stable in the pure prompt and ledger builders
-import * as NodeCrypto from "node:crypto";
-
 import {
   AgentTeamError,
   companionRunAuthor,
@@ -17,7 +14,7 @@ import type * as CompanionMemory from "../companion/Memory.ts";
 import { chooseHelper } from "../companion/team.ts";
 import type * as ServerSettings from "../serverSettings.ts";
 import * as Git from "./git.ts";
-import { canReserve, type Job, type Ledger, replaceJob, type Team } from "./team.ts";
+import { canReserve, dispatchKey, type Job, type Ledger, replaceJob, type Team } from "./team.ts";
 import type * as TeamStore from "./TeamStore.ts";
 
 export interface DispatchRequest {
@@ -67,11 +64,7 @@ export function refusalReason(code: Refusal["code"]): AgentTeamError["reason"] {
   return code === "capability_denied" ? "permission" : "invalid";
 }
 
-/** The coordinator passes this as clientRequestId. Each new attempt needs its own receipt. */
-export function dispatchKey(job: Job): string {
-  if (job.attempts === 0) return job.id;
-  return `retry:${job.attempts + 1}:${NodeCrypto.hash("sha256", job.id, "hex")}`;
-}
+export { dispatchKey } from "./team.ts";
 
 /** Whether `delegate_task` from this thread runs under a team plan, and with which task. */
 export function gateDispatch(
@@ -138,8 +131,8 @@ export function gateDispatch(
       `The team has no task "${request.clientRequestId}". Add it to the plan with the agent_team tool first.`,
     );
   }
-  if (request.planMode && job.role !== "research") {
-    return refuse("capability_denied", "Plan mode only allows research tasks.");
+  if (request.planMode && job.role !== "research" && job.role !== "review") {
+    return refuse("capability_denied", "Plan mode only allows research and review tasks.");
   }
   if (request.remote !== (request.environmentId !== undefined)) {
     return refuse("invalid_request", "Pass target.environmentId for a remote task.");
@@ -416,6 +409,8 @@ export function teamDispatchTarget(
 /** What the child is told about its task, on top of the task text it was given. */
 export function taskBrief(job: Job, planMode = false): string {
   const lines = [`Team task "${job.id}": ${job.title}`, job.description];
+  if (job.progress)
+    lines.push("Assignment notes and previous feedback:\n" + job.progress.slice(-4000));
   if (job.paths.length > 0) {
     lines.push(
       `You own these paths: ${job.paths.join(", ")}.`,

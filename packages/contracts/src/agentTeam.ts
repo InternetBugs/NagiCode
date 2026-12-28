@@ -217,6 +217,7 @@ export const AgentTeamToolResult = Schema.Struct({
   tasks: Schema.Array(
     Schema.Struct({
       id: Id,
+      clientRequestId: Schema.optionalKey(Id),
       title: Label,
       status: AgentTeamTask.fields.status,
       childThreadId: Schema.NullOr(ThreadId),

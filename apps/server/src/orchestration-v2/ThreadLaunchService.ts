@@ -58,6 +58,7 @@ import * as CheckpointStore from "../checkpointing/CheckpointStore.ts";
 import * as GitWorkflow from "../git/GitWorkflowService.ts";
 import type * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import { parseGitCloneProgressLine } from "../project/gitCloneProgress.ts";
+import { leadModel } from "../agentOrchestration/team.ts";
 import * as TeamStore from "../agentOrchestration/TeamStore.ts";
 import * as TeamGit from "../agentOrchestration/git.ts";
 import { configure, preflight } from "../agentOrchestration/bootstrap.ts";
@@ -1577,10 +1578,20 @@ const make = Effect.gen(function* () {
       }
 
       const launchReceipt = yield* readReceipt(input, input.commandId);
+      const preferred =
+        input.agentTeam && teamServices && Option.isNone(launchReceipt)
+          ? leadModel(
+              (yield* teamServices.store.read.pipe(
+                Effect.mapError(mapError(input, "resolve-project")),
+              )).settings,
+              input.agentTeam.preset,
+            )
+          : undefined;
+      const launchModel = preferred ?? input.modelSelection;
       yield* threads.assertProviderInstanceEnabled({
         projectId: input.projectId,
         commandId: input.commandId,
-        instanceId: input.modelSelection.instanceId,
+        instanceId: launchModel.instanceId,
       });
       // Recover ids from accepted launch receipts before allocating; retries have no client id and new ids collide with receipts.
       const reusableLaunchReceipt =
@@ -1689,7 +1700,7 @@ const make = Effect.gen(function* () {
               projectId: input.projectId,
               title: input.title,
               ...(input.titleRenamed === true ? { titleRenamed: true } : {}),
-              modelSelection: input.modelSelection,
+              modelSelection: launchModel,
               runtimeMode: input.runtimeMode,
               interactionMode: input.interactionMode,
               branch: initialBranch,
@@ -1752,7 +1763,7 @@ const make = Effect.gen(function* () {
               type: "message.dispatch",
               commandId: messageCommandId,
               threadId,
-              modelSelection: input.modelSelection,
+              modelSelection: launchModel,
               dispatchMode: {
                 type: "defer_start",
                 workspaceStrategy,

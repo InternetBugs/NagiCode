@@ -194,6 +194,7 @@ it("finds the team a thread belongs to and folds refusals into the store error",
     tasks: [
       {
         id: "b",
+        clientRequestId: "b",
         title: "b",
         status: "queued",
         childThreadId: null,

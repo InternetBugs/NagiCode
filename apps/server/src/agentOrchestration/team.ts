@@ -1,3 +1,5 @@
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- retry receipts must use the same bounded id in the prompt and dispatcher
+import * as NodeCrypto from "node:crypto";
 import {
   type AgentTeamError,
   AgentTeamSettings,
@@ -230,12 +232,15 @@ export function canReserve(
   return null;
 }
 
-export function applicableModel(team: Team, job: Job) {
-  const preset = team.settings.presets.find(({ name }) => name === team.preset);
-  const preferred = preset?.models[job.role];
-  const fallback =
-    job.attempts > 0 ? team.settings.fallbacks[job.role]?.[job.attempts - 1] : undefined;
-  return fallback ?? preferred ?? (job.companionId ? undefined : team.settings.models[job.role]);
+export function dispatchKey(job: Job): string {
+  if (job.attempts === 0) return job.id;
+  return `retry:${job.attempts + 1}:${NodeCrypto.hash("sha256", job.id, "hex")}`;
+}
+
+export function leadModel(settings: Team["settings"], preset: Team["preset"]) {
+  return (
+    settings.presets.find((entry) => entry.name === preset)?.models.lead ?? settings.models.lead
+  );
 }
 
 export function teamContext(team: Team) {
@@ -255,6 +260,10 @@ export function teamContext(team: Team) {
       .toSorted((a, b) => b.priority - a.priority)
       .map((job) => ({
         id: job.id,
+        ...(job.status === "queued" || job.status === "failed"
+          ? { clientRequestId: dispatchKey(job) }
+          : {}),
+        companionId: job.companionId,
         title: job.title,
         role: job.role,
         status: job.status,

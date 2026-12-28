@@ -4,7 +4,15 @@ import {
   type AgentTeamToolResult,
   type ThreadId,
 } from "@t3tools/contracts";
-import { type Job, type Ledger, newJob, occupying, type Team, validatePlan } from "./team.ts";
+import {
+  dispatchKey,
+  type Job,
+  type Ledger,
+  newJob,
+  occupying,
+  type Team,
+  validatePlan,
+} from "./team.ts";
 
 type PlanInput = Extract<AgentTeamToolInput, { readonly action: "plan" }>;
 type ProgressInput = Extract<AgentTeamToolInput, { readonly action: "progress" }>;
@@ -134,6 +142,9 @@ export function toolResult(team: Team, caller: ThreadId = team.threadId): AgentT
       .toSorted((left, right) => right.priority - left.priority)
       .map((job) => ({
         id: job.id,
+        ...(caller === team.threadId && (job.status === "queued" || job.status === "failed")
+          ? { clientRequestId: dispatchKey(job) }
+          : {}),
         title: job.title,
         status: job.status,
         childThreadId: job.childThreadId,

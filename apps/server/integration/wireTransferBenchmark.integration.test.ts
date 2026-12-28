@@ -92,6 +92,7 @@ import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as HttpApi from "effect/http-api/HttpApi";
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
 
+import * as AgentTeams from "../src/agentOrchestration/AgentTeams.ts";
 import * as AssetSigner from "../src/assets/AssetSigner.ts";
 import * as WorkspacePreviewRevisions from "../src/assets/WorkspacePreviewRevisions.ts";
 import * as EnvironmentAuth from "../src/auth/EnvironmentAuth.ts";
@@ -1321,6 +1322,7 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
         Layer.mock(AcpRegistrySessions.AcpRegistrySessions)({}),
         Layer.mock(AgentSessionImporter.AgentSessionImporter)({}),
         Layer.mock(AgentSessionScanner.AgentSessionScanner)({}),
+        Layer.mock(AgentTeams.AgentTeams)({}),
         Layer.mock(AntigravityInstallation.AntigravityInstallation)({
           managedDirectory: "/unused",
           supported: true,

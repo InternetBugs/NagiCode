@@ -110,6 +110,7 @@ import {
 import * as Statement from "effect/sql/Statement";
 import { vi } from "vite-plus/test";
 
+import * as AgentTeams from "./agentOrchestration/AgentTeams.ts";
 import * as AssetSigner from "./assets/AssetSigner.ts";
 import * as WorkspacePreviewRevisions from "./assets/WorkspacePreviewRevisions.ts";
 import * as PreviewAutomationBroker from "./mcp/PreviewAutomationBroker.ts";
@@ -1734,6 +1735,7 @@ it.live.each([
     Effect.gen(function* () {
       const services = Layer.mergeAll(
         layerUnusedConfigRpcServices,
+        Layer.mock(AgentTeams.AgentTeams)({}),
         Layer.mock(ServerBrowser.ServerBrowser)({
           profileReporter: Effect.succeed(() => Effect.void),
         }),

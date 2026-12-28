@@ -62,6 +62,8 @@ export const ProviderAdapterV2RuntimeWorkspace = Schema.Struct({
 export type ProviderAdapterV2RuntimeWorkspace = typeof ProviderAdapterV2RuntimeWorkspace.Type;
 
 export const ProviderAdapterV2RuntimePolicy = Schema.Struct({
+  /** Set by the team ledger for this turn, including when the provider session is reused. */
+  teamRole: Schema.optionalKey(Schema.Literals(["coordinator", "worker", "draining"])),
   runtimeMode: RuntimeMode,
   interactionMode: ProviderInteractionMode,
   cwd: Schema.NullOr(Schema.String),

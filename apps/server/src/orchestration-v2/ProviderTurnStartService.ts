@@ -1422,7 +1422,34 @@ export const layer: Layer.Layer<
         });
         return;
       }
-      const resolvedRuntimePolicy = resolvedPolicy.success;
+      let teamRole: ProviderAdapter.ProviderAdapterV2RuntimePolicy["teamRole"];
+      let teamNote = "";
+      if (teamStore !== null) {
+        const ledger = yield* teamStore.read.pipe(Effect.orElseSucceed(() => null));
+        const { id, lineage } = projection.thread;
+        const located = ledger === null ? undefined : locateTeam(ledger, id);
+        // The child can start before its id reaches the ledger, or wake after a retry replaced it.
+        const teamChild =
+          lineage.relationshipToParent === "subagent" &&
+          ledger?.teams.some(
+            (team) =>
+              (team.threadId === lineage.parentThreadId && team.integration !== undefined) ||
+              team.tasks.some((job) => job.previousChildren?.includes(id)),
+          );
+        if (teamChild && located?.task === undefined) {
+          teamRole = "worker";
+        } else if (located !== undefined) {
+          const { team, task } = located;
+          if (task !== undefined) teamRole = "worker";
+          else if (team.status === "draining") teamRole = "draining";
+          else if (team.enabled) teamRole = "coordinator";
+          if (!isSlashCommandMessage(providerMessage) && !isProviderCommand(providerMessage)) {
+            teamNote = teamPrompt(team, task);
+          }
+        }
+      }
+      const resolvedRuntimePolicy =
+        teamRole === undefined ? resolvedPolicy.success : { ...resolvedPolicy.success, teamRole };
       if (!(yield* isCurrentAttemptInStatus("starting"))) return;
       const existingSessionProjection = projection.providerSessions.find(
         (candidate) => candidate.id === providerSessionId,
@@ -1764,8 +1791,6 @@ export const layer: Layer.Layer<
       }).pipe(Effect.provideService(ProjectionStore.ProjectionStoreV2, projectionStore));
       // Part of the user text, so every way a turn starts carries it, after the user's own words.
       let userText = promptText;
-      // Inline context, which the user does not see; a turn without a prompt sends none.
-      let teamNote = "";
       if (!goalCommand && !isProviderCommand(providerMessage)) {
         if (run.outputSchema !== undefined) {
           userText = `${promptText}\n\n${outputInstructions(run.outputSchema)}`;
@@ -1835,11 +1860,6 @@ export const layer: Layer.Layer<
               userText = [instructions, userText].join("\n\n");
           }
         }
-      }
-      if (teamStore !== null && !slashCommand && !isProviderCommand(providerMessage)) {
-        const ledger = yield* teamStore.read.pipe(Effect.orElseSucceed(() => null));
-        const located = ledger === null ? undefined : locateTeam(ledger, projection.thread.id);
-        if (located !== undefined) teamNote = teamPrompt(located.team, located.task);
       }
       // The provider turn marks cancellation work delivered; restart continuations use their own text or resume natively.
       const noteContinuation = isRestartNoteContinuation(

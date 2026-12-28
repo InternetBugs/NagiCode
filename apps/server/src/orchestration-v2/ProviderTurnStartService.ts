@@ -1410,23 +1410,6 @@ export const layer: Layer.Layer<
       });
       const { isCurrentAttemptInStatus } = runControls;
 
-      const resolvedPolicy = yield* runtimePolicy
-        .resolve({
-          thread: projection.thread,
-          modelSelection: run.modelSelection,
-        })
-        .pipe(Effect.result);
-      if (resolvedPolicy._tag === "Failure") {
-        const error = resolvedPolicy.failure;
-        if (error._tag !== "RuntimePolicyAboveCeilingError") return yield* error;
-        yield* settleStartFailure({
-          signal: "runtime-mode-above-ceiling",
-          title: "Thread mode is above the policy limit",
-          error,
-          message: error.message,
-        });
-        return;
-      }
       let teamRole: ProviderAdapter.ProviderAdapterV2RuntimePolicy["teamRole"];
       let teamNote = "";
       let teamCwd: string | undefined;
@@ -1481,13 +1464,29 @@ export const layer: Layer.Layer<
           return;
         }
       }
+      const resolvedPolicy = yield* runtimePolicy
+        .resolve({
+          thread: teamCwd ? { ...projection.thread, worktreePath: teamCwd } : projection.thread,
+          modelSelection: run.modelSelection,
+        })
+        .pipe(Effect.result);
+      if (resolvedPolicy._tag === "Failure") {
+        const error = resolvedPolicy.failure;
+        if (error._tag !== "RuntimePolicyAboveCeilingError") return yield* error;
+        yield* settleStartFailure({
+          signal: "runtime-mode-above-ceiling",
+          title: "Thread mode is above the policy limit",
+          error,
+          message: error.message,
+        });
+        return;
+      }
       const resolvedRuntimePolicy =
         teamRole === undefined
           ? resolvedPolicy.success
           : {
               ...resolvedPolicy.success,
               teamRole,
-              ...(teamCwd ? { cwd: teamCwd, workspace: undefined } : {}),
             };
       if (!(yield* isCurrentAttemptInStatus("starting"))) return;
       const existingSessionProjection = projection.providerSessions.find(

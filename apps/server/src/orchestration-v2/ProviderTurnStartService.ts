@@ -91,6 +91,8 @@ import { Memory } from "../companion/Memory.ts";
 import { locateTeam } from "../agentOrchestration/plan.ts";
 import { teamPrompt } from "../agentOrchestration/prompt.ts";
 import * as TeamStore from "../agentOrchestration/TeamStore.ts";
+import { assertCoordinator } from "../agentOrchestration/bootstrap.ts";
+import * as ProviderAdapterRegistry from "./ProviderAdapterRegistry.ts";
 import { invokesPersonaSkill, readPersonaSkill } from "../companion/personaSkill.ts";
 import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
@@ -490,6 +492,9 @@ export const layer: Layer.Layer<
     const serverSettings = yield* ServerSettings.ServerSettingsService;
     const memory = Option.getOrNull(yield* Effect.serviceOption(Memory));
     const teamStore = Option.getOrNull(yield* Effect.serviceOption(TeamStore.TeamStore));
+    const teamAdapters = Option.getOrUndefined(
+      yield* Effect.serviceOption(ProviderAdapterRegistry.ProviderAdapterRegistryV2),
+    );
     const personaInstructions = readPersonaSkill.pipe(
       Effect.provideService(FileSystem.FileSystem, fileSystem),
       Effect.provideService(Path.Path, path),
@@ -1424,6 +1429,7 @@ export const layer: Layer.Layer<
       }
       let teamRole: ProviderAdapter.ProviderAdapterV2RuntimePolicy["teamRole"];
       let teamNote = "";
+      let teamCwd: string | undefined;
       if (projection.thread.delegatedFrom?.teamBaseRef !== undefined) {
         teamRole = "worker";
       } else if (teamStore !== null) {
@@ -1447,10 +1453,11 @@ export const layer: Layer.Layer<
           if (task !== undefined) teamRole = "worker";
           else if (
             team.status === "draining" ||
-            (team.enabled && ["paused", "stopped", "completed"].includes(team.status))
+            (team.enabled && ["paused", "stopped"].includes(team.status))
           )
             teamRole = "draining";
           else if (team.enabled) teamRole = "coordinator";
+          if (!task && teamRole && team.integration) teamCwd = team.integration.cwd;
           if (!isSlashCommandMessage(providerMessage) && !isProviderCommand(providerMessage)) {
             teamNote =
               teamRole === "draining" && team.status !== "draining"
@@ -1459,8 +1466,29 @@ export const layer: Layer.Layer<
           }
         }
       }
+      if (teamRole === "coordinator" || teamRole === "draining") {
+        const supported = yield* assertCoordinator(
+          teamAdapters,
+          run.modelSelection.instanceId,
+        ).pipe(Effect.result);
+        if (supported._tag === "Failure") {
+          yield* settleStartFailure({
+            signal: "team-provider-unavailable",
+            title: "Agent team unavailable",
+            error: supported.failure,
+            message: supported.failure.message,
+          });
+          return;
+        }
+      }
       const resolvedRuntimePolicy =
-        teamRole === undefined ? resolvedPolicy.success : { ...resolvedPolicy.success, teamRole };
+        teamRole === undefined
+          ? resolvedPolicy.success
+          : {
+              ...resolvedPolicy.success,
+              teamRole,
+              ...(teamCwd ? { cwd: teamCwd, workspace: undefined } : {}),
+            };
       if (!(yield* isCurrentAttemptInStatus("starting"))) return;
       const existingSessionProjection = projection.providerSessions.find(
         (candidate) => candidate.id === providerSessionId,

@@ -61,7 +61,8 @@ import { parseGitCloneProgressLine } from "../project/gitCloneProgress.ts";
 import { leadModel } from "../agentOrchestration/team.ts";
 import * as TeamStore from "../agentOrchestration/TeamStore.ts";
 import * as TeamGit from "../agentOrchestration/git.ts";
-import { configure, preflight } from "../agentOrchestration/bootstrap.ts";
+import * as ProviderAdapterRegistry from "./ProviderAdapterRegistry.ts";
+import { assertCoordinator, configure, preflight } from "../agentOrchestration/bootstrap.ts";
 import * as ProjectService from "../project/ProjectService.ts";
 import * as ProjectSetupScriptRunner from "../project/ProjectSetupScriptRunner.ts";
 import * as ManagedProjectFolders from "../project/ManagedProjectFolders.ts";
@@ -337,7 +338,13 @@ const make = Effect.gen(function* () {
   const projects = yield* ProjectService.ProjectService;
   const teamStore = Option.getOrUndefined(yield* Effect.serviceOption(TeamStore.TeamStore));
   const teamGit = Option.getOrUndefined(yield* Effect.serviceOption(TeamGit.AgentOrchestrationGit));
-  const teamServices = teamStore && teamGit ? { store: teamStore, git: teamGit } : undefined;
+  const adapters = Option.getOrUndefined(
+    yield* Effect.serviceOption(ProviderAdapterRegistry.ProviderAdapterRegistryV2),
+  );
+  const teamServices =
+    teamStore && teamGit
+      ? { store: teamStore, git: teamGit, ...(adapters ? { adapters } : {}) }
+      : undefined;
   const setupTracker = yield* WorktreeSetupTracker.WorktreeSetupTracker;
   const cloneTracker = yield* ProjectCloneTracker.ProjectCloneTracker;
   const terminals = yield* TerminalManager.TerminalManager;
@@ -1273,7 +1280,11 @@ const make = Effect.gen(function* () {
           return yield* fail(new AgentTeamError({ reason: "permission" }));
         const cwd = shell.worktreePath ?? project.workspaceRoot;
         yield* configure(
-          { ...teamServices, source: () => Effect.succeed({ cwd, title: shell.title }) },
+          {
+            ...teamServices,
+            source: () =>
+              Effect.succeed({ cwd, title: shell.title, instanceId: shell.providerInstanceId }),
+          },
           { type: "configure", enabled: true, threadId, ...input.agentTeam },
         ).pipe(Effect.mapError(fail));
       }
@@ -1649,6 +1660,7 @@ const make = Effect.gen(function* () {
         if (!teamServices) return yield* fail(new AgentTeamError({ reason: "unavailable" }));
         if (input.createdBy !== "user" || input.delegatedFrom || !input.initialMessage)
           return yield* fail(new AgentTeamError({ reason: "permission" }));
+        yield* assertCoordinator(adapters, launchModel.instanceId).pipe(Effect.mapError(fail));
         if (workspaceStrategy.type !== "worktree") {
           const cwd =
             workspaceStrategy.type === "existing_worktree"

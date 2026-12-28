@@ -64,6 +64,7 @@ const modelSelection = {
 
 const codexAdapter: ProviderAdapter.ProviderAdapterV2["Service"] = {
   instanceId: modelSelection.instanceId,
+  supportsBuiltinMcp: true,
   driver: ProviderDriverKind.make("codex"),
   getCapabilities: () => Effect.succeed(CodexProviderCapabilitiesV2),
   planSelectionTransition: () => Effect.succeed({ type: "apply_on_next_turn" }),
@@ -72,6 +73,7 @@ const codexAdapter: ProviderAdapter.ProviderAdapterV2["Service"] = {
 
 interface LaunchFixtureOptions {
   readonly workspaceRoot: string;
+  readonly teamSupport?: boolean;
   readonly runSetup?: ProjectSetupScriptRunner.ProjectSetupScriptRunner["Service"]["runForThread"];
   readonly taskFolders?: Layer.Layer<TaskFolders.TaskFolders>;
   readonly generateBranchName?: TextGeneration.TextGeneration["Service"]["generateBranchName"];
@@ -151,6 +153,9 @@ const makeLaunchFixture = (options: LaunchFixtureOptions) => {
   );
   const layerWorktreeSetup = WorktreeSetupTracker.layer;
   const layerExternal = Layer.mergeAll(
+    ProviderAdapterRegistry.layerFromAdapters([
+      { ...codexAdapter, supportsBuiltinMcp: options.teamSupport ?? true },
+    ]),
     Layer.merge(TeamStore.layer, TeamGit.layer).pipe(
       Layer.provide(layerGit),
       Layer.provide(layerServerSettings),
@@ -336,6 +341,24 @@ const preparationSettled = (threadId: ThreadId) =>
     );
     return yield* threads.getThreadProjection(threadId);
   });
+
+it.live("rejects a coordinator without built-in MCP before creating its workspace", () =>
+  withGitRepo("launch-unsupported-team-", ({ repo }) =>
+    Effect.gen(function* () {
+      const launches = yield* ThreadLaunch.ThreadLaunchService;
+      const store = yield* TeamStore.TeamStore;
+      const error = yield* Effect.flip(
+        launches.launch({
+          ...launchInput({ command: "command:unsupported-team", message: "Work as a team" }),
+          agentTeam: { concurrency: 5, preset: null },
+        }),
+      );
+      assert.equal(error._tag, "ThreadLaunchError");
+      if (error._tag === "ThreadLaunchError") assert.include(String(error.cause), "built-in MCP");
+      assert.isEmpty((yield* store.read).teams);
+    }).pipe(Effect.provide(makeLaunchFixture({ workspaceRoot: repo, teamSupport: false }).layer)),
+  ),
+);
 
 it.live(
   "keeps the accepted team settings across retries and enables the team before the first turn",

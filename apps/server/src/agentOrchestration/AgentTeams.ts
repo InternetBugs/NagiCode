@@ -18,6 +18,7 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import type * as Stream from "effect/Stream";
 
+import * as ProviderAdapterRegistry from "../orchestration-v2/ProviderAdapterRegistry.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import * as RemoteDelegation from "../peer/RemoteDelegation.ts";
 import * as ProjectService from "../project/ProjectService.ts";
@@ -56,12 +57,17 @@ const sourceOf = Effect.fn("AgentTeams.sourceOf")(function* (
   const shell = yield* threads.getThreadShell(threadId).pipe(Effect.orElseSucceed(() => null));
   if (!shell || shell.deletedAt) return yield* new AgentTeamError({ reason: "missing" });
   if (isDelegatedAppThread(shell)) return yield* new AgentTeamError({ reason: "permission" });
-  if (shell.worktreePath) return { cwd: shell.worktreePath, title: shell.title };
+  if (shell.worktreePath)
+    return { cwd: shell.worktreePath, title: shell.title, instanceId: shell.providerInstanceId };
   const project = yield* projects
     .getById(shell.projectId)
     .pipe(Effect.orElseSucceed(() => Option.none()));
   if (Option.isNone(project)) return yield* new AgentTeamError({ reason: "missing" });
-  return { cwd: project.value.workspaceRoot, title: shell.title };
+  return {
+    cwd: project.value.workspaceRoot,
+    title: shell.title,
+    instanceId: shell.providerInstanceId,
+  };
 });
 
 // Completion can arrive before the delegate call records its child id.
@@ -243,10 +249,12 @@ export const layer = Layer.effect(
     const threads = yield* ThreadManagementService.ThreadManagementService;
     const projects = yield* ProjectService.ProjectService;
     const remote = yield* RemoteDelegation.RemoteDelegation;
+    const adapters = yield* ProviderAdapterRegistry.ProviderAdapterRegistryV2;
     return make({
       store,
       git,
       threads,
+      adapters,
       steerRemote: remote.steerTeamTask,
       source: (threadId) => sourceOf(threads, projects, threadId),
     });

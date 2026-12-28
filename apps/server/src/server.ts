@@ -843,7 +843,10 @@ const layerRuntimeCoreDependencies = layerRuntimeCoreDependenciesBase.pipe(
   Layer.provideMerge(ServerSecretStore.layer),
 );
 
-const layerAgentTeams = AgentTeams.layer.pipe(Layer.provide(layerAgentOrchestration));
+const layerAgentTeams = AgentTeams.layer.pipe(
+  Layer.provide(layerAgentOrchestration),
+  Layer.provide(ProviderAdapterRegistry.layerFromProviderInstanceRegistry),
+);
 
 const layerSelfRelay = SelfRelayService.layer.pipe(
   Layer.provide(layerRuntimeCoreDependencies),

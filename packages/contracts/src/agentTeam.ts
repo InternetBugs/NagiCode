@@ -238,6 +238,7 @@ export type AgentTeamToolResult = typeof AgentTeamToolResult.Type;
 export class AgentTeamError extends Schema.TaggedError<AgentTeamError>()("AgentTeamError", {
   reason: Schema.Literals([
     "unavailable",
+    "unsupported_provider",
     "missing",
     "dirty",
     "not_git",
@@ -253,6 +254,8 @@ export class AgentTeamError extends Schema.TaggedError<AgentTeamError>()("AgentT
   cause: Schema.optional(Schema.Defect()),
 }) {
   override get message() {
+    if (this.reason === "unsupported_provider")
+      return "This provider cannot run an agent team. Choose a provider with built-in MCP support.";
     return `Agent orchestration: ${this.reason}`;
   }
 }

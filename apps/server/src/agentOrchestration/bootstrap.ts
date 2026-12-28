@@ -3,19 +3,37 @@ import {
   type AgentTeamAction,
   type AgentTeamBootstrap,
   type ThreadId,
+  type ProviderInstanceId,
 } from "@t3tools/contracts";
 import { randomUuidV4 } from "@t3tools/provider-core/server/randomUuid";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
+import type { ProviderAdapterRegistryV2Shape } from "../orchestration-v2/ProviderAdapterRegistry.ts";
 import { gitFailure, type Services } from "./lifecycle.ts";
-import { initialTeam, occupying, type Team } from "./team.ts";
+import { initialTeam, leadModel, occupying, type Team } from "./team.ts";
 
 export type ConfigureAction = Extract<AgentTeamAction, { readonly type: "configure" }>;
 export interface Workspace extends Services {
+  readonly adapters?: ProviderAdapterRegistryV2Shape;
   readonly source: (
     id: ThreadId,
-  ) => Effect.Effect<{ readonly cwd: string; readonly title?: string }, AgentTeamError>;
+  ) => Effect.Effect<
+    { readonly cwd: string; readonly title?: string; readonly instanceId?: ProviderInstanceId },
+    AgentTeamError
+  >;
 }
+
+export const assertCoordinator = Effect.fn("AgentTeams.assertCoordinator")(function* (
+  adapters: ProviderAdapterRegistryV2Shape | undefined,
+  instanceId: ProviderInstanceId,
+) {
+  if (!adapters) return yield* new AgentTeamError({ reason: "unavailable" });
+  const adapter = yield* adapters
+    .get(instanceId)
+    .pipe(Effect.mapError((cause) => new AgentTeamError({ reason: "unavailable", cause })));
+  if (adapter.supportsBuiltinMcp !== true)
+    return yield* new AgentTeamError({ reason: "unsupported_provider" });
+});
 
 export const preflight = Effect.fn("AgentTeams.preflight")(function* (
   deps: Services,
@@ -73,6 +91,13 @@ export const configureLocked = Effect.fn("AgentTeams.configure")(function* (
   const preset = action.preset === undefined ? (current?.preset ?? null) : action.preset;
   if (preset !== null && !ledger.settings.presets.some((entry) => entry.name === preset))
     return yield* new AgentTeamError({ reason: "invalid" });
+  if (source.instanceId) {
+    const preference =
+      !current?.enabled || current.preset !== preset
+        ? leadModel(ledger.settings, preset)
+        : undefined;
+    yield* assertCoordinator(deps.adapters, preference?.instanceId ?? source.instanceId);
+  }
   if (
     !newGoal &&
     current?.integration &&

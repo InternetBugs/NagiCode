@@ -54,6 +54,8 @@ export const Team = Schema.Struct({
   delivered: Schema.optionalKey(Receipt),
   integrationHead: Schema.optionalKey(Schema.String),
   lastWakeRevision: Schema.optionalKey(Schema.Number),
+  lastWakeAt: Schema.optionalKey(Schema.Number),
+  lastDispatchAt: Schema.optionalKey(Schema.Number),
   leadRetries: Schema.optionalKey(Schema.Number),
 });
 export type Team = typeof Team.Type;
@@ -197,21 +199,14 @@ export function withinScope(file: string, paths: readonly string[]) {
   );
 }
 
-export function canReserve(
-  ledger: Ledger,
-  team: Team,
-  task: Job,
-  now: number,
-): AgentTeamError["reason"] | null {
+function localRefusal(team: Team, task: Job, now: number): AgentTeamError["reason"] | null {
   if (!team.enabled || (team.status !== "running" && team.status !== "ready")) return "blocked";
-  const { environmentLimit, maxTasks, remoteEnvironments } = ledger.settings;
+  const { maxTasks, remoteEnvironments } = team.settings;
   if (task.environmentId && !remoteEnvironments.includes(task.environmentId)) return "permission";
   if (budgetReached(team, now)) return "capacity";
   const active = team.tasks.filter(occupying);
   if (
     active.length >= team.concurrency ||
-    (environmentLimit !== null &&
-      ledger.teams.reduce((n, t) => n + t.tasks.filter(occupying).length, 0) >= environmentLimit) ||
     (maxTasks !== null &&
       task.attempts === 0 &&
       team.tasks.filter((item) => item.attempts > 0).length >= maxTasks)
@@ -231,6 +226,55 @@ export function canReserve(
   )
     return "conflict";
   return null;
+}
+
+// Each waiting chat gets a turn before one coordinator can consume the remaining slots.
+export function availableSlots(ledger: Ledger, team: Team, now: number) {
+  if (!team.enabled || !["ready", "running"].includes(team.status) || budgetReached(team, now))
+    return 0;
+  const local = Math.max(0, team.concurrency - team.tasks.filter(occupying).length);
+  const limit = ledger.settings.environmentLimit;
+  if (limit === null || local === 0) return local;
+  const free =
+    limit - ledger.teams.reduce((count, item) => count + item.tasks.filter(occupying).length, 0);
+  if (free <= 0) return 0;
+  const waiting = ledger.teams
+    .flatMap((other) => {
+      // Release a turn if a woken coordinator could not return to dispatch.
+      if (
+        other.lastWakeAt &&
+        other.lastWakeRevision === other.revision &&
+        now - other.lastWakeAt > 120_000
+      )
+        return [];
+      const ready = other.tasks.filter(
+        (job) =>
+          (job.status === "queued" || job.status === "failed") && !localRefusal(other, job, now),
+      );
+      if (!ready.length) return [];
+      const since = Math.max(
+        other.lastDispatchAt ?? 0,
+        Math.min(...ready.map((job) => job.updatedAt)),
+      );
+      const priority =
+        Math.max(...ready.map((job) => job.priority)) + Math.floor((now - since) / 60_000);
+      return [{ id: other.threadId, since, priority }];
+    })
+    .sort((a, b) => b.priority - a.priority || a.since - b.since);
+  const position = waiting.findIndex((item) => item.id === team.threadId);
+  const ahead = position === -1 ? waiting.length : position;
+  return Math.max(0, Math.min(local, free - ahead));
+}
+
+export function canReserve(
+  ledger: Ledger,
+  team: Team,
+  task: Job,
+  now: number,
+): AgentTeamError["reason"] | null {
+  return (
+    localRefusal(team, task, now) ?? (availableSlots(ledger, team, now) > 0 ? null : "capacity")
+  );
 }
 
 export function dispatchKey(job: Job): string {

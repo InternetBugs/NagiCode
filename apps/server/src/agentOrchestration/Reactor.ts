@@ -165,6 +165,7 @@ export const layer = Layer.effectDiscard(
       yield* store.change(threadId, (latest) => ({
         ...latest,
         lastWakeRevision: latest.revision + 1,
+        lastWakeAt: now,
       }));
     });
     const sweep = Effect.fn("AgentTeams.sweep")(function* (startup: boolean) {

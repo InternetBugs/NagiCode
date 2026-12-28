@@ -2,7 +2,7 @@ import { ThreadId } from "@t3tools/contracts";
 import { assert, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import { applyPlan, applyProgress, locateTeam, refusalMessage, toolResult } from "./plan.ts";
-import { initialTeam, type Job, newJob, type Team } from "./team.ts";
+import { availableSlots, initialTeam, type Job, newJob, type Team } from "./team.ts";
 import { DEFAULT_AGENT_TEAM_SETTINGS } from "@t3tools/contracts";
 import * as TeamStore from "./TeamStore.ts";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
@@ -25,6 +25,24 @@ const team = (overrides: Partial<Team> = {}): Team => ({
 const job = (id: string, overrides: Partial<Job> = {}): Job => ({
   ...newJob({ id, title: id, description: `Do ${id}` }, 0),
   ...overrides,
+});
+
+it("shares an environment limit by priority and time waiting, releasing an unanswered turn", () => {
+  const settings = { ...DEFAULT_AGENT_TEAM_SETTINGS, environmentLimit: 1 };
+  const first = team({ settings, status: "running", tasks: [job("waiting", { updatedAt: 1 })] });
+  const second = team({
+    settings,
+    threadId: otherChildThreadId,
+    status: "running",
+    tasks: [job("urgent", { priority: 1, updatedAt: 90_000 })],
+  });
+  const ledger = { settings, teams: [second, first] };
+  assert.strictEqual(availableSlots(ledger, first, 130_000), 1);
+  assert.strictEqual(availableSlots(ledger, second, 130_000), 0);
+  const served = { ...first, lastDispatchAt: 125_000 };
+  assert.strictEqual(availableSlots({ ...ledger, teams: [served, second] }, second, 130_000), 1);
+  const inactive = { ...first, lastWakeAt: 1, lastWakeRevision: first.revision };
+  assert.strictEqual(availableSlots({ ...ledger, teams: [inactive, second] }, second, 130_000), 1);
 });
 
 it("only the main window plans, and a later plan keeps what already started", () => {

@@ -292,10 +292,15 @@ export const reserveTeamTask = Effect.fn("AgentOrchestration.reserveTeamTask")(
       const decision = gateDispatch(ledger, request, now);
       seen.decision = decision;
       if (decision.type === "reserve") {
-        return replaceJob(team, {
-          ...slotJob(decision.job, now, false),
-          ...(request.expectedDelegateId ? { expectedDelegateId: request.expectedDelegateId } : {}),
-        });
+        return replaceJob(
+          { ...team, lastDispatchAt: now },
+          {
+            ...slotJob(decision.job, now, false),
+            ...(request.expectedDelegateId
+              ? { expectedDelegateId: request.expectedDelegateId }
+              : {}),
+          },
+        );
       }
       if (decision.type === "refuse") {
         return new AgentTeamError({

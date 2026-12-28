@@ -26,7 +26,7 @@ import * as Git from "./git.ts";
 import { accept, finish, getTeam, observeTask, patchTask, queueAgain } from "./lifecycle.ts";
 import { applyPlan, applyProgress, decided, locateTeam, OFF_MESSAGE, toolResult } from "./plan.ts";
 import * as TeamStore from "./TeamStore.ts";
-import { leadModel, occupying, type Team } from "./team.ts";
+import { availableSlots, leadModel, occupying, type Team } from "./team.ts";
 
 export class AgentTeams extends Context.Service<
   AgentTeams,
@@ -175,15 +175,22 @@ export const make = (deps: Deps) => {
       id,
       Effect.gen(function* () {
         const team = yield* reconcile(deps, yield* getTeam(deps, id));
+        const ledger = yield* deps.store.read;
         switch (input.action) {
           case "status":
-            return toolResult(team, caller);
-          case "plan":
-            return toolResult(
-              yield* deps.store.change(id, (current) =>
-                decided(applyPlan(current, caller, input, now)),
-              ),
+            return {
+              ...toolResult(team, caller),
+              available: located.task ? 0 : availableSlots(ledger, team, now),
+            };
+          case "plan": {
+            const planned = yield* deps.store.change(id, (current) =>
+              decided(applyPlan(current, caller, input, now)),
             );
+            return {
+              ...toolResult(planned),
+              available: availableSlots(yield* deps.store.read, planned, now),
+            };
+          }
           case "accept": {
             const task = team.tasks.find((job) => job.id === input.taskId);
             if (planMode && task?.deliverySha !== task?.baseSha)

@@ -11,6 +11,22 @@ NagiCode supports running parallel agents—either spawned natively by a provide
 
 > Tip: Type `@` and part of a model name (such as `@opus` or `@opus:opencode`) in your prompt to tell the agent which model to delegate to without changing the current thread's model.
 
+## Run an agent team
+
+Turn on **Agent team** in the composer before sending a goal. The switch applies to this chat and starts off in new chats. The main agent plans the work, assigns tasks, reviews results and integrates accepted commits. In Plan mode it can delegate research and review. You can ask for progress or change the goal in the same chat.
+
+Each goal has an integration branch. Each task starts in a separate Git worktree. If your checkout has uncommitted changes, choose whether to include a snapshot of them, use the last commit, or cancel. New tasks start from the latest integrated commit. A linked machine needs the base commit in its copy of the repository.
+
+Use the number beside the switch to set the concurrency limit for this chat. The default is five. Lowering the limit lets active tasks finish. In **Settings → Agent orchestration**, you can save team presets, choose role models and fallbacks, allow linked machines and set budgets. To give a Companion a preferred module, enter its project-relative folder in the member’s preset role. For example, use `apps/mobile` to prefer that member for changes under that folder. With Companion memory enabled, the team can also reuse a previous helper for the same module and role in this project. Closing the app lets work continue on the host while its server runs.
+
+Open the team panel to inspect a task's progress, branch, changed files and verification. If one Companion has several assignments, select the task before sending instructions. You can pause or retry individual tasks. Expand **Activity** to see recent progress reports and technical messages between tasks. The main agent decides who owns each assignment.
+
+- Turn off the switch to finish work already in progress and stop new assignments.
+- Pause the team to interrupt work and resume the same goal later.
+- Stop the team to end the run and keep the worktrees and task records.
+
+Review the integrated changes before choosing how to deliver them. You can keep the branch for later or merge it into the original branch. To open a pull request, use the Git actions for the integration branch or choose the pull request option in the mobile delivery panel. If the original checkout has changed, review it again before merging.
+
 ## Follow and manage subagents
 
 - Expand the work duration and select a subagent to see its timeline. Use **Show more** to reveal the remaining agents in place and **Show less** to shorten the list. On mobile, tap the agent count beside the collapsed duration to open **Agents**.

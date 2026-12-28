@@ -572,6 +572,7 @@ describe("thread outbox", () => {
         branch: "fork/feature",
         worktreePath: null,
         startFromOrigin: false,
+        agentTeam: { concurrency: 3, preset: "Review", includeChanges: false },
         pullRequestReference: "https://github.com/acme/repo/pull/123",
       },
     } satisfies QueuedThreadMessage;

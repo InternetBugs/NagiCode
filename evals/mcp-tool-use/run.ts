@@ -5,6 +5,7 @@
  * harness capture supplies the prompt and native tools; a cheap model plays the shell. See
  * README.md for how to run it and add cases.
  */
+import { COORDINATOR_RULES, TASK_RULES } from "../../apps/server/src/agentOrchestration/prompt.ts";
 import * as NodeChildProcess from "node:child_process";
 import * as NodeCrypto from "node:crypto";
 import * as NodeUtil from "node:util";
@@ -50,6 +51,8 @@ import {
 import { projectComposerContextForProvider } from "@t3tools/shared/composerContextReferences";
 import { THEME_GUIDE } from "@t3tools/shared/themeCss";
 import { formatThreadLink } from "@t3tools/shared/threadLinks";
+import { blockedTeamMcpTools } from "@t3tools/provider-core/server/mcpSession";
+import type { TeamRole } from "@t3tools/provider-core/server/orchestrationInstructions";
 import { buildCodexAdditionalContext } from "../../apps/server/src/provider/CodexDeveloperInstructions.ts";
 import { PULL_REQUEST_LINKING_INSTRUCTIONS } from "@t3tools/provider-core/server/runtimeInstructions";
 import { makeSideChatContext } from "../../apps/server/src/orchestration-v2/ContextHandoffService.ts";
@@ -369,6 +372,7 @@ export const McpToolUseCase = Schema.Struct({
     forge: Schema.optional(Schema.Boolean),
     /** delegate_task `role` for a delegated child. T3 builds the child's first message from it. */
     delegateRole: Schema.optional(OrchestratorMcpTaskRole),
+    agentTeam: Schema.optional(Schema.String),
     context: Schema.optional(Schema.String),
     priorTurns: Schema.optional(
       Schema.Array(
@@ -597,22 +601,26 @@ const forArm = (value: string, arm: Arm | undefined) =>
   arm === "raw" ? value.replace(`\n\n${PULL_REQUEST_LINKING_INSTRUCTIONS}`, "") : value;
 const visibleT3Tools = (options: {
   readonly subagent?: boolean;
+  readonly teamRole?: TeamRole;
   readonly forge?: boolean;
   readonly arm?: Arm;
-}) =>
-  t3Tools.filter(
+}) => {
+  const blocked = blockedTeamMcpTools(options.teamRole);
+  return t3Tools.filter(
     (tool) =>
       !(options.arm === "raw" && forgeToolNames.has(tool.name)) &&
       (options.forge !== false || !hiddenWithoutForge.has(tool.name)) &&
-      !(options.subagent === true && hiddenFromSubagents.has(tool.name)),
+      !(options.subagent === true && hiddenFromSubagents.has(tool.name)) &&
+      !blocked.includes(normalizeToolName(tool.name)),
   );
+};
 
 /**
  * T3's Claude Code options for an eval thread: its system prompt append and its hooks. `device` and
  * `browser` say whether the thread holds the `device` and `preview` capabilities, as agent device
  * and browser access decide.
  */
-const claudeQueryOptions = (model: Model, device = true, browser = true) => {
+const claudeQueryOptions = (model: Model, device = true, browser = true, teamRole?: TeamRole) => {
   // Refs whose text follows a capability read its flag; older ones ignore it.
   const input: Parameters<typeof makeClaudeQueryOptions>[0] & {
     readonly deviceToolsAvailable?: boolean;
@@ -620,6 +628,7 @@ const claudeQueryOptions = (model: Model, device = true, browser = true) => {
   } = {
     modelSelection: { instanceId: ProviderInstanceId.make(CLAUDE_PROVIDER), model },
     nativeThreadId: "mcp-tool-use-eval",
+    teamRole,
     resume: false,
     cwd: null,
     mcpServers: { "t3-code": { type: "http", url: "http://127.0.0.1/mcp" } },
@@ -629,9 +638,14 @@ const claudeQueryOptions = (model: Model, device = true, browser = true) => {
   return makeClaudeQueryOptions(input);
 };
 
-/** Text T3 appends to Claude Code's system prompt. Delegated children get the same text. */
-export const t3SystemAppend = (model: Model, device = true, browser = true) => {
-  const { systemPrompt } = claudeQueryOptions(model, device, browser);
+/** Text T3 appends to Claude Code's system prompt. */
+export const t3SystemAppend = (
+  model: Model,
+  device = true,
+  browser = true,
+  teamRole?: TeamRole,
+) => {
+  const { systemPrompt } = claudeQueryOptions(model, device, browser, teamRole);
   if (isRecord(systemPrompt) && systemPrompt.type === "preset" && systemPrompt.append) {
     return systemPrompt.append;
   }
@@ -712,6 +726,7 @@ export const buildBase = (
   options: {
     readonly model: Model;
     readonly keepUserInstructions: boolean;
+    readonly teamRole?: TeamRole;
     readonly subagent?: boolean;
     readonly forge?: boolean;
     /** A native subagent starts from its task: T3 appends nothing to its system prompt. */
@@ -736,7 +751,18 @@ export const buildBase = (
   if (systemTexts.filter((value) => value.includes(RUNTIME_MARKER)).length !== 1 || !deferredList) {
     throw new Error(`The template needs one ${RUNTIME_MARKER} block and a deferred tool list.`);
   }
-  const nativeDeferred = deferredList.split("\n").filter((name) => name && !isT3Name(name));
+  const blocked =
+    options.teamRole === undefined
+      ? []
+      : (claudeQueryOptions(
+          options.model,
+          options.deviceAccess,
+          options.browserAccess,
+          options.teamRole,
+        ).disallowedTools ?? []);
+  const visibleNative = (name: string) =>
+    !isT3Name(name) && !blocked.includes(normalizeToolName(name));
+  const nativeDeferred = deferredList.split("\n").filter((name) => name && visibleNative(name));
   const names = [
     ...nativeDeferred,
     ...t3.filter((tool) => !alwaysLoaded.has(tool.name)).map((tool) => tool.name),
@@ -746,7 +772,10 @@ export const buildBase = (
   const { model } = options;
   const append = options.nativeSubagent
     ? ""
-    : forArm(t3SystemAppend(model, options.deviceAccess, options.browserAccess), options.arm);
+    : forArm(
+        t3SystemAppend(model, options.deviceAccess, options.browserAccess, options.teamRole),
+        options.arm,
+      );
   const modelLine = `You are powered by the model named ${MODELS[model]}. The exact model ID is ${model}.`;
   const joined = systemTexts.join("\n");
   // The capture's home directory names its user. Cases use `/home/user` paths instead.
@@ -787,7 +816,7 @@ export const buildBase = (
       date: /Today's date is ([\d-]+)/.exec(reminders.join("\n"))?.[1],
     },
     nativeTools: [
-      ...template.tools.filter((tool) => !isT3Name(tool.name)),
+      ...template.tools.filter((tool) => visibleNative(tool.name)),
       ...t3.filter((tool) => alwaysLoaded.has(tool.name)),
     ],
     /** Tools ToolSearch loads: T3 tools from source, and native tools the template only names. */
@@ -808,6 +837,7 @@ const buildCodexBase = (
   options: {
     readonly model: Model;
     readonly keepUserInstructions: boolean;
+    readonly teamRole?: TeamRole;
     readonly effort?: string | undefined;
     readonly subagent?: boolean;
     readonly forge?: boolean;
@@ -854,7 +884,11 @@ const buildCodexBase = (
       model: options.model,
       reasoningEffort: effort,
     },
-    { browser: options.browserAccess ?? true, device: options.deviceAccess ?? true },
+    {
+      browser: options.browserAccess ?? true,
+      device: options.deviceAccess ?? true,
+      teamRole: options.teamRole,
+    },
   );
   input.push(
     ...Object.entries(context).map(([key, entry]) =>
@@ -1217,6 +1251,9 @@ export const buildMessages = (sample: Sample) => {
         });
   const native = role === "native-subagent";
   const notes = [
+    testCase.setup.agentTeam
+      ? [...(role === "top" ? COORDINATOR_RULES : TASK_RULES), testCase.setup.agentTeam].join("\n")
+      : undefined,
     native
       ? "You are a subagent started by the parent agent's Agent tool. Your final message goes to the parent agent, not to the user."
       : undefined,
@@ -3462,6 +3499,7 @@ const main = Effect.gen(function* () {
     deviceAccess: boolean,
     browserAccess: boolean,
     forge: boolean,
+    teamRole?: TeamRole,
   ): Effect.Effect<Base, Schema.SchemaError> =>
     codex
       ? decodeCodexCapture(template).pipe(
@@ -3471,6 +3509,7 @@ const main = Effect.gen(function* () {
               keepUserInstructions,
               effort: flags.effort,
               subagent: role === "delegated-child",
+              teamRole,
               forge,
               deviceAccess,
               browserAccess,
@@ -3484,6 +3523,7 @@ const main = Effect.gen(function* () {
               model: flags.model,
               keepUserInstructions,
               subagent: role === "delegated-child",
+              teamRole,
               nativeSubagent: role === "native-subagent",
               forge,
               deviceAccess,
@@ -3499,9 +3539,9 @@ const main = Effect.gen(function* () {
         );
   // Codex has no native subagents; its cases with that role run as top-level threads.
   const baseKey = ({ setup }: McpToolUseCase) =>
-    `${codex && setup.role === "native-subagent" ? "top" : setup.role}:${setup.world?.deviceAgentAccess !== false}:${setup.world?.browserAgentAccess !== false}:${setup.forge !== false}`;
+    `${codex && setup.role === "native-subagent" ? "top" : setup.role}:${setup.world?.deviceAgentAccess !== false}:${setup.world?.browserAgentAccess !== false}:${setup.forge !== false}:${setup.agentTeam !== undefined}`;
   const base = yield* buildFor("top", true, true, true);
-  const bases = new Map<string, Base>([["top:true:true:true", base]]);
+  const bases = new Map<string, Base>([["top:true:true:true:false", base]]);
   for (const testCase of selected) {
     const key = baseKey(testCase);
     if (bases.has(key)) continue;
@@ -3511,7 +3551,16 @@ const main = Effect.gen(function* () {
       string,
       string,
     ];
-    bases.set(key, yield* buildFor(role, device === "true", browser === "true", forge === "true"));
+    const teamRole =
+      testCase.setup.agentTeam === undefined
+        ? undefined
+        : role === "top"
+          ? "coordinator"
+          : "worker";
+    bases.set(
+      key,
+      yield* buildFor(role, device === "true", browser === "true", forge === "true", teamRole),
+    );
   }
   const baseFor = (testCase: McpToolUseCase) =>
     inWorldCwd(bases.get(baseKey(testCase)) ?? base, testCase.setup.world?.cwd);

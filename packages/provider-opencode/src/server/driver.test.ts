@@ -263,6 +263,7 @@ it.layer(layer)("OpenCodeDriver runtime selection", (it) => {
         }
       });
       const instance = yield* create({ serverUrl: "http://127.0.0.1:4096" }, http);
+      assert.strictEqual(instance.orchestrationAdapter.supportsBuiltinMcp, false);
 
       const snapshot = yield* instance.snapshotForCwd!("/work").pipe(Effect.forkChild);
       yield* TestClock.adjust("1 second");
@@ -783,6 +784,7 @@ it.layer(layerUpdate)("OpenCodeDriver updates", (it) => {
       Effect.gen(function* () {
         versionOutput.current = "1.18.18\n";
         const instance = yield* create({}, noHttp);
+        assert.strictEqual(instance.orchestrationAdapter.supportsBuiltinMcp, true);
         // Let the startup status check claim the refresh permit, then wait behind it so it
         // cannot probe after the upgrade below.
         yield* Effect.yieldNow;

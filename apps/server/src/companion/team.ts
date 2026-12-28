@@ -17,6 +17,7 @@ import {
   type CompanionAuthor,
   type CompanionCharacter,
 } from "@t3tools/contracts";
+import { withinScope } from "../agentOrchestration/team.ts";
 import { companionIdentityInstructions } from "../orchestration-v2/companion.ts";
 import { privateText } from "./recall.ts";
 
@@ -39,7 +40,7 @@ export function companionDirectory(team: CompanionTeam): CompanionTeam {
     members: team.members ?? {},
     assignments: team.assignments
       .filter((task) => !task.settled && (task.status === "working" || task.status === "waiting"))
-      .map((task) => ({ ...task, title: "", progress: "", lines: [] })),
+      .map(({ scope: _scope, ...task }) => ({ ...task, title: "", progress: "", lines: [] })),
   };
 }
 
@@ -338,22 +339,68 @@ export function chooseHelper(
   leadId: string,
   prompt: string,
   threadId?: ThreadId,
+  preset?: {
+    readonly members: readonly string[];
+    readonly roles: Readonly<Record<string, string>>;
+  },
+  assignment?: NonNullable<CompanionAssignment["scope"]> & { readonly projectId: ProjectId },
 ) {
   const roster = helperRoster(settings, team, leadId, threadId);
+  if (preset?.members.length) {
+    for (const id of roster.keys()) if (!preset.members.includes(id)) roster.delete(id);
+  }
   const selected = prompt.match(helperPrefix)?.[1];
   if (selected && roster.has(selected)) return selected;
   const text = prompt.toLowerCase();
-  let best = -1;
-  let choice: string | undefined;
   for (const [id, profile] of roster) {
     if (text.includes(profile.name.toLowerCase())) return id;
-    const skills = team.roles.find((role) => role.id === id)?.expertise ?? "";
+  }
+  if (assignment?.paths.length) {
+    const matches = (paths: readonly string[]) =>
+      paths.length > 0 && assignment.paths.some((file) => withinScope(file, paths));
+    for (const id of roster.keys()) {
+      const responsibilities = preset?.roles[id]?.split(/[\s,，、]+/u);
+      if (responsibilities && matches(responsibilities)) return id;
+    }
+    const previous = team.assignments.findLast(
+      (task) =>
+        task.projectId === assignment.projectId &&
+        task.status === "completed" &&
+        task.scope?.role === assignment.role &&
+        roster.has(task.helper.id) &&
+        matches(task.scope.paths),
+    );
+    if (previous) return previous.helper.id;
+  }
+  let best = -1;
+  let bestCompleted = -1;
+  let bestBusy = false;
+  let choice: string | undefined;
+  for (const id of roster.keys()) {
+    const skills = [preset?.roles[id], team.roles.find((role) => role.id === id)?.expertise]
+      .filter(Boolean)
+      .join(" ");
     const score = skills
       .toLowerCase()
       .split(/[\s,，、]+/u)
       .filter((word) => word && text.includes(word)).length;
-    if (score > best) {
+    const history = assignment
+      ? team.assignments.filter(
+          (task) => task.helper.id === id && task.projectId === assignment.projectId,
+        )
+      : [];
+    const completed = history.filter(
+      (task) => task.scope?.role === assignment?.role && task.status === "completed",
+    ).length;
+    const busy = history.some((task) => task.status === "working" || task.status === "waiting");
+    if (
+      score > best ||
+      (score === best &&
+        (completed > bestCompleted || (completed === bestCompleted && bestBusy && !busy)))
+    ) {
       best = score;
+      bestCompleted = completed;
+      bestBusy = busy;
       choice = id;
     }
   }
@@ -380,6 +427,7 @@ export function assignTask(
   projectId: ProjectId,
   lead: CompanionAuthor,
   at: number,
+  scope?: CompanionAssignment["scope"],
 ): CompanionAssignment | undefined {
   const previous = team.assignments.find(
     (item) => item.threadId === task.threadId && item.id === task.id,
@@ -432,6 +480,7 @@ export function assignTask(
     lead: owner,
     helper: author,
     title: taskExcerpt(task.title) || taskExcerpt(task.prompt).slice(0, 100),
+    ...(scope ? { scope } : {}),
     status,
     at,
     progress,

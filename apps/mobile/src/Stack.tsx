@@ -127,6 +127,7 @@ import {
   SettingsWorktreesRouteScreen,
   SettingsEnvironmentSourceControlRouteScreen,
 } from "./features/settings/SettingsServerControlsRouteScreen";
+import { SettingsAgentTeamRouteScreen } from "./features/settings/SettingsAgentTeamRouteScreen";
 import {
   SettingsScheduledTasksRouteScreen,
   SettingsScheduledTaskNewRouteScreen,
@@ -207,6 +208,7 @@ const ROUTE_TITLES: Readonly<Record<string, string | Msg>> = {
   SettingsVoice: msg("Voice"),
   SettingsVoiceAdvanced: msg("Advanced"),
   SettingsFollowUp: msg({ context: "noun, settings page title" })`Chat`,
+  SettingsAgentTeam: msg("Agent orchestration"),
   SettingsScheduledTasks: msg("Scheduled tasks"),
   SettingsScheduledTaskNew: msg("New scheduled task"),
   SettingsScheduledTaskEdit: msg("Edit scheduled task"),
@@ -387,6 +389,11 @@ const SETTINGS_SCREENS = {
   SettingsFollowUp: createNativeStackScreen({
     screen: SettingsFollowUpRouteScreen,
     linking: "settings/follow-ups",
+    options: settingsPage(),
+  }),
+  SettingsAgentTeam: createNativeStackScreen({
+    screen: SettingsAgentTeamRouteScreen,
+    linking: "settings/agent-team",
     options: settingsPage(),
   }),
   SettingsScheduledTasks: createNativeStackScreen({

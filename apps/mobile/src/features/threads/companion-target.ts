@@ -1,10 +1,12 @@
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { useSyncExternalStore } from "react";
 
+import type { CompanionTarget } from "./companion-members";
+
 type TeamTarget = {
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;
-  readonly helperId: string;
+  readonly target: CompanionTarget;
 };
 
 let selected: TeamTarget | null = null;
@@ -18,15 +20,15 @@ const read = () => selected;
 /** The helper a thread shows, shared by the header portraits and the team panel in separate subtrees. */
 export function useTeamTarget(environmentId: EnvironmentId, threadId: ThreadId | null) {
   const current = useSyncExternalStore(subscribe, read, read);
-  const helperId =
+  const target =
     current?.environmentId === environmentId && current.threadId === threadId
-      ? current.helperId
+      ? current.target
       : null;
   return {
-    helperId,
-    toggle: (id: string) => {
+    target,
+    select: (next: CompanionTarget | null) => {
       if (threadId === null) return;
-      selected = helperId === id ? null : { environmentId, threadId, helperId: id };
+      selected = next ? { environmentId, threadId, target: next } : null;
       for (const listener of listeners) listener();
     },
   };

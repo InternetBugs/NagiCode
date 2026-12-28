@@ -6,6 +6,16 @@ import type {
   ThreadId,
 } from "@t3tools/contracts";
 import type * as Effect from "effect/Effect";
+import type { ProviderAdapterV2RuntimePolicy } from "./ProviderAdapter.ts";
+
+export function blockedTeamMcpTools(
+  teamRole: ProviderAdapterV2RuntimePolicy["teamRole"],
+): ReadonlyArray<string> {
+  if (teamRole === undefined) return [];
+  const blocked = ["t3_thread_launch", "create_threads"];
+  if (teamRole !== "coordinator") blocked.push("delegate_task", "schedule_task", "t3_thread_send");
+  return blocked;
+}
 
 /**
  * Sent by MCP clients that cannot defer tools themselves. `"deferred"` lists a core set plus

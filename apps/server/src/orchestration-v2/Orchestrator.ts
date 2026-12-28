@@ -110,6 +110,7 @@ import { isPlaceholderThreadTitle } from "./placeholderThreadTitle.ts";
 import { combinePullRequestWatchWakes, type PullRequestWatchWake } from "./pullRequestWatch.ts";
 import { outputRequestProblem } from "./runOutput.ts";
 import { userFacingDispatchErrorMessage } from "./UserFacingErrors.ts";
+import * as TeamStore from "../agentOrchestration/TeamStore.ts";
 import * as WorktreeSetupTracker from "../project/WorktreeSetupTracker.ts";
 import { withoutParentSpan } from "../serverActivation.ts";
 import { recordThreadOpen } from "@t3tools/shared/paletteSearch";
@@ -941,7 +942,7 @@ function threadCreateInitialMessage(
   command: Extract<OrchestrationV2Command, { readonly type: "thread.create" }>,
 ): Extract<OrchestrationV2Command, { readonly type: "message.dispatch" }> | undefined {
   if (command.initialMessage === undefined) return undefined;
-  const { workspaceStrategy, ...message } = command.initialMessage;
+  const { workspaceStrategy, agentTeam, ...message } = command.initialMessage;
   return {
     ...message,
     type: "message.dispatch",
@@ -951,7 +952,7 @@ function threadCreateInitialMessage(
     dispatchMode:
       workspaceStrategy === undefined
         ? { type: "start_immediately" }
-        : { type: "defer_start", workspaceStrategy },
+        : { type: "defer_start", workspaceStrategy, ...(agentTeam ? { agentTeam } : {}) },
     createdBy: command.createdBy,
     creationSource: command.creationSource,
   };
@@ -1840,6 +1841,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
   const projects = yield* ProjectStore.ProjectStoreV2;
   const taskFolderStore = yield* TaskFolderStore.TaskFolderStore;
   const worktreeSetupTracker = yield* WorktreeSetupTracker.WorktreeSetupTracker;
+  const teamStore = Option.getOrUndefined(yield* Effect.serviceOption(TeamStore.TeamStore));
   const projectionStore = yield* ProjectionStoreV2;
   const effectOutbox = yield* EffectOutbox.EffectOutboxV2;
   const nextTurnItemOrdinal = (
@@ -9684,7 +9686,10 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           ? {}
           : { usageLimitContinuationOfRunId: command.usageLimitContinuationOfRunId }),
         ...(dispatchMode.type === "defer_start" && dispatchMode.workspaceStrategy !== undefined
-          ? { workspacePreparation: dispatchMode.workspaceStrategy }
+          ? {
+              workspacePreparation: dispatchMode.workspaceStrategy,
+              ...(dispatchMode.agentTeam ? { agentTeam: dispatchMode.agentTeam } : {}),
+            }
           : {}),
         ...(continuedTaskId === undefined ? {} : { delegatedTaskId: continuedTaskId }),
         ...wakeWorkStartedAt(projection, command),
@@ -18933,7 +18938,21 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     if (command.type !== "thread.stop") return dispatch;
     return dispatch.pipe(
       Effect.tap((result) =>
-        result.replayed ? Effect.void : worktreeSetupTracker.stopWorkspaceRetries(command.threadId),
+        result.replayed
+          ? Effect.void
+          : worktreeSetupTracker
+              .stopWorkspaceRetries(command.threadId)
+              .pipe(
+                Effect.andThen(
+                  teamStore
+                    ? TeamStore.stopTeam(teamStore, command.threadId).pipe(
+                        Effect.catch((error) =>
+                          Effect.logWarning("Failed to save team stop", { reason: error.reason }),
+                        ),
+                      )
+                    : Effect.void,
+                ),
+              ),
       ),
       Effect.uninterruptible,
     );

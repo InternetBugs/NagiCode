@@ -18,6 +18,7 @@ import { ForgeListScreen } from "./features/forge/forgeList.tsx";
 import { SettingsTab } from "./features/settings/SettingsTab.tsx";
 import { installIncomingShareRuntime } from "./features/sharing/incomingShareRuntime.ts";
 import { installAppShortcuts } from "./features/shortcuts/appShortcutsRuntime.ts";
+import { installAgentTeamNotifications } from "./features/thread/agentTeamNotifications.ts";
 import { GlobalVoiceInputControl } from "./features/voice/GlobalVoiceInputControl.tsx";
 import { UsageAccountScreen } from "./features/usage/UsageAccountScreen.tsx";
 import { UsageScreen } from "./features/usage/UsageScreen.tsx";
@@ -152,10 +153,12 @@ export function App() {
   useEffect(() => {
     installAppLinks();
     void startThreadOutbox();
+    const stopTeams = installAgentTeamNotifications();
     const stopShortcuts = installAppShortcuts();
     const stopShares = installIncomingShareRuntime();
     const stopSplitSync = subscribeTabSplitLayout(syncComposeTabVisibility);
     return () => {
+      stopTeams();
       stopShortcuts();
       stopShares();
       stopSplitSync();

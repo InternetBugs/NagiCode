@@ -378,6 +378,13 @@ export function CommandPalette(props: {
         run: () => openSettings(navigation, "SettingsEnvironments"),
       },
       {
+        key: "agentTeam",
+        kind: "action",
+        title: gt`Agent orchestration`,
+        searchTerms: ["team", "agents", "concurrency", "budget", "models"],
+        run: () => openSettings(navigation, "SettingsAgentTeam"),
+      },
+      {
         key: "scheduledTasks",
         kind: "action",
         title: gt`Scheduled tasks`,

@@ -19,8 +19,10 @@ import { msg, plural, part } from "gt-react-native";
 
 import { m, type MessageResolver } from "../i18n/messages";
 import type { UploadedMobileAttachment } from "./attachmentUpload";
+import type { AgentTeamDraft } from "../../../mobile-nitro/src/features/thread/agentTeamDraft";
 
 export interface ProjectThreadStartTurnSpec {
+  readonly agentTeam?: AgentTeamDraft | undefined;
   readonly projectId: ProjectId;
   readonly additionalProjectIds?: ReadonlyArray<ProjectId> | undefined;
   readonly projectCwd: string;
@@ -65,6 +67,7 @@ export function buildProjectThreadStartTurnInput(spec: ProjectThreadStartTurnSpe
     runtimeMode: spec.runtimeMode,
     interactionMode: spec.interactionMode,
     bootstrap: {
+      ...(spec.agentTeam ? { agentTeam: spec.agentTeam } : {}),
       createThread: {
         projectId: spec.projectId,
         ...(spec.additionalProjectIds?.length

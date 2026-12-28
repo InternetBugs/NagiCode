@@ -48,6 +48,9 @@ import { useThreadLifecycle } from "./chat/useThreadLifecycle";
 import { useRightPanelActions } from "./chat/useRightPanelActions";
 import { type TerminalLaunchContext, useChatTerminalActions } from "./chat/useChatTerminalActions";
 import { useComposerSend } from "./chat/useComposerSend";
+import { useChatAgentTeam } from "./chat/useChatAgentTeam";
+import { AgentTeamSetupDialog } from "./chat/AgentTeamControl";
+import { AgentTeamPanel } from "./chat/AgentTeamPanel";
 import { useComposerResume } from "./chat/useComposerResume";
 import { ThreadFind, ThreadFindCanvas } from "./chat/ThreadFindProvider";
 import { closeThreadFindIn, openThreadFind, useThreadFindOpen } from "./chat/threadFindStore";
@@ -3388,6 +3391,20 @@ export default function ChatView(props: ChatViewProps) {
   // A delegated task is a remote thread's subagent.
   const isSubagentThread =
     activeThread?.lineage.relationshipToParent === "subagent" || delegatedFrom !== null;
+  const agentTeam = useChatAgentTeam({
+    thread: routeThreadRef,
+    draftId: isLocalDraftThread ? draftId : null,
+    draftConfig: draftThread?.agentTeam,
+    active: Boolean(
+      activeThread &&
+      activeProject &&
+      !isProviderSubagent &&
+      !isSubagentThread &&
+      !activeThread.lineage.sideChat,
+    ),
+    isRepo: knownIsGitRepo,
+    dirty: gitStatusQuery.data?.hasWorkingTreeChanges === true,
+  });
   // Side chats do not nest or start from subagents, and older servers would fork a listed thread.
   const sideChatsOffered =
     !embedded &&
@@ -3462,6 +3479,7 @@ export default function ChatView(props: ChatViewProps) {
     settings,
     !embedded && !isSubagentThread && activeThread?.lineage.sideChat !== true,
     isServerThread ? openCompanionChat : null,
+    onOpenRelatedThreadStable,
   );
   const openSideChatStable = useStableCallback(() => void sideChat.open());
   // The citation goes to the side chat's own draft, unsent; this thread's draft stays as it is.
@@ -3543,6 +3561,7 @@ export default function ChatView(props: ChatViewProps) {
   });
   const { onSend, captureDetachedSend } = useComposerSend({
     environmentId,
+    onAgentTeamSetupRequired: agentTeam.requestSetup,
     companionHelpers: companions?.canManage && companions.leadId ? companions.helpers : [],
     workspaceMissing: missingWorkspace !== null,
     routeThreadKey,
@@ -3579,7 +3598,7 @@ export default function ChatView(props: ChatViewProps) {
     isRevertingCheckpoint,
     threadDetailLoading,
     activeEnvironmentUnavailable,
-    isSendBusy,
+    isSendBusy: isSendBusy || agentTeam.busy,
     sendQueuesBehindSetup,
     isDraftHeroState,
     panelAnimationsActive,
@@ -4140,6 +4159,13 @@ export default function ChatView(props: ChatViewProps) {
           </header>
         )}
 
+        {agentTeam.setup ? (
+          <AgentTeamSetupDialog
+            team={agentTeam}
+            thread={routeThreadRef}
+            cwd={gitStatusCwd ?? workspacePath ?? null}
+          />
+        ) : null}
         <div className="relative flex min-h-0 min-w-0 flex-1">
           <ThreadFindCanvas
             findOptions={{
@@ -4429,6 +4455,13 @@ export default function ChatView(props: ChatViewProps) {
                             ) : null}
                             {!composerMounted ? null : (
                               <ChatComposer
+                                agentTeam={{
+                                  team: agentTeam,
+                                  isDraft: isLocalDraftThread,
+                                  draftConfig: isLocalDraftThread
+                                    ? draftThread?.agentTeam
+                                    : undefined,
+                                }}
                                 canOperateThread={canOperateThread}
                                 reportedModelSelection={reportedModelSelection}
                                 multipleModelSelections={multipleModelSelections}
@@ -4462,6 +4495,7 @@ export default function ChatView(props: ChatViewProps) {
                                 canInterrupt={canInterruptRunningThread}
                                 isSendBusy={
                                   savingProjects ||
+                                  agentTeam.busy ||
                                   (isSendBusy && !sendQueuesBehindSetup) ||
                                   (setupQueueSendThreadKey !== null &&
                                     setupQueueSendThreadKey === activeThreadKey) ||
@@ -4788,6 +4822,24 @@ export default function ChatView(props: ChatViewProps) {
                     turnMetrics: activeThreadTurnMetrics,
                   }}
                   taskList={detailsTaskList}
+                  agentTeamPanel={
+                    isServerThread &&
+                    !rightPanelMaximized &&
+                    !isThreadFindActive &&
+                    agentTeam.state &&
+                    (agentTeam.state.status !== "off" || agentTeam.state.tasks.length > 0) ? (
+                      <AgentTeamPanel
+                        key={routeThreadKey}
+                        team={agentTeam}
+                        thread={routeThreadRef}
+                        companions={companions?.helpers ?? []}
+                        providers={providerInstanceEntries}
+                        settings={settings}
+                        defaultModel={activeThread.modelSelection}
+                        onOpenThread={onOpenRelatedThreadStable}
+                      />
+                    ) : null
+                  }
                   taskActivity={
                     activeActivityRun && !backgroundThread && !isDraftHeroState
                       ? {

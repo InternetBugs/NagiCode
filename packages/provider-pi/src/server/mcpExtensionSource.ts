@@ -2,7 +2,9 @@
 import {
   T3_CODE_BROWSER_TOOL_INSTRUCTIONS,
   T3_CODE_ORCHESTRATION_INSTRUCTIONS,
+  t3CodeOrchestrationInstructions,
 } from "@t3tools/provider-core/server/orchestrationInstructions";
+import { blockedTeamMcpTools } from "@t3tools/provider-core/server/mcpSession";
 import { PULL_REQUEST_LINKING_INSTRUCTIONS } from "@t3tools/provider-core/server/runtimeInstructions";
 import { SKILL_TRAILING_PUNCTUATION } from "@t3tools/shared/composerInlineTokens";
 import { SCRIPT_PUNCTUATION } from "@t3tools/shared/markdownLinks";
@@ -16,6 +18,7 @@ export const T3_MCP_BEARER_ENV = "T3_MCP_BEARER_TOKEN";
 export const T3_PI_RUNTIME_MODE_ENV = "T3_PI_RUNTIME_MODE";
 export const T3_PI_MCP_EXTENSION_PATH_ENV = "T3_PI_MCP_EXTENSION_PATH";
 export const PI_T3_SERVICE_TIER_COMMAND = "t3-service-tier";
+export const PI_T3_TEAM_ROLE_COMMAND = "t3-team-role";
 export const PI_T3_PREPARED_COMPACTION_COMMAND = "t3-prepared-compaction";
 // Pi reports no compaction settings over RPC, so the extension reports its model's compaction
 // point as this status whenever a turn starts or the model changes.
@@ -33,6 +36,16 @@ export const PI_ANTHROPIC_FAST_MODE_MODELS = [
 
 // These tools trigger file-change approvals, bypassed by Auto-accept edits.
 export const PI_FILE_CHANGE_TOOLS = ["edit", "write"] as const;
+
+const teamPolicies = Object.fromEntries(
+  (["coordinator", "worker", "draining"] as const).map((role) => [
+    role,
+    {
+      instructions: t3CodeOrchestrationInstructions(role).trim(),
+      blocked: blockedTeamMcpTools(role),
+    },
+  ]),
+);
 
 export const PI_T3_MCP_EXTENSION_SOURCE = `\
 import { stripFrontmatter, type ExtensionAPI, type ExtensionContext } from "@earendil-works/pi-coding-agent";
@@ -52,6 +65,8 @@ const BROWSER_INSTRUCTIONS = ${JSON.stringify(T3_CODE_BROWSER_TOOL_INSTRUCTIONS.
 const ORCHESTRATION_INSTRUCTIONS = ${JSON.stringify(T3_CODE_ORCHESTRATION_INSTRUCTIONS.trim())};
 const PULL_REQUEST_LINKING_INSTRUCTIONS = ${JSON.stringify(PULL_REQUEST_LINKING_INSTRUCTIONS)};
 const SERVICE_TIER_COMMAND = ${JSON.stringify(PI_T3_SERVICE_TIER_COMMAND)};
+const TEAM_ROLE_COMMAND = ${JSON.stringify(PI_T3_TEAM_ROLE_COMMAND)};
+const TEAM_POLICIES: Record<string, { instructions: string; blocked: string[] }> = ${JSON.stringify(teamPolicies)};
 const PREPARED_COMPACTION_COMMAND = ${JSON.stringify(PI_T3_PREPARED_COMPACTION_COMMAND)};
 const COMPACTION_POINT_STATUS = ${JSON.stringify(PI_T3_COMPACTION_POINT_STATUS)};
 const COMPACTION_POINT_COMMAND = ${JSON.stringify(PI_T3_COMPACTION_POINT_COMMAND)};
@@ -399,6 +414,15 @@ export default async function t3McpExtension(pi: ExtensionAPI) {
     };
   });
 
+  let teamPolicy: (typeof TEAM_POLICIES)[string] | undefined;
+  pi.registerCommand(TEAM_ROLE_COMMAND, {
+    description: "Apply the NagiCode team role for the current turn",
+    handler: async (args) => {
+      const role = args.trim();
+      teamPolicy = Object.hasOwn(TEAM_POLICIES, role) ? TEAM_POLICIES[role] : undefined;
+    },
+  });
+
   // Pi has no service tier setting, so T3 sets one through this command before each turn.
   // Only a tier the active model offers is sent; Standard sends none.
   let serviceTier: string | undefined;
@@ -601,6 +625,12 @@ export default async function t3McpExtension(pi: ExtensionAPI) {
   };
 
   pi.on("tool_call", async (event, ctx) => {
+    if (teamPolicy) {
+      const mcpTool = /^mcp__t3[-_]code__(.+)$/.exec(event.toolName)?.[1];
+      if (event.toolName === "subagent" || (mcpTool && teamPolicy.blocked.includes(mcpTool))) {
+        return { block: true, reason: "This tool is unavailable for your NagiCode team role." };
+      }
+    }
     const mode = runtimeMode();
     if (mode === "full-access") return;
     const { toolName, input } = event;
@@ -796,7 +826,7 @@ export default async function t3McpExtension(pi: ExtensionAPI) {
   // Keep guidance in the system prompt so leading slash commands still expand.
   pi.on("before_agent_start", (event, ctx) => {
     reconcileDiscovery(ctx);
-    const instructions = ORCHESTRATION_INSTRUCTIONS + "\\n\\n" + PULL_REQUEST_LINKING_INSTRUCTIONS + (env(BROWSER_TOOLS_ENV) === "1" ? "\\n\\n" + BROWSER_INSTRUCTIONS : "");
+    const instructions = (teamPolicy?.instructions ?? ORCHESTRATION_INSTRUCTIONS) + "\\n\\n" + PULL_REQUEST_LINKING_INSTRUCTIONS + (env(BROWSER_TOOLS_ENV) === "1" ? "\\n\\n" + BROWSER_INSTRUCTIONS : "");
     const sections = event.systemPromptOptions?.sections;
     if (sections && typeof sections === "object" && event.systemPromptOptions?.forceSystemPrompt === undefined) {
       // A full prompt override bypasses Pi's later section rendering.

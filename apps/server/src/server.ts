@@ -61,6 +61,10 @@ import * as SpeechService from "./speech/SpeechService.ts";
 import * as CloudSpeech from "./speech/CloudSpeech.ts";
 import { speechHttpApiLayer } from "./speech/http.ts";
 import * as CompanionHttp from "./companion/http.ts";
+import * as AgentOrchestrationGit from "./agentOrchestration/git.ts";
+import * as AgentTeamReactor from "./agentOrchestration/Reactor.ts";
+import * as AgentTeams from "./agentOrchestration/AgentTeams.ts";
+import * as TeamStore from "./agentOrchestration/TeamStore.ts";
 import * as CompanionMemory from "./companion/Memory.ts";
 import * as CompanionPortraits from "./companion/Portraits.ts";
 import * as SelfRelayHttp from "./selfRelay/http.ts";
@@ -587,7 +591,19 @@ const layerTaskFolders = TaskFolders.layer.pipe(
   Layer.provide(layerGitWorkflow),
 );
 
+// Built once and shared by the websocket layer, the MCP server and the turn start service, so
+// every surface reads and writes the same team store.
+const layerAgentOrchestration = Layer.merge(
+  TeamStore.layer,
+  AgentOrchestrationGit.layer.pipe(
+    Layer.provide(GitVcsDriver.layer),
+    Layer.provide(VcsProcess.layer),
+    Layer.provide(layerServerSettings),
+  ),
+);
+
 const layerOrchestrationV2Runtime = RuntimeLayer.layerProduction.pipe(
+  Layer.provide(layerAgentOrchestration),
   Layer.provide(CompanionMemory.layer),
   Layer.provide(
     WorkflowForge.layer.pipe(
@@ -827,6 +843,11 @@ const layerRuntimeCoreDependencies = layerRuntimeCoreDependenciesBase.pipe(
   Layer.provideMerge(ServerSecretStore.layer),
 );
 
+const layerAgentTeams = AgentTeams.layer.pipe(
+  Layer.provide(layerAgentOrchestration),
+  Layer.provide(ProviderAdapterRegistry.layerFromProviderInstanceRegistry),
+);
+
 const layerSelfRelay = SelfRelayService.layer.pipe(
   Layer.provide(layerRuntimeCoreDependencies),
   Layer.provide(layerBackground),
@@ -898,7 +919,7 @@ const layerMakeRoutes = Layer.mergeAll(
     BrowserExtension.routeLayer,
     PreviewTunnel.routeLayer,
     ServerHttp.layerStaticAndDevRoute,
-    Ws.layer.pipe(Layer.provide(CompanionMemory.layer)),
+    Ws.layer.pipe(Layer.provide(CompanionMemory.layer), Layer.provide(layerAgentTeams)),
     speechStreamRouteLayer,
     SpeechSynthesisStreams.speechSynthesisAudioRouteLayer,
   ),
@@ -918,6 +939,12 @@ const layerMakeRoutes = Layer.mergeAll(
     Layer.provide(CompanionMemory.layer),
     Layer.provide(ProviderAdapterRegistry.layerFromProviderInstanceRegistry),
     Layer.provide(McpOAuth.layerMcpClientAuthenticator),
+    Layer.provide(ProjectionStoreV2.layer),
+    Layer.provide(layerAgentOrchestration),
+    Layer.provide(layerAgentTeams),
+  ),
+  AgentTeamReactor.layer.pipe(
+    Layer.provide(layerAgentOrchestration),
     Layer.provide(ProjectionStoreV2.layer),
   ),
   // Follows delegated tasks running in linked environments, including after a restart.

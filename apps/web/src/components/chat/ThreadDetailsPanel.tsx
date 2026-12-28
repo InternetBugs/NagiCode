@@ -31,7 +31,7 @@ import {
   type ThreadDetailsUsageInput,
 } from "./ThreadDetailsUsage";
 import { ThreadDetailsTasks } from "./ThreadDetailsTasks";
-import { ThreadTaskCard, useTaskCardPlacement } from "./ThreadTaskCard";
+import { ThreadTaskCard, ThreadTaskCards, useTaskCardPlacement } from "./ThreadTaskCard";
 import { threadTasks, type ThreadTaskActivity } from "./threadTasks";
 import { useDeadlinePassed } from "../../hooks/useDeadline";
 import { selectThreadPanelOpen, useRightPanelStore } from "../../rightPanelStore";
@@ -104,6 +104,7 @@ interface ThreadDetailsPanelProps extends Pick<
   onDeleteProjectScript: (scriptId: string) => Promise<ProjectScriptActionResult>;
   usage: ThreadDetailsUsageInput;
   taskList: TaskListPlan | null;
+  agentTeamPanel?: ReactNode;
   taskActivity?: ThreadTaskActivity | null;
 }
 
@@ -406,9 +407,7 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
   );
   return (
     <>
-      {tasks && placement ? (
-        <ThreadTaskCard key={activity?.run.runId} tasks={tasks} placement={placement} />
-      ) : tasks && showSummary && (mode === "popover" || !inlineOpen) ? (
+      {!placement && tasks && showSummary && (mode === "popover" || !inlineOpen) ? (
         <div className="chat-composer-lane order-first shrink-0" data-thread-task-summary>
           <div className="mx-auto max-w-(--chat-content-max-width)">
             <ThreadDetailsControl
@@ -428,6 +427,12 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
             </ThreadDetailsControl>
           </div>
         </div>
+      ) : null}
+      {(placement && tasks) || props.agentTeamPanel ? (
+        <ThreadTaskCards placement={placement}>
+          {placement && tasks ? <ThreadTaskCard key={activity?.run.runId} tasks={tasks} /> : null}
+          {props.agentTeamPanel}
+        </ThreadTaskCards>
       ) : null}
       {details}
     </>

@@ -52,6 +52,8 @@ import * as ProjectionStore from "./ProjectionStore.ts";
 import * as ProviderAdapterRegistry from "./ProviderAdapterRegistry.ts";
 import * as ProviderReplayHarness from "./testkit/ProviderReplayHarness.ts";
 import * as ThreadLaunch from "./ThreadLaunchService.ts";
+import * as TeamStore from "../agentOrchestration/TeamStore.ts";
+import * as TeamGit from "../agentOrchestration/git.ts";
 import * as ThreadManagement from "./ThreadManagementService.ts";
 
 const projectId = ProjectId.make("project:launch-test");
@@ -62,6 +64,7 @@ const modelSelection = {
 
 const codexAdapter: ProviderAdapter.ProviderAdapterV2["Service"] = {
   instanceId: modelSelection.instanceId,
+  supportsBuiltinMcp: true,
   driver: ProviderDriverKind.make("codex"),
   getCapabilities: () => Effect.succeed(CodexProviderCapabilitiesV2),
   planSelectionTransition: () => Effect.succeed({ type: "apply_on_next_turn" }),
@@ -70,6 +73,7 @@ const codexAdapter: ProviderAdapter.ProviderAdapterV2["Service"] = {
 
 interface LaunchFixtureOptions {
   readonly workspaceRoot: string;
+  readonly teamSupport?: boolean;
   readonly runSetup?: ProjectSetupScriptRunner.ProjectSetupScriptRunner["Service"]["runForThread"];
   readonly taskFolders?: Layer.Layer<TaskFolders.TaskFolders>;
   readonly generateBranchName?: TextGeneration.TextGeneration["Service"]["generateBranchName"];
@@ -149,6 +153,15 @@ const makeLaunchFixture = (options: LaunchFixtureOptions) => {
   );
   const layerWorktreeSetup = WorktreeSetupTracker.layer;
   const layerExternal = Layer.mergeAll(
+    ProviderAdapterRegistry.layerFromAdapters([
+      { ...codexAdapter, supportsBuiltinMcp: options.teamSupport ?? true },
+    ]),
+    Layer.merge(TeamStore.layer, TeamGit.layer).pipe(
+      Layer.provide(layerGit),
+      Layer.provide(layerServerSettings),
+      Layer.provide(layerConfig),
+      Layer.provide(layerNode),
+    ),
     layerWorktreeSetup,
     layerGit,
     layerGitWorkflow,
@@ -328,6 +341,60 @@ const preparationSettled = (threadId: ThreadId) =>
     );
     return yield* threads.getThreadProjection(threadId);
   });
+
+it.live("rejects a coordinator without built-in MCP before creating its workspace", () =>
+  withGitRepo("launch-unsupported-team-", ({ repo }) =>
+    Effect.gen(function* () {
+      const launches = yield* ThreadLaunch.ThreadLaunchService;
+      const store = yield* TeamStore.TeamStore;
+      const error = yield* Effect.flip(
+        launches.launch({
+          ...launchInput({ command: "command:unsupported-team", message: "Work as a team" }),
+          agentTeam: { concurrency: 5, preset: null },
+        }),
+      );
+      assert.equal(error._tag, "ThreadLaunchError");
+      if (error._tag === "ThreadLaunchError") assert.include(String(error.cause), "built-in MCP");
+      assert.isEmpty((yield* store.read).teams);
+    }).pipe(Effect.provide(makeLaunchFixture({ workspaceRoot: repo, teamSupport: false }).layer)),
+  ),
+);
+
+it.live(
+  "keeps the accepted team settings across retries and enables the team before the first turn",
+  () =>
+    withGitRepo("launch-team-", ({ repo }) =>
+      Effect.gen(function* () {
+        const launches = yield* ThreadLaunch.ThreadLaunchService;
+        const store = yield* TeamStore.TeamStore;
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const input = {
+          ...launchInput({ command: "command:launch:team", message: "Work as a team" }),
+          agentTeam: { concurrency: 3, preset: null },
+        };
+        yield* fs.writeFileString(path.join(repo, "dirty.txt"), "keep");
+        const error = yield* Effect.flip(launches.launch(input));
+        assert.equal(error._tag, "ThreadLaunchError");
+        if (error._tag === "ThreadLaunchError")
+          assert.match(String(error.cause), /Agent orchestration: dirty/);
+        assert.isEmpty((yield* store.read).teams);
+        const accepted = yield* launches.launch({
+          ...input,
+          agentTeam: { ...input.agentTeam, includeChanges: false },
+        });
+        const projection = yield* preparationSettled(accepted.threadId);
+        assert.equal(projection.runs[0]?.status, "starting");
+        assert.equal(projection.runs[0]?.agentTeam?.concurrency, 3);
+        const [team] = (yield* store.read).teams;
+        assert.equal(team?.threadId, accepted.threadId);
+        assert.isTrue(team?.enabled);
+        assert.equal(team?.concurrency, 3);
+        yield* launches.launch({ ...input, agentTeam: { concurrency: 1, preset: null } });
+        assert.deepEqual((yield* store.read).teams, [team]);
+      }).pipe(Effect.provide(makeLaunchFixture({ workspaceRoot: repo }).layer)),
+    ),
+);
 
 it.live("bounds concurrent first launches to one thread per command and replays idempotently", () =>
   withGitRepo("launch-concurrent-", ({ repo }) =>

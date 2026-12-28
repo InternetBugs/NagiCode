@@ -24,6 +24,7 @@ import {
   LicensesScreen,
 } from "./AboutScreens.tsx";
 import { AddEnvironmentScreen } from "./AddEnvironmentScreen.tsx";
+import { AgentTeamScreen } from "./AgentTeamScreen.tsx";
 import { AppearanceScreen } from "./AppearanceScreen.tsx";
 import { ArchiveScreen } from "./ArchiveScreen.tsx";
 import { EnvironmentScreen } from "./EnvironmentScreen.tsx";
@@ -81,6 +82,7 @@ const StandardVoiceModelsScreen = standardSettings(VoiceModelsScreen);
 const StandardCloudVoiceScreen = standardSettings(CloudVoiceScreen);
 const StandardSourceControlProviderScreen = standardSettings(SourceControlProviderScreen);
 const StandardIssueTrackerScreen = standardSettings(IssueTrackerScreen);
+const StandardAgentTeamScreen = standardSettings(AgentTeamScreen);
 const StandardScheduledTasksScreen = standardSettings(ScheduledTasksScreen);
 const StandardScheduledTaskScreen = standardSettings(ScheduledTaskScreen);
 const StandardProjectsScreen = standardSettings(ProjectsScreen);
@@ -217,6 +219,12 @@ export function SettingsTab() {
         name="IssueTracker"
         component={StandardIssueTrackerScreen}
         options={{ title: m(msg("Issue tracker")) }}
+      />
+      <SettingsStack.Screen
+        name="AgentTeam"
+        component={StandardAgentTeamScreen}
+        getId={() => "AgentTeam"}
+        options={{ title: m(msg("Agent orchestration")) }}
       />
       <SettingsStack.Screen
         name="ScheduledTasks"

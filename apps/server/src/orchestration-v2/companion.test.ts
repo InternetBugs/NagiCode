@@ -194,6 +194,30 @@ it("keeps a fixed pair's private impressions and scores intact in both direction
     chooseHelper(DEFAULT_SERVER_SETTINGS, state, "iroha", "[companion:iroha] review"),
     "hare",
   );
+  const work = {
+    projectId: task.projectId,
+    role: "implementation",
+    paths: ["apps/mobile/src/chat.ts"],
+  } as const;
+  const past = {
+    ...task,
+    helper: { id: "ibuki", name: "Helper" },
+    scope: { role: work.role, paths: ["apps/mobile"] },
+  };
+  const choose = (prompt: string, projectId = work.projectId, roles: Record<string, string> = {}) =>
+    chooseHelper(
+      DEFAULT_SERVER_SETTINGS,
+      { ...state, assignments: [past] },
+      "iroha",
+      prompt,
+      task.threadId,
+      { members: ["hare", "ibuki"], roles },
+      { ...work, projectId },
+    );
+  assert.strictEqual(choose("edit"), "ibuki");
+  assert.strictEqual(choose("edit", ProjectId.make("other")), "hare");
+  assert.strictEqual(choose("[companion:hare] edit"), "hare");
+  assert.strictEqual(choose("edit", work.projectId, { hare: "apps/mobile" }), "hare");
   const natural = { ...state, relationships: [{ ...fixed, natural: true }] };
   assert.isAbove(
     evolveRelationship(natural, task, 2).relationships[0]!.first.trust,
@@ -502,13 +526,11 @@ it.effect(
       const journal = yield* memory.journal({ type: "read" });
       assert.lengthOf(journal!.diaries, 2);
       for (const diary of journal!.diaries) assert.lengthOf(diary.sources, 2);
-      const after = yield* memory.team({
-        type: "mention",
-        threadId,
-        helperId: "hare",
-        text: "What happened?",
-      });
-      assert.equal(after?.assignments[1]?.lines.at(-1)?.kind, "answer");
+      const ask = { threadId, helperId: "hare", text: "What happened?" };
+      assert.deepEqual(yield* memory.mention(ask), { reason: "choose_task" });
+      const after = yield* memory.team({ ...ask, type: "mention", assignmentId: other.id });
+      assert.equal(after?.assignments[0]?.lines.at(-1)?.kind, "answer");
+      assert.deepEqual(after?.assignments[1]?.lines, item.lines);
       const parent = {
         id: threadId,
         projectId,
@@ -581,6 +603,9 @@ it.effect(
         text: "Hello",
       });
       assert.equal(answer?.assignments.at(-1)?.lines.at(-1)?.author?.id, "ibuki");
+      assert.deepEqual(yield* memory.mention({ ...question, assignmentId: other.id }), {
+        reason: "task_unavailable",
+      });
       const disabled = yield* memory.team({ ...members, action: "disable" });
       assert.deepEqual(yield* memory.mention(question), { reason: "disabled" });
       assert.isNull(threadCompanions(DEFAULT_SERVER_SETTINGS, disabled, threadId).profile);
@@ -640,13 +665,37 @@ it.effect(
       yield* memory.observeTask(review);
       yield* memory.observeTask(beforeSteer);
       assert.deepEqual(yield* activeHelpers, [["hare", "mari"]]);
+      const askMari = { threadId, helperId: "mari", text: "How is the first task?" };
+      const single = yield* memory.mention(askMari);
+      assert.isTrue("team" in single);
+      const parallel = {
+        ...review,
+        id: NodeId.make("node:parallel"),
+        childThreadId: ThreadId.make("child:parallel"),
+        title: "Separate investigation",
+      };
+      yield* memory.observeTask(parallel);
+      assert.deepEqual(yield* memory.mention(askMari), { reason: "choose_task" });
+      const specific = yield* memory.mention({ ...askMari, assignmentId: review.id });
+      if ("reason" in specific) return assert.fail(specific.reason);
+      const selected = specific.team.assignments.find((a) => a.id === review.id)!;
+      assert.lengthOf(
+        selected.lines.filter((line) => line.kind === "answer"),
+        2,
+      );
+      const untouched = specific.team.assignments.find((a) => a.id === parallel.id)!;
+      assert.isFalse(untouched.lines.some((line) => line.kind === "mention"));
+      yield* memory.observeTask({ ...review, status: "cancelled" });
+      assert.deepEqual(yield* memory.mention({ ...askMari, assignmentId: review.id }), {
+        reason: "task_unavailable",
+      });
       const instructions = yield* memory.delegation(
         {
           ...DEFAULT_SERVER_SETTINGS,
           companion: { ...DEFAULT_SERVER_SETTINGS.companion!, subagentPersonaEnabled: true },
         },
         {
-          id: review.childThreadId,
+          id: parallel.childThreadId,
           projectId,
           lineage: {
             rootThreadId: threadId,
@@ -667,15 +716,17 @@ it.effect(
               ServerConfig.layerTest(process.cwd(), { prefix: "team-test-" }),
               Layer.succeed(
                 TextGeneration.TextGeneration,
-                TextGenerationOperations.fromRunner("TeamTest", (request) =>
-                  TextGenerationOperations.decodeJsonReply(
+                TextGenerationOperations.fromRunner("TeamTest", (request) => {
+                  if (request.prompt.includes("How is the first task?"))
+                    assert.notInclude(request.prompt, "Separate investigation");
+                  return TextGenerationOperations.decodeJsonReply(
                     request,
                     "TeamTest",
                     request.prompt.includes("Thank your helper directly")
                       ? '{"text":"Thanks","impression":"Careful reviewer"}'
                       : '{"text":"Glad to help","impression":"Supportive teammate"}',
-                  ),
-                ),
+                  );
+                }),
               ),
             ).pipe(Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
           ),

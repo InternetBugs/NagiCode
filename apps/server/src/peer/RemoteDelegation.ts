@@ -1,5 +1,7 @@
 import {
   CommandId,
+  linkOriginIsFenced,
+  PEER_LINK_TEAM_DELIVERY_ROUTE,
   type EnvironmentId,
   NodeId,
   OrchestratorMcpCapabilitiesInput,
@@ -8,8 +10,8 @@ import {
   type OrchestratorMcpDelegateTaskInput,
   type OrchestratorMcpTaskCancelResult,
   type OrchestratorMcpThreadRun,
-  type OrchestratorMcpThreadSendInput,
-  type OrchestratorMcpThreadSendResult,
+  OrchestratorMcpThreadSendInput,
+  OrchestratorMcpThreadSendResult,
   type OrchestratorMcpThreadTimelineItem,
   type OrchestrationV2RemoteTaskChild,
   type OrchestrationV2Subagent,
@@ -20,6 +22,10 @@ import {
   type ThreadId,
 } from "@t3tools/contracts";
 import * as Cause from "effect/Cause";
+import * as Clock from "effect/Clock";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientRequest from "effect/http/HttpClientRequest";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
@@ -50,6 +56,9 @@ import * as ProjectService from "../project/ProjectService.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as RepositoryIdentityResolver from "../project/RepositoryIdentityResolver.ts";
 import { forkParked } from "../serverActivation.ts";
+import * as TeamStore from "../agentOrchestration/TeamStore.ts";
+import { recordTeamTask } from "../agentOrchestration/dispatch.ts";
+import * as HandoffGit from "./handoff/HandoffGit.ts";
 import * as PeerForwarding from "./PeerForwarding.ts";
 import * as PeerLinks from "./PeerLinks.ts";
 
@@ -83,6 +92,13 @@ const RemoteCapabilitiesTool = Tool.make("orchestrator_capabilities", {
   failureMode: "return",
 });
 
+const RemoteSendTool = Tool.make("t3_thread_send", {
+  parameters: OrchestratorMcpThreadSendInput,
+  success: OrchestratorMcpThreadSendResult,
+  failure: OrchestratorMcpFailure,
+  failureMode: "return",
+});
+
 /**
  * `delegate_task` to a linked environment. The task's child is an ordinary
  * thread there, launched through the link; the parent here records the task
@@ -92,9 +108,16 @@ const RemoteCapabilitiesTool = Tool.make("orchestrator_capabilities", {
 export class RemoteDelegation extends Context.Service<
   RemoteDelegation,
   {
+    readonly steerTeamTask: (
+      threadId: ThreadId,
+      taskId: NodeId,
+      text: string,
+    ) => Effect.Effect<void, OrchestratorMcpFailure>;
     readonly delegate: (
       scope: ThreadScope,
       input: OrchestratorMcpDelegateTaskInput & {
+        readonly teamBaseRef?: string;
+        readonly teamAssignment?: { readonly id: string; readonly companionId: string | null };
         readonly target: NonNullable<OrchestratorMcpDelegateTaskInput["target"]> & {
           readonly environmentId: EnvironmentId;
         };
@@ -171,6 +194,149 @@ const make = Effect.gen(function* () {
   );
   // Followers live as long as this service, so shutting down stops them.
   const followers = yield* Scope.Scope;
+
+  const teams = yield* TeamStore.TeamStore;
+  const handoff = yield* HandoffGit.HandoffGit;
+  const http = yield* HttpClient.HttpClient;
+
+  const requestDelivery = Effect.fn("RemoteDelegation.requestDelivery")(function* (
+    environmentId: EnvironmentId,
+    params: URLSearchParams,
+  ) {
+    const peer = yield* links
+      .resolve(environmentId)
+      .pipe(
+        Effect.mapError(
+          (error) =>
+            new OrchestratorMcpFailure({ code: "capability_denied", message: error.message }),
+        ),
+      );
+    return yield* HttpClient.withScope(http)
+      .execute(
+        HttpClientRequest.get(`${peer.url}${PEER_LINK_TEAM_DELIVERY_ROUTE}?${params}`).pipe(
+          HttpClientRequest.setHeaders({ authorization: `Bearer ${peer.token}` }),
+        ),
+      )
+      .pipe(
+        Effect.provideService(FetchHttpClient.RequestInit, { redirect: "manual" }),
+        Effect.timeout("2 minutes"),
+        Effect.tapError((error) =>
+          Effect.logWarning("Team delivery request failed", { reason: error._tag }),
+        ),
+        Effect.mapError(
+          () =>
+            new OrchestratorMcpFailure({
+              code: "orchestration_error",
+              message: "The peer did not answer the team delivery request.",
+            }),
+        ),
+      );
+  });
+
+  const requireDelivery = Effect.fn("RemoteDelegation.requireDelivery")(function* (
+    environmentId: EnvironmentId,
+  ) {
+    const response = yield* requestDelivery(environmentId, new URLSearchParams({ probe: "1" }));
+    if (response.headers["x-t3-team-delivery"] !== "1") {
+      return yield* new OrchestratorMcpFailure({
+        code: "capability_denied",
+        message:
+          "This link cannot return team commits. Check the link's access and update the peer.",
+      });
+    }
+  }, Effect.scoped);
+
+  const receiveDelivery = Effect.fn("RemoteDelegation.receiveDelivery")(function* (
+    parentThreadId: ThreadId,
+    taskId: NodeId,
+    remote: OrchestrationV2RemoteTaskChild,
+    runId: RunId,
+  ) {
+    const response = yield* requestDelivery(
+      remote.environmentId,
+      new URLSearchParams({
+        thread: remote.threadId,
+        parent: parentThreadId,
+        environment: hereId,
+        run: runId,
+      }),
+    );
+    const tip = response.headers["x-t3-team-head"];
+    if (response.status !== 200 || !tip) {
+      return yield* new OrchestratorMcpFailure({
+        code: "orchestration_error",
+        message:
+          response.status === 413
+            ? "The peer's commits exceed the Git bundle size limit."
+            : response.status === 409
+              ? "The peer's worktree is dirty, has changed, or could not be packed."
+              : "The peer refused or could not return the task's commits.",
+      });
+    }
+    const chunks: Uint8Array[] = [];
+    let length = 0;
+    yield* response.stream.pipe(
+      Stream.runForEach((chunk) => {
+        length += chunk.byteLength;
+        if (length > HandoffGit.MAX_HANDOFF_BUNDLE_BYTES) {
+          return Effect.fail(new HandoffGit.HandoffTooLargeError({ bundleBytes: length }));
+        }
+        chunks.push(chunk);
+        return Effect.void;
+      }),
+      Effect.timeout("2 minutes"),
+      Effect.tapError((error) =>
+        Effect.logWarning("Team delivery download failed", { reason: error._tag }),
+      ),
+      Effect.mapError(
+        () =>
+          new OrchestratorMcpFailure({
+            code: "orchestration_error",
+            message: "The Git bundle was too large or could not be downloaded.",
+          }),
+      ),
+    );
+    // Re-read after the download: this attempt may have been cancelled or replaced in the meantime.
+    const ledger = yield* teams.read.pipe(
+      Effect.tapError((error) =>
+        Effect.logWarning("Could not read team assignment", { reason: error.reason }),
+      ),
+      Effect.mapError(
+        () =>
+          new OrchestratorMcpFailure({
+            code: "orchestration_error",
+            message: "Could not read the task assignment.",
+          }),
+      ),
+    );
+    const team = ledger.teams.find((item) => item.threadId === parentThreadId);
+    const job = team?.tasks.find((item) => item.delegateId === taskId);
+    if (
+      !job?.worktreePath ||
+      !job.branch?.startsWith("agent/") ||
+      job.environmentId !== remote.environmentId ||
+      !job.baseSha ||
+      job.baseSha !== remote.teamBaseRef ||
+      (job.status !== "working" && job.status !== "waiting") ||
+      !ledger.settings.remoteEnvironments.includes(remote.environmentId)
+    ) {
+      return yield* new OrchestratorMcpFailure({
+        code: "capability_denied",
+        message: "The local task checkout or its assignment changed.",
+      });
+    }
+    yield* handoff
+      .receiveTask(
+        { cwd: job.worktreePath, branch: job.branch, baseSha: job.baseSha },
+        { tip, bytes: Buffer.concat(chunks, length) },
+      )
+      .pipe(
+        Effect.mapError(
+          (error) =>
+            new OrchestratorMcpFailure({ code: "orchestration_error", message: error.message }),
+        ),
+      );
+  }, Effect.scoped);
 
   // One follower runs per open task and holds what it read across a wait of
   // up to FOLLOW_WAIT_MS, so it reads its own task, never the parent's whole
@@ -359,6 +525,16 @@ const make = Effect.gen(function* () {
       const key = input.clientRequestId ?? (yield* random.uuidV4());
       const task = taskPrompt(input);
       const title = input.title ?? parent.thread.title;
+      if (input.teamBaseRef !== undefined) {
+        if (links.disabled !== undefined) return yield* PeerForwarding.linkedEnvironmentsOff;
+        if (parent.thread.linkOrigin && linkOriginIsFenced(parent.thread.linkOrigin)) {
+          return yield* new OrchestratorMcpFailure({
+            code: "capability_denied",
+            message: "A linked task cannot use other links.",
+          });
+        }
+        yield* requireDelivery(target.environmentId);
+      }
       const launched = yield* forwarding
         .call(scope, ProjectToolkit.tools.t3_thread_launch, target.environmentId, {
           projectId,
@@ -366,9 +542,15 @@ const make = Effect.gen(function* () {
           modelSelection: { instanceId, model, ...(options === undefined ? {} : { options }) },
           ...(runtimeMode === undefined ? {} : { runtimeMode }),
           ...(interactionMode === undefined ? {} : { interactionMode }),
-          // A remote worktree branches from the peer project's default branch, fetching only its configured remote.
           ...(input.isolation === "worktree"
-            ? { workspaceStrategy: { type: "worktree" as const, startFromOrigin: true } }
+            ? {
+                workspaceStrategy: {
+                  type: "worktree" as const,
+                  ...(input.teamBaseRef
+                    ? { baseRef: input.teamBaseRef, startFromOrigin: false }
+                    : { startFromOrigin: true }),
+                },
+              }
             : {}),
           message: task,
           clientRequestId: `delegate:${scope.thread.threadId}:${key}`,
@@ -377,6 +559,7 @@ const make = Effect.gen(function* () {
             environmentId: hereId,
             threadId: parent.thread.id,
             title: parent.thread.title,
+            ...(input.teamBaseRef ? { teamBaseRef: input.teamBaseRef } : {}),
           },
         })
         .pipe(
@@ -403,6 +586,7 @@ const make = Effect.gen(function* () {
       const remoteChild: OrchestrationV2RemoteTaskChild = {
         environmentId: target.environmentId,
         threadId: launched.threadId,
+        ...(input.teamBaseRef ? { teamBaseRef: input.teamBaseRef } : {}),
         label: link?.label ?? target.environmentId,
         title,
         ...(launched.runId === null ? {} : { runId: launched.runId }),
@@ -465,6 +649,27 @@ const make = Effect.gen(function* () {
           code: "orchestration_error",
           message: "The delegated task was not recorded.",
         });
+      }
+      if (input.teamAssignment) {
+        yield* recordTeamTask(
+          teams,
+          scope.thread.threadId,
+          input.teamAssignment.id,
+          yield* Clock.currentTimeMillis,
+          {
+            type: "dispatched",
+            childThreadId: null,
+            delegateId: taskId,
+            model: launched.modelSelection,
+            remoteChild: {
+              threadId: remoteChild.threadId,
+              environmentId: remoteChild.environmentId,
+              label: remoteChild.label,
+            },
+            companionId: input.teamAssignment.companionId,
+          },
+          key,
+        );
       }
       yield* followOne(scope.thread.threadId, taskId).pipe(Effect.forkIn(followers));
       return { taskId };
@@ -954,8 +1159,10 @@ const make = Effect.gen(function* () {
       yield* complete(
         parentThreadId,
         taskId,
-        reply.text === undefined ? "failed" : "completed",
-        reply.text ?? "The thread in the linked environment has no run to follow.",
+        reply.text === undefined || remote.teamBaseRef ? "failed" : "completed",
+        remote.teamBaseRef
+          ? `No completed run to collect from ${remote.threadId} in ${remote.label}. The peer keeps its worktree.`
+          : (reply.text ?? "The thread in the linked environment has no run to follow."),
         "ran-out",
       );
       return yield* settled(parentThreadId, taskId);
@@ -997,11 +1204,19 @@ const make = Effect.gen(function* () {
       resultRun.status === "failed",
       resultRun.status === "completed",
     );
+    const deliveryFailure =
+      remote.teamBaseRef && resultRun.status === "completed"
+        ? yield* receiveDelivery(parentThreadId, taskId, remote, resultRun.runId).pipe(
+            Effect.catch((error) => Effect.succeed(error.message)),
+          )
+        : undefined;
     yield* complete(
       parentThreadId,
       taskId,
-      terminalStatus(resultRun.status),
-      result.text ?? noReply,
+      deliveryFailure ? "failed" : terminalStatus(resultRun.status),
+      deliveryFailure
+        ? `Could not collect commits from ${remote.threadId} in ${remote.label}. ${deliveryFailure} The peer keeps its worktree.\n${result.text ?? ""}`
+        : (result.text ?? noReply),
       "ran-out",
       undefined,
       result.executedModel,
@@ -1129,6 +1344,30 @@ const make = Effect.gen(function* () {
     },
   );
 
+  const steerTeamTask: RemoteDelegation["Service"]["steerTeamTask"] = Effect.fn(
+    "RemoteDelegation.steerTeamTask",
+  )(function* (parentThreadId, taskId, text) {
+    const missing = new OrchestratorMcpFailure({
+      code: "task_not_found",
+      message: "That linked team task is no longer active.",
+    });
+    const { thread, task } = yield* readTask(parentThreadId, taskId).pipe(
+      Effect.mapError(() => missing),
+    );
+    const remote = task?.remoteChild;
+    if (!remote?.teamBaseRef || task?.id !== taskId || task.result !== null) return yield* missing;
+    const scope = followScope(
+      { threadId: parentThreadId, providerInstanceId: thread.providerInstanceId },
+      remote,
+    );
+    yield* forwarding.call(scope, RemoteSendTool, remote.environmentId, {
+      threadId: remote.threadId,
+      mode: "steer",
+      message: text,
+      clientRequestId: yield* random.uuidV4(),
+    });
+  });
+
   const runStatus = Effect.fn("RemoteDelegation.runStatus")(
     function* (scope: ThreadScope, task: OrchestrationV2Subagent) {
       const remote = task.remoteChild;
@@ -1169,7 +1408,7 @@ const make = Effect.gen(function* () {
       }).pipe(Effect.ignoreCause({ log: true })),
     );
 
-  return RemoteDelegation.of({ delegate, followUp, cancel, runStatus, start });
+  return RemoteDelegation.of({ delegate, followUp, cancel, steerTeamTask, runStatus, start });
 });
 
 /** A defect, logged, as a failure, so a retry covers it. */
@@ -1190,4 +1429,4 @@ const isTerminal = (status: string) =>
 const terminalStatus = (status: string): "completed" | "failed" | "cancelled" | "interrupted" =>
   status === "completed" || status === "failed" || status === "interrupted" ? status : "cancelled";
 
-export const layer = Layer.effect(RemoteDelegation, make);
+export const layer = Layer.effect(RemoteDelegation, make).pipe(Layer.provide(TeamStore.layer));

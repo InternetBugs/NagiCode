@@ -775,20 +775,26 @@ describe("composerDraftStore project draft thread mapping", () => {
     }
   });
 
-  it("keeps additional projects on reload and clears them when a draft moves machines", () => {
+  it("keeps draft settings on reload and scopes project and file choices to the machine", () => {
     const store = useComposerDraftStore.getState();
     store.setProjectDraftThreadId(projectRef, draftId, { threadId });
-    store.setDraftThreadContext(draftId, { additionalProjectIds: [otherProjectId] });
+    const team = { concurrency: 3, preset: "Review" };
+    const agentTeam = { ...team, includeChanges: true };
+    store.setDraftThreadContext(draftId, { additionalProjectIds: [otherProjectId], agentTeam });
     const hydrated = useComposerDraftStore.persist.getOptions().merge!(
       JSON.parse(
         JSON.stringify(partializeComposerDraftStoreState(useComposerDraftStore.getState())),
       ),
       useComposerDraftStore.getInitialState(),
     );
+    expect(hydrated.draftThreadsByThreadKey[draftId]?.agentTeam).toEqual(agentTeam);
     expect(hydrated.draftThreadsByThreadKey[draftId]?.additionalProjectIds).toEqual([
       otherProjectId,
     ]);
     store.setDraftThreadContext(draftId, { projectRef: remoteProjectRef });
+    expect(useComposerDraftStore.getState().getDraftSession(draftId)?.agentTeam).toEqual(team);
+    store.setDraftThreadContext(draftId, { agentTeam: null });
+    expect(useComposerDraftStore.getState().getDraftSession(draftId)?.agentTeam).toBeUndefined();
     expect(
       useComposerDraftStore.getState().getDraftSession(draftId)?.additionalProjectIds,
     ).toBeUndefined();

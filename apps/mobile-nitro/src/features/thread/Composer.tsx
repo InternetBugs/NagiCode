@@ -130,6 +130,7 @@ import { CompactBeforeSendControl, useCompactBeforeSend } from "./CompactBeforeS
 import { TurnMetricsControl } from "./TurnMetricsControl.tsx";
 import { composerChips } from "./composerChips.ts";
 import { nextComposerTextSize } from "./composerTextSize.logic.ts";
+import { AgentTeamControl } from "./AgentTeamControl.tsx";
 import {
   ComposerCommandMenu,
   type ComposerMenuEdit,
@@ -1433,7 +1434,19 @@ export function Composer(props: {
           {message}
         </Text>
       )}
-      <TurnMetricsControl threadRef={props.threadRef} />
+      <View
+        layout={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}
+      >
+        <AgentTeamControl
+          {...props.threadRef}
+          draft={props.onSend !== undefined}
+          projectId={picks.projectId}
+          cwd={cwd}
+        />
+        <View layout={{ flexShrink: 1, minWidth: 0 }}>
+          <TurnMetricsControl threadRef={props.threadRef} />
+        </View>
+      </View>
       <ComposerSurface radius={pillRadius}>
         {/* One-line drafts carry their attachments in the bar, like apps/mobile. */}
         {(expanded && attachments.length > 0) || keptAttachments.length > 0 ? (

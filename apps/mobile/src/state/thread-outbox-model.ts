@@ -41,11 +41,13 @@ import { withImplicitFastModeSelection } from "../lib/providerOptions";
 import type { ComposerDispatchMode } from "@t3tools/client-runtime/state/composer-dispatch";
 import type { DraftComposerAttachment } from "../lib/composerImages";
 import { scopedThreadKey } from "../lib/scopedEntities";
+import { AgentTeamDraft } from "../../../mobile-nitro/src/features/thread/agentTeamDraft";
 
 // v4 file-backed writes require native baselines with embedded readers and storage guards.
 const THREAD_OUTBOX_SCHEMA_VERSION = 4;
 
 const QueuedThreadCreationSchema = Schema.Struct({
+  agentTeam: Schema.optional(AgentTeamDraft),
   projectId: ProjectId,
   additionalProjectIds: Schema.optional(Schema.Array(ProjectId)),
   projectTitle: Schema.optional(Schema.String),
@@ -83,6 +85,7 @@ const decodeStoredQueuedThreadMessage = Schema.decodeUnknownSync(QueuedThreadMes
 const encodeStoredQueuedThreadMessage = Schema.encodeUnknownSync(QueuedThreadMessageSchema);
 
 export interface QueuedThreadCreation {
+  readonly agentTeam?: AgentTeamDraft;
   readonly projectId: ProjectIdType;
   readonly additionalProjectIds?: ReadonlyArray<ProjectIdType>;
   readonly projectTitle?: string;

@@ -3,6 +3,9 @@ import * as ProjectCloneTracker from "../project/ProjectCloneTracker.ts";
 import * as TerminalManager from "../terminal/Manager.ts";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import {
+  AgentTeamError,
+  type AgentTeamBootstrap,
+  isDelegatedAppThread,
   CommandId,
   type ChatAttachment,
   type MessageId,
@@ -55,6 +58,11 @@ import * as CheckpointStore from "../checkpointing/CheckpointStore.ts";
 import * as GitWorkflow from "../git/GitWorkflowService.ts";
 import type * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import { parseGitCloneProgressLine } from "../project/gitCloneProgress.ts";
+import { leadModel } from "../agentOrchestration/team.ts";
+import * as TeamStore from "../agentOrchestration/TeamStore.ts";
+import * as TeamGit from "../agentOrchestration/git.ts";
+import * as ProviderAdapterRegistry from "./ProviderAdapterRegistry.ts";
+import { assertCoordinator, configure, preflight } from "../agentOrchestration/bootstrap.ts";
 import * as ProjectService from "../project/ProjectService.ts";
 import * as ProjectSetupScriptRunner from "../project/ProjectSetupScriptRunner.ts";
 import * as ManagedProjectFolders from "../project/ManagedProjectFolders.ts";
@@ -103,6 +111,7 @@ export interface ThreadLaunchInitialMessage {
 }
 
 export interface ThreadLaunchInput {
+  readonly agentTeam?: AgentTeamBootstrap;
   readonly commandId: CommandId;
   readonly threadId?: ThreadId;
   readonly reuseExistingThread?: boolean;
@@ -144,6 +153,7 @@ type PreparationInput = Pick<
   | "projectId"
   | "additionalProjectIds"
   | "workspaceStrategy"
+  | "agentTeam"
   | "initialMessage"
   | "linkOrigin"
 > & {
@@ -326,6 +336,15 @@ function failureDetail(error: unknown): string {
 
 const make = Effect.gen(function* () {
   const projects = yield* ProjectService.ProjectService;
+  const teamStore = Option.getOrUndefined(yield* Effect.serviceOption(TeamStore.TeamStore));
+  const teamGit = Option.getOrUndefined(yield* Effect.serviceOption(TeamGit.AgentOrchestrationGit));
+  const adapters = Option.getOrUndefined(
+    yield* Effect.serviceOption(ProviderAdapterRegistry.ProviderAdapterRegistryV2),
+  );
+  const teamServices =
+    teamStore && teamGit
+      ? { store: teamStore, git: teamGit, ...(adapters ? { adapters } : {}) }
+      : undefined;
   const setupTracker = yield* WorktreeSetupTracker.WorktreeSetupTracker;
   const cloneTracker = yield* ProjectCloneTracker.ProjectCloneTracker;
   const terminals = yield* TerminalManager.TerminalManager;
@@ -1253,6 +1272,22 @@ const make = Effect.gen(function* () {
       }
       // The agent must start on the branch name the thread will show.
       if (branchRename !== null) yield* Fiber.join(branchRename);
+      if (input.agentTeam) {
+        const fail = mapError(input, "provision-worktree", threadId);
+        if (!teamServices) return yield* fail(new AgentTeamError({ reason: "unavailable" }));
+        const shell = yield* threads.getThreadShell(threadId).pipe(Effect.mapError(fail));
+        if (!shell || shell.deletedAt || isDelegatedAppThread(shell) || input.askedByAgent)
+          return yield* fail(new AgentTeamError({ reason: "permission" }));
+        const cwd = shell.worktreePath ?? project.workspaceRoot;
+        yield* configure(
+          {
+            ...teamServices,
+            source: () =>
+              Effect.succeed({ cwd, title: shell.title, instanceId: shell.providerInstanceId }),
+          },
+          { type: "configure", enabled: true, threadId, ...input.agentTeam },
+        ).pipe(Effect.mapError(fail));
+      }
       yield* setupTracker.markUncancellable(threadId);
       yield* setupTracker.stageStatus(threadId, "agent", "running");
       yield* Effect.gen(function* () {
@@ -1554,10 +1589,20 @@ const make = Effect.gen(function* () {
       }
 
       const launchReceipt = yield* readReceipt(input, input.commandId);
+      const preferred =
+        input.agentTeam && teamServices && Option.isNone(launchReceipt)
+          ? leadModel(
+              (yield* teamServices.store.read.pipe(
+                Effect.mapError(mapError(input, "resolve-project")),
+              )).settings,
+              input.agentTeam.preset,
+            )
+          : undefined;
+      const launchModel = preferred ?? input.modelSelection;
       yield* threads.assertProviderInstanceEnabled({
         projectId: input.projectId,
         commandId: input.commandId,
-        instanceId: input.modelSelection.instanceId,
+        instanceId: launchModel.instanceId,
       });
       // Recover ids from accepted launch receipts before allocating; retries have no client id and new ids collide with receipts.
       const reusableLaunchReceipt =
@@ -1610,6 +1655,20 @@ const make = Effect.gen(function* () {
               },
             )
           : input.workspaceStrategy;
+      if (input.agentTeam && Option.isNone(launchReceipt)) {
+        const fail = mapError(input, "provision-worktree", candidateThreadId);
+        if (!teamServices) return yield* fail(new AgentTeamError({ reason: "unavailable" }));
+        if (input.createdBy !== "user" || input.delegatedFrom || !input.initialMessage)
+          return yield* fail(new AgentTeamError({ reason: "permission" }));
+        yield* assertCoordinator(adapters, launchModel.instanceId).pipe(Effect.mapError(fail));
+        if (workspaceStrategy.type !== "worktree") {
+          const cwd =
+            workspaceStrategy.type === "existing_worktree"
+              ? workspaceStrategy.worktreePath
+              : project.workspaceRoot;
+          yield* preflight(teamServices, cwd, input.agentTeam).pipe(Effect.mapError(fail));
+        }
+      }
       const initialBranch = yield* Effect.interruptible(
         launchBranch(workspaceStrategy, project.workspaceRoot),
       );
@@ -1653,7 +1712,7 @@ const make = Effect.gen(function* () {
               projectId: input.projectId,
               title: input.title,
               ...(input.titleRenamed === true ? { titleRenamed: true } : {}),
-              modelSelection: input.modelSelection,
+              modelSelection: launchModel,
               runtimeMode: input.runtimeMode,
               interactionMode: input.interactionMode,
               branch: initialBranch,
@@ -1673,7 +1732,13 @@ const make = Effect.gen(function* () {
               creationSource: input.creationSource,
               ...(initialMessage === undefined
                 ? {}
-                : { initialMessage: { ...initialMessage, workspaceStrategy } }),
+                : {
+                    initialMessage: {
+                      ...initialMessage,
+                      workspaceStrategy,
+                      ...(input.agentTeam ? { agentTeam: input.agentTeam } : {}),
+                    },
+                  }),
             });
       const claimed = yield* claimDispatch.pipe(
         Effect.mapError(
@@ -1710,8 +1775,12 @@ const make = Effect.gen(function* () {
               type: "message.dispatch",
               commandId: messageCommandId,
               threadId,
-              modelSelection: input.modelSelection,
-              dispatchMode: { type: "defer_start", workspaceStrategy },
+              modelSelection: launchModel,
+              dispatchMode: {
+                type: "defer_start",
+                workspaceStrategy,
+                ...(input.agentTeam ? { agentTeam: input.agentTeam } : {}),
+              },
               createdBy: input.createdBy,
               creationSource: input.creationSource,
             })
@@ -1801,7 +1870,11 @@ const make = Effect.gen(function* () {
                 : retryStrategy;
           // The thread's link decides, as it does when preparation is retried: a request
           // that reuses a thread names none.
-          const { linkOrigin: _requestLinkOrigin, ...preparation } = input;
+          const {
+            linkOrigin: _requestLinkOrigin,
+            agentTeam: _requestedTeam,
+            ...preparation
+          } = input;
           // The accepted run's message says who asked, as it does when preparation is
           // retried: a request that repeats the launch may name someone else.
           const acceptedRun = current?.runs.find((run) => run.id === runId);
@@ -1830,6 +1903,7 @@ const make = Effect.gen(function* () {
           yield* schedulePreparation(
             {
               ...preparation,
+              ...(acceptedRun?.agentTeam ? { agentTeam: acceptedRun.agentTeam } : {}),
               commandId,
               ...askedBy,
               workspaceStrategy: preparationStrategy,
@@ -1948,6 +2022,7 @@ const make = Effect.gen(function* () {
         commandId: input.commandId,
         projectId: thread.projectId,
         workspaceStrategy: reuse?.strategy ?? workspacePreparation,
+        ...(run.agentTeam ? { agentTeam: run.agentTeam } : {}),
         additionalProjectIds: thread.additionalProjectIds,
         ...(thread.linkOrigin === undefined ? {} : { linkOrigin: thread.linkOrigin }),
         ...askedByAgent(thread, message),

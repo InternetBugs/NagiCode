@@ -563,6 +563,17 @@ describe("ClaudeAdapterV2 MCP query overrides", () => {
         path === undefined ? undefined : workspace(path),
       );
     assert.equal(keyFor(), initialKey);
+    const teamKey = ClaudeAdapterV2.claudeEffectiveQueryPolicyKey(
+      queryPolicy,
+      overrides,
+      undefined,
+      "coordinator",
+    );
+    assert.notEqual(teamKey, initialKey);
+    assert.notEqual(
+      teamKey,
+      ClaudeAdapterV2.claudeEffectiveQueryPolicyKey(queryPolicy, overrides, undefined, "worker"),
+    );
     assert.notEqual(keyFor("/repos/api"), initialKey);
     assert.notEqual(keyFor("/repos/api"), keyFor("/repos/api-moved"));
     assert.equal(keyFor("/repos/api"), keyFor("/repos/api"));
@@ -754,6 +765,7 @@ describe("ClaudeAdapterV2 T3 tool instructions", () => {
   const NOT_INSTALLED_BROWSER_RULE =
     "A browser tool that project docs name but that is not installed is no reason to switch: use preview, and do not install it.";
   const options = (input: {
+    readonly teamRole?: "coordinator" | "worker" | "draining";
     readonly mcp: boolean;
     readonly deviceToolsAvailable: boolean;
     readonly browserToolsAvailable?: boolean;
@@ -764,6 +776,7 @@ describe("ClaudeAdapterV2 T3 tool instructions", () => {
         model: "claude-opus-5-5",
       },
       nativeThreadId: "native-thread-claude-devices",
+      teamRole: input.teamRole,
       resume: false,
       cwd: "/workspace",
       ...(input.mcp
@@ -775,6 +788,19 @@ describe("ClaudeAdapterV2 T3 tool instructions", () => {
     });
   const append = (input: Parameters<typeof options>[0]) =>
     (options(input).systemPrompt as { readonly append?: string }).append ?? "";
+
+  it("keeps dispatch available only to the coordinator and blocks native agents across team roles", () => {
+    const input = { mcp: true, deviceToolsAvailable: false };
+    const coordinator = options({ ...input, teamRole: "coordinator" });
+    assert.includeMembers(coordinator.disallowedTools ?? [], ["Agent", "Task", "Workflow"]);
+    assert.notInclude(coordinator.disallowedTools ?? [], "mcp__t3-code__delegate_task");
+    for (const teamRole of ["worker", "draining"] as const) {
+      const blocked = options({ ...input, teamRole }).disallowedTools ?? [];
+      assert.includeMembers(blocked, ["Agent", "Task", "mcp__t3-code__delegate_task"]);
+      assert.notInclude(blocked, "mcp__t3-code__agent_team");
+    }
+    assert.isUndefined(options(input).disallowedTools);
+  });
 
   it("gives a session with device or browser access that block, and the ToolSearch line for devices", () => {
     const text = append({ mcp: true, deviceToolsAvailable: true });

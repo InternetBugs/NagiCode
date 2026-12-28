@@ -88,6 +88,11 @@ import {
 import { isProviderCommand, outputInstructions } from "./runOutput.ts";
 import { companionPrompt, isCompanionInput } from "./companion.ts";
 import { Memory } from "../companion/Memory.ts";
+import { locateTeam } from "../agentOrchestration/plan.ts";
+import { teamPrompt } from "../agentOrchestration/prompt.ts";
+import * as TeamStore from "../agentOrchestration/TeamStore.ts";
+import { assertCoordinator } from "../agentOrchestration/bootstrap.ts";
+import * as ProviderAdapterRegistry from "./ProviderAdapterRegistry.ts";
 import { invokesPersonaSkill, readPersonaSkill } from "../companion/personaSkill.ts";
 import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
@@ -486,6 +491,10 @@ export const layer: Layer.Layer<
     const backgroundCompactions = yield* BackgroundCompactionService.BackgroundCompactions;
     const serverSettings = yield* ServerSettings.ServerSettingsService;
     const memory = Option.getOrNull(yield* Effect.serviceOption(Memory));
+    const teamStore = Option.getOrNull(yield* Effect.serviceOption(TeamStore.TeamStore));
+    const teamAdapters = Option.getOrUndefined(
+      yield* Effect.serviceOption(ProviderAdapterRegistry.ProviderAdapterRegistryV2),
+    );
     const personaInstructions = readPersonaSkill.pipe(
       Effect.provideService(FileSystem.FileSystem, fileSystem),
       Effect.provideService(Path.Path, path),
@@ -1401,9 +1410,63 @@ export const layer: Layer.Layer<
       });
       const { isCurrentAttemptInStatus } = runControls;
 
+      let teamRole: ProviderAdapter.ProviderAdapterV2RuntimePolicy["teamRole"];
+      let teamNote = "";
+      let teamCwd: string | undefined;
+      if (projection.thread.delegatedFrom?.teamBaseRef !== undefined) {
+        teamRole = "worker";
+      } else if (teamStore !== null) {
+        const ledger = yield* teamStore.read.pipe(Effect.orElseSucceed(() => null));
+        const { id, lineage } = projection.thread;
+        const located = ledger === null ? undefined : locateTeam(ledger, id);
+        // The child can start before its id reaches the ledger, or wake after a retry replaced it.
+        const teamChild =
+          lineage.relationshipToParent === "subagent" &&
+          ledger?.teams.some(
+            (team) =>
+              (team.threadId === lineage.parentThreadId &&
+                team.integration !== undefined &&
+                (team.enabled || team.status === "draining")) ||
+              team.tasks.some((job) => job.previousChildren?.includes(id)),
+          );
+        if (teamChild && located?.task === undefined) {
+          teamRole = "worker";
+        } else if (located !== undefined) {
+          const { team, task } = located;
+          if (task !== undefined) teamRole = "worker";
+          else if (
+            team.status === "draining" ||
+            (team.enabled && ["paused", "stopped"].includes(team.status))
+          )
+            teamRole = "draining";
+          else if (team.enabled) teamRole = "coordinator";
+          if (!task && teamRole && team.integration) teamCwd = team.integration.cwd;
+          if (!isSlashCommandMessage(providerMessage) && !isProviderCommand(providerMessage)) {
+            teamNote =
+              teamRole === "draining" && team.status !== "draining"
+                ? `[Agent team] Status: ${team.status}. Check agent_team status. Do not dispatch new work.`
+                : teamPrompt(team, task);
+          }
+        }
+      }
+      if (teamRole === "coordinator" || teamRole === "draining") {
+        const supported = yield* assertCoordinator(
+          teamAdapters,
+          run.modelSelection.instanceId,
+        ).pipe(Effect.result);
+        if (supported._tag === "Failure") {
+          yield* settleStartFailure({
+            signal: "team-provider-unavailable",
+            title: "Agent team unavailable",
+            error: supported.failure,
+            message: supported.failure.message,
+          });
+          return;
+        }
+      }
       const resolvedPolicy = yield* runtimePolicy
         .resolve({
-          thread: projection.thread,
+          thread: teamCwd ? { ...projection.thread, worktreePath: teamCwd } : projection.thread,
           modelSelection: run.modelSelection,
         })
         .pipe(Effect.result);
@@ -1418,7 +1481,13 @@ export const layer: Layer.Layer<
         });
         return;
       }
-      const resolvedRuntimePolicy = resolvedPolicy.success;
+      const resolvedRuntimePolicy =
+        teamRole === undefined
+          ? resolvedPolicy.success
+          : {
+              ...resolvedPolicy.success,
+              teamRole,
+            };
       if (!(yield* isCurrentAttemptInStatus("starting"))) return;
       const existingSessionProjection = projection.providerSessions.find(
         (candidate) => candidate.id === providerSessionId,
@@ -2813,6 +2882,8 @@ export const layer: Layer.Layer<
         retryHandoff.attachments.length > 0 ||
         sideChatHandoff !== undefined ||
         restartNote !== "" ||
+        // Team context rides inline, which only the delivery session adds.
+        teamNote !== "" ||
         noteContinuation;
       // Pending context turns the resume into a prompted turn, which needs no native resume.
       if (
@@ -3096,7 +3167,7 @@ export const layer: Layer.Layer<
             ),
             ...(sideChatContext === "" || sideChatHandoff === undefined ? [] : [sideChatHandoff]),
           ];
-          const context = [delivery.context, sideChatContext, restartNote]
+          const context = [delivery.context, sideChatContext, restartNote, compact ? "" : teamNote]
             .filter((part) => part !== "")
             .join("\n\n");
           const { restartContinuationOfRunId: _resumedRunId, ...promptedInput } = turnInput;

@@ -1,4 +1,6 @@
 import {
+  AgentTeamToolInput,
+  AgentTeamToolResult,
   OrchestratorMcpCapabilitiesInput,
   OrchestratorMcpCapabilitiesResult,
   OrchestrationV2StopWorkflowInput,
@@ -131,6 +133,20 @@ const TaskCancelTool = Tool.make("task_cancel", {
 })
   .annotate(Tool.Title, "Cancel delegated task")
   .annotate(Tool.Destructive, true)
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
+
+const AgentTeamTool = Tool.make("agent_team", {
+  description:
+    "Only in a chat with orchestration enabled. The lead uses plan to define the goal, tasks, dependencies and owned paths. Resubmitting preserves started work. Dispatch ready tasks via delegate_task in separate worktrees. Use status for results. After checking a delivery, accept its exact deliverySha with verification, or revise with feedback. Explicitly approvePaths only after reviewing exceptions. Finish with a verified summary. Children report their own progress and verification. For interface or dependency questions they can message an active peer from status by taskId, or omit taskId to ask the lead. Only the lead assigns work.",
+  parameters: AgentTeamToolInput,
+  success: AgentTeamToolResult,
+  failure: OrchestratorMcpFailure,
+  failureMode: "return",
+  dependencies,
+})
+  .annotate(Tool.Title, "Coordinate and review team tasks")
+  .annotate(Tool.Destructive, true)
+  .annotate(Tool.Idempotent, false)
   .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
 
 const WorkflowStopTool = Tool.make("t3_workflow_stop", {
@@ -402,6 +418,7 @@ export const OrchestratorToolkit = Toolkit.make(
   DelegateTaskTool,
   TaskStatusTool,
   TaskCancelTool,
+  AgentTeamTool,
   WorkflowStopTool,
   BackgroundWaitTool,
   ScheduleTaskTool,

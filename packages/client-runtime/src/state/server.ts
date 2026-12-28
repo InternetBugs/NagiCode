@@ -2040,6 +2040,16 @@ export function createServerEnvironmentAtoms<R, E>(
   );
   return {
     configValueAtom,
+    agentTeam: createEnvironmentRpcSubscriptionAtomFamily(runtime, {
+      label: "environment-data:agent-team",
+      tag: WS_METHODS.subscribeAgentTeam,
+      idleTtlMs: 0,
+    }),
+    agentTeamAction: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:agent-team:action",
+      tag: WS_METHODS.agentTeamAction,
+      concurrency: { mode: "serial", key: ({ environmentId }) => environmentId },
+    }),
     runStorageCleanup: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:server:run-storage-cleanup",
       tag: WS_METHODS.serverRunStorageCleanup,

@@ -5,6 +5,10 @@ import {
   type PendingSubagentRequest,
   presentThreadShell,
 } from "@t3tools/client-runtime/state/models";
+import {
+  startAgentTeamNotifications,
+  teamNotificationTitles,
+} from "@t3tools/client-runtime/state/agent-team-notifications";
 import { isShownUnderParent } from "@t3tools/client-runtime/state/threads";
 import type { AnyRouter } from "@tanstack/react-router";
 import { parseThreadKey, threadKey } from "@t3tools/client-runtime/state/entities";
@@ -23,6 +27,7 @@ import {
 import { getClientSettings, subscribeClientSettings } from "../hooks/useSettings";
 import { isWindowsPlatform } from "../lib/utils";
 import { environmentSummaries } from "../state/presentation";
+import { serverEnvironment } from "../state/server";
 import { environmentShell } from "../state/shell";
 import { environmentThreadShells } from "../state/threads";
 import {
@@ -89,6 +94,7 @@ export function startThreadNotifications(
     }
   >();
   const watched = new Map<EnvironmentId, WatchedEnvironment>();
+  let teams: ReturnType<typeof startAgentTeamNotifications> | undefined;
   let notificationSequence = 0;
   let scopedProjectKeys: ReadonlySet<string> | null = null;
   const inProjectScope = (environmentId: EnvironmentId, thread: EnvironmentThreadShell) =>
@@ -178,8 +184,9 @@ export function startThreadNotifications(
 
   const present = (
     environmentId: EnvironmentId,
-    state: NotificationState,
+    state: Pick<NotificationState, "thread" | "status">,
     kind: ThreadNotificationKind,
+    teamTitle?: string,
   ) => {
     const { thread, status } = state;
     if (
@@ -196,7 +203,8 @@ export function startThreadNotifications(
     } = getClientSettings();
     const active = activeThread();
     const title =
-      kind === "completion"
+      teamTitle ??
+      (kind === "completion"
         ? m(msg("Thread completed"))
         : status === "approval"
           ? m(msg("Approval needed"))
@@ -206,7 +214,7 @@ export function startThreadNotifications(
               ? m(msg("Thread failed"))
               : status === "request"
                 ? m(msg("Guest request"))
-                : m(msg("Input needed"));
+                : m(msg("Input needed")));
     if (hasNotificationSound(mode)) {
       void playNotificationSound(kind, sound, () =>
         hasNotificationSound(getClientSettings().notificationMode),
@@ -385,7 +393,16 @@ export function startThreadNotifications(
       unsubscribe: () => {},
       gate: createThreadNotificationGate<ThreadId>((threadId, kind) => {
         const state = entry.previous.get(threadId);
-        if (state) present(environmentId, state, kind);
+        if (!state) return;
+        if (
+          (kind === "completion" ||
+            state.status === "approval" ||
+            state.status === "input" ||
+            state.status === "limited") &&
+          teams?.manages({ environmentId, threadId })
+        )
+          return;
+        present(environmentId, state, kind);
       }),
     };
     let threads: ReadonlyArray<OrchestrationV2ThreadShell> | null = null;
@@ -428,7 +445,33 @@ export function startThreadNotifications(
   const syncEnvironments = () => {
     const { notificationMode, inAppNotificationsEnabled } = getClientSettings();
     const enabled = notificationMode !== "off" || inAppNotificationsEnabled;
-    if (!enabled) closeToasts(() => true);
+    if (!enabled) {
+      teams?.stop();
+      teams = undefined;
+      closeToasts(() => true);
+    } else if (!teams) {
+      teams = startAgentTeamNotifications({
+        registry,
+        shells: environmentThreadShells,
+        statusAtom: environmentShell.statusAtom,
+        agentTeam: serverEnvironment.agentTeam,
+        notify: ({ thread, kind }) => {
+          const status = {
+            approval: "approval",
+            decision: "input",
+            completed: "ready",
+            blocked: "failed",
+            limit: "limited",
+          } as const;
+          present(
+            thread.environmentId,
+            { thread, status: status[kind] },
+            kind === "completed" ? "completion" : "input",
+            m(teamNotificationTitles[kind]),
+          );
+        },
+      });
+    }
     const environmentIds = enabled ? registry.get(environmentSummaries.environmentIdsAtom) : [];
     const activeIds = new Set(environmentIds);
     for (const [environmentId, entry] of watched) {
@@ -540,6 +583,7 @@ export function startThreadNotifications(
     unsubscribeEnvironmentIds();
     for (const unsubscribe of unsubscribeHidden) unsubscribe();
     unsubscribeRoute();
+    teams?.stop();
     for (const entry of watched.values()) entry.unsubscribe();
     watched.clear();
     stopModeListeners();

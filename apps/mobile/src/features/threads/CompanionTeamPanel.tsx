@@ -12,6 +12,7 @@ import {
   companionChatTitle,
   mentionFailureMessage,
   openChatLabel,
+  viewTaskLabel,
   quickQuestionLabel,
   quickQuestionPermission,
   runPanelCommand,
@@ -32,7 +33,6 @@ import {
   companionRelationship,
   companionRoster,
   type EnvironmentId,
-  type ThreadId,
   type CompanionAssignment,
   type CompanionTeamCommand,
   type CompanionTeamLine,
@@ -383,9 +383,12 @@ function TeamPanel({ environmentId, thread, canManage }: TeamProps & { canManage
   const showChoices = choices.length > 1 || (choices.length === 1 && choices[0]?.id !== task?.id);
   return (
     <View className="gap-2 rounded-2xl border border-border/60 bg-background px-2 py-2">
-      {expanded && (phone || reason === "task_unavailable") && (
+      {expanded && (
         <View className="flex-row items-center justify-between gap-2 px-1">
-          <AppText className="text-xs font-t3-medium text-foreground-muted" numberOfLines={1}>
+          <AppText
+            className="shrink text-xs font-t3-medium text-foreground-muted"
+            numberOfLines={1}
+          >
             {"@" + name}
           </AppText>
           <Button size="compact" label={gt`Done`} onPress={() => select(null)} />
@@ -553,7 +556,7 @@ function TeamPanel({ environmentId, thread, canManage }: TeamProps & { canManage
           {childThreadId && (
             <Button
               size="compact"
-              label={gt`View task`}
+              label={m(viewTaskLabel)}
               onPress={() => openTask({ environmentId, threadId: childThreadId })}
             />
           )}

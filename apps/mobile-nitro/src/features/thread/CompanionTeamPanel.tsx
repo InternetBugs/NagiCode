@@ -8,6 +8,7 @@ import {
   createCompanionChatOpener,
   mentionFailureMessage,
   openChatLabel,
+  viewTaskLabel,
   quickQuestionLabel,
   quickQuestionPermission,
   runPanelCommand,
@@ -321,14 +322,12 @@ function TeamPanel({
   const openSideChat = useOpenSideChat();
   const prepared = useAtomValue(environmentSession.preparedConnectionValueAtom(environmentId));
   const settings = useAtomValue(serverEnvironment.settingsValueAtom(environmentId));
-  const team = useAtomValue(
-    draft
-      ? serverEnvironment.companionDirectory(environmentId)
-      : canManage
-        ? serverEnvironment.companionTeam(environmentId)(threadId)
-        : serverEnvironment.companionRoster(environmentId)(threadId),
-    (result) => AsyncResult.getOrElse(result, () => null),
-  );
+  const teamAtom = draft
+    ? serverEnvironment.companionDirectory(environmentId)
+    : canManage
+      ? serverEnvironment.companionTeam(environmentId)(threadId)
+      : serverEnvironment.companionRoster(environmentId)(threadId);
+  const team = useAtomValue(teamAtom, (result) => AsyncResult.getOrElse(result, () => null));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [question, setQuestion] = useState("");
@@ -603,8 +602,24 @@ function TeamPanel({
                     />
                     <Text fontSize={12} color={theme.foreground} numberOfLines={1}>
                       {isLead ? author.name : "@" + author.name}
-                      {count > 1 ? " · " + count : ""}
                     </Text>
+                    {count > 1 && (
+                      <View
+                        layout={{
+                          position: "absolute",
+                          left: 0,
+                          top: 0,
+                          minWidth: 24,
+                          padding: 4,
+                          alignItems: "center",
+                        }}
+                        style={{ background: theme.threadSelected, cornerRadius: 12 }}
+                      >
+                        <Text fontSize={13} color={theme.primary}>
+                          {String(count)}
+                        </Text>
+                      </View>
+                    )}
                   </View>
                   {!expanded && speech && (
                     <View
@@ -648,10 +663,10 @@ function TeamPanel({
           })}
         </ScrollViewContent>
       </ScrollView>
-      {expanded && reason && (
+      {expanded && (
         <View layout={{ flexDirection: "row", gap: 8, alignItems: "center" }}>
           <Text layout={{ flex: 1 }} fontSize={13} color={theme.secondary}>
-            {m(mentionFailureMessage(reason))}
+            {reason ? m(mentionFailureMessage(reason)) : "@" + name}
           </Text>
           <Pressable onPress={() => choose(null)}>
             <Text fontSize={13} color={theme.primary}>
@@ -727,7 +742,7 @@ function TeamPanel({
               }
             >
               <Text fontSize={13} color={theme.primary}>
-                {m(msg("View task"))}
+                {m(viewTaskLabel)}
               </Text>
             </Pressable>
           )}
@@ -764,6 +779,22 @@ function TeamPanel({
                 setQuestion(text.trim());
                 if (text.trim().length > 500) {
                   setError(msg("Shorten your question to 500 characters or fewer."));
+                  return;
+                }
+                // The team can change while the native prompt is open.
+                const latestSettings = appAtomRegistry.get(
+                  serverEnvironment.settingsValueAtom(environmentId),
+                );
+                const latestTeam = AsyncResult.getOrElse(appAtomRegistry.get(teamAtom), () => null);
+                const latest =
+                  latestSettings && latestTeam
+                    ? companionConversation(latestSettings, latestTeam, threadId, target)
+                    : null;
+                if (!latest || latest.reason) {
+                  void showAlert(
+                    m(msg("Ask about this task")),
+                    m(mentionFailureMessage(latest?.reason ?? "task_unavailable")),
+                  );
                   return;
                 }
                 run({

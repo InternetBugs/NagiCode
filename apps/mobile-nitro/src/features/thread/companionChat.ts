@@ -32,6 +32,7 @@ import { type M, msg } from "gt-i18n";
 
 export const companionChatTitle = (name: string) => msg`Chat with ${{ name }}`;
 export const openChatLabel = msg("Open chat");
+export const viewTaskLabel = msg("View task");
 export const quickQuestionLabel = (name: string) => msg`Ask ${{ name }} a quick question`;
 export const quickQuestionPermission = msg(
   "Ask the host for permission to manage companions to send quick questions.",
@@ -59,6 +60,7 @@ export function runPanelCommand(
 ) {
   const api = companionApi(prepared);
   if (command.type !== "mention") return api.team(command).pipe(Effect.as(null));
+  if (command.assignmentId === undefined) return Effect.succeed("choose_task" as const);
   const { type: _type, ...mention } = command;
   return api
     .mention(mention)

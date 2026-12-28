@@ -1,11 +1,8 @@
-import { Menu as MenuPrimitive } from "@base-ui/react/menu";
 import { threadProjectChoices } from "@t3tools/client-runtime/state/projects";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
-import { PROJECT_TRACKED_FOLDERS_MAX, type ProjectId, type ThreadId } from "@t3tools/contracts";
-import { foldSearchText } from "@t3tools/shared/path";
-import { T, useGT } from "gt-react";
-import { FolderIcon, FolderPlusIcon, XIcon } from "lucide-react";
-import { useState } from "react";
+import type { ProjectId, ThreadId } from "@t3tools/contracts";
+import { useGT } from "gt-react";
+import { XIcon } from "lucide-react";
 
 import { type DraftId, useComposerDraftStore } from "~/composerDraftStore";
 import { useProjects } from "~/state/entities";
@@ -13,19 +10,8 @@ import { threadEnvironment } from "~/state/threads";
 import { useOrchestrationCommand } from "~/state/use-orchestration-command";
 import { textDirection } from "~/textDirection";
 import { Button } from "../ui/button";
-import {
-  Menu,
-  MenuCheckboxItem,
-  MenuGroup,
-  MenuGroupLabel,
-  MenuItem,
-  MenuItemDetail,
-  MenuItemLabel,
-  MenuPopup,
-  MenuSearchInput,
-  MenuTrigger,
-} from "../ui/menu";
-import { useComposerMenuProps } from "./composerEventScope";
+import { ProjectFavicon } from "../ProjectFavicon";
+import { ChatProjectPicker } from "./ChatProjectPicker";
 
 export function ThreadProjectPicker({
   primary,
@@ -48,24 +34,12 @@ export function ThreadProjectPicker({
 }) {
   const gt = useGT();
   const projects = useProjects();
-  const menuProps = useComposerMenuProps();
   const update = useOrchestrationCommand(threadEnvironment.updateMetadata);
   const setDraft = useComposerDraftStore((store) => store.setDraftThreadContext);
-  const [filter, setFilter] = useState("");
-  const [open, setOpen] = useState(false);
   const { environmentId } = primary;
-  const selected = new Set(additionalProjectIds);
-  const available = threadProjectChoices(projects, primary, additionalProjectIds, scratchRoot);
-  const byId = new Map(available.map((project) => [project.id, project]));
-  const query = foldSearchText(filter.trim());
-  const choices = open
-    ? available.filter(
-        (project) =>
-          !query ||
-          foldSearchText(project.title).includes(query) ||
-          foldSearchText(project.path).includes(query),
-      )
-    : [];
+  const choices = threadProjectChoices(projects, primary, additionalProjectIds, scratchRoot);
+  if (choices.length === 0) return null;
+  const byId = new Map(choices.map((project) => [project.id, project]));
 
   const change = async (projectId: ProjectId, included: boolean) => {
     if (disabled || worktree) return;
@@ -97,9 +71,9 @@ export function ThreadProjectPicker({
       className="flex max-h-24 min-w-0 flex-wrap items-center gap-1 overflow-y-auto px-1 py-2"
       data-thread-projects
     >
-      {selected.size > 0 ? (
+      {additionalProjectIds.length > 0 ? (
         <span className="inline-flex min-w-0 items-center gap-1.5 px-2 text-xs font-medium text-muted-foreground">
-          <FolderIcon className="size-3.5 shrink-0" aria-hidden />
+          <ProjectFavicon project={primary} className="size-3.5 shrink-0" />
           <span className="max-w-40 truncate" dir={textDirection(primary.title)}>
             {primary.title}
           </span>
@@ -133,67 +107,13 @@ export function ThreadProjectPicker({
         );
       })}
       {!worktree ? (
-        <MenuPrimitive.FilterProvider filter={null}>
-          <Menu
-            open={open}
-            onOpenChange={(next) => {
-              setOpen(next);
-              if (!next) setFilter("");
-            }}
-          >
-            <MenuTrigger
-              render={<Button size="xs" variant="ghost-muted" />}
-              disabled={disabled && !open}
-            >
-              <FolderPlusIcon aria-hidden />
-              <T>Add project</T>
-            </MenuTrigger>
-            <MenuPopup side="top" align="start" {...menuProps}>
-              <div className="w-80 max-w-[calc(100vw-3rem)]">
-                <MenuSearchInput
-                  autoFocus
-                  render={<MenuPrimitive.Input />}
-                  value={filter}
-                  onChange={(event) => setFilter(event.currentTarget.value)}
-                  placeholder={gt`Search projects...`}
-                  aria-label={gt`Search projects`}
-                />
-                <MenuPrimitive.List>
-                  <MenuGroup>
-                    <MenuGroupLabel>
-                      <T>Projects in this thread</T>
-                    </MenuGroupLabel>
-                    {choices.length === 0 ? (
-                      <MenuItem disabled>
-                        <T>No matching projects.</T>
-                      </MenuItem>
-                    ) : null}
-                    {choices.map((project) => (
-                      <MenuCheckboxItem
-                        key={project.id}
-                        checked={selected.has(project.id)}
-                        disabled={
-                          disabled ||
-                          (!selected.has(project.id) &&
-                            selected.size >= PROJECT_TRACKED_FOLDERS_MAX)
-                        }
-                        closeOnClick={false}
-                        onCheckedChange={(checked) => void change(project.id, checked)}
-                      >
-                        <span className="flex min-w-0 flex-col">
-                          <MenuItemLabel dir={textDirection(project.title)}>
-                            {project.title}
-                          </MenuItemLabel>
-                          <MenuItemDetail>{project.path}</MenuItemDetail>
-                        </span>
-                      </MenuCheckboxItem>
-                    ))}
-                  </MenuGroup>
-                </MenuPrimitive.List>
-              </div>
-            </MenuPopup>
-          </Menu>
-        </MenuPrimitive.FilterProvider>
+        <ChatProjectPicker
+          mode="additional"
+          environmentId={environmentId}
+          choices={choices}
+          disabled={disabled}
+          onChange={(id, included) => void change(id, included)}
+        />
       ) : null}
     </div>
   );

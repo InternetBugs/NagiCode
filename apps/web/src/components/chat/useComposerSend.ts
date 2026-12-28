@@ -24,6 +24,7 @@ import { isUsageLimitsCommand } from "@t3tools/shared/usageLimits";
 import { isSkillReloadCommand } from "@t3tools/client-runtime/providerSkills";
 import {
   AuthOrchestrationOperateScope,
+  AuthSourceControlWriteScope,
   type CompanionAuthor,
   type ComposerContextRecord,
   DEFAULT_MODEL,
@@ -227,6 +228,10 @@ type UsageLimitsPanel = ReturnType<typeof useUsageLimitsPanel>;
 type TimelineFollow = ReturnType<typeof useTimelineFollow>;
 
 interface ComposerSendInput {
+  readonly onAgentTeamSetupRequired: (
+    reason: "dirty" | "not_git",
+    config: NonNullable<DraftSessionState["agentTeam"]>,
+  ) => void;
   readonly companionHelpers: readonly CompanionAuthor[];
   readonly workspaceMissing?: boolean;
   readonly environmentId: EnvironmentId;
@@ -1052,6 +1057,17 @@ export function useComposerSend(input: ComposerSendInput) {
       return;
     }
     const threadIdForSend = activeThread.id;
+    if (
+      isLocalDraftThread &&
+      draftThread?.agentTeam &&
+      !readEnvironmentScope(environmentId, AuthSourceControlWriteScope)
+    ) {
+      setThreadError(
+        threadIdForSend,
+        m(msg("Agent teams require permission to change source control.")),
+      );
+      return;
+    }
     const sendSnapshot = snapshotComposerSend({
       prompt: promptForSend,
       images: composerImages,
@@ -1652,6 +1668,7 @@ export function useComposerSend(input: ComposerSendInput) {
           ? {
               ...(isLocalDraftThread
                 ? {
+                    ...(draftThread?.agentTeam ? { agentTeam: draftThread.agentTeam } : {}),
                     createThread: {
                       projectId: activeProject.id,
                       title,
@@ -1953,10 +1970,18 @@ export function useComposerSend(input: ComposerSendInput) {
       }
       if (!isAtomCommandInterrupted(failure)) {
         const error = squashAtomCommandFailure(failure);
-        setThreadError(
-          threadIdForSend,
-          thrownErrorMessage(error, m) ?? m(msg("Failed to send message.")),
-        );
+        const failureMessage = thrownErrorMessage(error, m) ?? m(msg("Failed to send message."));
+        const teamError = /Agent orchestration: (dirty|not_git)/.exec(failureMessage)?.[1];
+        if (
+          isLocalDraftThread &&
+          draftThread?.agentTeam &&
+          (teamError === "dirty" || teamError === "not_git")
+        ) {
+          input.onAgentTeamSetupRequired(teamError, draftThread.agentTeam);
+          setThreadError(threadIdForSend, m(msg("Review the agent team setup and send again.")));
+        } else {
+          setThreadError(threadIdForSend, failureMessage);
+        }
         if (
           draftId &&
           (backgroundDraftOpened || currentRouteThreadKeyRef.current !== routeThreadKey)

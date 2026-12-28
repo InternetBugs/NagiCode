@@ -174,6 +174,7 @@ export function useMultipleModelSend(input: MultipleModelSendInput) {
               target.selection.instanceId,
               target.selection.model,
               additionalProjectIds,
+              draft?.agentTeam,
               sendSnapshot.messageText,
               // Context IDs survive draft restoration and attachment re-uploads.
               context?.records.map((record) => record.contextId) ?? [],
@@ -199,6 +200,7 @@ export function useMultipleModelSend(input: MultipleModelSendInput) {
                   runtimeMode,
                   interactionMode: DEFAULT_INTERACTION_MODE,
                   bootstrap: {
+                    ...(draft?.agentTeam ? { agentTeam: draft.agentTeam } : {}),
                     createThread: {
                       projectId: project.id,
                       title,

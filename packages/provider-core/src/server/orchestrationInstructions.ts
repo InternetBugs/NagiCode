@@ -4,12 +4,12 @@ import type { ProviderAdapterV2RuntimePolicy } from "./ProviderAdapter.ts";
 
 export type TeamRole = ProviderAdapterV2RuntimePolicy["teamRole"];
 
-const teamInstructions = (role: NonNullable<TeamRole>) => {
+export const teamInstructions = (role: NonNullable<TeamRole>) => {
   const rule =
     role === "worker"
       ? "Do the assigned work yourself. Report progress through `agent_team`. Never delegate, even if the brief asks you to."
       : role === "draining"
-        ? "Review existing deliveries with `agent_team`. Do not dispatch new work."
+        ? "Check the team status and existing deliveries with `agent_team`. Dispatch is closed. Do not dispatch new work."
         : "Use `agent_team` to plan and track work. Dispatch every ready assignment through NagiCode `delegate_task`, even small changes and same-model reviews. Call `orchestrator_capabilities` before the first dispatch. Use the plan's clientRequestId and isolation \"worktree\". Follow the delegate's `next` and end the turn while waiting.";
   return `## NagiCode team\n\n${rule} Never use native subagents, start other threads or use a CLI or workflow to dispatch work. If required tools are unavailable, report the blocker.`;
 };

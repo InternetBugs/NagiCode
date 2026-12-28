@@ -1866,7 +1866,7 @@ function codexMcpServerNames(mcpServers: unknown): CodexMcpServerNames {
   };
 }
 
-function codexThreadRuntimeParams(input: {
+export function codexThreadRuntimeParams(input: {
   readonly threadId: ThreadId | null;
   readonly mcpSession: McpProviderSession.McpProviderSessionConfig | undefined;
   readonly mcpServerNames?: CodexMcpServerNames;

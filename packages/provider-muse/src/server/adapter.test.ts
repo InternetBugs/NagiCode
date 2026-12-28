@@ -412,11 +412,15 @@ describe("MuseAdapterV2", () => {
           },
         });
         yield* sessions.clear(THREAD_ID);
-        yield* harness.runtime.startTurn(
-          yield* turnInput(harness.providerThread, 1, harness.policy),
-        );
+        const policy =
+          nativeId === undefined
+            ? harness.policy
+            : { ...harness.policy, teamRole: "worker" as const };
+        yield* harness.runtime.startTurn(yield* turnInput(harness.providerThread, 1, policy));
         const turn = yield* fake.takeCall("turn/start");
-        assert.equal(JSON.stringify(turn.params.input).includes("## NagiCode browser"), browser);
+        const prompt = JSON.stringify(turn.params.input);
+        assert.equal(prompt.includes("## NagiCode browser"), browser);
+        assert.equal(prompt.includes("## NagiCode team"), nativeId !== undefined);
       }
     }).pipe(Effect.scoped, Effect.provide(testLayer)),
   );

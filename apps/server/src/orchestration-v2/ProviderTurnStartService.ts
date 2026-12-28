@@ -1424,7 +1424,9 @@ export const layer: Layer.Layer<
       }
       let teamRole: ProviderAdapter.ProviderAdapterV2RuntimePolicy["teamRole"];
       let teamNote = "";
-      if (teamStore !== null) {
+      if (projection.thread.delegatedFrom?.teamBaseRef !== undefined) {
+        teamRole = "worker";
+      } else if (teamStore !== null) {
         const ledger = yield* teamStore.read.pipe(Effect.orElseSucceed(() => null));
         const { id, lineage } = projection.thread;
         const located = ledger === null ? undefined : locateTeam(ledger, id);
@@ -1433,7 +1435,9 @@ export const layer: Layer.Layer<
           lineage.relationshipToParent === "subagent" &&
           ledger?.teams.some(
             (team) =>
-              (team.threadId === lineage.parentThreadId && team.integration !== undefined) ||
+              (team.threadId === lineage.parentThreadId &&
+                team.integration !== undefined &&
+                (team.enabled || team.status === "draining")) ||
               team.tasks.some((job) => job.previousChildren?.includes(id)),
           );
         if (teamChild && located?.task === undefined) {
@@ -1441,10 +1445,17 @@ export const layer: Layer.Layer<
         } else if (located !== undefined) {
           const { team, task } = located;
           if (task !== undefined) teamRole = "worker";
-          else if (team.status === "draining") teamRole = "draining";
+          else if (
+            team.status === "draining" ||
+            (team.enabled && ["paused", "stopped", "completed"].includes(team.status))
+          )
+            teamRole = "draining";
           else if (team.enabled) teamRole = "coordinator";
           if (!isSlashCommandMessage(providerMessage) && !isProviderCommand(providerMessage)) {
-            teamNote = teamPrompt(team, task);
+            teamNote =
+              teamRole === "draining" && team.status !== "draining"
+                ? `[Agent team] Status: ${team.status}. Check agent_team status. Do not dispatch new work.`
+                : teamPrompt(team, task);
           }
         }
       }

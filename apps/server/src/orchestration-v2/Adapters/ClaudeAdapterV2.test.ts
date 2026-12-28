@@ -563,6 +563,17 @@ describe("ClaudeAdapterV2 MCP query overrides", () => {
         path === undefined ? undefined : workspace(path),
       );
     assert.equal(keyFor(), initialKey);
+    const teamKey = ClaudeAdapterV2.claudeEffectiveQueryPolicyKey(
+      queryPolicy,
+      overrides,
+      undefined,
+      "coordinator",
+    );
+    assert.notEqual(teamKey, initialKey);
+    assert.notEqual(
+      teamKey,
+      ClaudeAdapterV2.claudeEffectiveQueryPolicyKey(queryPolicy, overrides, undefined, "worker"),
+    );
     assert.notEqual(keyFor("/repos/api"), initialKey);
     assert.notEqual(keyFor("/repos/api"), keyFor("/repos/api-moved"));
     assert.equal(keyFor("/repos/api"), keyFor("/repos/api"));

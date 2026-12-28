@@ -1,3 +1,9 @@
+import type { SettingsPageName } from "../settings-navigation";
+
+type SettingsPageWithoutRequiredParams = {
+  [Name in SettingsPageName]: undefined extends ReactNavigation.RootParamList[Name] ? Name : never;
+}[SettingsPageName];
+
 /** Settings pages a Settings row opens. */
 export const SETTINGS_PAGE_TARGETS = [
   "SettingsEnvironments",
@@ -26,7 +32,7 @@ export const SETTINGS_PAGE_TARGETS = [
   "SettingsDiagnostics",
   "SettingsOpenSourceLicenses",
   "SettingsUsage",
-] as const;
+] as const satisfies readonly SettingsPageWithoutRequiredParams[];
 
 export type SettingsPageTarget = (typeof SETTINGS_PAGE_TARGETS)[number];
 

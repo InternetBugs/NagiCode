@@ -58,6 +58,15 @@ export const wake = Effect.fn("AgentTeams.wake")(function* (
   team: Team,
   reason: string,
 ) {
+  if (team.status === "draining") {
+    if (team.tasks.some((job) => job.status === "review"))
+      yield* send(
+        deps,
+        team.threadId,
+        "[Agent team] Review the remaining deliveries with agent_team status. Dispatch is closed.",
+      );
+    return;
+  }
   if (!team.enabled || team.status !== "running" || !team.tasks.length) return;
   yield* send(
     deps,

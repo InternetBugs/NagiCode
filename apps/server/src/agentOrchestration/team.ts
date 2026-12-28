@@ -30,6 +30,7 @@ const Job = Schema.Struct({
   ...AgentTeamTask.fields,
   key: Schema.optionalKey(Schema.String),
   delegateId: Schema.optionalKey(Schema.String),
+  expectedDelegateId: Schema.optionalKey(Schema.String),
   baseSha: Schema.optionalKey(Schema.String),
   receipt: Schema.optionalKey(Receipt),
   deliverySha: Schema.optionalKey(Schema.String),

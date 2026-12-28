@@ -24,7 +24,9 @@ export const observe = Effect.fn("AgentTeams.observe")(function* (
   event: OrchestrationV2DomainEvent,
 ) {
   if (event.type === "thread.deleted") return yield* deps.store.forget(event.threadId);
-  if (event.type === "subagent.updated") yield* observeTask(deps, event.payload);
+  if (event.type === "subagent.updated" && event.payload.origin === "app_owned") {
+    yield* deps.store.withLock(event.payload.threadId, observeTask(deps, event.payload));
+  }
 });
 
 const recoverMerge = Effect.fn("AgentTeams.recoverMerge")(function* (deps: Runtime, team: Team) {
@@ -109,7 +111,8 @@ export const layer = Layer.effectDiscard(
       if (!["running", "draining", "blocked"].includes(original.status)) return;
       const team = yield* reconcile(deps, original);
       if (team.tasks.some((task) => task.status === "merging")) yield* recoverMerge(deps, team);
-      if (!team.enabled || team.status !== "running" || !team.tasks.length) return;
+      const draining = team.status === "draining";
+      if ((!draining && (!team.enabled || team.status !== "running")) || !team.tasks.length) return;
       const shell = yield* threads.getThreadShell(threadId).pipe(Effect.orElseSucceed(() => null));
       if (
         !shell ||
@@ -151,7 +154,7 @@ export const layer = Layer.effectDiscard(
       }
       const ledger = yield* store.read;
       const current = ledger.teams.find((item) => item.threadId === threadId);
-      if (!current || current.status !== "running") return;
+      if (!current || (current.status !== "running" && current.status !== "draining")) return;
       const ready =
         current.tasks.some(
           (job) => job.status === "review" || canReserve(ledger, current, job, now) === null,

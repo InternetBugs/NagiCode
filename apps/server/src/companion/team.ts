@@ -338,8 +338,15 @@ export function chooseHelper(
   leadId: string,
   prompt: string,
   threadId?: ThreadId,
+  preset?: {
+    readonly members: readonly string[];
+    readonly roles: Readonly<Record<string, string>>;
+  },
 ) {
   const roster = helperRoster(settings, team, leadId, threadId);
+  if (preset?.members.length) {
+    for (const id of roster.keys()) if (!preset.members.includes(id)) roster.delete(id);
+  }
   const selected = prompt.match(helperPrefix)?.[1];
   if (selected && roster.has(selected)) return selected;
   const text = prompt.toLowerCase();
@@ -347,7 +354,9 @@ export function chooseHelper(
   let choice: string | undefined;
   for (const [id, profile] of roster) {
     if (text.includes(profile.name.toLowerCase())) return id;
-    const skills = team.roles.find((role) => role.id === id)?.expertise ?? "";
+    const skills = [preset?.roles[id], team.roles.find((role) => role.id === id)?.expertise]
+      .filter(Boolean)
+      .join(" ");
     const score = skills
       .toLowerCase()
       .split(/[\s,，、]+/u)

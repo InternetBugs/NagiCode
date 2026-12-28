@@ -1,5 +1,6 @@
 import {
   AgentTeamError,
+  CommandId,
   isDelegatedAppThread,
   NodeId,
   type AgentTeamAction,
@@ -8,6 +9,7 @@ import {
   type AgentTeamToolResult,
   type ThreadId,
 } from "@t3tools/contracts";
+import { randomUuidV4 } from "@t3tools/provider-core/server/randomUuid";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -19,11 +21,12 @@ import * as ThreadManagementService from "../orchestration-v2/ThreadManagementSe
 import * as ProjectService from "../project/ProjectService.ts";
 import { configure, type Workspace } from "./bootstrap.ts";
 import { actOnTask, control, wake, type Runtime } from "./controls.ts";
+import { dispatchedJob } from "./dispatch.ts";
 import * as Git from "./git.ts";
 import { accept, finish, getTeam, observeTask, patchTask, queueAgain } from "./lifecycle.ts";
 import { applyPlan, applyProgress, decided, locateTeam, OFF_MESSAGE, toolResult } from "./plan.ts";
 import * as TeamStore from "./TeamStore.ts";
-import { occupying, type Team } from "./team.ts";
+import { leadModel, occupying, type Team } from "./team.ts";
 
 export class AgentTeams extends Context.Service<
   AgentTeams,
@@ -60,14 +63,38 @@ const sourceOf = Effect.fn("AgentTeams.sourceOf")(function* (
 
 // Completion can arrive before the delegate call records its child id.
 export const reconcile = Effect.fn("AgentTeams.reconcile")(function* (deps: Runtime, team: Team) {
-  const ids = team.tasks.flatMap((job) =>
-    occupying(job) && job.delegateId ? [NodeId.make(job.delegateId)] : [],
-  );
+  const ids = team.tasks.flatMap((job) => {
+    const id = job.delegateId ?? job.expectedDelegateId;
+    return occupying(job) && id ? [NodeId.make(id)] : [];
+  });
   if (!deps.threads || !ids.length) return team;
   const records = yield* deps.threads
     .getThreadRecords(team.threadId, ["subagents"], { subagentIds: ids })
     .pipe(Effect.mapError((cause) => new AgentTeamError({ reason: "unavailable", cause })));
-  for (const task of records.subagents) yield* observeTask(deps, task);
+  for (const task of records.subagents) {
+    const pending = team.tasks.find(
+      (job) => job.status === "starting" && !job.delegateId && job.expectedDelegateId === task.id,
+    );
+    const model = task.modelSelection;
+    if (pending && model && task.origin === "app_owned") {
+      yield* patchTask(deps, team.threadId, pending.id, (current, now) =>
+        current.status === "starting" && current.expectedDelegateId === task.id
+          ? dispatchedJob(
+              current,
+              {
+                type: "dispatched",
+                childThreadId: task.childThreadId,
+                delegateId: task.id,
+                model,
+                companionId: current.companionId,
+              },
+              now,
+            )
+          : current,
+      );
+    }
+    yield* observeTask(deps, task);
+  }
   return yield* getTeam(deps, team.threadId);
 });
 
@@ -81,6 +108,29 @@ export const make = (deps: Deps) => {
           (item) => item.threadId === action.threadId,
         );
         const team = yield* configure(deps, action);
+        const model = leadModel(team.settings, team.preset);
+        if (
+          deps.threads &&
+          team.enabled &&
+          model &&
+          (!previous?.enabled || previous.preset !== team.preset)
+        ) {
+          const shell = yield* deps.threads
+            .getThreadShell(action.threadId)
+            .pipe(Effect.mapError((cause) => new AgentTeamError({ reason: "unavailable", cause })));
+          if (shell && !shell.activeRunId) {
+            yield* deps.threads
+              .dispatch({
+                type: "thread.model-selection.set",
+                commandId: CommandId.make("team-model:" + (yield* randomUuidV4)),
+                threadId: action.threadId,
+                modelSelection: model,
+              })
+              .pipe(
+                Effect.mapError((cause) => new AgentTeamError({ reason: "unavailable", cause })),
+              );
+          }
+        }
         if (previous && (!previous.enabled || team.concurrency > previous.concurrency))
           yield* wake(deps, team, "Dispatch slots are available.");
         return team;

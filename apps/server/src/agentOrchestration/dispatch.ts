@@ -19,6 +19,7 @@ import type * as TeamStore from "./TeamStore.ts";
 
 export interface DispatchRequest {
   readonly callerThreadId: ThreadId;
+  readonly expectedDelegateId?: string;
   readonly clientRequestId: string | undefined;
   readonly isolation: "shared" | "worktree" | undefined;
   readonly remote: boolean;
@@ -279,73 +280,77 @@ export interface TeamTask {
  * for one slot cannot both pass the gate, and the checkout is opened outside that lock because
  * the store's decide step must stay pure.
  */
-export const reserveTeamTask = Effect.fn("AgentOrchestration.reserveTeamTask")(function* (
-  store: TeamStore.TeamStore["Service"],
-  git: Git.AgentOrchestrationGit["Service"],
-  request: DispatchRequest,
-  now: number,
-) {
-  const seen: { decision: DispatchDecision | undefined } = { decision: undefined };
-  yield* store.change(request.callerThreadId, (team, ledger) => {
-    const decision = gateDispatch(ledger, request, now);
-    seen.decision = decision;
-    if (decision.type === "reserve") {
-      return replaceJob(team, slotJob(decision.job, now, false));
+export const reserveTeamTask = Effect.fn("AgentOrchestration.reserveTeamTask")(
+  function* (
+    store: TeamStore.TeamStore["Service"],
+    git: Git.AgentOrchestrationGit["Service"],
+    request: DispatchRequest,
+    now: number,
+  ) {
+    const seen: { decision: DispatchDecision | undefined } = { decision: undefined };
+    yield* store.change(request.callerThreadId, (team, ledger) => {
+      const decision = gateDispatch(ledger, request, now);
+      seen.decision = decision;
+      if (decision.type === "reserve") {
+        return replaceJob(team, {
+          ...slotJob(decision.job, now, false),
+          ...(request.expectedDelegateId ? { expectedDelegateId: request.expectedDelegateId } : {}),
+        });
+      }
+      if (decision.type === "refuse") {
+        return new AgentTeamError({
+          reason: refusalReason(decision.refusal.code),
+          cause: decision.refusal.message,
+        });
+      }
+      return team;
+    });
+    const decision = seen.decision;
+    if (decision?.type === "reuse") {
+      return { team: decision.team, job: decision.job, checkout: undefined };
     }
-    if (decision.type === "refuse") {
-      return new AgentTeamError({
-        reason: refusalReason(decision.refusal.code),
-        cause: decision.refusal.message,
-      });
-    }
-    return team;
-  });
-  const decision = seen.decision;
-  if (decision?.type === "reuse") {
-    return { team: decision.team, job: decision.job, checkout: undefined };
-  }
-  if (decision?.type !== "reserve") return undefined;
-  const { team, job } = decision;
-  const checkout = yield* openTaskCheckout(git, team, job).pipe(
-    Effect.tap((opened) =>
-      job.environmentId === null
-        ? Effect.void
-        : git
-            .inspect(opened.cwd)
-            .pipe(
-              Effect.flatMap((state) =>
-                state.headSha !== opened.baseSha ||
-                state.branch !== opened.branch ||
-                state.dirtyPaths.length > 0
-                  ? Effect.fail(new Git.AgentOrchestrationGitError({ reason: "dirty" }))
-                  : Effect.void,
+    if (decision?.type !== "reserve") return undefined;
+    const { team, job } = decision;
+    const checkout = yield* openTaskCheckout(git, team, job).pipe(
+      Effect.tap((opened) =>
+        job.environmentId === null
+          ? Effect.void
+          : git
+              .inspect(opened.cwd)
+              .pipe(
+                Effect.flatMap((state) =>
+                  state.headSha !== opened.baseSha ||
+                  state.branch !== opened.branch ||
+                  state.dirtyPaths.length > 0
+                    ? Effect.fail(new Git.AgentOrchestrationGitError({ reason: "dirty" }))
+                    : Effect.void,
+                ),
               ),
-            ),
-    ),
-    Effect.tapError((error) =>
-      recordTeamTask(
-        store,
-        team.threadId,
-        job.id,
-        now,
-        {
-          type: "failed",
-          reason: `Could not open the task's worktree: ${error.message}`,
-        },
-        dispatchKey(job),
       ),
-    ),
-  );
-  yield* recordTeamTask(
-    store,
-    team.threadId,
-    job.id,
-    now,
-    { type: "reserved", checkout },
-    dispatchKey(job),
-  );
-  return { team, job, checkout };
-});
+      Effect.tapError((error) =>
+        recordTeamTask(
+          store,
+          team.threadId,
+          job.id,
+          now,
+          {
+            type: "failed",
+            reason: `Could not open the task's worktree: ${error.message}`,
+          },
+          dispatchKey(job),
+        ),
+      ),
+    );
+    yield* store.change(team.threadId, (current) => {
+      const held = current.tasks.find((item) => item.id === job.id);
+      if (held?.status !== "starting" || held.key !== dispatchKey(job))
+        return new AgentTeamError({ reason: "busy" });
+      return replaceJob(current, checkoutJob(held, checkout, now));
+    });
+    return { team, job, checkout };
+  },
+  (effect, store, _git, request) => store.withLock(request.callerThreadId, effect),
+);
 
 export const teamCompanion = Effect.fn("AgentOrchestration.teamCompanion")(function* (
   memory: CompanionMemory.Memory["Service"],
@@ -354,6 +359,7 @@ export const teamCompanion = Effect.fn("AgentOrchestration.teamCompanion")(funct
   runId: RunId,
   job: Job,
   prompt: string,
+  assignment: Team,
 ) {
   const config = yield* settings.getSettings;
   if (!config.companion?.enabled) return;
@@ -362,7 +368,9 @@ export const teamCompanion = Effect.fn("AgentOrchestration.teamCompanion")(funct
   const author = companionRunAuthor(team, threadId, runId);
   const lead = author === undefined ? threadCompanions(config, team, threadId).leadId : author?.id;
   if (!lead) return;
-  const id = job.companionId ?? chooseHelper(config, team, lead, prompt, threadId);
+  const preset = assignment.settings.presets.find(({ name }) => name === assignment.preset);
+  const requested = job.companionId ? "[companion:" + job.companionId + "] " + prompt : prompt;
+  const id = chooseHelper(config, team, lead, requested, threadId, preset);
   if (!id) return;
   const model = team.roles.find((role) => role.id === id)?.model;
   return {
@@ -397,8 +405,8 @@ export function teamDispatchTarget(
     job.attempts > 0 ? team.settings.fallbacks[job.role]?.[job.attempts - 1] : undefined;
   return (
     fromModel(job.delegateId === undefined ? (job.model ?? undefined) : undefined) ??
-    fromModel(fallback) ??
     (requested?.model === undefined ? undefined : requested) ??
+    fromModel(fallback) ??
     fromModel(preset?.models[job.role]) ??
     companion ??
     fromModel(team.settings.models[job.role]) ??

@@ -302,7 +302,7 @@ it.live("picks a team task's model from the most specific source", () =>
       pick(fallen, { attempts: 1, delegateId: "old", model: model("actual") }, none, companion),
       "fallback",
     );
-    assert.strictEqual(pick(fallen, attempts(1), requested, companion), "fallback");
+    assert.strictEqual(pick(fallen, attempts(1), requested, companion), "requested");
     assert.strictEqual(
       pick(fallen, { ...attempts(1), model: model("reassigned") }, requested, companion),
       "reassigned",

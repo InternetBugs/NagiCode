@@ -59,7 +59,13 @@ export const patchTask = Effect.fn("AgentTeams.patchTask")(function* (
 });
 
 export function queueAgain(job: Job, now: number, note: string): Job {
-  const { delegateId: _delegate, deliverySha: _delivery, pausedByTeam: _paused, ...prior } = job;
+  const {
+    delegateId: _delegate,
+    expectedDelegateId: _pending,
+    deliverySha: _delivery,
+    pausedByTeam: _paused,
+    ...prior
+  } = job;
   return {
     ...prior,
     ...(job.childThreadId

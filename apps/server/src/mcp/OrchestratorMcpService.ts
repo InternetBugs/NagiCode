@@ -3336,6 +3336,7 @@ const make = Effect.gen(function* () {
               teamGitService,
               {
                 callerThreadId: scope.thread.threadId,
+                expectedDelegateId: IdAllocator.derive.delegatedTaskNode({ commandId }),
                 clientRequestId: input.clientRequestId,
                 isolation: input.isolation,
                 remote: environmentId !== undefined,
@@ -3385,9 +3386,10 @@ const make = Effect.gen(function* () {
               parentRun.id,
               teamTask.job,
               input.task,
+              teamTask.team,
             ).pipe(Effect.orElseSucceed(() => undefined))
           : undefined;
-      const companionId = companion?.id ?? teamTask?.job.companionId ?? null;
+      const companionId = companion?.id ?? null;
       const teamTarget =
         teamTask === undefined
           ? undefined

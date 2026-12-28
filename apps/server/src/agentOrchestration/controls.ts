@@ -31,6 +31,7 @@ export const send = Effect.fn("AgentTeams.send")(function* (
   text: string,
   model?: ModelSelection | null,
   user = false,
+  restart = false,
 ) {
   if (!deps.threads) return;
   const shell = yield* deps.threads.getThreadShell(threadId).pipe(Effect.mapError(unavailable));
@@ -44,7 +45,7 @@ export const send = Effect.fn("AgentTeams.send")(function* (
       messageId: MessageId.make("team:" + key),
       text,
       attachments: [],
-      mode: "auto",
+      mode: restart ? "restart" : "auto",
       createdBy: user ? "user" : "system",
       creationSource: "server",
       ...(model ? { modelSelection: model } : {}),
@@ -195,6 +196,7 @@ export const control = Effect.fn("AgentTeams.control")(function* (
         enabled: true,
         status: current.tasks.length ? "running" : "ready",
         message: "",
+        leadRetries: 0,
         tasks: current.tasks.map((job) =>
           job.pausedByTeam ? queueAgain(job, now, "Resume the team goal.") : job,
         ),

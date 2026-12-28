@@ -940,7 +940,10 @@ const layerMakeRoutes = Layer.mergeAll(
     Layer.provide(layerAgentOrchestration),
     Layer.provide(layerAgentTeams),
   ),
-  AgentTeamReactor.layer.pipe(Layer.provide(layerAgentOrchestration)),
+  AgentTeamReactor.layer.pipe(
+    Layer.provide(layerAgentOrchestration),
+    Layer.provide(ProjectionStoreV2.layer),
+  ),
   // Follows delegated tasks running in linked environments, including after a restart.
   Layer.effectDiscard(
     RemoteDelegation.RemoteDelegation.pipe(Effect.flatMap((remote) => remote.start())),

@@ -3,11 +3,13 @@ import * as Clock from "effect/Clock";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 
+import type { ThreadManagementServiceShape } from "../orchestration-v2/ThreadManagementService.ts";
 import type * as Git from "./git.ts";
 import type * as TeamStore from "./TeamStore.ts";
 import { done, occupying, replaceJob, withinScope, type Job, type Team } from "./team.ts";
 
 export interface Services {
+  readonly threads?: Pick<ThreadManagementServiceShape, "getThreadShell">;
   readonly store: TeamStore.TeamStore["Service"];
   readonly git: Git.AgentOrchestrationGit["Service"];
 }
@@ -93,6 +95,12 @@ export const observeTask = Effect.fn("AgentTeams.observeTask")(function* (
     task.status === "cancelled" ||
     task.status === "interrupted";
   if (!terminal && (job.eventAt ?? 0) >= eventAt) return;
+  const child =
+    task.status === "failed" && job.childThreadId && deps.threads
+      ? yield* deps.threads.getThreadShell(job.childThreadId).pipe(Effect.orElseSucceed(() => null))
+      : null;
+  const limited = child?.status === "failed" && child.lastErrorClass === "usage_limit";
+  if (limited && job.status === "waiting" && (job.eventAt ?? 0) >= eventAt) return;
   const update = task.result?.trim() || task.progress?.trim();
   const tree = checkout(job);
   const delivery =
@@ -116,6 +124,7 @@ export const observeTask = Effect.fn("AgentTeams.observeTask")(function* (
           : [current.progress, update].filter(Boolean).join("\n").slice(-32000)
         : current.progress,
     };
+    if (limited) return { ...next, status: "waiting" };
     if (!terminal) return { ...next, status: task.status === "waiting" ? "waiting" : "working" };
     if (task.status === "cancelled") return { ...next, status: "cancelled" };
     if (task.status !== "completed") {
@@ -161,7 +170,8 @@ export const accept = Effect.fn("AgentTeams.accept")(function* (
   if (!job || !team.integration) return yield* new AgentTeamError({ reason: "missing" });
   if (job.status === "merged" || job.status === "completed") return team;
   if (
-    !["running", "draining", "blocked"].includes(team.status) ||
+    (!["running", "draining", "blocked"].includes(team.status) &&
+      !(team.status === "paused" && team.message.startsWith("Team budget reached."))) ||
     !["review", "merging"].includes(job.status)
   ) {
     return yield* new AgentTeamError({ reason: "blocked" });

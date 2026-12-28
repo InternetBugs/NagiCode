@@ -9,10 +9,11 @@ import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.t
 import * as ServerSettings from "../serverSettings.ts";
 import * as ServerActivation from "../serverActivation.ts";
 import { reconcile } from "./AgentTeams.ts";
-import { wake, type Runtime } from "./controls.ts";
+import { interrupt, send, wake, type Runtime } from "./controls.ts";
 import * as Git from "./git.ts";
-import { accept, getTeam, observeTask, patchTask } from "./lifecycle.ts";
-import { canReserve, done, type Team } from "./team.ts";
+import * as Resources from "./Resources.ts";
+import { accept, getTeam, observeTask, patchTask, queueAgain } from "./lifecycle.ts";
+import { canReserve, done, occupying, type Team } from "./team.ts";
 import * as TeamStore from "./TeamStore.ts";
 
 const warn = (error: AgentTeamError) =>
@@ -38,6 +39,59 @@ const recoverMerge = Effect.fn("AgentTeams.recoverMerge")(function* (deps: Runti
   }
 });
 
+export const recover = Effect.fn("AgentTeams.recover")(function* (
+  deps: Runtime,
+  request: Resources.Recovery,
+) {
+  const { threadId, taskId, childThreadId, model, reason } = request;
+  const team = yield* getTeam(deps, threadId);
+  if (!team.enabled || !["ready", "running"].includes(team.status)) return;
+  if (taskId === null) {
+    if (reason === "timeout") {
+      if ((team.leadRetries ?? 0) >= team.settings.retries) {
+        yield* deps.store.change(threadId, (state) => ({
+          ...state,
+          status: "blocked",
+          message: "The coordinator did not respond after recovery.",
+        }));
+        return;
+      }
+      yield* deps.store.change(threadId, (state) => ({
+        ...state,
+        leadRetries: (state.leadRetries ?? 0) + 1,
+      }));
+    }
+    yield* send(
+      deps,
+      threadId,
+      "[Agent team] Resume after " + reason + ". Check the persisted plan and continue the goal.",
+      model,
+      false,
+      reason === "timeout",
+    );
+    return;
+  }
+  const job = team.tasks.find((item) => item.id === taskId);
+  if (!job || !childThreadId || job.childThreadId !== childThreadId || !occupying(job)) return;
+  if (reason === "timeout")
+    yield* interrupt(deps, threadId, "No task activity after the recovery interval.", job);
+  const updated = yield* patchTask(deps, threadId, taskId, (current, now) => {
+    if (current.childThreadId !== childThreadId || !occupying(current)) return current;
+    if (reason === "timeout" && current.attempts > team.settings.retries)
+      return { ...current, status: "blocked", updatedAt: now };
+    return {
+      ...queueAgain(
+        current,
+        now,
+        "Continue the task after " + reason + " and check the existing changes.",
+      ),
+      model: model ?? current.model,
+    };
+  });
+  if (updated !== team)
+    yield* wake(deps, updated, "Task " + taskId + " requires attention after " + reason + ".");
+});
+
 export const layer = Layer.effectDiscard(
   Effect.gen(function* () {
     const engine = yield* Orchestrator.OrchestratorV2;
@@ -46,6 +100,7 @@ export const layer = Layer.effectDiscard(
     const git = yield* Git.AgentOrchestrationGit;
     const settings = yield* ServerSettings.ServerSettingsService;
     const deps = { store, threads, git };
+    const resources = yield* Resources.make;
     const restore = Effect.fn("AgentTeams.restore")(function* (
       threadId: ThreadId,
       startup: boolean,
@@ -110,6 +165,12 @@ export const layer = Layer.effectDiscard(
       }));
     });
     const sweep = Effect.fn("AgentTeams.sweep")(function* (startup: boolean) {
+      const recoveries = yield* resources
+        .check()
+        .pipe(Effect.catch((error) => warn(error).pipe(Effect.as([]))));
+      for (const request of recoveries) {
+        yield* store.withLock(request.threadId, recover(deps, request)).pipe(Effect.catch(warn));
+      }
       const { teams } = yield* store.read;
       for (const team of teams) {
         if (!team.tasks.length || (!team.enabled && team.status !== "draining")) continue;
@@ -120,7 +181,11 @@ export const layer = Layer.effectDiscard(
     });
     yield* ServerActivation.forkParked(
       engine.streamDomainEvents.pipe(
-        Stream.runForEach((event) => observe(deps, event).pipe(Effect.catch(warn))),
+        Stream.runForEach((event) =>
+          resources
+            .observe(event)
+            .pipe(Effect.catch(warn), Effect.andThen(observe(deps, event)), Effect.catch(warn)),
+        ),
         Effect.catch((error) => Effect.logError("Agent team event stream ended", { error })),
       ),
     );

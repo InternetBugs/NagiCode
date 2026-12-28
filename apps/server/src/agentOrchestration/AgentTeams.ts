@@ -40,7 +40,7 @@ export class AgentTeams extends Context.Service<
   }
 >()("t3/agentOrchestration/AgentTeams") {}
 
-interface Deps extends Workspace, Runtime {}
+type Deps = Workspace & Runtime;
 
 const sourceOf = Effect.fn("AgentTeams.sourceOf")(function* (
   threads: ThreadManagementService.ThreadManagementServiceShape,

@@ -67,15 +67,29 @@ runs:
         SELF_SIGN_IDENTITY: ${{ inputs.self-sign-identity }}
       run: |
         set -euo pipefail
+        raw_p12="$RUNNER_TEMP/nagicode-macos-selfsign-raw.p12"
         p12_path="$RUNNER_TEMP/nagicode-macos-selfsign.p12"
         cert_path="$RUNNER_TEMP/nagicode-macos-selfsign.pem"
-        (umask 077 && printf '%s' "$MACOS_SIGN_P12_BASE64" | tr -d '[:space:]' | base64 --decode > "$p12_path")
-        openssl pkcs12 -clcerts -nokeys -in "$p12_path" -passin pass: -out "$cert_path"
+        key_path="$RUNNER_TEMP/nagicode-macos-selfsign-key.pem"
+        (umask 077 && printf '%s' "$MACOS_SIGN_P12_BASE64" | tr -d '[:space:]' | base64 --decode > "$raw_p12")
+        openssl pkcs12 -clcerts -nokeys -in "$raw_p12" -passin pass: -out "$cert_path"
+        (umask 077 && openssl pkcs12 -nocerts -nodes -in "$raw_p12" -passin pass: -out "$key_path")
+        rm -f "$raw_p12"
+        repack_pass="$(openssl rand -hex 16)"
+        echo "::add-mask::$repack_pass"
+        # Repack passwordless OpenSSL 3 P12s with legacy PBE + a non-empty password for macOS security import.
+        if openssl pkcs12 -help 2>&1 | grep -q -- '-legacy'; then
+          (umask 077 && openssl pkcs12 -export -legacy -name "$SELF_SIGN_IDENTITY" -in "$cert_path" -inkey "$key_path" -out "$p12_path" -passout "pass:$repack_pass")
+        else
+          (umask 077 && openssl pkcs12 -export -name "$SELF_SIGN_IDENTITY" -in "$cert_path" -inkey "$key_path" -out "$p12_path" -passout "pass:$repack_pass" -keypbe PBE-SHA1-3DES -certpbe PBE-SHA1-3DES -macalg sha1)
+        fi
+        rm -f "$key_path"
         cert_sha1="$(openssl x509 -in "$cert_path" -noout -fingerprint -sha1 | cut -d= -f2 | tr -d ':')"
         sudo security add-trusted-cert -d -r trustRoot -p codeSign -k /Library/Keychains/System.keychain "$cert_path"
         {
           echo "enabled=true"
           echo "p12_path=$p12_path"
+          echo "p12_pass=$repack_pass"
           echo "cert_path=$cert_path"
           echo "cert_sha1=$cert_sha1"
         } >> "$GITHUB_OUTPUT"
@@ -88,6 +102,7 @@ runs:
         VERSION: ${{ inputs.version }}
         T3CODE_DESKTOP_REUSE_RESOURCE_MONITOR: ${{ steps.resource_monitor_cache.outputs.cache-hit == 'true' }}
         CSC_LINK: ${{ steps.self_sign.outputs.p12_path }}
+        CSC_KEY_PASSWORD: ${{ steps.self_sign.outputs.p12_pass }}
         T3CODE_MACOS_SELF_SIGN_IDENTITY: ${{ steps.self_sign.outputs.enabled == 'true' && inputs.self-sign-identity || '' }}
       run: |
         node scripts/build-desktop-artifact.ts \

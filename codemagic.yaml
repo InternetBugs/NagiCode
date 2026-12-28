@@ -245,13 +245,26 @@ workflows:
           trap cleanup_cert EXIT
 
           if [[ -n "${MACOS_SIGN_P12_BASE64:-}" ]]; then
+            raw_p12="$(mktemp "${TMPDIR:-/tmp}/nagicode-macos-selfsign-raw.XXXXXX.p12")"
             self_sign_p12="$(mktemp "${TMPDIR:-/tmp}/nagicode-macos-selfsign.XXXXXX.p12")"
             self_sign_cert="$(mktemp "${TMPDIR:-/tmp}/nagicode-macos-selfsign.XXXXXX.pem")"
-            (umask 077 && printf '%s' "$MACOS_SIGN_P12_BASE64" | tr -d '[:space:]' | base64 --decode > "$self_sign_p12")
-            openssl pkcs12 -clcerts -nokeys -in "$self_sign_p12" -passin pass: -out "$self_sign_cert"
+            self_sign_key="$(mktemp "${TMPDIR:-/tmp}/nagicode-macos-selfsign-key.XXXXXX.pem")"
+            (umask 077 && printf '%s' "$MACOS_SIGN_P12_BASE64" | tr -d '[:space:]' | base64 --decode > "$raw_p12")
+            openssl pkcs12 -clcerts -nokeys -in "$raw_p12" -passin pass: -out "$self_sign_cert"
+            (umask 077 && openssl pkcs12 -nocerts -nodes -in "$raw_p12" -passin pass: -out "$self_sign_key")
+            rm -f "$raw_p12"
+            repack_pass="$(openssl rand -hex 16)"
+            # Repack passwordless OpenSSL 3 P12s with legacy PBE + a non-empty password for macOS security import.
+            if openssl pkcs12 -help 2>&1 | grep -q -- '-legacy'; then
+              (umask 077 && openssl pkcs12 -export -legacy -name "$MACOS_SELF_SIGN_IDENTITY" -in "$self_sign_cert" -inkey "$self_sign_key" -out "$self_sign_p12" -passout "pass:$repack_pass")
+            else
+              (umask 077 && openssl pkcs12 -export -name "$MACOS_SELF_SIGN_IDENTITY" -in "$self_sign_cert" -inkey "$self_sign_key" -out "$self_sign_p12" -passout "pass:$repack_pass" -keypbe PBE-SHA1-3DES -certpbe PBE-SHA1-3DES -macalg sha1)
+            fi
+            rm -f "$self_sign_key"
             self_sign_sha1="$(openssl x509 -in "$self_sign_cert" -noout -fingerprint -sha1 | cut -d= -f2 | tr -d ':')"
             sudo security add-trusted-cert -d -r trustRoot -p codeSign -k /Library/Keychains/System.keychain "$self_sign_cert"
             export CSC_LINK="$self_sign_p12"
+            export CSC_KEY_PASSWORD="$repack_pass"
             export T3CODE_MACOS_SELF_SIGN_IDENTITY="$MACOS_SELF_SIGN_IDENTITY"
             echo "Enabled macOS self-signing with identity: $MACOS_SELF_SIGN_IDENTITY"
           else

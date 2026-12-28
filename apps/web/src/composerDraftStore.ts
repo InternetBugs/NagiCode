@@ -435,6 +435,7 @@ const DraftAgentTeam = Schema.Struct({
   includeChanges: Schema.optionalKey(Schema.Boolean),
 });
 export type DraftAgentTeam = typeof DraftAgentTeam.Type;
+const isDraftAgentTeam = Schema.is(DraftAgentTeam);
 
 const PersistedDraftThreadState = Schema.Struct({
   threadId: ThreadId,
@@ -1793,6 +1794,11 @@ function toProjectDraftSession(
   };
 }
 
+function teamForCheckout(team: DraftAgentTeam | undefined, changed: boolean) {
+  if (!changed || team?.includeChanges === undefined) return team;
+  return { concurrency: team.concurrency, preset: team.preset };
+}
+
 function createDraftThreadState(
   projectRef: ScopedProjectRef,
   threadId: ThreadId,
@@ -1841,6 +1847,10 @@ function createDraftThreadState(
     options?.checkoutPullRequest,
     projectChanged,
   );
+  const agentTeam = teamForCheckout(
+    existingThread?.threadId === threadId ? existingThread.agentTeam : undefined,
+    projectChanged || existingThread?.worktreePath !== nextWorktreePath,
+  );
   const group = options?.group === undefined ? existingThread?.group : options.group;
   return {
     threadId,
@@ -1870,7 +1880,7 @@ function createDraftThreadState(
       ? { workspaceExplicit: true as const }
       : {}),
     ...(checkoutPullRequest ? { checkoutPullRequest } : {}),
-    ...(existingThread?.agentTeam && !projectChanged ? { agentTeam: existingThread.agentTeam } : {}),
+    ...(agentTeam ? { agentTeam } : {}),
     ...(!projectChanged && !nextWorktreePath && existingThread?.additionalProjectIds?.length
       ? { additionalProjectIds: existingThread.additionalProjectIds }
       : {}),
@@ -2120,7 +2130,7 @@ function normalizePersistedDraftThreads(
         worktreePath: normalizedWorktreePath,
         envMode: normalizeDraftThreadEnvMode(candidateDraftThread.envMode, normalizedWorktreePath),
         startFromOrigin,
-        ...(Schema.is(DraftAgentTeam)(candidateDraftThread.agentTeam)
+        ...(isDraftAgentTeam(candidateDraftThread.agentTeam)
           ? { agentTeam: candidateDraftThread.agentTeam }
           : {}),
         ...(candidateDraftThread.workspaceExplicit === true ? { workspaceExplicit: true } : {}),
@@ -3223,9 +3233,10 @@ const composerDraftStore = create<ComposerDraftStoreState>()(
                 : (options.additionalProjectIds ?? existing.additionalProjectIds);
             const agentTeam =
               options.agentTeam === undefined
-                ? projectChanged
-                  ? undefined
-                  : existing.agentTeam
+                ? teamForCheckout(
+                    existing.agentTeam,
+                    projectChanged || nextWorktreePath !== existing.worktreePath,
+                  )
                 : options.agentTeam;
             const worktreeRepositories =
               options.worktreeRepositories === undefined

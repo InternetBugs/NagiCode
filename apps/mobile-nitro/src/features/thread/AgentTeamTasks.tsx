@@ -3,6 +3,7 @@ import {
   type AgentTeamAction,
   type AgentTeamTask,
   type AgentTeamState,
+  agentTeamRevertBlockers,
   companionRoster,
   type ModelSelection,
   type ScopedThreadRef,
@@ -358,6 +359,18 @@ function TaskControls(props: Controls & { task: AgentTeamTask; server: TeamServe
   };
   const actions = actionsFor(task);
   if (!actions.length) return null;
+  const blockers =
+    task.status === "merged" ? agentTeamRevertBlockers(props.state.tasks, task.id) : [];
+  if (blockers.length) {
+    return (
+      <Card>
+        <Label tone="title">{m(msg("Resolve dependent tasks before reverting"))}</Label>
+        {blockers.map((item) => (
+          <Label key={item.id}>{`${item.title} · ${m(status[item.status])}`}</Label>
+        ))}
+      </Card>
+    );
+  }
   const action = selected && actions.includes(selected) ? selected : null;
   if (!action)
     return (
@@ -444,7 +457,7 @@ export function TaskDetails(
   const settings = useAtomValue(props.server.settingsValueAtom(target.environmentId));
   const companion =
     task.companionId && settings ? companionRoster(settings).get(task.companionId)?.name : null;
-  const childThreadId = task.childThreadId;
+  const childThreadId = task.remoteChild?.threadId ?? task.childThreadId;
   const details = [
     [m(msg("Progress")), task.progress],
     [m(msg("Verification")), task.verification],
@@ -472,7 +485,8 @@ export function TaskDetails(
                 props.openChild(
                   {
                     threadId: childThreadId,
-                    environmentId: task.environmentId ?? target.environmentId,
+                    environmentId:
+                      task.remoteChild?.environmentId ?? task.environmentId ?? target.environmentId,
                   },
                   task.title,
                 )

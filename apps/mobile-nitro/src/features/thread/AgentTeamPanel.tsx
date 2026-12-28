@@ -348,6 +348,8 @@ export function AgentTeamPanel(props: {
           : undefined;
       if (input.type === "configure" && input.enabled && reason === "dirty") {
         setDirty(true);
+      } else if (reason === "unsupported_provider") {
+        setError(m(msg("Choose a provider with built-in MCP support to coordinate this team.")));
       } else if (input.type === "configure" && reason === "not_git" && target.cwd) {
         setDirty(false);
         setNeedsGit(true);

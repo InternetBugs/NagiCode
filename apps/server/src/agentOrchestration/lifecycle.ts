@@ -1,4 +1,9 @@
-import { AgentTeamError, type OrchestrationV2Subagent, type ThreadId } from "@t3tools/contracts";
+import {
+  AgentTeamError,
+  agentTeamRevertBlockers,
+  type OrchestrationV2Subagent,
+  type ThreadId,
+} from "@t3tools/contracts";
 import * as Clock from "effect/Clock";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -273,15 +278,7 @@ export const revert = Effect.fn("AgentTeams.revert")(function* (
   const job = team.tasks.find((item) => item.id === id);
   if (team.delivered || !job?.receipt || job.status !== "merged" || !team.integration)
     return yield* new AgentTeamError({ reason: "invalid" });
-  if (
-    team.tasks.some(
-      (item) =>
-        item.dependencies.includes(id) &&
-        item.status !== "queued" &&
-        item.status !== "skipped" &&
-        item.status !== "reverted",
-    )
-  )
+  if (agentTeamRevertBlockers(team.tasks, id).length)
     return yield* new AgentTeamError({ reason: "blocked" });
   const reverted = yield* deps.git
     .revert({

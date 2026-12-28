@@ -1,3 +1,4 @@
+import { agentTeamRevertBlockers } from "@t3tools/contracts";
 import type {
   AgentTeamAction,
   AgentTeamState,
@@ -125,6 +126,20 @@ function TaskControls({
     }
   };
   const { status } = task;
+  const blockers =
+    status === "merged" ? agentTeamRevertBlockers(team.state?.tasks ?? [], task.id) : [];
+  if (blockers.length) {
+    return (
+      <div>
+        <p>{gt`Resolve dependent tasks before reverting`}</p>
+        <ul>
+          {blockers.map((item) => (
+            <li key={item.id}>{item.title}</li>
+          ))}
+        </ul>
+      </div>
+    );
+  }
   const editable = !taskFinished(task) && status !== "merging";
   const canRetry = ["failed", "blocked", "cancelled", "reverted"].includes(status);
   const active = ["starting", "working", "waiting"].includes(status);

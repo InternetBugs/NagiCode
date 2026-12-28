@@ -98,6 +98,16 @@ export const AgentTeamTask = Schema.Struct({
 });
 export type AgentTeamTask = typeof AgentTeamTask.Type;
 
+export function agentTeamRevertBlockers(tasks: readonly AgentTeamTask[], taskId: string) {
+  return tasks.filter(
+    (task) =>
+      task.dependencies.includes(taskId) &&
+      task.status !== "queued" &&
+      task.status !== "skipped" &&
+      task.status !== "reverted",
+  );
+}
+
 export const AgentTeamState = Schema.Struct({
   threadId: Schema.NullOr(ThreadId),
   revision: Schema.Int,

@@ -83,7 +83,10 @@ export function useChatAgentTeam(input: {
       stackedThreadToast({
         type: "error",
         title: gt`Could not update agent team`,
-        description: thrownErrorMessage(failure, m) ?? String(failure),
+        description:
+          isAgentTeamError(failure) && failure.reason === "unsupported_provider"
+            ? gt`Choose a provider with built-in MCP support to coordinate this team.`
+            : (thrownErrorMessage(failure, m) ?? String(failure)),
       }),
     );
     return false;

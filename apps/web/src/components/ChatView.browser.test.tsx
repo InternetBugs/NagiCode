@@ -153,18 +153,21 @@ it("lets a draft toggle team orchestration and launch with it on the first send"
   const router = getRouter(createMemoryHistory({ initialEntries: [`/draft/${draftId}`] }));
   await router.load();
   await using _app = await render(<AppRoot router={router} />, { router: false });
-  const enable = page.getByRole("button", { name: "Enable agent team" });
-  await expect.element(enable).toBeVisible();
-  await enable.click();
-  const disable = page.getByRole("button", { name: "Disable agent team" });
-  await expect.element(disable).toBeVisible();
+  const trigger = page.getByRole("button", { name: "Workgroup settings" });
+  await expect.element(trigger).toBeVisible();
+  await expect.element(trigger).toHaveAttribute("aria-pressed", "false");
+  await trigger.click();
+  await page.getByRole("button", { name: "Enable workgroup" }).click();
+  await expect.element(trigger).toHaveAttribute("aria-pressed", "true");
   expect(useComposerDraftStore.getState().getDraftSession(draftId)?.agentTeam?.concurrency).toBe(5);
-  await disable.click();
-  await expect.element(enable).toBeVisible();
+  await trigger.click();
+  await page.getByRole("button", { name: "Turn off" }).click();
+  await expect.element(trigger).toHaveAttribute("aria-pressed", "false");
   expect(useComposerDraftStore.getState().getDraftSession(draftId)?.agentTeam).toBeUndefined();
 
-  await enable.click();
-  await expect.element(disable).toBeVisible();
+  await trigger.click();
+  await page.getByRole("button", { name: "Enable workgroup" }).click();
+  await expect.element(trigger).toHaveAttribute("aria-pressed", "true");
   await page.getByTestId("composer-editor").click();
   await insertText("Start the team");
   await userEvent.keyboard("{Enter}");
@@ -262,8 +265,6 @@ it("keeps team delivery and dependency details below tasks across layout changes
   await vi.waitFor(() => expect(document.querySelector("[data-agent-team-panel]")).not.toBeNull());
   const teamCard = document.querySelector("[data-agent-team-panel]")!;
   const panel = page.elementLocator(teamCard);
-  await panel.getByRole("button", { name: /Agent team/ }).click();
-  await expect.element(panel.getByRole("button", { name: "Merge into main" })).toBeVisible();
   await vi.waitFor(() => {
     const taskCard = document.querySelector("[data-thread-task-card]")!.getBoundingClientRect();
     const team = teamCard.getBoundingClientRect();
@@ -271,19 +272,20 @@ it("keeps team delivery and dependency details below tasks across layout changes
     expect(team.left).toBe(taskCard.left);
     expect(team.width).toBe(taskCard.width);
   });
-  await panel.getByRole("button", { name: /Activity/ }).click();
-  await expect.element(panel.getByText("Use the settings endpoint")).toBeVisible();
-  await panel.getByRole("button", { name: "Service changes" }).click();
-  await expect.element(panel.getByText("Resolve dependent tasks before reverting")).toBeVisible();
+  await panel.getByRole("button", { name: "Open workgroup panel" }).click();
+  await vi.waitFor(() =>
+    expect(document.querySelector("[data-workgroup-right-panel]")).not.toBeNull(),
+  );
+  const rightBoard = page.elementLocator(document.querySelector("[data-workgroup-right-panel]")!);
+  await expect.element(rightBoard.getByText("Service changes")).toBeVisible();
+  await expect.element(rightBoard.getByText("Settings changes")).toBeVisible();
+  await rightBoard.getByRole("button", { name: /Group updates/ }).click();
+  await expect.element(rightBoard.getByText("Use the settings endpoint")).toBeVisible();
   await page.viewport(860, 760);
   await vi.waitFor(() => {
     const summary = document.querySelector("[data-thread-task-summary]")!.getBoundingClientRect();
     expect(teamCard.getBoundingClientRect().top).toBeGreaterThanOrEqual(summary.bottom);
   });
-  await expect.element(panel.getByText("Resolve dependent tasks before reverting")).toBeVisible();
-  await expect
-    .element(panel.getByRole("button", { name: "Revert", exact: true }))
-    .not.toBeInTheDocument();
 });
 
 it("a new draft does not load its reserved thread before the server lists it", async () => {

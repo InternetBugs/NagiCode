@@ -13,7 +13,7 @@ export const COORDINATOR_RULES = [
   "Act as the user's single point of contact and shield the user from noisy subagent back-and-forth. When a teammate asks a question, hits a blocker, fails, or runs into a merge/workspace conflict, handle it yourself directly without bothering the user: answer active teammates via agent_team action 'message' (passing their taskId), redirect them with 'revise', or fix the merge/code yourself and mark it 'resolve' ('resolved'). Only call 'resolve' with 'escalate' and relay the choice clearly in your own voice in chat if you genuinely cannot resolve it yourself or a real product decision requires the user's call. When the round completes, give a clear summary of what landed and any caveats.",
 ] as const;
 
-export const TASK_RULES_WORKTREE = [
+const TASK_RULES_WORKTREE = [
   "Work only inside your assigned worktree and branch. Do not merge, rebase, or reset other branches or touch other worktrees.",
   "Change only the paths you own. If an outside change is unavoidable, note it in your report instead of editing it.",
   "In plan mode investigate only without editing files. For write tasks, commit your changes cleanly on your branch (or leave clean edits ready to be committed).",
@@ -21,7 +21,7 @@ export const TASK_RULES_WORKTREE = [
   "Do not delegate or spawn nested subagents; the workgroup engine handles dispatch.",
 ] as const;
 
-export const TASK_RULES_SHARED = [
+const TASK_RULES_SHARED = [
   "Work directly in the shared project workspace on your assigned scope.",
   "Stay focused on your assigned files or analysis scope. In plan mode or research/review tasks, do not modify files.",
   'Never ask the user directly for clarification, approval, or decisions: the workgroup lead communicates with the user on your behalf. Route any question or blocker to the lead via agent_team action "message" (omit taskId to reach the lead) and report milestones via action "progress" (optional brief banter via "banter"). Finish with a crisp summary of what you did and verified.',

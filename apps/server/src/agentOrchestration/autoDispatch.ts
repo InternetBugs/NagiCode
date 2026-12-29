@@ -338,7 +338,7 @@ const addConflict = Effect.fn("AgentOrchestration.addConflict")(function* (
  * Automatically applies completed worktree changes back to the user's current workspace,
  * or completes a shared-workspace round, then wakes the lead once for a crisp wrap-up.
  */
-export const autoFinalizeRoundLocked = Effect.fn("AgentOrchestration.autoFinalizeRound")(function* (
+const autoFinalizeRoundLocked = Effect.fn("AgentOrchestration.autoFinalizeRound")(function* (
   deps: AutoDispatchDeps,
   threadId: ThreadId,
 ) {

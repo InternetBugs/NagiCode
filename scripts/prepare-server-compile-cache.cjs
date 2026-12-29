@@ -4,6 +4,22 @@ const path = require("node:path");
 const fs = require("node:fs");
 const os = require("node:os");
 
+const MACHO_MAGICS = new Set([
+  0xfeedface, 0xcefaedfe, 0xfeedfacf, 0xcffaedfe, 0xcafebabe, 0xbebafeca, 0xcafebabf, 0xbfbafeca,
+]);
+
+function isMachOBinary(filePath) {
+  let fd;
+  try {
+    fd = fs.openSync(filePath, "r");
+    const header = Buffer.alloc(4);
+    if (fs.readSync(fd, header, 0, 4, 0) < 4) return false;
+    return MACHO_MAGICS.has(header.readUInt32BE(0));
+  } finally {
+    if (fd !== undefined) fs.closeSync(fd);
+  }
+}
+
 function collectExtraMacMachOBinaries(resourcesDir) {
   const targets = [];
   for (const rel of [
@@ -11,7 +27,7 @@ function collectExtraMacMachOBinaries(resourcesDir) {
     path.join("resource-monitor", "t3-resource-monitor"),
   ]) {
     const candidate = path.join(resourcesDir, rel);
-    if (fs.existsSync(candidate)) targets.push(candidate);
+    if (fs.existsSync(candidate) && isMachOBinary(candidate)) targets.push(candidate);
   }
   const unpackedDir = path.join(resourcesDir, "app.asar.unpacked");
   if (fs.existsSync(unpackedDir)) {
@@ -24,7 +40,8 @@ function collectExtraMacMachOBinaries(resourcesDir) {
           entry.isFile() &&
           (entry.name.endsWith(".dylib") ||
             entry.name.endsWith(".node") ||
-            entry.name === "spawn-helper")
+            entry.name === "spawn-helper") &&
+          isMachOBinary(fullPath)
         ) {
           targets.push(fullPath);
         }

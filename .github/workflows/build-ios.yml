@@ -286,6 +286,9 @@ jobs:
         env:
           LANG: C.UTF-8
           LC_ALL: C.UTF-8
+          IDROID_RUNNER: ${{ steps.xcode.outputs.runner }}
+          IDROID_GUEST_ROOT: ${{ steps.xcode.outputs.root }}
+          IDROID_IKERNEL: ${{ steps.xcode.outputs.ikernel }}
         run: |
           set -euo pipefail
           shim_dir="$RUNNER_TEMP/xcodebuild-shim"
@@ -296,6 +299,67 @@ jobs:
           echo "Build version 27C47"
           EOF
           chmod +x "$shim_dir/xcodebuild"
+
+          cat <<'EOF' > "${IDROID_GUEST_ROOT}/work/run-guest-tool.sh"
+          #!/bin/bash
+          set -euo pipefail
+          workdir="$1"
+          stdin_file="$2"
+          stdout_file="$3"
+          stderr_file="$4"
+          tool="$5"
+          shift 5
+          if [[ -d "$workdir" ]]; then
+            cd "$workdir"
+          fi
+          if [[ -n "$stdin_file" && -f "$stdin_file" ]]; then
+            exec "$tool" "$@" < "$stdin_file" > "$stdout_file" 2> "$stderr_file"
+          else
+            exec "$tool" "$@" > "$stdout_file" 2> "$stderr_file"
+          fi
+          EOF
+          chmod +x "${IDROID_GUEST_ROOT}/work/run-guest-tool.sh"
+
+          cat <<'EOF' > "$shim_dir/xcrun"
+          #!/bin/bash
+          set -euo pipefail
+          id="$$-$RANDOM"
+          stdin_host=""
+          stdin_guest=""
+          stdout_host="${IDROID_GUEST_ROOT}/work/xcrun-out-${id}"
+          stderr_host="${IDROID_GUEST_ROOT}/work/xcrun-err-${id}"
+          runner_log="${RUNNER_TEMP}/xcrun-runner-${id}.log"
+          cleanup() {
+            rm -f "$stdin_host" "$stdout_host" "$stderr_host" "$runner_log"
+          }
+          trap cleanup EXIT
+          if [ ! -t 0 ]; then
+            stdin_host="${IDROID_GUEST_ROOT}/work/xcrun-in-${id}"
+            stdin_guest="/work/xcrun-in-${id}"
+            cat > "$stdin_host"
+          fi
+          set +e
+          IDROID_WAIT_NETWORK=0 "${IDROID_RUNNER}" \
+            --root "${IDROID_GUEST_ROOT}" \
+            --ikernel "${IDROID_IKERNEL}" \
+            --timeout 300 \
+            -- /bin/bash /work/run-guest-tool.sh "$PWD" "$stdin_guest" "/work/xcrun-out-${id}" "/work/xcrun-err-${id}" xcrun "$@" \
+            > "$runner_log" 2>&1
+          rc=$?
+          set -e
+          if [ -s "$stdout_host" ]; then
+            cat "$stdout_host"
+          fi
+          if [ -s "$stderr_host" ]; then
+            cat "$stderr_host" >&2
+          fi
+          if [ "$rc" -ne 0 ]; then
+            cat "$runner_log" >&2
+            exit "$rc"
+          fi
+          EOF
+          chmod +x "$shim_dir/xcrun"
+
           PATH="$shim_dir:$PATH" pod install
           echo 'export NODE_BINARY=/opt/node/bin/node' > .xcode.env.local
 

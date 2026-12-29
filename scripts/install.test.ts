@@ -29,14 +29,12 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("installer chan
       if (failures-- > 0) return response.writeHead(504).end();
       const url = new URL(request.url ?? "/", "http://fixture");
       const body =
-        url.pathname === "/InternetBugs/NagiCode/releases/latest" &&
-        request.headers.accept === "application/json"
-          ? { tag_name: "v1.2.3" }
-          : url.pathname === "/repos/InternetBugs/NagiCode/releases"
-            ? { "1": nightlies, "2": [{ tag_name: `v${version}` }, { tag_name: "v1.2.3" }] }[
-                url.searchParams.get("page") ?? ""
-              ]
-            : undefined;
+        url.pathname === "/repos/InternetBugs/NagiCode/releases"
+          ? {
+              "1": nightlies,
+              "2": [{ tag_name: `v${version}`, prerelease: true }, { tag_name: "v1.2.2" }],
+            }[url.searchParams.get("page") ?? ""]
+          : undefined;
       if (body === undefined) response.statusCode = 404;
       // The API pretty-prints and the installer reads it line by line.
       response.end(JSON.stringify(body ?? [], null, 2));

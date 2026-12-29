@@ -31,7 +31,9 @@ describe("cliRelease", () => {
       { tag_name: "v1.2.4-preview.20260912.8" },
       { tag_name: "v1.2.4-nightly.20260912.7" },
       { tag_name: "desktop-preview" },
-      { tag_name: "v1.2.3" },
+      { tag_name: "v1.3.0-rc.1" },
+      { tag_name: "v1.2.2", prerelease: false },
+      { tag_name: "v1.2.3", prerelease: true },
       { tag_name: "v1.2.3-nightly.20260911.2" },
     ];
     expect(newestCliReleaseVersion(releases, "preview")).toBe("1.2.4-preview.20260912.8");

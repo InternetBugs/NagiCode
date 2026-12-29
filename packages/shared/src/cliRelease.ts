@@ -132,26 +132,52 @@ export function acceptsTrackSwitchRelease(
 }
 
 /** Page until the channel matches; nightlies can push preview/stable releases past the first page. */
-export function cliReleaseIndexPageUrl(page: number): string {
-  return `https://api.github.com/repos/${CLI_RELEASE_REPOSITORY}/releases?per_page=100&page=${page}`;
+export function cliReleaseIndexPageUrl(page: number, perPage = 100): string {
+  return `https://api.github.com/repos/${CLI_RELEASE_REPOSITORY}/releases?per_page=${perPage}&page=${page}`;
 }
 
-/** Draft assets are not publicly downloadable; include them only when authenticated. */
-export function newestCliReleaseVersion(
-  releases: ReadonlyArray<{
-    readonly tag_name: string;
-    readonly draft?: boolean | undefined;
-  }>,
+// Release bodies and the full asset list are large. Normal update checks need only recent builds.
+export const UPDATE_PAGE_SIZE = 10;
+export const GitHubRelease = Schema.Struct({
+  tag_name: Schema.String,
+  draft: Schema.Boolean,
+  name: Schema.optional(Schema.NullOr(Schema.String)),
+  body: Schema.optional(Schema.NullOr(Schema.String)),
+  assets: Schema.optional(
+    Schema.Array(Schema.Struct({ name: Schema.String, state: Schema.String })),
+  ),
+});
+
+interface ReleaseTag {
+  readonly tag_name: string;
+  readonly draft?: boolean | undefined;
+}
+
+// NagiCode flags pre-releases on GitHub while keeping vX.Y.Z tags and latest*.yml manifests.
+export function newestCliRelease<T extends ReleaseTag>(
+  releases: ReadonlyArray<T>,
   channel: CliReleaseChannel,
   options?: { readonly includeDrafts?: boolean },
-): string | undefined {
+): { readonly version: string; readonly release: T } | undefined {
+  let newest: { version: string; release: T } | undefined;
   for (const release of releases) {
     if (release.draft && options?.includeDrafts !== true) continue;
     const version = /^v(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)$/.exec(release.tag_name)?.[1];
-    if (version === undefined) continue;
-    if (cliReleaseChannelOf(version) === channel) return version;
+    if (version === undefined || cliReleaseChannelOf(version) !== channel) continue;
+    if (channel === "stable" && version.includes("-")) continue;
+    if (!newest || compareSemverVersions(version, newest.version) > 0) {
+      newest = { version, release };
+    }
   }
-  return undefined;
+  return newest;
+}
+
+export function newestCliReleaseVersion(
+  releases: ReadonlyArray<ReleaseTag>,
+  channel: CliReleaseChannel,
+  options?: { readonly includeDrafts?: boolean },
+): string | undefined {
+  return newestCliRelease(releases, channel, options)?.version;
 }
 
 const NpmReleaseMigrationManifest = Schema.Struct({

@@ -461,6 +461,18 @@ export class ResourceMonitorBuildOutputMissingError extends Schema.TaggedError<R
   }
 }
 
+export class AppleSpeechBuildOutputMissingError extends Schema.TaggedError<AppleSpeechBuildOutputMissingError>()(
+  "AppleSpeechBuildOutputMissingError",
+  {
+    binaryPath: Schema.String,
+    arch: BuildArch,
+  },
+) {
+  override get message(): string {
+    return `Prebuilt Apple Speech helper for ${this.arch} was not found at ${this.binaryPath}.`;
+  }
+}
+
 const desktopIconPlatformNames = {
   mac: "macOS",
   linux: "Linux",
@@ -2412,7 +2424,31 @@ export const stageAppleSpeech = Effect.fn("stageAppleSpeech")(function* (input: 
   readonly verbose: boolean;
 }) {
   if (input.platform !== "mac") return;
+  const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
+  const destinationPath = path.join(input.stageResourcesDir, "apple-speech", "t3-apple-speech");
+  const reuseAppleSpeech = yield* Config.Boolean("T3CODE_DESKTOP_REUSE_APPLE_SPEECH").pipe(
+    Config.withDefault(false),
+  );
+  if (reuseAppleSpeech) {
+    const prebuiltPath = path.join(
+      input.repoRoot,
+      "native/apple-speech/build",
+      input.arch,
+      "t3-apple-speech",
+    );
+    if (!(yield* fs.exists(prebuiltPath))) {
+      return yield* new AppleSpeechBuildOutputMissingError({
+        binaryPath: prebuiltPath,
+        arch: input.arch,
+      });
+    }
+    yield* fs.makeDirectory(path.dirname(destinationPath), { recursive: true });
+    yield* fs.copyFile(prebuiltPath, destinationPath);
+    yield* fs.chmod(destinationPath, 0o755);
+    yield* Effect.log(`[desktop-artifact] Reusing prebuilt Apple Speech helper (${input.arch}).`);
+    return;
+  }
   yield* runCommand(
     ChildProcess.make(
       "node",
@@ -2421,7 +2457,7 @@ export const stageAppleSpeech = Effect.fn("stageAppleSpeech")(function* (input: 
         "--arch",
         input.arch,
         "--output",
-        path.join(input.stageResourcesDir, "apple-speech", "t3-apple-speech"),
+        destinationPath,
       ],
       { cwd: input.repoRoot },
     ),
@@ -2471,6 +2507,7 @@ const stageMacIcons = Effect.fn("build-desktop-artifact.stageMacIcons")(function
 ) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
+  const hostPlatform = yield* HostProcess.Platform;
   if (!(yield* fs.exists(sourcePng))) {
     return yield* new DesktopIconSourceMissingError({
       platform: "mac",
@@ -2478,12 +2515,34 @@ const stageMacIcons = Effect.fn("build-desktop-artifact.stageMacIcons")(function
     });
   }
 
+  const iconPngPath = path.join(stageResourcesDir, "icon.png");
+  const iconIcnsPath = path.join(stageResourcesDir, "icon.icns");
+
+  if (hostPlatform !== "darwin") {
+    // Non-macOS hosts lack sips/iconutil; Pillow writes the 512px PNG and multi-size ICNS.
+    yield* runCommand(
+      ChildProcess.make("python3", [
+        "-c",
+        [
+          "import sys",
+          "from PIL import Image",
+          "src, png_out, icns_out = sys.argv[1:4]",
+          "img = Image.open(src).convert('RGBA')",
+          "img.resize((512, 512), Image.Resampling.LANCZOS).save(png_out, format='PNG')",
+          "img.save(icns_out, format='ICNS', sizes=[(16, 16), (32, 32), (64, 64), (128, 128), (256, 256), (512, 512), (1024, 1024)])",
+        ].join("\n"),
+        sourcePng,
+        iconPngPath,
+        iconIcnsPath,
+      ]),
+      { label: "python3 PIL macOS icon + icns", verbose },
+    );
+    return;
+  }
+
   const tmpRoot = yield* fs.makeTempDirectoryScoped({
     prefix: "t3code-icon-build-",
   });
-
-  const iconPngPath = path.join(stageResourcesDir, "icon.png");
-  const iconIcnsPath = path.join(stageResourcesDir, "icon.icns");
 
   yield* runCommand(ChildProcess.make({})`sips -z 512 512 ${sourcePng} --out ${iconPngPath}`, {
     label: "sips mac icon",
@@ -2722,6 +2781,7 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
   wslRuntimeBundled = false,
   arch?: typeof BuildArch.Type,
   macSelfSignIdentity?: string,
+  crossHostMacBuild = false,
 ) {
   const buildConfig: Record<string, unknown> = {
     afterPack: (yield* Path.Path).join(yield* RepoRoot, "scripts/prepare-server-compile-cache.cjs"),
@@ -2735,7 +2795,8 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
     electronFuses: {
       enableNodeCliInspectArguments: false,
       // Nothing signs an unsigned macOS build after the flip, which voids its ad hoc signature.
-      resetAdHocDarwinSignature: platform === "mac" && !signed && !macSelfSignIdentity,
+      resetAdHocDarwinSignature:
+        platform === "mac" && !signed && !macSelfSignIdentity && !crossHostMacBuild,
     },
     files: [
       ...DESKTOP_FILE_EXCLUSIONS,
@@ -2789,6 +2850,9 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
   if (platform === "mac") {
     const path = yield* Path.Path;
     const repoRoot = yield* RepoRoot;
+    if (crossHostMacBuild) {
+      buildConfig.npmRebuild = false;
+    }
     buildConfig.mac = {
       target: target === "dmg" ? [target, "zip"] : [target],
       icon: "icon.icns",
@@ -3958,6 +4022,14 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
           yield* Config.String("T3CODE_MACOS_SELF_SIGN_IDENTITY").pipe(Config.option),
         )?.trim() || undefined
       : undefined;
+  const macLinuxRcodesign =
+    options.platform === "mac" && hostPlatform !== "darwin"
+      ? Boolean(
+          Option.getOrUndefined(
+            yield* Config.String("T3CODE_MACOS_RCODESIGN_BIN").pipe(Config.option),
+          )?.trim(),
+        )
+      : false;
   const configuredMacPasskeySigning =
     options.platform === "mac" && options.signed
       ? yield* Effect.try({
@@ -4046,6 +4118,7 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
       bundlesWslRuntime({ platform: options.platform, runtimeArchivePath: options.wslRuntime }),
       options.arch,
       macSelfSignIdentity,
+      macLinuxRcodesign,
     ),
     dependencies: stageDependencies,
     devDependencies: {

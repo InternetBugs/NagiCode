@@ -21,12 +21,13 @@ on:
         required: false
         type: string
       runner:
-        description: "Build machine (github uses macos-15; codemagic triggers Codemagic API)"
+        description: "Build machine (github uses macos-15; idroid uses ubuntu-24.04-arm; codemagic triggers Codemagic API)"
         required: false
         default: "github"
         type: choice
         options:
           - github
+          - idroid
           - codemagic
 
 concurrency:
@@ -99,6 +100,7 @@ jobs:
             echo "### iOS build metadata"
             echo "- Version: \`$mobile_version\` (build \`$mobile_version_code\`)"
             echo "- Release tag: \`$release_tag\`"
+            echo "- Runner: \`${{ inputs.runner || 'github' }}\`"
           } >> "$GITHUB_STEP_SUMMARY"
 
   mobile_ios_unsigned:
@@ -211,6 +213,190 @@ jobs:
           compression-level: 0
           retention-days: 14
 
+  mobile_ios_idroid:
+    name: Mobile iOS Unsigned IPA (iDroid)
+    needs: [prepare]
+    if: inputs.publish_from_run_id == '' && inputs.runner == 'idroid'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 90
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+
+      - name: Provision Apple Xcode on ARM64 Linux (iDroid)
+        id: xcode
+        uses: owngoal-dev/xcodebuild-linux-action-arm64@06cedbf79494d5093870bc0a1c5e0f9b0b9dceef # main
+        with:
+          work-dir: /tmp/idroid-work
+          enable-network: "true"
+          mount-workspace: "true"
+          prepare-swiftpm: "false"
+
+      - name: Setup Vite+ & mobile dependencies
+        uses: ./.github/actions/setup-ci-deps
+        with:
+          install-args: --filter=@t3tools/mobile... --filter=@t3tools/mobile-nitro...
+
+      - name: Add darwin-arm64 optional packages for guest Node
+        run: |
+          set -euo pipefail
+          printf '\nsupportedArchitectures:\n  os:\n    - linux\n    - darwin\n  cpu:\n    - arm64\n' >> pnpm-workspace.yaml
+          vp install --no-frozen-lockfile --filter=@t3tools/mobile... --filter=@t3tools/mobile-nitro...
+          git checkout -- pnpm-workspace.yaml pnpm-lock.yaml
+
+      - name: Install macOS arm64 Node.js into iDroid guest
+        env:
+          GUEST_ROOT: ${{ steps.xcode.outputs.root }}
+        run: |
+          set -euo pipefail
+          node_version="$(node -p 'require("./package.json").engines.node')"
+          tarball="node-v${node_version}-darwin-arm64.tar.gz"
+          tmp_dir="$(mktemp -d)"
+          trap 'rm -rf "$tmp_dir"' EXIT
+          fetch=(curl -fsSL --retry 5 --retry-all-errors --connect-timeout 10 --speed-limit 102400 --speed-time 30)
+          "${fetch[@]}" -o "$tmp_dir/$tarball" "https://nodejs.org/dist/v${node_version}/${tarball}"
+          "${fetch[@]}" -o "$tmp_dir/SHASUMS256.txt" "https://nodejs.org/dist/v${node_version}/SHASUMS256.txt"
+          (cd "$tmp_dir" && grep " ${tarball}\$" SHASUMS256.txt | sha256sum -c -)
+          sudo mkdir -p "${GUEST_ROOT}/opt/node"
+          sudo tar -xzf "$tmp_dir/$tarball" -C "${GUEST_ROOT}/opt/node" --strip-components=1
+          # Mirror host workspace path inside the guest so any absolute path written by CocoaPods resolves.
+          sudo mkdir -p "${GUEST_ROOT}$(dirname "$GITHUB_WORKSPACE")"
+          sudo ln -sfn /work/workspace "${GUEST_ROOT}${GITHUB_WORKSPACE}"
+
+      - name: Install Ruby & CocoaPods on Linux host
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends ruby-full build-essential
+          command -v pod || sudo gem install cocoapods --no-document
+          pod --version
+
+      - name: Prebuild iOS project (production)
+        working-directory: apps/mobile
+        env:
+          EXPO_NO_GIT_STATUS: "1"
+          APP_VARIANT: production
+          T3CODE_MOBILE_VERSION: ${{ needs.prepare.outputs.mobile_version }}
+          T3CODE_MOBILE_IOS_BUILD_NUMBER: ${{ needs.prepare.outputs.mobile_version_code }}
+          T3CODE_MOBILE_UPDATES_ENABLED: "0"
+        run: ./node_modules/.bin/expo prebuild --clean --platform ios --no-install
+
+      - name: Install CocoaPods & point Xcode scripts to guest Node
+        working-directory: apps/mobile/ios
+        env:
+          LANG: C.UTF-8
+          LC_ALL: C.UTF-8
+        run: |
+          set -euo pipefail
+          shim_dir="$RUNNER_TEMP/xcodebuild-shim"
+          mkdir -p "$shim_dir"
+          cat <<'EOF' > "$shim_dir/xcodebuild"
+          #!/bin/sh
+          echo "Xcode 27.3"
+          echo "Build version 27C47"
+          EOF
+          chmod +x "$shim_dir/xcodebuild"
+          PATH="$shim_dir:$PATH" pod install
+          echo 'export NODE_BINARY=/opt/node/bin/node' > .xcode.env.local
+
+      - name: Build unsigned iOS app inside iDroid guest
+        env:
+          MOBILE_VERSION: ${{ needs.prepare.outputs.mobile_version }}
+          MOBILE_VERSION_CODE: ${{ needs.prepare.outputs.mobile_version_code }}
+        run: |
+          set -euo pipefail
+          cat <<'EOF' > "${{ steps.xcode.outputs.root }}/work/build-ios.sh"
+          #!/bin/bash
+          set -euo pipefail
+          export PATH="/opt/node/bin:${PATH}"
+          export NODE_BINARY="/opt/node/bin/node"
+          export NODE_OPTIONS="--max-old-space-size=4096"
+          export EXPO_NO_GIT_STATUS="1"
+          export APP_VARIANT="production"
+          export T3CODE_MOBILE_VERSION="$1"
+          export T3CODE_MOBILE_IOS_BUILD_NUMBER="$2"
+          export T3CODE_MOBILE_UPDATES_ENABLED="0"
+
+          xcodebuild -version
+          cd /work/workspace/apps/mobile/ios
+          workspace="$(find . -maxdepth 1 -name '*.xcworkspace' | head -n 1)"
+          test -n "$workspace"
+          expected_scheme="$(basename "$workspace" .xcworkspace)"
+          scheme="$(xcodebuild -workspace "$workspace" -list -json | /opt/node/bin/node -e '
+            const fs = require("node:fs");
+            const data = JSON.parse(fs.readFileSync(0, "utf8"));
+            const schemes = data.workspace?.schemes ?? [];
+            const name = process.argv[1];
+            process.stdout.write(schemes.includes(name) ? name : (schemes[0] ?? ""));
+          ' "$expected_scheme")"
+          test -n "$scheme"
+          echo "Building Xcode scheme: $scheme"
+          derived="/work/workspace/.ios-derived"
+          rm -rf "$derived"
+          xcodebuild \
+            -workspace "$workspace" \
+            -scheme "$scheme" \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath "$derived" \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            DEVELOPMENT_TEAM="" \
+            build
+          EOF
+          chmod +x "${{ steps.xcode.outputs.root }}/work/build-ios.sh"
+          "${{ steps.xcode.outputs.runner }}" \
+            --root "${{ steps.xcode.outputs.root }}" \
+            --ikernel "${{ steps.xcode.outputs.ikernel }}" \
+            --timeout 3600 \
+            -- /bin/bash /work/build-ios.sh "$MOBILE_VERSION" "$MOBILE_VERSION_CODE"
+
+      - name: Package & verify unsigned IPA
+        env:
+          MOBILE_VERSION: ${{ needs.prepare.outputs.mobile_version }}
+        run: |
+          set -euo pipefail
+          app_path="$(find "$GITHUB_WORKSPACE/.ios-derived/Build/Products/Release-iphoneos" -maxdepth 1 -name '*.app' | head -n 1)"
+          test -n "$app_path"
+          stage="$RUNNER_TEMP/ipa-stage"
+          rm -rf "$stage"
+          mkdir -p "$stage/Payload"
+          cp -a "$app_path" "$stage/Payload/$(basename "$app_path")"
+          mkdir -p release-mobile
+          ipa_out="$PWD/release-mobile/NagiCode-${MOBILE_VERSION}-ios-unsigned.ipa"
+          (cd "$stage" && zip -r -y -q "$ipa_out" Payload)
+
+          read -r bundle_id short_ver build_ver < <(python3 - "$app_path/Info.plist" <<'PY'
+          import plistlib, sys
+          with open(sys.argv[1], "rb") as f:
+              data = plistlib.load(f)
+          print(data["CFBundleIdentifier"], data["CFBundleShortVersionString"], data["CFBundleVersion"])
+          PY
+          )
+          {
+            echo "### iOS unsigned IPA (iDroid)"
+            echo "- File: \`$(basename "$ipa_out")\`"
+            echo "- Bundle ID: \`$bundle_id\`"
+            echo "- Version: \`$short_ver\` (\`$build_ver\`)"
+            echo "- Size: \`$(stat -c%s "$ipa_out")\` bytes"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload iOS unsigned IPA
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mobile-ios-unsigned-ipa
+          path: release-mobile/*.ipa
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
+
+      - name: Clean up iDroid mount
+        if: always() && steps.xcode.outputs.cleanup != ''
+        env:
+          CLEANUP: ${{ steps.xcode.outputs.cleanup }}
+        run: bash "$CLEANUP"
+
   mobile_ios_codemagic:
     name: Mobile iOS Unsigned IPA (Codemagic)
     needs: [prepare]
@@ -256,8 +442,8 @@ jobs:
 
   publish_release:
     name: Publish iOS to Pre-release
-    needs: [prepare, mobile_ios_unsigned, mobile_ios_codemagic]
-    if: ${{ !cancelled() && (needs.mobile_ios_unsigned.result == 'success' || needs.mobile_ios_codemagic.result == 'success' || (inputs.publish_from_run_id != '' && needs.prepare.result == 'success')) }}
+    needs: [prepare, mobile_ios_unsigned, mobile_ios_idroid, mobile_ios_codemagic]
+    if: ${{ !cancelled() && (needs.mobile_ios_unsigned.result == 'success' || needs.mobile_ios_idroid.result == 'success' || needs.mobile_ios_codemagic.result == 'success' || (inputs.publish_from_run_id != '' && needs.prepare.result == 'success')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:

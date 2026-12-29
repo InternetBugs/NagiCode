@@ -4,11 +4,72 @@ const path = require("node:path");
 const fs = require("node:fs");
 const os = require("node:os");
 
+function collectExtraMacMachOBinaries(resourcesDir) {
+  const targets = [];
+  for (const rel of [
+    path.join("apple-speech", "t3-apple-speech"),
+    path.join("resource-monitor", "t3-resource-monitor"),
+  ]) {
+    const candidate = path.join(resourcesDir, rel);
+    if (fs.existsSync(candidate)) targets.push(candidate);
+  }
+  const unpackedDir = path.join(resourcesDir, "app.asar.unpacked");
+  if (fs.existsSync(unpackedDir)) {
+    const walk = (dir) => {
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const fullPath = path.join(dir, entry.name);
+        if (entry.isDirectory()) {
+          walk(fullPath);
+        } else if (
+          entry.isFile() &&
+          (entry.name.endsWith(".dylib") ||
+            entry.name.endsWith(".node") ||
+            entry.name === "spawn-helper")
+        ) {
+          targets.push(fullPath);
+        }
+      }
+    };
+    walk(unpackedDir);
+  }
+  return targets;
+}
+
+function signMacAppWithRcodesign(appPath, rcodesignBin) {
+  const p12File = process.env.T3CODE_MACOS_RCODESIGN_P12_FILE?.trim();
+  const p12PasswordFile = process.env.T3CODE_MACOS_RCODESIGN_P12_PASSWORD_FILE?.trim();
+  const signArgs = ["sign"];
+  if (p12File) {
+    signArgs.push("--p12-file", p12File);
+    if (p12PasswordFile) {
+      signArgs.push("--p12-password-file", p12PasswordFile);
+    }
+  }
+  const resourcesDir = path.join(appPath, "Contents", "Resources");
+  const targets = [...collectExtraMacMachOBinaries(resourcesDir), appPath];
+  for (const target of targets) {
+    const result = spawnSync(rcodesignBin, [...signArgs, target], { stdio: "inherit" });
+    if (result.status !== 0) {
+      throw new Error(
+        `rcodesign failed for ${target}: ${result.error ? String(result.error) : `exit ${result.status}`}`,
+      );
+    }
+  }
+  console.log(
+    `[macos-rcodesign] Signed ${path.basename(appPath)} (${p12File ? "p12" : "ad-hoc"}, ${targets.length} target(s))`,
+  );
+}
+
 // afterPack runs before signing and installer creation, against the final ASAR layout.
 module.exports = async ({ appOutDir, electronPlatformName, arch, packager }) => {
   if (!["darwin", "win32", "linux"].includes(electronPlatformName)) {
     console.log(`[server-compile-cache] Skipping unsupported target ${electronPlatformName}`);
     return;
+  }
+  const product = packager.appInfo.productFilename;
+  const rcodesignBin = process.env.T3CODE_MACOS_RCODESIGN_BIN?.trim();
+  if (electronPlatformName === "darwin" && process.platform === "linux" && rcodesignBin) {
+    signMacAppWithRcodesign(path.join(appOutDir, `${product}.app`), rcodesignBin);
   }
   // Generating the cache runs the bundle, and a PR preview's bundle must never run next to signing secrets.
   if (process.env.T3CODE_DESKTOP_UNTRUSTED_BUNDLE === "true") {
@@ -30,7 +91,6 @@ module.exports = async ({ appOutDir, electronPlatformName, arch, packager }) => 
     );
     return;
   }
-  const product = packager.appInfo.productFilename;
   const resources =
     electronPlatformName === "darwin"
       ? path.join(appOutDir, `${product}.app`, "Contents", "Resources")

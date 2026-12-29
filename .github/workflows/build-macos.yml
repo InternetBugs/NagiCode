@@ -30,12 +30,13 @@ on:
         required: false
         type: string
       runner:
-        description: "Build machine (github uses macos-15; codemagic triggers Codemagic API)"
+        description: "Build machine (github uses macos-15; idroid uses ubuntu-24.04-arm; codemagic triggers Codemagic API)"
         required: false
         default: "github"
         type: choice
         options:
           - github
+          - idroid
           - codemagic
 
 concurrency:
@@ -106,12 +107,13 @@ jobs:
             echo "- Version: \`$version\`"
             echo "- Release tag: \`$release_tag\`"
             echo "- Arch: \`$arch\`"
+            echo "- Runner: \`${{ inputs.runner || 'github' }}\`"
           } >> "$GITHUB_STEP_SUMMARY"
 
   build_bundle:
     name: Build JS bundle
     needs: [prepare]
-    if: inputs.publish_from_run_id == '' && (inputs.runner == '' || inputs.runner == 'github')
+    if: inputs.publish_from_run_id == '' && inputs.runner != 'codemagic'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -213,6 +215,326 @@ jobs:
           retention-days: 14
           self-sign-p12-base64: ${{ secrets.MACOS_SIGN_P12_BASE64 }}
 
+  desktop_mac_idroid:
+    name: Desktop macOS (${{ needs.prepare.outputs.arch }}) (iDroid)
+    needs: [prepare, build_bundle]
+    if: inputs.publish_from_run_id == '' && inputs.runner == 'idroid'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: ${{ needs.prepare.outputs.arch == 'both' && 90 || 60 }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+
+      - name: Provision Apple Xcode on ARM64 Linux (iDroid)
+        id: xcode
+        uses: owngoal-dev/xcodebuild-linux-action-arm64@06cedbf79494d5093870bc0a1c5e0f9b0b9dceef # main
+        with:
+          work-dir: /tmp/idroid-work
+          enable-network: "false"
+          mount-workspace: "true"
+          prepare-swiftpm: "false"
+
+      - name: Setup macOS cross-compilation toolchain on Linux
+        id: macos_cross
+        uses: owngoal-dev/xcodebuild-linux-action-arm64/actions/setup@06cedbf79494d5093870bc0a1c5e0f9b0b9dceef # main
+        with:
+          accept-apple-sdk-license: "true"
+          install-rcodesign: "true"
+          install-codesign-shim: "true"
+
+      - name: Install icon generation dependency
+        run: sudo apt-get install -y -qq --no-install-recommends python3-pil
+
+      - name: Setup Vite+ & dependencies
+        uses: ./.github/actions/setup-ci-deps
+        with:
+          install-args: --filter=t3... --filter=@t3tools/desktop... --filter=@t3tools/scripts...
+
+      - name: Download JS bundle
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: js-bundle
+          path: apps
+
+      - name: Restore web asset manifest
+        run: |
+          client=apps/server/dist/client
+          if [[ -f "$client/vite-manifest.release.json" ]]; then
+            mkdir -p "$client/.vite"
+            mv "$client/vite-manifest.release.json" "$client/.vite/manifest.json"
+          fi
+
+      - name: Align package versions to build version
+        run: node scripts/update-release-package-versions.ts "${{ needs.prepare.outputs.version }}"
+
+      - name: Build Apple Speech helper inside iDroid guest
+        env:
+          ARCH: ${{ needs.prepare.outputs.arch }}
+        run: |
+          set -euo pipefail
+          cat <<'EOF' > "${{ steps.xcode.outputs.root }}/work/build-apple-speech.sh"
+          #!/bin/bash
+          set -euo pipefail
+          build_speech() {
+            local arch="$1"
+            local cpu="$2"
+            local out_dir="/work/workspace/native/apple-speech/build/$arch"
+            mkdir -p "$out_dir"
+            xcrun swiftc \
+              -O \
+              -swift-version 5 \
+              -parse-as-library \
+              -target "${cpu}-apple-macos26.0" \
+              /work/workspace/native/apple-speech/AppleSpeech.swift \
+              /work/workspace/native/apple-speech/AppleSpeechEngine.swift \
+              -o "$out_dir/t3-apple-speech"
+            chmod 755 "$out_dir/t3-apple-speech"
+          }
+          case "$1" in
+            arm64) build_speech arm64 arm64 ;;
+            x64) build_speech x64 x86_64 ;;
+            both)
+              build_speech arm64 arm64
+              build_speech x64 x86_64
+              ;;
+          esac
+          EOF
+          chmod +x "${{ steps.xcode.outputs.root }}/work/build-apple-speech.sh"
+          "${{ steps.xcode.outputs.runner }}" \
+            --root "${{ steps.xcode.outputs.root }}" \
+            --ikernel "${{ steps.xcode.outputs.ikernel }}" \
+            --timeout 900 \
+            -- /bin/bash /work/build-apple-speech.sh "$ARCH"
+
+      - name: Cache arm64 resource monitor
+        if: needs.prepare.outputs.arch != 'x64'
+        id: resource_monitor_arm64_cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: native/resource-monitor/target/aarch64-apple-darwin/release/t3-resource-monitor
+          key: resource-monitor-aarch64-apple-darwin-${{ hashFiles('.cargo/config.toml', 'native/resource-monitor/Cargo.lock', 'native/resource-monitor/Cargo.toml', 'native/resource-monitor/build.rs', 'native/resource-monitor/src/**') }}
+
+      - name: Cache x64 resource monitor
+        if: needs.prepare.outputs.arch != 'arm64'
+        id: resource_monitor_x64_cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: native/resource-monitor/target/x86_64-apple-darwin/release/t3-resource-monitor
+          key: resource-monitor-x86_64-apple-darwin-${{ hashFiles('.cargo/config.toml', 'native/resource-monitor/Cargo.lock', 'native/resource-monitor/Cargo.toml', 'native/resource-monitor/build.rs', 'native/resource-monitor/src/**') }}
+
+      - name: Setup Rust cross targets
+        if: >-
+          (needs.prepare.outputs.arch != 'x64' && steps.resource_monitor_arm64_cache.outputs.cache-hit != 'true') ||
+          (needs.prepare.outputs.arch != 'arm64' && steps.resource_monitor_x64_cache.outputs.cache-hit != 'true')
+        uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
+        with:
+          toolchain: stable
+          targets: ${{ needs.prepare.outputs.arch == 'arm64' && 'aarch64-apple-darwin' || (needs.prepare.outputs.arch == 'x64' && 'x86_64-apple-darwin' || 'aarch64-apple-darwin,x86_64-apple-darwin') }}
+
+      - name: Build arm64 resource monitor
+        if: needs.prepare.outputs.arch != 'x64' && steps.resource_monitor_arm64_cache.outputs.cache-hit != 'true'
+        run: cargo build --locked --release --manifest-path native/resource-monitor/Cargo.toml --target aarch64-apple-darwin
+
+      - name: Build x64 resource monitor
+        if: needs.prepare.outputs.arch != 'arm64' && steps.resource_monitor_x64_cache.outputs.cache-hit != 'true'
+        run: cargo build --locked --release --manifest-path native/resource-monitor/Cargo.toml --target x86_64-apple-darwin
+
+      - name: Stage macOS self-signed certificate for rcodesign
+        id: self_sign
+        env:
+          MACOS_SIGN_P12_BASE64: ${{ secrets.MACOS_SIGN_P12_BASE64 }}
+          SELF_SIGN_IDENTITY: NagiCode macOS Code Signing
+        run: |
+          set -euo pipefail
+          if [[ -z "${MACOS_SIGN_P12_BASE64:-}" ]]; then
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "MACOS_SIGN_P12_BASE64 is unset; using ad-hoc rcodesign signing."
+            exit 0
+          fi
+          raw_p12="$RUNNER_TEMP/nagicode-macos-selfsign-raw.p12"
+          p12_path="$RUNNER_TEMP/nagicode-macos-selfsign.p12"
+          cert_path="$RUNNER_TEMP/nagicode-macos-selfsign.pem"
+          key_path="$RUNNER_TEMP/nagicode-macos-selfsign-key.pem"
+          pass_file="$RUNNER_TEMP/nagicode-macos-selfsign.pass"
+          (umask 077 && printf '%s' "$MACOS_SIGN_P12_BASE64" | tr -d '[:space:]' | base64 --decode > "$raw_p12")
+          openssl pkcs12 -clcerts -nokeys -in "$raw_p12" -passin pass: -out "$cert_path"
+          (umask 077 && openssl pkcs12 -nocerts -nodes -in "$raw_p12" -passin pass: -out "$key_path")
+          rm -f "$raw_p12"
+          repack_pass="$(openssl rand -hex 16)"
+          echo "::add-mask::$repack_pass"
+          (umask 077 && printf '%s' "$repack_pass" > "$pass_file")
+          if openssl pkcs12 -help 2>&1 | grep -q -- '-legacy'; then
+            (umask 077 && openssl pkcs12 -export -legacy -name "$SELF_SIGN_IDENTITY" -in "$cert_path" -inkey "$key_path" -out "$p12_path" -passout "file:$pass_file")
+          else
+            (umask 077 && openssl pkcs12 -export -name "$SELF_SIGN_IDENTITY" -in "$cert_path" -inkey "$key_path" -out "$p12_path" -passout "file:$pass_file" -keypbe PBE-SHA1-3DES -certpbe PBE-SHA1-3DES -macalg sha1)
+          fi
+          rm -f "$key_path" "$cert_path"
+          {
+            echo "enabled=true"
+            echo "p12_path=$p12_path"
+            echo "pass_file=$pass_file"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Build, sign & verify macOS desktop artifact(s)
+        env:
+          ARCH: ${{ needs.prepare.outputs.arch }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+          T3CODE_DESKTOP_REUSE_RESOURCE_MONITOR: "true"
+          T3CODE_DESKTOP_REUSE_APPLE_SPEECH: "true"
+          T3CODE_MACOS_RCODESIGN_BIN: ${{ steps.macos_cross.outputs.rcodesign-path }}
+          T3CODE_MACOS_RCODESIGN_P12_FILE: ${{ steps.self_sign.outputs.p12_path }}
+          T3CODE_MACOS_RCODESIGN_P12_PASSWORD_FILE: ${{ steps.self_sign.outputs.pass_file }}
+          SELF_SIGN_ENABLED: ${{ steps.self_sign.outputs.enabled }}
+          SELF_SIGN_IDENTITY: NagiCode macOS Code Signing
+        run: |
+          set -euo pipefail
+          build_one() {
+            local arch="$1"
+            local cpu="${arch/x64/x86_64}"
+
+            node scripts/build-desktop-artifact.ts \
+              --platform mac \
+              --target zip \
+              --arch "$arch" \
+              --build-version "$VERSION" \
+              --output-dir "release/$arch" \
+              --skip-build \
+              --verbose
+
+            (
+              cd "release/$arch"
+              local check_dir="$RUNNER_TEMP/mac-check-$arch"
+              rm -rf "$check_dir"
+              unzip -q ./*-"$arch".zip \
+                '*.app/Contents/MacOS/*' \
+                '*.app/Contents/Resources/apple-speech/t3-apple-speech' \
+                '*.app/Contents/Resources/resource-monitor/t3-resource-monitor' -d "$check_dir"
+              for binary in \
+                "$check_dir"/*.app/Contents/MacOS/* \
+                "$check_dir"/*.app/Contents/Resources/apple-speech/t3-apple-speech \
+                "$check_dir"/*.app/Contents/Resources/resource-monitor/t3-resource-monitor; do
+                if ! lipo "$binary" -verify_arch "$cpu"; then
+                  echo "::error::Expected $cpu in $binary"
+                  exit 1
+                fi
+              done
+              local main_bin
+              main_bin="$(find "$check_dir"/*.app/Contents/MacOS -maxdepth 1 -type f | head -n 1)"
+              local sign_info
+              sign_info="$("$T3CODE_MACOS_RCODESIGN_BIN" print-signature-info "$main_bin" 2>&1 || true)"
+              echo "$sign_info"
+              if [[ "$SELF_SIGN_ENABLED" == "true" ]] && ! echo "$sign_info" | grep -qF "$SELF_SIGN_IDENTITY"; then
+                echo "::error::Expected $SELF_SIGN_IDENTITY on $main_bin"
+                exit 1
+              fi
+              if [[ "$arch" == "x64" ]]; then
+                shopt -s nullglob
+                for manifest in *-mac.yml; do
+                  mv "$manifest" "${manifest%.yml}-x64.yml"
+                done
+              fi
+            )
+          }
+
+          if [[ "$ARCH" != "x64" ]]; then
+            build_one arm64
+          fi
+          if [[ "$ARCH" != "arm64" ]]; then
+            build_one x64
+          fi
+
+      - name: Upload macOS arm64 desktop artifact
+        if: needs.prepare.outputs.arch != 'x64'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: desktop-mac-arm64
+          path: |
+            release/arm64/*.zip
+            release/arm64/*.blockmap
+            release/arm64/*.yml
+            !release/arm64/builder-debug.yml
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
+
+      - name: Upload macOS x64 desktop artifact
+        if: needs.prepare.outputs.arch != 'arm64'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: desktop-mac-x64
+          path: |
+            release/x64/*.zip
+            release/x64/*.blockmap
+            release/x64/*.yml
+            !release/x64/builder-debug.yml
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
+
+      - name: Build macOS arm64 CLI archive
+        if: inputs.include_cli && needs.prepare.outputs.arch != 'x64'
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+          T3CODE_TELEMETRY_CHANNEL: dev
+          RCODESIGN_BIN: ${{ steps.macos_cross.outputs.rcodesign-path }}
+        run: |
+          set -euo pipefail
+          node_version="$(node -p 'require("./package.json").engines.node')"
+          tarball="node-v${node_version}-darwin-arm64.tar.gz"
+          node_dir="$RUNNER_TEMP/node-darwin-arm64"
+          mkdir -p "$node_dir"
+          fetch=(curl -fsSL --retry 5 --retry-all-errors --connect-timeout 10 --speed-limit 102400 --speed-time 30)
+          "${fetch[@]}" -o "$node_dir/$tarball" "https://nodejs.org/dist/v${node_version}/${tarball}"
+          "${fetch[@]}" -o "$node_dir/SHASUMS256.txt" "https://nodejs.org/dist/v${node_version}/SHASUMS256.txt"
+          (cd "$node_dir" && grep " ${tarball}\$" SHASUMS256.txt | sha256sum -c -)
+          dest="${XDG_CACHE_HOME:-$HOME/.cache}/tsdown/node/v${node_version}/darwin-arm64"
+          mkdir -p "$dest"
+          tar -xzf "$node_dir/$tarball" -C "$dest" --strip-components=2 "node-v${node_version}-darwin-arm64/bin/node"
+          chmod 755 "$dest/node"
+
+          target_dir="$RUNNER_TEMP/cli-resource-monitor/darwin-arm64"
+          mkdir -p "$target_dir"
+          cp "native/resource-monitor/target/aarch64-apple-darwin/release/t3-resource-monitor" "$target_dir/t3-resource-monitor"
+          node scripts/apply-web-brand-assets.ts production apps/server/dist/client
+          node apps/server/scripts/cli.ts build-exe --verbose --target darwin-arm64
+          node scripts/build-cli-archive.ts \
+            --platform mac \
+            --arch arm64 \
+            --version "$VERSION" \
+            --resource-monitor-dir "$RUNNER_TEMP/cli-resource-monitor" \
+            --output-dir release-cli
+
+          check_cli="$RUNNER_TEMP/cli-check-mac-arm64"
+          rm -rf "$check_cli"
+          mkdir -p "$check_cli"
+          tar -xzf release-cli/*.tar.gz -C "$check_cli"
+          cli_bin="$(find "$check_cli" -maxdepth 2 -name t3 -type f | head -n 1)"
+          test -n "$cli_bin"
+          lipo "$cli_bin" -verify_arch arm64
+          "$RCODESIGN_BIN" print-signature-info "$cli_bin"
+
+      - name: Upload macOS CLI archive
+        if: inputs.include_cli && needs.prepare.outputs.arch != 'x64'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cli-mac-arm64
+          path: release-cli/*
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
+
+      - name: Clean up signing files and iDroid mount
+        if: always()
+        env:
+          P12_PATH: ${{ steps.self_sign.outputs.p12_path }}
+          PASS_FILE: ${{ steps.self_sign.outputs.pass_file }}
+          CLEANUP: ${{ steps.xcode.outputs.cleanup }}
+        run: |
+          rm -f "$P12_PATH" "$PASS_FILE"
+          if [[ -n "$CLEANUP" && -f "$CLEANUP" ]]; then
+            bash "$CLEANUP"
+          fi
+
   desktop_mac_codemagic:
     name: Desktop macOS (${{ needs.prepare.outputs.arch }}) (Codemagic)
     needs: [prepare]
@@ -272,8 +594,8 @@ jobs:
 
   publish_release:
     name: Publish macOS to Pre-release
-    needs: [prepare, desktop_mac, desktop_mac_codemagic]
-    if: ${{ !cancelled() && (needs.desktop_mac.result == 'success' || needs.desktop_mac_codemagic.result == 'success' || (inputs.publish_from_run_id != '' && needs.prepare.result == 'success')) }}
+    needs: [prepare, desktop_mac, desktop_mac_idroid, desktop_mac_codemagic]
+    if: ${{ !cancelled() && (needs.desktop_mac.result == 'success' || needs.desktop_mac_idroid.result == 'success' || needs.desktop_mac_codemagic.result == 'success' || (inputs.publish_from_run_id != '' && needs.prepare.result == 'success')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:

@@ -1,5 +1,6 @@
 import {
   AgentTeamSettings,
+  BUILTIN_WORKGROUP_ROLES,
   companionRoster,
   type EnvironmentId,
   type ModelSelection,
@@ -8,16 +9,6 @@ import {
 import * as Equal from "effect/Equal";
 import * as Schema from "effect/Schema";
 import { msg, type M } from "gt-i18n";
-
-const roles = {
-  lead: msg("Lead coordinator"),
-  implementation: msg("Implementation"),
-  research: msg("Research"),
-  review: msg("Review"),
-  test: msg("Testing"),
-  design: msg("Design"),
-  general: msg("General"),
-};
 
 const limits = {
   concurrency: msg("Default concurrency (1–100)"),
@@ -82,7 +73,7 @@ function validationError(settings: AgentTeamSettings, m: M) {
   }
   const names = settings.presets.map((preset) => preset.name.trim());
   if (names.includes("") || new Set(names).size !== names.length) {
-    return m(msg("Give each preset a unique name."));
+    return m(msg("Give each template a unique name."));
   }
   if (!validSettings(settings)) {
     return m(msg("Check the limits. Use positive whole numbers except for cost and retries."));
@@ -101,47 +92,6 @@ function toggle<T>(items: readonly T[], id: T, enabled: boolean) {
   return enabled ? [...items, id] : items.filter((item) => item !== id);
 }
 
-function modelFields(
-  models: Preset["models"],
-  update: (models: Preset["models"]) => void,
-  m: M,
-  fallback?: {
-    models: AgentTeamSettings["fallbacks"];
-    update: (models: AgentTeamSettings["fallbacks"]) => void;
-  },
-): Field[] {
-  const fields: Field[] = [];
-  for (const [role, title] of Object.entries(roles)) {
-    const label = m(title);
-    fields.push({
-      key: role,
-      kind: "model",
-      label,
-      addFallback: false,
-      value: models[role] ?? null,
-      change: (value) => update(setEntry(models, role, value)),
-    });
-    if (!fallback) continue;
-    const choices = fallback.models[role] ?? [];
-    for (const [index, value] of [...choices, null].entries()) {
-      fields.push({
-        key: role + index,
-        kind: "model",
-        label: value ? m(msg`Fallback ${{ number: index + 1 }}`) : m(msg("Add fallback")),
-        addFallback: !value,
-        value,
-        change: (selection) => {
-          const next = [...choices];
-          if (selection) next[index] = selection;
-          else next.splice(index, 1);
-          fallback.update(setEntry(fallback.models, role, next.length ? next : null));
-        },
-      });
-    }
-  }
-  return fields;
-}
-
 function presetFields(
   preset: Preset,
   roster: ReturnType<typeof companionRoster>,
@@ -153,7 +103,7 @@ function presetFields(
     {
       key: "name",
       kind: "text",
-      label: m(msg("Preset name")),
+      label: m(msg("Template name")),
       value: preset.name,
       change: (name) => update({ name }),
     },
@@ -166,8 +116,10 @@ function presetFields(
       change: (value) => update({ concurrency: value.trim() ? Number(value) : Number.NaN }),
     },
   ];
-  for (const id of new Set([...roster.keys(), ...preset.members])) {
-    const name = roster.get(id)?.name ?? id;
+  const roleNames = new Map(BUILTIN_WORKGROUP_ROLES.map((role) => [role.id, role.name]));
+  const memberIds = new Set([...roster.keys(), ...roleNames.keys(), ...preset.members]);
+  for (const id of memberIds) {
+    const name = roster.get(id)?.name ?? roleNames.get(id) ?? id;
     const member = preset.members.includes(id);
     fields.push({
       key: "member-" + id,
@@ -184,7 +136,7 @@ function presetFields(
       fields.push({
         key: "role-" + id,
         kind: "text",
-        label: m(msg`Role for ${{ name }}`),
+        label: m(msg`Focus for ${{ name }}`),
         value: preset.roles[id] ?? "",
         change: (role) => update({ roles: setEntry(preset.roles, id, role.trim() ? role : null) }),
       });
@@ -192,8 +144,7 @@ function presetFields(
   }
   return [
     ...fields,
-    ...modelFields(preset.models, (models) => update({ models }), m),
-    { key: "remove", kind: "action", label: m(msg("Remove preset")), remove: true, run: remove },
+    { key: "remove", kind: "action", label: m(msg("Remove template")), remove: true, run: remove },
   ];
 }
 
@@ -225,17 +176,10 @@ export function agentTeamForm(
   const sections: Section[] = [
     {
       key: "agent-team",
-      title: m(msg("Execution")),
+      title: m(msg("Workgroup defaults")),
       fields: [
         numberField("concurrency"),
         numberField("environmentLimit", true),
-        {
-          key: "strategy",
-          kind: "strategy",
-          label: m(msg("Merge strategy")),
-          value: settings.strategy,
-          change: (strategy) => update({ strategy }),
-        },
         {
           key: "cleanup",
           kind: "toggle",
@@ -263,7 +207,7 @@ export function agentTeamForm(
     },
     {
       key: "budgets",
-      title: m(msg("Team budgets")),
+      title: m(msg("Workgroup budgets")),
       fields: [
         numberField("maxTokens", true),
         numberField("maxCost", true),
@@ -286,20 +230,12 @@ export function agentTeamForm(
         }),
       ),
     },
-    {
-      key: "models",
-      title: m(msg("Models by role and retry order")),
-      fields: modelFields(settings.models, (models) => update({ models }), m, {
-        models: settings.fallbacks,
-        update: (fallbacks) => update({ fallbacks }),
-      }),
-    },
   ];
   const roster = companionRoster(server ?? { companion: null, companionLibrary: null });
   for (const [index, preset] of settings.presets.entries()) {
     sections.push({
       key: "preset-" + index,
-      title: preset.name || m(msg("New preset")),
+      title: preset.name || m(msg("New template")),
       fields: presetFields(
         preset,
         roster,
@@ -315,12 +251,12 @@ export function agentTeamForm(
   }
   sections.push({
     key: "presets",
-    title: m(msg("Team presets")),
+    title: m(msg("Workgroup templates")),
     fields: [
       {
         key: "add",
         kind: "action",
-        label: m(msg("Add preset")),
+        label: m(msg("Add template")),
         remove: false,
         run: () =>
           update({

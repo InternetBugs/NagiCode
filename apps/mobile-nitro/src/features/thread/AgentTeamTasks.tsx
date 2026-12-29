@@ -14,7 +14,10 @@ import { buildModelOptions } from "../modelPicker/modelOptions.ts";
 import type { TeamUI, TeamServer, TeamTarget } from "./AgentTeamPanel.tsx";
 
 type TaskCommand = Extract<AgentTeamAction, { type: "task" }>;
-type GoalCommand = Exclude<AgentTeamAction, { type: "settings" | "configure" | "task" }>;
+type GoalCommand = Extract<
+  AgentTeamAction,
+  { type: "pause" | "resume" | "stop" | "deliver" | "keep" }
+>;
 export type OpenChild = (ref: ScopedThreadRef, title: string) => void;
 interface Controls {
   ui: TeamUI;

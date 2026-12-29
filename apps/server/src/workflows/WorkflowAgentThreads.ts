@@ -12,7 +12,7 @@ import {
   SUBAGENT_RESULT_TURN_ITEM_TYPES,
   subagentResultForRun,
 } from "@t3tools/provider-core/server/subagentProjection";
-import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
+import { resolveDefaultRuntimeMode, resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import { resolveNewThreadModelSelection } from "@t3tools/shared/usageLimits";
 import * as Digest from "effect/crypto/Digest";
 import * as Clock from "effect/Clock";
@@ -242,7 +242,9 @@ const make = Effect.gen(function* () {
           title: input.title,
           titleRenamed: true,
           modelSelection,
-          runtimeMode: input.launch?.runtimeMode ?? defaults.defaultRuntimeMode,
+          runtimeMode:
+            input.launch?.runtimeMode ??
+            resolveDefaultRuntimeMode(defaults, projectId, modelSelection.instanceId),
           interactionMode: input.launch?.interactionMode ?? "default",
           workspaceStrategy: input.launch?.workspace ?? { type: "root" },
           initialMessage: { messageId, text: input.prompt, attachments: [], ...outputSchema },

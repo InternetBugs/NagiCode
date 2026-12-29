@@ -42,6 +42,7 @@ import * as ProviderRegistry from "../../../provider/ProviderRegistry.ts";
 import * as DateTime from "effect/DateTime";
 import { resolveNewThreadModelSelection } from "@t3tools/shared/usageLimits";
 import {
+  resolveDefaultRuntimeMode,
   resolveProjectFileBackedSetting,
   resolveProjectSettings,
 } from "@t3tools/shared/projectSettings";
@@ -612,9 +613,10 @@ const launchesThread = McpToolAccess.startsThreads(
         });
       let startedRuntimeMode =
         projectDefaults !== undefined && input.runtimeMode === undefined
-          ? yield* resolveRuntimeMode(runtimeMode, projectDefaults.defaultRuntimeMode).pipe(
-              Effect.orElseSucceed(() => runtimeMode),
-            )
+          ? yield* resolveRuntimeMode(
+              runtimeMode,
+              resolveDefaultRuntimeMode(projectDefaults, projectId, modelSelection.instanceId),
+            ).pipe(Effect.orElseSucceed(() => runtimeMode))
           : runtimeMode;
       if (!replaying) {
         const providers = yield* (yield* ProviderRegistry.ProviderRegistry).getProviders;

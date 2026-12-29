@@ -2147,10 +2147,16 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))(
         const fs = yield* FileSystem.FileSystem;
         const raised = ProjectId.make("project-raised");
         const supervised = ProjectId.make("project-supervised");
+        const claude = ProviderInstanceId.make("claudeAgent");
+        const codex = ProviderInstanceId.make("codex");
         yield* fs.writeFileString(
           config.settingsPath,
           JSON.stringify({
             defaultRuntimeMode: "auto",
+            providerInstances: {
+              [claude]: { driver: "claudeAgent", defaultRuntimeMode: "full-access" },
+              [codex]: { driver: "codex", defaultRuntimeMode: "approval-required" },
+            },
             projectSettingsOverrides: {
               [raised]: { defaultRuntimeMode: "full-access" },
               [supervised]: { defaultRuntimeMode: "approval-required" },
@@ -2160,6 +2166,8 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))(
 
         const settings = yield* service.getSettings;
         assert.equal(settings.defaultRuntimeMode, "auto-accept-edits");
+        assert.equal(settings.providerInstances[claude]?.defaultRuntimeMode, "auto-accept-edits");
+        assert.equal(settings.providerInstances[codex]?.defaultRuntimeMode, "approval-required");
         assert.equal(
           settings.projectSettingsOverrides[raised]?.defaultRuntimeMode,
           "auto-accept-edits",
@@ -2172,6 +2180,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))(
         yield* service.updateSettings({ defaultAutoPull: true });
         const stored = JSON.parse(yield* fs.readFileString(config.settingsPath));
         assert.equal(stored.defaultRuntimeMode, "auto");
+        assert.equal(stored.providerInstances[claude].defaultRuntimeMode, "full-access");
         assert.equal(stored.projectSettingsOverrides[raised].defaultRuntimeMode, "full-access");
       }).pipe(
         Effect.provide(

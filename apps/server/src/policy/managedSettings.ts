@@ -3,6 +3,7 @@ import {
   isRuntimeModeAbove,
   type ManagedPolicySetting,
   ProjectSettingsOverrides,
+  type ProviderInstanceId,
   type RuntimeMode,
   ServerSettings,
   withIdleCompaction,
@@ -205,7 +206,14 @@ const lockTargets = (encoded: unknown, entry: Entry): ReadonlyArray<Segments> =>
         .filter(([, overrides]) => isRecord(overrides) && overrides[head] !== undefined)
         .map(([projectId]) => ["projectSettingsOverrides", projectId, ...entry.segments])
     : [];
-  return [entry.segments, ...projectTargets];
+  const instances =
+    entry.path === "defaultRuntimeMode" ? getPath(encoded, ["providerInstances"]) : undefined;
+  const providerTargets = isRecord(instances)
+    ? Object.entries(instances)
+        .filter(([, instance]) => isRecord(instance) && instance.defaultRuntimeMode !== undefined)
+        .map(([instanceId]) => ["providerInstances", instanceId, "defaultRuntimeMode"])
+    : [];
+  return [entry.segments, ...projectTargets, ...providerTargets];
 };
 
 /**
@@ -223,7 +231,16 @@ const clampDefaultRuntimeModes = (
       overrides.defaultRuntimeMode !== undefined &&
       isRuntimeModeAbove(overrides.defaultRuntimeMode, ceiling),
   );
-  if (!isRuntimeModeAbove(settings.defaultRuntimeMode, ceiling) && projectsAbove.length === 0) {
+  const providersAbove = Object.entries(settings.providerInstances).filter(
+    ([, instance]) =>
+      instance.defaultRuntimeMode !== undefined &&
+      isRuntimeModeAbove(instance.defaultRuntimeMode, ceiling),
+  );
+  if (
+    !isRuntimeModeAbove(settings.defaultRuntimeMode, ceiling) &&
+    projectsAbove.length === 0 &&
+    providersAbove.length === 0
+  ) {
     return settings;
   }
   return {
@@ -231,15 +248,30 @@ const clampDefaultRuntimeModes = (
     defaultRuntimeMode: isRuntimeModeAbove(settings.defaultRuntimeMode, ceiling)
       ? ceiling
       : settings.defaultRuntimeMode,
-    projectSettingsOverrides: {
-      ...settings.projectSettingsOverrides,
-      ...Object.fromEntries(
-        projectsAbove.map(([projectId, overrides]) => [
-          projectId,
-          { ...overrides, defaultRuntimeMode: ceiling },
-        ]),
-      ),
-    },
+    projectSettingsOverrides:
+      projectsAbove.length === 0
+        ? settings.projectSettingsOverrides
+        : {
+            ...settings.projectSettingsOverrides,
+            ...Object.fromEntries(
+              projectsAbove.map(([projectId, overrides]) => [
+                projectId,
+                { ...overrides, defaultRuntimeMode: ceiling },
+              ]),
+            ),
+          },
+    providerInstances:
+      providersAbove.length === 0
+        ? settings.providerInstances
+        : {
+            ...settings.providerInstances,
+            ...Object.fromEntries(
+              providersAbove.map(([instanceId, instance]) => [
+                instanceId,
+                { ...instance, defaultRuntimeMode: ceiling },
+              ]),
+            ),
+          },
   };
 };
 
@@ -404,6 +436,24 @@ export function makeManagedSettings(
     return {
       _tag: "Invalid",
       reason: `"defaultRuntimeMode" is above "limits.maxRuntimeMode"`,
+    };
+  }
+  const providerDefaultAbove = all.find((entry) => {
+    if (
+      entry.segments.length !== 3 ||
+      entry.segments[0] !== "providerInstances" ||
+      entry.segments[2] !== "defaultRuntimeMode"
+    ) {
+      return false;
+    }
+    const mode =
+      decoded.value.providerInstances[entry.segments[1] as ProviderInstanceId]?.defaultRuntimeMode;
+    return mode !== undefined && isRuntimeModeAbove(mode, maxRuntimeMode);
+  });
+  if (providerDefaultAbove !== undefined) {
+    return {
+      _tag: "Invalid",
+      reason: `"${providerDefaultAbove.path}" is above "limits.maxRuntimeMode"`,
     };
   }
 

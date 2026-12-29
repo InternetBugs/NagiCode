@@ -50,7 +50,7 @@ import { type TerminalLaunchContext, useChatTerminalActions } from "./chat/useCh
 import { useComposerSend } from "./chat/useComposerSend";
 import { useChatAgentTeam } from "./chat/useChatAgentTeam";
 import { WorkgroupMemberBar } from "./chat/WorkgroupMemberBar";
-import { AgentTeamPanel } from "./chat/AgentTeamPanel";
+import { AgentTeamPanel, WorkgroupRightPanel } from "./chat/AgentTeamPanel";
 import { useComposerResume } from "./chat/useComposerResume";
 import { ThreadFind, ThreadFindCanvas } from "./chat/ThreadFindProvider";
 import { closeThreadFindIn, openThreadFind, useThreadFindOpen } from "./chat/threadFindStore";
@@ -3597,6 +3597,29 @@ export default function ChatView(props: ChatViewProps) {
     if (poppedOut) void onOpenRelatedThreadStable(childThreadId);
     else useRightPanelStore.getState().openThread(activeThreadRef, childThreadId);
   });
+  const openWorkgroupPanelStable = useStableCallback(() => {
+    if (!activeThreadRef || poppedOut) return;
+    useRightPanelStore.getState().open(activeThreadRef, "subagents");
+  });
+  const hasWorkgroupPanelContent = Boolean(
+    isServerThread &&
+    agentTeam.state &&
+    (agentTeam.state.tasks.length > 0 ||
+      (agentTeam.state.conflicts?.some((item) => !item.resolved) ?? false) ||
+      agentTeam.state.roundSummary != null ||
+      (agentTeam.state.activity?.length ?? 0) > 0),
+  );
+  const subagentsOrWorkgroupSurfaceAvailable =
+    subagentsSurfaceAvailable || hasWorkgroupPanelContent;
+  const workgroupEscalated =
+    agentTeam.state?.conflicts?.some((item) => !item.resolved && item.leadAttempted) === true;
+  const workgroupActive =
+    agentTeam.state?.tasks.some((item) =>
+      ["starting", "working", "waiting"].includes(item.status),
+    ) === true;
+  const effectiveSubagentsTabStatus =
+    subagentsTabStatus ??
+    (workgroupEscalated ? ("user_input" as const) : workgroupActive ? ("running" as const) : null);
   const insertWorkgroupMentionStable = useStableCallback((member: AgentTeamMember) => {
     composerRef.current?.insertTextAtEnd(`@${member.name} `, { ensureLeadingBoundary: true });
     scheduleComposerFocusStable();
@@ -4018,7 +4041,25 @@ export default function ChatView(props: ChatViewProps) {
       onSendAnnotation={sendPreviewAnnotationStable}
       onCloseSurface={closeRightPanelSurface}
       sideChatParentPanel={sideChatParentPanel}
-      onBackToSubagents={subagentsSurfaceAvailable ? addSubagentsSurfaceStable : undefined}
+      onBackToSubagents={
+        subagentsOrWorkgroupSurfaceAvailable ? addSubagentsSurfaceStable : undefined
+      }
+      workgroupPanel={
+        hasWorkgroupPanelContent && agentTeam.state ? (
+          <WorkgroupRightPanel
+            key={routeThreadKey}
+            team={agentTeam}
+            thread={routeThreadRef}
+            companions={companions?.helpers ?? []}
+            providers={providerInstanceEntries}
+            settings={settings}
+            defaultModel={activeThread.modelSelection}
+            onOpenThread={onOpenRelatedThreadStable}
+            onInspectTask={inspectWorkgroupTaskStable}
+            {...(isGitRepo ? { onOpenDiff: openChangesFromThreadPanelStable } : {})}
+          />
+        ) : null
+      }
       onOpenInMainView={openSurfaceInMainView}
       terminal={{
         launchContext: activeTerminalLaunchContext ?? null,
@@ -4879,14 +4920,10 @@ export default function ChatView(props: ChatViewProps) {
                   }}
                   taskList={detailsTaskList}
                   agentTeamPanel={
-                    isServerThread &&
+                    hasWorkgroupPanelContent &&
                     !rightPanelMaximized &&
                     !isThreadFindActive &&
-                    agentTeam.state &&
-                    (agentTeam.state.tasks.length > 0 ||
-                      (agentTeam.state.conflicts?.some((item) => !item.resolved) ?? false) ||
-                      agentTeam.state.roundSummary != null ||
-                      (agentTeam.state.activity?.length ?? 0) > 0) ? (
+                    agentTeam.state ? (
                       <AgentTeamPanel
                         key={routeThreadKey}
                         team={agentTeam}
@@ -4897,6 +4934,9 @@ export default function ChatView(props: ChatViewProps) {
                         defaultModel={activeThread.modelSelection}
                         onOpenThread={onOpenRelatedThreadStable}
                         onInspectTask={inspectWorkgroupTaskStable}
+                        {...(!poppedOut && !embedded
+                          ? { onOpenPanel: openWorkgroupPanelStable }
+                          : {})}
                         {...(isGitRepo ? { onOpenDiff: openChangesFromThreadPanelStable } : {})}
                       />
                     ) : null
@@ -5013,8 +5053,8 @@ export default function ChatView(props: ChatViewProps) {
           pullRequestAvailable={pullRequestSurfaceAvailable}
           pullRequestsAvailable={linkedItemsSurfaceAvailable}
           deviceAvailable={activeThreadRef !== null}
-          subagentsAvailable={subagentsSurfaceAvailable}
-          subagentsStatus={subagentsTabStatus}
+          subagentsAvailable={subagentsOrWorkgroupSurfaceAvailable}
+          subagentsStatus={effectiveSubagentsTabStatus}
           sideChatAvailable={sideChat.available}
           sideChatDisabledReason={sideChatDisabledReason}
         >

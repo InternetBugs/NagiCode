@@ -35,7 +35,6 @@ import { CompanionAvatar } from "../companion/CompanionAvatar";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collapsible";
-import { ThreadDetailsControl } from "./ThreadDetailsControl";
 import type { ChatAgentTeam } from "./useChatAgentTeam";
 import { WorkgroupMemberAvatar } from "./WorkgroupMemberBar";
 
@@ -71,6 +70,7 @@ interface PanelProps {
   onOpenThread: (id: ThreadId, environmentId: EnvironmentId, intent: "primary") => void;
   onInspectTask?: (childThreadId: ThreadId) => void;
   onOpenDiff?: () => void;
+  onOpenPanel?: () => void;
 }
 
 function taskFinished(task: AgentTeamTask) {
@@ -489,7 +489,7 @@ function CompactTaskCard(props: {
   );
 }
 
-export function AgentTeamPanel(props: PanelProps) {
+export function WorkgroupRightPanel(props: PanelProps) {
   const gt = useGT();
   const m = useMessages();
   const { team, thread } = props;
@@ -523,136 +523,279 @@ export function AgentTeamPanel(props: PanelProps) {
 
   return (
     <section
-      data-agent-team-panel
-      className="dropdown-glass @container mx-auto flex w-full max-w-(--chat-content-max-width) flex-col overflow-hidden rounded-2xl text-xs"
+      data-workgroup-right-panel
+      className="flex min-w-0 flex-col gap-2.5 p-3 text-xs wrap-anywhere"
     >
-      <Collapsible
-        className="flex min-h-0 flex-col overflow-y-auto overscroll-contain"
-        defaultOpen={status !== "completed" || escalatedConflicts.length > 0 || hasRoundSummary}
-      >
-        <div className="shrink-0 p-2 pb-1">
-          <CollapsibleTrigger render={<ThreadDetailsControl part="row" />}>
-            <UsersRoundIcon aria-hidden className="size-4 text-muted-foreground" />
-            <span className="min-w-0 flex-1 truncate font-medium">
-              {state.goal || state.preset || gt`Workgroup`}
-            </span>
-            <Badge
-              size="sm"
-              variant={
-                escalatedConflicts.length > 0
-                  ? "warning"
-                  : running > 0 || leadHandlingConflicts.length > 0
-                    ? "info"
-                    : finished
-                      ? "success"
-                      : "outline"
-              }
-            >
-              {m(statuses[status])}
-            </Badge>
-            <ChevronDownIcon
-              aria-hidden
-              className="size-3.5 text-muted-foreground in-data-closed:-rotate-90"
-            />
-          </CollapsibleTrigger>
-
-          <div className="flex flex-wrap items-center justify-between gap-2 px-2.5 pb-1 text-muted-foreground tabular-nums">
-            <span>
-              {tasks.length > 0
-                ? gt`${{ done }}/${{ total: tasks.length }} done · ${{ running }} active`
-                : gt`${{ count: team.members.length }} in workgroup`}
-            </span>
-            {team.canEdit && !finished && tasks.length > 0 ? (
-              <div className="flex items-center gap-1">
-                {canResume ? (
-                  <Button
-                    size="xs"
-                    variant="outline"
-                    disabled={team.busy}
-                    onClick={() => void action("resume")}
-                  >
-                    <PlayIcon aria-hidden />
-                    <T>Resume</T>
-                  </Button>
-                ) : (
-                  <Button
-                    size="xs"
-                    variant="ghost"
-                    disabled={team.busy}
-                    onClick={() => void action("pause")}
-                  >
-                    <PauseIcon aria-hidden />
-                    <T>Pause</T>
-                  </Button>
-                )}
-                {status !== "stopped" ? (
-                  <Button
-                    size="xs"
-                    variant="ghost"
-                    disabled={team.busy}
-                    onClick={() => void action("stop")}
-                  >
-                    <SquareIcon aria-hidden />
-                    <T>Stop</T>
-                  </Button>
-                ) : null}
-              </div>
-            ) : null}
-          </div>
+      <div className="flex flex-col gap-1.5">
+        <div className="flex min-w-0 items-center gap-2">
+          <UsersRoundIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+          <span className="min-w-0 flex-1 truncate font-semibold text-foreground">
+            {state.goal || state.preset || gt`Workgroup`}
+          </span>
+          <Badge
+            size="sm"
+            variant={
+              escalatedConflicts.length > 0
+                ? "warning"
+                : running > 0 || leadHandlingConflicts.length > 0
+                  ? "info"
+                  : finished
+                    ? "success"
+                    : "outline"
+            }
+          >
+            {m(statuses[status])}
+          </Badge>
         </div>
 
-        <CollapsiblePanel animate={false} className="min-h-10 overflow-y-auto overscroll-contain">
-          <div className="flex min-w-0 flex-col gap-2 px-3 pt-1 pb-3 wrap-anywhere">
-            {leadHandlingConflicts.length > 0 ? (
-              <div className="flex items-center gap-2 rounded-lg border border-border/60 bg-muted/40 px-2.5 py-1.5 text-muted-foreground">
-                <BotIcon aria-hidden className="size-3.5 shrink-0 text-primary" />
-                <span>
-                  <T>Lead is resolving a conflict with teammates behind the scenes…</T>
-                </span>
-              </div>
-            ) : null}
+        <div className="flex flex-wrap items-center justify-between gap-2 text-muted-foreground tabular-nums">
+          <span>
+            {tasks.length > 0
+              ? gt`${{ done }}/${{ total: tasks.length }} done · ${{ running }} active`
+              : gt`${{ count: team.members.length }} in workgroup`}
+          </span>
+          {team.canEdit && !finished && tasks.length > 0 ? (
+            <div className="flex items-center gap-1">
+              {canResume ? (
+                <Button
+                  size="xs"
+                  variant="outline"
+                  disabled={team.busy}
+                  onClick={() => void action("resume")}
+                >
+                  <PlayIcon aria-hidden />
+                  <T>Resume</T>
+                </Button>
+              ) : (
+                <Button
+                  size="xs"
+                  variant="ghost"
+                  disabled={team.busy}
+                  onClick={() => void action("pause")}
+                >
+                  <PauseIcon aria-hidden />
+                  <T>Pause</T>
+                </Button>
+              )}
+              {status !== "stopped" ? (
+                <Button
+                  size="xs"
+                  variant="ghost"
+                  disabled={team.busy}
+                  onClick={() => void action("stop")}
+                >
+                  <SquareIcon aria-hidden />
+                  <T>Stop</T>
+                </Button>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
+      </div>
 
-            {escalatedConflicts.map((conflict) => (
-              <ConflictDecisionCard
-                key={conflict.id}
-                conflict={conflict}
-                task={tasks.find((item) => item.id === conflict.taskId)}
-                team={team}
-                {...(props.onOpenDiff ? { onOpenDiff: props.onOpenDiff } : {})}
-              />
-            ))}
+      {leadHandlingConflicts.length > 0 ? (
+        <div className="flex items-center gap-2 rounded-lg border border-border/60 bg-muted/40 px-2.5 py-1.5 text-muted-foreground">
+          <BotIcon aria-hidden className="size-3.5 shrink-0 text-primary" />
+          <span>
+            <T>Lead is resolving a conflict with teammates behind the scenes…</T>
+          </span>
+        </div>
+      ) : null}
 
-            {hasRoundSummary ? (
-              <RoundDeliveryCard
-                state={state}
-                team={team}
-                thread={thread}
-                companions={props.companions}
-                {...(props.onOpenDiff ? { onOpenDiff: props.onOpenDiff } : {})}
-              />
-            ) : null}
+      {escalatedConflicts.map((conflict) => (
+        <ConflictDecisionCard
+          key={conflict.id}
+          conflict={conflict}
+          task={tasks.find((item) => item.id === conflict.taskId)}
+          team={team}
+          {...(props.onOpenDiff ? { onOpenDiff: props.onOpenDiff } : {})}
+        />
+      ))}
 
-            {tasks.length > 0 ? (
-              <div className="flex min-w-0 flex-col gap-1.5">
-                {tasks.map((task) => (
-                  <CompactTaskCard
-                    key={task.id}
-                    task={task}
-                    team={team}
-                    thread={thread}
-                    companions={props.companions}
-                    onInspect={handleInspect}
-                  />
-                ))}
-              </div>
-            ) : null}
+      {hasRoundSummary ? (
+        <RoundDeliveryCard
+          state={state}
+          team={team}
+          thread={thread}
+          companions={props.companions}
+          {...(props.onOpenDiff ? { onOpenDiff: props.onOpenDiff } : {})}
+        />
+      ) : null}
 
-            {state.activity?.length ? (
-              <LayeredActivityFeed environmentId={thread.environmentId} activity={state.activity} />
-            ) : null}
+      {tasks.length > 0 ? (
+        <div className="flex min-w-0 flex-col gap-1.5">
+          {tasks.map((task) => (
+            <CompactTaskCard
+              key={task.id}
+              task={task}
+              team={team}
+              thread={thread}
+              companions={props.companions}
+              onInspect={handleInspect}
+            />
+          ))}
+        </div>
+      ) : null}
+
+      {state.activity?.length ? (
+        <LayeredActivityFeed environmentId={thread.environmentId} activity={state.activity} />
+      ) : null}
+    </section>
+  );
+}
+
+/**
+ * Ultra-compact 2-line mini progress strip for the narrow left gutter.
+ * Clicking opens the spacious WorkgroupRightPanel inside the right drawer.
+ */
+export function AgentTeamPanel(props: PanelProps) {
+  const gt = useGT();
+  const m = useMessages();
+  const { team, thread, onOpenPanel } = props;
+  const { state } = team;
+  if (!state) return null;
+
+  const { tasks, status } = state;
+  const openConflicts = (state.conflicts ?? []).filter((conflict) => !conflict.resolved);
+  const escalatedConflicts = openConflicts.filter((conflict) => conflict.leadAttempted);
+  const leadHandlingConflicts = openConflicts.filter((conflict) => !conflict.leadAttempted);
+  const hasRoundSummary = state.roundSummary !== null && state.roundSummary !== undefined;
+  const hasActivity = (state.activity?.length ?? 0) > 0;
+  if (tasks.length === 0 && openConflicts.length === 0 && !hasRoundSummary && !hasActivity) {
+    return null;
+  }
+
+  // Fallback for popped-out windows that do not host a right panel.
+  if (!onOpenPanel) {
+    return (
+      <section
+        data-agent-team-panel
+        className="dropdown-glass @container mx-auto flex w-full max-w-(--chat-content-max-width) flex-col overflow-hidden rounded-2xl"
+      >
+        <WorkgroupRightPanel {...props} />
+      </section>
+    );
+  }
+
+  const done = tasks.filter(taskFinished).length;
+  const total = tasks.length;
+  const runningTask = tasks.find((task) =>
+    ["starting", "working", "waiting"].includes(task.status),
+  );
+  const finished = total > 0 && done === total;
+  const progressPercent = total > 0 ? Math.round((done / total) * 100) : finished ? 100 : 0;
+
+  const visibleMembers: Array<{
+    readonly member: AgentTeamMember;
+    readonly status: "idle" | "working" | "waiting" | "done" | "conflict";
+  }> = [];
+  const seenIds = new Set<string>();
+  for (const task of tasks) {
+    const member = resolveMemberForTask(task, team.members, props.companions);
+    if (seenIds.has(member.id)) continue;
+    seenIds.add(member.id);
+    visibleMembers.push({ member, status: avatarStatusForTask(task.status) });
+    if (visibleMembers.length >= 4) break;
+  }
+  if (visibleMembers.length === 0) {
+    for (const member of team.members.slice(0, 4)) {
+      visibleMembers.push({ member, status: "idle" });
+    }
+  }
+
+  const subtitle =
+    escalatedConflicts.length > 0
+      ? gt`Lead escalated a decision`
+      : leadHandlingConflicts.length > 0
+        ? gt`Lead resolving conflict…`
+        : hasRoundSummary && state.roundSummary?.appliedToWorkspace
+          ? gt`Applied to workspace`
+          : runningTask
+            ? runningTask.title
+            : total > 0
+              ? gt`${{ done }}/${{ total }} done`
+              : gt`${{ count: team.members.length }} in workgroup`;
+
+  const badgeText =
+    escalatedConflicts.length > 0
+      ? gt`Decision`
+      : total > 0
+        ? `${done}/${total}`
+        : m(statuses[status]);
+
+  return (
+    <section
+      data-agent-team-panel
+      className={cn(
+        "dropdown-glass mx-auto flex w-full max-w-(--chat-content-max-width) flex-col overflow-hidden rounded-xl border text-xs transition-colors",
+        escalatedConflicts.length > 0
+          ? "border-warning/60"
+          : finished && hasRoundSummary
+            ? "border-success/40"
+            : "border-border/60",
+      )}
+    >
+      <button
+        type="button"
+        onClick={onOpenPanel}
+        aria-label={gt`Open workgroup panel`}
+        className="flex w-full cursor-pointer flex-col gap-1.5 px-2.5 py-2 text-left transition-colors hover:bg-muted/50 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+      >
+        <div className="flex min-w-0 items-center gap-1.5">
+          <UsersRoundIcon aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
+          <span className="min-w-0 flex-1 truncate font-medium text-foreground">
+            {state.goal || state.preset || gt`Workgroup`}
+          </span>
+          <Badge
+            size="sm"
+            variant={
+              escalatedConflicts.length > 0
+                ? "warning"
+                : runningTask || leadHandlingConflicts.length > 0
+                  ? "info"
+                  : finished
+                    ? "success"
+                    : "outline"
+            }
+          >
+            {badgeText}
+          </Badge>
+          <PanelRightOpenIcon aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
+        </div>
+
+        <div className="flex min-w-0 items-center gap-2">
+          {visibleMembers.length > 0 ? (
+            <div className="flex shrink-0 items-center -space-x-1">
+              {visibleMembers.map(({ member, status: memberStatus }) => (
+                <WorkgroupMemberAvatar
+                  key={member.id}
+                  environmentId={thread.environmentId}
+                  member={member}
+                  status={memberStatus}
+                  size={16}
+                />
+              ))}
+            </div>
+          ) : null}
+          <span className="min-w-0 flex-1 truncate text-2xs text-muted-foreground">{subtitle}</span>
+        </div>
+
+        {total > 0 ? (
+          <div className="h-1 w-full overflow-hidden rounded-full bg-muted">
+            <div
+              className={cn(
+                "h-full rounded-full transition-all",
+                escalatedConflicts.length > 0
+                  ? "bg-warning"
+                  : finished
+                    ? "bg-success"
+                    : "bg-primary",
+              )}
+              style={{ width: `${Math.max(progressPercent, runningTask ? 12 : 0)}%` }}
+            />
           </div>
-        </CollapsiblePanel>
-      </Collapsible>
+        ) : null}
+      </button>
     </section>
   );
 }

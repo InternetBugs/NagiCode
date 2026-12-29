@@ -821,13 +821,25 @@ function SubagentRowItem(props: {
   );
 }
 
-export function ThreadSubagentsPanel({ threadRef }: { readonly threadRef: ScopedThreadRef }) {
+export function ThreadSubagentsPanel({
+  threadRef,
+  workgroup,
+}: {
+  readonly threadRef: ScopedThreadRef;
+  readonly workgroup?: ReactNode;
+}) {
   const configs = useServerConfigs();
   if (configs.get(threadRef.environmentId) === undefined) return null;
-  return <EnabledThreadSubagentsPanel threadRef={threadRef} />;
+  return <EnabledThreadSubagentsPanel threadRef={threadRef} workgroup={workgroup} />;
 }
 
-function EnabledThreadSubagentsPanel({ threadRef }: { readonly threadRef: ScopedThreadRef }) {
+function EnabledThreadSubagentsPanel({
+  threadRef,
+  workgroup,
+}: {
+  readonly threadRef: ScopedThreadRef;
+  readonly workgroup?: ReactNode;
+}) {
   const gt = useGT();
   const m = useMessages();
   const navigate = useNavigate();
@@ -891,6 +903,15 @@ function EnabledThreadSubagentsPanel({ threadRef }: { readonly threadRef: Scoped
   };
 
   if (overview.rows.length === 0) {
+    if (workgroup) {
+      return (
+        <div data-testid="thread-subagents-panel" className="flex h-full min-h-0 flex-col">
+          <ScrollArea scrollFade className="min-h-0 flex-1">
+            {workgroup}
+          </ScrollArea>
+        </div>
+      );
+    }
     const loadingEmpty =
       familyReadState === "pending" ||
       (familyReadState !== "failed" &&
@@ -965,6 +986,7 @@ function EnabledThreadSubagentsPanel({ threadRef }: { readonly threadRef: Scoped
       >
         <div data-testid="thread-subagents-panel" className="flex h-full min-h-0 flex-col">
           <ScrollArea scrollFade className="min-h-0 flex-1">
+            {workgroup ? <div className="border-b border-border/60">{workgroup}</div> : null}
             <div className="flex flex-col p-1.5">
               <ul aria-label={gt`Subagents`} className="m-0 flex list-none flex-col p-0">
                 {overview.rows.map((row) => (

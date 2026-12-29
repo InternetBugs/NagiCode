@@ -1,3 +1,5 @@
+import { useAtom } from "@effect/atom-react";
+import { AsyncResult } from "effect/reactivity";
 import { T, useGT } from "gt-react-native";
 import * as Dialog from "../../components/ui/Dialog";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
@@ -10,7 +12,10 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppText as Text } from "../../components/ui/AppText";
 import { SymbolView } from "../../components/ui/AppSymbol";
+import { ListActionRow } from "../../components/ui/ListActionRow";
 import { useDeadlinePassed } from "../../lib/clock";
+import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
+import { gitHubAppUpdateAtom } from "../updates/githubAppUpdate";
 import {
   type AppUpdateCheckState,
   isAppUpdateCheckAvailable,
@@ -53,7 +58,7 @@ function AppSettingsSection() {
   const updateInFlight = useRef(false);
   const hiddenUpdateTapCount = useRef(0);
 
-  const version = Constants.expoConfig?.version ?? "0.0.0";
+  const version = Application.nativeApplicationVersion ?? Constants.expoConfig?.version ?? "0.0.0";
   // Match app.config.ts's production fallback to avoid mislabeling builds as development.
   const variant = (Constants.expoConfig?.extra?.appVariant as string | undefined) ?? "production";
   const variantLabel = variant === "production" ? "" : capitalize(variant);
@@ -149,7 +154,44 @@ function AppSettingsSection() {
       ) : (
         versionRow
       )}
+      <GitHubAppUpdateRows version={version} />
     </SettingsSection>
+  );
+}
+
+function GitHubAppUpdateRows({ version }: { readonly version: string }) {
+  const gt = useGT();
+  const [check, checkForUpdate] = useAtom(gitHubAppUpdateAtom);
+  const update = AsyncResult.getOrElse(check, () => null);
+  const status = AsyncResult.isFailure(check)
+    ? gt`Could not check for updates.`
+    : AsyncResult.isSuccess(check) && !update
+      ? gt`You are up to date.`
+      : undefined;
+
+  async function download(url: string) {
+    if (!(await tryOpenExternalUrl(url))) Dialog.alert(gt`Could not open link`);
+  }
+
+  return (
+    <>
+      <ListActionRow
+        icon="arrow.clockwise"
+        label={gt`Check for updates`}
+        detail="GitHub"
+        description={check.waiting ? undefined : status}
+        loading={check.waiting}
+        onPress={() => checkForUpdate(version)}
+      />
+      {update && !check.waiting ? (
+        <ListActionRow
+          icon="arrow.down.circle"
+          label={gt`Download ${{ name: update.version }}`}
+          description={update.name}
+          onPress={() => void download(update.url)}
+        />
+      ) : null}
+    </>
   );
 }
 

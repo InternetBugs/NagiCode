@@ -2,6 +2,8 @@
 
 NagiCode clients and servers can run on different machines and must share a compatible orchestration protocol. When a server or provider is behind, the sidebar update button and **Settings → Environments** handle updates.
 
+Open **Settings → About → Check for Updates** to check [NagiCode releases on GitHub](https://github.com/InternetBugs/NagiCode/releases). The default feed includes published pre-releases with regular version tags such as `v0.2.1`. The desktop app offers to download and install a newer build for your platform. In a browser, open the matching release to get the update for your host.
+
 ## Update everything at once
 
 Click the **Update** button at the bottom of the sidebar (web or desktop) to update outdated providers, behind servers, and the desktop app in one step.
@@ -12,7 +14,7 @@ Click the **Update** button at the bottom of the sidebar (web or desktop) to upd
 
 ## Switch between Stable and Nightly
 
-In the desktop app, change **Settings → About → Update track** to switch connected machines together.
+The NagiCode GitHub feed uses **Latest**. For installations with multiple tracks, use **Settings → About → Update track** to switch connected machines together.
 
 - Moving a background service to an older Stable release requires running `t3 update --channel stable --allow-downgrade` on that host.
 - A switch is blocked if the machine's database has schema changes the target track doesn't support yet. macOS desktop apps must switch on that Mac.
@@ -43,7 +45,7 @@ Open **Settings → Providers** and click **Update now** on individual providers
 ## Mobile updates
 
 - Update connected environments and providers from **Settings → Environments** on mobile.
-- Update the mobile app via the App Store or Google Play (background over-the-air updates apply on next app switch and preserve drafts/queued messages).
+- For a GitHub installation, use **Settings → About → Check for updates**. The phone compares its installed version with the APK or IPA version, which can differ from the desktop version. Tap **Download** to open the package in your browser. Android installs the APK through the system installer. On iOS, sign the IPA with your usual sideloading tool.
 
 ## Troubleshooting
 

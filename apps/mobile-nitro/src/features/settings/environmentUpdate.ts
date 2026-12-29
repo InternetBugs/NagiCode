@@ -34,18 +34,11 @@ const get = (url: string, accept: string) =>
 const findEnvironmentUpdate = Effect.fn("NitroSettings.findEnvironmentUpdate")(function* (
   currentVersion: string,
 ) {
-  const stable = cliReleaseChannelOf(currentVersion) === "stable";
-  const first = stable
-    ? [
-        yield* get(`${CLI_RELEASES_PAGE_URL}/latest`, "application/json").pipe(
-          Effect.flatMap(HttpClientResponse.schemaBodyJson(Release)),
-        ),
-      ]
-    : releasesFromFeed(
-        yield* get(`${CLI_RELEASES_PAGE_URL}.atom`, "application/atom+xml").pipe(
-          Effect.flatMap((response) => response.text),
-        ),
-      );
+  const first = releasesFromFeed(
+    yield* get(`${CLI_RELEASES_PAGE_URL}.atom`, "application/atom+xml").pipe(
+      Effect.flatMap((response) => response.text),
+    ),
+  );
   let result = newerRelease(currentVersion, first);
   for (let page = 1; result === undefined; page++) {
     const releases = yield* get(cliReleaseIndexPageUrl(page), "application/vnd.github+json").pipe(

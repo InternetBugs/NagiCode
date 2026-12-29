@@ -1,5 +1,6 @@
 import { AppState } from "react-native";
 import { describe, expect, it, vi } from "vite-plus/test";
+import { findGitHubAppUpdate } from "./githubAppUpdate";
 
 import {
   createAppUpdateDeferral,
@@ -159,6 +160,41 @@ describe("runAppUpdateCheck", () => {
 
     await runAppUpdateCheck({ client });
     expect(client.checkForUpdateAsync).toHaveBeenCalledTimes(2);
+  });
+});
+
+it("compares the phone package version independently of the GitHub pre-release tag", async () => {
+  const signal = new AbortController().signal;
+  const release = {
+    tag_name: "v0.2.1",
+    draft: false,
+    prerelease: true,
+    assets: [{ name: "NagiCode-2.5.5-android-arm64.apk", state: "uploaded" }],
+  };
+  using _fetch = vi.spyOn(globalThis, "fetch").mockImplementation(async () =>
+    Response.json([
+      { ...release, draft: true, tag_name: "v0.2.2" },
+      {
+        ...release,
+        tag_name: "v0.2.3",
+        assets: [{ name: "NagiCode-2.5.4-android-arm64.apk", state: "uploaded" }],
+      },
+      release,
+      {
+        ...release,
+        tag_name: "v0.1.25",
+        assets: [{ name: "NagiCode-2.5.3-unsigned.ipa", state: "uploaded" }],
+      },
+    ]),
+  );
+  expect(await findGitHubAppUpdate("2.5.4", "android", signal)).toMatchObject({
+    version: "2.5.5",
+    url: "https://github.com/InternetBugs/NagiCode/releases/download/v0.2.1/NagiCode-2.5.5-android-arm64.apk",
+  });
+  expect(await findGitHubAppUpdate("2.5.5", "android", signal)).toBeNull();
+  expect(await findGitHubAppUpdate("2.5.2", "ios", signal)).toMatchObject({
+    version: "2.5.3",
+    url: "https://github.com/InternetBugs/NagiCode/releases/download/v0.1.25/NagiCode-2.5.3-unsigned.ipa",
   });
 });
 

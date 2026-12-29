@@ -300,6 +300,12 @@ jobs:
           EOF
           chmod +x "$shim_dir/xcodebuild"
 
+          cat <<'EOF' > "$shim_dir/command"
+          #!/bin/sh
+          command "$@"
+          EOF
+          chmod +x "$shim_dir/command"
+
           cat <<'EOF' > "${IDROID_GUEST_ROOT}/work/run-guest-tool.sh"
           #!/bin/bash
           set -euo pipefail

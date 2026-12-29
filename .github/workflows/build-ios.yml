@@ -423,7 +423,7 @@ jobs:
           EOF
             sudo chmod 755 "${GUEST_ROOT}/bin/cp"
           fi
-          sudo mkdir -p "${GUEST_ROOT}/d"
+          mkdir -p "${GUEST_ROOT}/work/d"
 
           cat <<'EOF' > "${GUEST_ROOT}/work/build-ios.sh"
           #!/bin/bash
@@ -451,7 +451,7 @@ jobs:
           ' "$expected_scheme")"
           test -n "$scheme"
           echo "Building Xcode scheme: $scheme"
-          derived="/d"
+          derived="/work/d"
           rm -rf "${derived:?}"/*
           run_build() {
             xcodebuild \
@@ -485,7 +485,7 @@ jobs:
           MOBILE_VERSION: ${{ needs.prepare.outputs.mobile_version }}
         run: |
           set -euo pipefail
-          app_path="$(find "${GUEST_ROOT}/d/Build/Products/Release-iphoneos" -maxdepth 1 -name '*.app' | head -n 1)"
+          app_path="$(find "${GUEST_ROOT}/work/d/Build/Products/Release-iphoneos" -maxdepth 1 -name '*.app' | head -n 1)"
           test -n "$app_path"
           stage="$RUNNER_TEMP/ipa-stage"
           rm -rf "$stage"

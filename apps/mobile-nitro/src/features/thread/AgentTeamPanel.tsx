@@ -800,6 +800,8 @@ export function AgentTeamPanel(props: {
   };
 
   const openConflicts = (state.conflicts ?? []).filter((item) => !item.resolved);
+  const escalatedConflicts = openConflicts.filter((item) => item.leadAttempted);
+  const leadHandlingConflicts = openConflicts.filter((item) => !item.leadAttempted);
 
   return (
     <Page>
@@ -813,6 +815,11 @@ export function AgentTeamPanel(props: {
           </Label>
         ) : null}
         {delivered ? <Label>{m(msg("Applied to workspace"))}</Label> : null}
+        {leadHandlingConflicts.length > 0 ? (
+          <Label tone="muted">
+            {m(msg("Lead is resolving a conflict with teammates behind the scenes…"))}
+          </Label>
+        ) : null}
         {state.message ? <Label>{state.message}</Label> : null}
         {error ? <Label tone="error">{error}</Label> : null}
         {busy ? <Label tone="muted">{m(msg("Saving…"))}</Label> : null}
@@ -857,7 +864,7 @@ export function AgentTeamPanel(props: {
       {!target.draft &&
       (enabled || state.tasks.length > 0 || openConflicts.length > 0 || state.roundSummary) ? (
         <>
-          {openConflicts.map((conflict) => (
+          {escalatedConflicts.map((conflict) => (
             <ConflictCard
               key={conflict.id}
               ui={props.ui}

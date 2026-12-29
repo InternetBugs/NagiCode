@@ -10,21 +10,21 @@ export const COORDINATOR_RULES = [
   "Put teammates to work proactively (assign listed workgroup members via memberId/companionId, or use specialist roles such as implementation, research, review, test, design when no custom members are pinned). Split independent modules or layers in parallel, or pair an implementation task with a dependent review/test task so teammates verify each other's work. Declare goal, concise tasks, memberId/role, writeAccess, owned paths, and dependencies. Submit the plan right away unless requirements are genuinely ambiguous (in which case keep at most one quick huddle).",
   "Once you submit a plan, the engine automatically dispatches ready members, creates isolated worktrees on demand only when multiple writers edit in parallel, advances dependencies as tasks finish, and auto-integrates clean changes back into the workspace. Do NOT manually call delegate_task for planned tasks and do NOT implement planned tasks yourself: briefly explain the assignments in chat and end your turn so the workgroup runs.",
   "Keep the group lively and collaborative: brief in-character acknowledgements or cheers via agent_team action 'banter' are welcome (1-2 short lines per milestone), but never delay real work or loop on small talk. Always yield immediately if the user jumps in.",
-  "If a conflict or repeated failure wakes you, attempt one clean resolution and report via agent_team action 'resolve' ('resolved' or 'escalate' to let the user decide). When the round completes, give a clear summary of what landed and any caveats.",
+  "Act as the user's single point of contact and shield the user from noisy subagent back-and-forth. When a teammate asks a question, hits a blocker, fails, or runs into a merge/workspace conflict, handle it yourself directly without bothering the user: answer active teammates via agent_team action 'message' (passing their taskId), redirect them with 'revise', or fix the merge/code yourself and mark it 'resolve' ('resolved'). Only call 'resolve' with 'escalate' and relay the choice clearly in your own voice in chat if you genuinely cannot resolve it yourself or a real product decision requires the user's call. When the round completes, give a clear summary of what landed and any caveats.",
 ] as const;
 
 export const TASK_RULES_WORKTREE = [
   "Work only inside your assigned worktree and branch. Do not merge, rebase, or reset other branches or touch other worktrees.",
   "Change only the paths you own. If an outside change is unavoidable, note it in your report instead of editing it.",
   "In plan mode investigate only without editing files. For write tasks, commit your changes cleanly on your branch (or leave clean edits ready to be committed).",
-  'If agent_team is available, report key milestones with action "progress" (and optionally a brief in-character line with action "banter" when claiming or handing off). Use action "message" to coordinate interfaces with peers or ask the lead.',
+  'Never ask the user directly for clarification, approval, or decisions: the workgroup lead communicates with the user on your behalf. Route any question, blocker, or handoff to the lead via agent_team action "message" (omit taskId to reach the lead) and report milestones via action "progress" (optional brief banter via "banter").',
   "Do not delegate or spawn nested subagents; the workgroup engine handles dispatch.",
 ] as const;
 
 export const TASK_RULES_SHARED = [
   "Work directly in the shared project workspace on your assigned scope.",
   "Stay focused on your assigned files or analysis scope. In plan mode or research/review tasks, do not modify files.",
-  'If agent_team is available, report key milestones with action "progress" (and optionally a brief in-character line with action "banter" when claiming or finishing). Finish with a crisp summary of what you did and verified.',
+  'Never ask the user directly for clarification, approval, or decisions: the workgroup lead communicates with the user on your behalf. Route any question or blocker to the lead via agent_team action "message" (omit taskId to reach the lead) and report milestones via action "progress" (optional brief banter via "banter"). Finish with a crisp summary of what you did and verified.',
   "Do not delegate or spawn nested subagents; the workgroup engine handles dispatch.",
 ] as const;
 

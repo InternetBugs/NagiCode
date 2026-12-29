@@ -1,6 +1,5 @@
 import {
   agentTeamRevertBlockers,
-  type AgentTeamAction,
   type AgentTeamActivityEntry,
   type AgentTeamConflict,
   type AgentTeamMember,
@@ -19,7 +18,6 @@ import {
   CheckCircle2Icon,
   ChevronDownIcon,
   FileDiffIcon,
-  MessageSquareIcon,
   PanelRightOpenIcon,
   PauseIcon,
   PlayIcon,
@@ -28,7 +26,6 @@ import {
   Undo2Icon,
   UsersRoundIcon,
 } from "lucide-react";
-import { useState } from "react";
 import { requestConfirmDialog } from "~/confirmDialog";
 import { cn } from "~/lib/utils";
 import type { getAppModelOptionsForInstance } from "~/modelSelection";
@@ -38,7 +35,6 @@ import { CompanionAvatar } from "../companion/CompanionAvatar";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collapsible";
-import { Textarea } from "../ui/textarea";
 import { ThreadDetailsControl } from "./ThreadDetailsControl";
 import type { ChatAgentTeam } from "./useChatAgentTeam";
 import { WorkgroupMemberAvatar } from "./WorkgroupMemberBar";
@@ -76,9 +72,6 @@ interface PanelProps {
   onInspectTask?: (childThreadId: ThreadId) => void;
   onOpenDiff?: () => void;
 }
-
-type TaskAction = Extract<AgentTeamAction, { type: "task" }>;
-type TaskUpdate = Omit<TaskAction, "type" | "threadId" | "taskId">;
 
 function taskFinished(task: AgentTeamTask) {
   return task.status === "completed" || task.status === "merged" || task.status === "skipped";
@@ -429,12 +422,8 @@ function CompactTaskCard(props: {
   const gt = useGT();
   const m = useMessages();
   const { task, team, thread } = props;
-  const [steering, setSteering] = useState(false);
-  const [note, setNote] = useState("");
   const member = resolveMemberForTask(task, team.members, props.companions);
   const linked = useLinkedThreadOpener(thread, task.remoteChild, task.title);
-  const active = ["starting", "working", "waiting"].includes(task.status);
-  const canRetry = ["failed", "blocked", "cancelled", "reverted"].includes(task.status);
   const canInspect = Boolean(task.childThreadId || linked);
   const latestLine = task.progress
     .split(/\r?\n/)
@@ -442,26 +431,9 @@ function CompactTaskCard(props: {
     .filter(Boolean)
     .at(-1);
 
-  const runTask = (update: TaskUpdate) =>
-    team.run({
-      type: "task",
-      threadId: thread.threadId,
-      taskId: task.id,
-      ...update,
-    });
-
   const handleInspect = () => {
     if (task.childThreadId) props.onInspect(task.childThreadId);
     else linked?.open("primary");
-  };
-
-  const handleSendNote = async () => {
-    const trimmed = note.trim();
-    if (!trimmed) return;
-    if (await runTask({ action: "message", text: trimmed })) {
-      setNote("");
-      setSteering(false);
-    }
   };
 
   return (
@@ -513,75 +485,6 @@ function CompactTaskCard(props: {
           ) : null}
         </div>
       </div>
-
-      {team.canEdit && !taskFinished(task) ? (
-        <div className="flex flex-wrap items-center gap-1 ps-7">
-          {active ? (
-            <Button
-              size="xs"
-              variant="ghost"
-              disabled={team.busy}
-              onClick={() => setSteering(!steering)}
-            >
-              <MessageSquareIcon aria-hidden />
-              <T>Steer</T>
-            </Button>
-          ) : null}
-          {canRetry ? (
-            <Button
-              size="xs"
-              variant="outline"
-              disabled={team.busy}
-              onClick={() => void runTask({ action: "retry" })}
-            >
-              <RotateCcwIcon aria-hidden />
-              <T>Retry</T>
-            </Button>
-          ) : null}
-          {task.status === "paused" ? (
-            <Button
-              size="xs"
-              variant="outline"
-              disabled={team.busy}
-              onClick={() => void runTask({ action: "resume" })}
-            >
-              <PlayIcon aria-hidden />
-              <T>Resume</T>
-            </Button>
-          ) : active ? (
-            <Button
-              size="xs"
-              variant="ghost"
-              disabled={team.busy}
-              onClick={() => void runTask({ action: "stop" })}
-            >
-              <SquareIcon aria-hidden />
-              <T>Stop</T>
-            </Button>
-          ) : null}
-        </div>
-      ) : null}
-
-      {steering && active ? (
-        <div className="flex items-end gap-1.5 ps-7 pt-0.5">
-          <Textarea
-            rows={2}
-            maxLength={4000}
-            value={note}
-            placeholder={gt`Steer ${{ name: member.name }} mid-task...`}
-            onChange={(event) => setNote(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Enter" && !event.shiftKey) {
-                event.preventDefault();
-                void handleSendNote();
-              }
-            }}
-          />
-          <Button size="xs" disabled={team.busy || !note.trim()} onClick={handleSendNote}>
-            <T>Send</T>
-          </Button>
-        </div>
-      ) : null}
     </div>
   );
 }
@@ -595,6 +498,8 @@ export function AgentTeamPanel(props: PanelProps) {
 
   const { tasks, status } = state;
   const openConflicts = (state.conflicts ?? []).filter((conflict) => !conflict.resolved);
+  const escalatedConflicts = openConflicts.filter((conflict) => conflict.leadAttempted);
+  const leadHandlingConflicts = openConflicts.filter((conflict) => !conflict.leadAttempted);
   const hasRoundSummary = state.roundSummary !== null && state.roundSummary !== undefined;
   const hasActivity = (state.activity?.length ?? 0) > 0;
   if (tasks.length === 0 && openConflicts.length === 0 && !hasRoundSummary && !hasActivity) {
@@ -623,7 +528,7 @@ export function AgentTeamPanel(props: PanelProps) {
     >
       <Collapsible
         className="flex min-h-0 flex-col overflow-y-auto overscroll-contain"
-        defaultOpen={status !== "completed" || openConflicts.length > 0 || hasRoundSummary}
+        defaultOpen={status !== "completed" || escalatedConflicts.length > 0 || hasRoundSummary}
       >
         <div className="shrink-0 p-2 pb-1">
           <CollapsibleTrigger render={<ThreadDetailsControl part="row" />}>
@@ -634,9 +539,9 @@ export function AgentTeamPanel(props: PanelProps) {
             <Badge
               size="sm"
               variant={
-                openConflicts.length > 0
+                escalatedConflicts.length > 0
                   ? "warning"
-                  : running > 0
+                  : running > 0 || leadHandlingConflicts.length > 0
                     ? "info"
                     : finished
                       ? "success"
@@ -698,7 +603,16 @@ export function AgentTeamPanel(props: PanelProps) {
 
         <CollapsiblePanel animate={false} className="min-h-10 overflow-y-auto overscroll-contain">
           <div className="flex min-w-0 flex-col gap-2 px-3 pt-1 pb-3 wrap-anywhere">
-            {openConflicts.map((conflict) => (
+            {leadHandlingConflicts.length > 0 ? (
+              <div className="flex items-center gap-2 rounded-lg border border-border/60 bg-muted/40 px-2.5 py-1.5 text-muted-foreground">
+                <BotIcon aria-hidden className="size-3.5 shrink-0 text-primary" />
+                <span>
+                  <T>Lead is resolving a conflict with teammates behind the scenes…</T>
+                </span>
+              </div>
+            ) : null}
+
+            {escalatedConflicts.map((conflict) => (
               <ConflictDecisionCard
                 key={conflict.id}
                 conflict={conflict}

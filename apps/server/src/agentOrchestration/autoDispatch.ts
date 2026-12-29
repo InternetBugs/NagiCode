@@ -362,15 +362,28 @@ export const autoFinalizeRoundLocked = Effect.fn("AgentOrchestration.autoFinaliz
           applied.failure._tag === "AgentOrchestrationGitError"
             ? [...(applied.failure.paths ?? allChangedPaths)]
             : allChangedPaths;
+        const targetTaskId = taskIds.at(-1) ?? "round";
+        const alreadyTried = (team.conflicts ?? []).some(
+          (item) => item.kind === "workspace_conflict" && !item.resolved && item.leadAttempted,
+        );
         const { team: conflicted } = yield* addConflict(deps, threadId, {
-          taskId: taskIds.at(-1) ?? "round",
+          taskId: targetTaskId,
           kind: "workspace_conflict",
-          summary:
-            "Your local working tree has edits that overlap with the team's changes. Choose how to apply or review the diff.",
+          summary: alreadyTried
+            ? "Your local working tree has edits that overlap with the team's changes. Choose how to apply or review the diff."
+            : "Local working tree edits overlap with the team's changes. Lead is resolving the merge.",
           paths,
-          leadAttempted: true,
+          leadAttempted: alreadyTried,
         });
-        yield* deps.store.change(threadId, (current) => ({ ...current, status: "blocked" }));
+        if (alreadyTried) {
+          yield* deps.store.change(threadId, (current) => ({ ...current, status: "blocked" }));
+        } else {
+          yield* wake(
+            deps,
+            conflicted,
+            `Applying the team's integration branch to the workspace hit overlapping local edits on: ${paths.join(", ")}. Resolve this merge yourself without bothering the user if possible, then call agent_team action "resolve" ("resolved"). Only call "escalate" and explain the choice clearly in chat if you genuinely need the user to decide.`,
+          ).pipe(Effect.ignore);
+        }
         return conflicted;
       }
       const finalPaths = applied.success.changedPaths;
@@ -503,15 +516,15 @@ export const progressWorkgroupLocked = Effect.fn("AgentOrchestration.progressWor
           kind: err.reason === "permission" ? "out_of_scope" : "merge_conflict",
           summary: leadAlreadyTried
             ? `Conflict on "${job.title}" needs your decision.`
-            : `Merge conflict on "${job.title}". Lead is attempting an automatic resolution.`,
+            : `Merge conflict on "${job.title}". Lead is resolving it.`,
           paths: conflictPaths,
-          leadAttempted: true,
+          leadAttempted: leadAlreadyTried,
         });
         if (!leadAlreadyTried) {
           yield* wake(
             deps,
             withConflict,
-            `Task "${job.id}" (${job.title}) hit a ${err.reason} conflict on: ${conflictPaths.join(", ")}. Attempt one clean resolution, then call agent_team action "resolve" ("resolved" or "escalate").`,
+            `Task "${job.id}" (${job.title}) hit a ${err.reason} conflict on: ${conflictPaths.join(", ")}. Resolve it autonomously without bothering the user (re-merge, adjust scope, revise/retry the task, or fix the conflict directly), then call agent_team action "resolve" ("resolved"). Only call "escalate" and explain the choice clearly in chat if you genuinely cannot resolve it yourself.`,
           ).pipe(Effect.ignore);
         }
       }
@@ -523,14 +536,14 @@ export const progressWorkgroupLocked = Effect.fn("AgentOrchestration.progressWor
         const { team: withConflict } = yield* addConflict(deps, threadId, {
           taskId: job.id,
           kind: "task_failed",
-          summary: `Task "${job.title}" failed after ${job.attempts} attempt(s) and needs attention.`,
+          summary: `Task "${job.title}" hit an issue after ${job.attempts} attempt(s). Lead is handling recovery.`,
           paths: [...job.changedPaths],
-          leadAttempted: true,
+          leadAttempted: false,
         });
         yield* wake(
           deps,
           withConflict,
-          `Task "${job.id}" (${job.title}) failed repeatedly. Inspect and either revise/retry or call agent_team action "resolve" with resolution "escalate" so the user can decide.`,
+          `Task "${job.id}" (${job.title}) stalled or failed after ${job.attempts} attempt(s). Diagnose and resolve it yourself without bothering the user (answer blockers, revise/retry with clearer guidance, or finish the remaining step yourself), then call agent_team action "resolve" ("resolved"). Only call "escalate" and summarize the decision in chat if you genuinely need the user's input.`,
         ).pipe(Effect.ignore);
       }
     }

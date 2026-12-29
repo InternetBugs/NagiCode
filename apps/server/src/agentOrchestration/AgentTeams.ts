@@ -280,32 +280,57 @@ export const make = (deps: Deps) => {
               available: located.task ? 0 : availableSlots(ledger, team, now),
             };
           case "message": {
-            const from = team.tasks.find((job) => job.childThreadId === caller);
-            if (!from || !occupying(from) || !["running", "draining"].includes(team.status))
+            const isLead = caller === id;
+            const from = isLead
+              ? undefined
+              : team.tasks.find((job) => job.childThreadId === caller);
+            if (
+              (!isLead && (!from || !occupying(from))) ||
+              !["ready", "running", "draining"].includes(team.status)
+            )
               return yield* new AgentTeamError({ reason: "permission" });
             const text = input.text.trim();
-            if (!text || input.taskId === from.id)
+            if (!text || (from && input.taskId === from.id))
               return yield* new AgentTeamError({ reason: "invalid" });
-            const note =
-              '[Workgroup] Technical note from task "' +
-              from.id.replace(/["\s]+/gu, " ") +
-              '": ' +
-              text;
+            if (isLead) {
+              if (!input.taskId) return yield* new AgentTeamError({ reason: "invalid" });
+              const recipient = team.tasks.find((job) => job.id === input.taskId);
+              if (!recipient || !occupying(recipient))
+                return yield* new AgentTeamError({ reason: "missing" });
+              const note = "[Workgroup lead] " + text;
+              yield* steerTask(deps, team, recipient, note, false);
+              const saved = yield* deps.store.change(id, (current) =>
+                addActivity(current, "lead", text, now, {
+                  toTaskId: input.taskId,
+                  kind: "handoff",
+                }),
+              );
+              return toolResult(saved, caller);
+            }
+            const safeFromId = from!.id.replace(/["\s]+/gu, " ");
             if (input.taskId === undefined) {
               if (!deps.threads) return yield* new AgentTeamError({ reason: "unavailable" });
-              yield* send(deps, id, note);
+              const leadNote =
+                '[Workgroup] Message from teammate "' +
+                safeFromId +
+                '" (answer them directly via agent_team action "message" with taskId="' +
+                safeFromId +
+                '" without bothering the user unless truly required): ' +
+                text;
+              yield* send(deps, id, leadNote);
             } else {
               const recipient = team.tasks.find((job) => job.id === input.taskId);
               if (!recipient || !occupying(recipient))
                 return yield* new AgentTeamError({ reason: "missing" });
-              yield* steerTask(deps, team, recipient, note, false);
+              const peerNote = '[Workgroup] Technical note from task "' + safeFromId + '": ' + text;
+              yield* steerTask(deps, team, recipient, peerNote, false);
             }
             const saved = yield* deps.store.change(id, (current) =>
-              addActivity(current, from.id, text, now, {
+              addActivity(current, from!.id, text, now, {
                 toTaskId: input.taskId,
                 kind: "handoff",
-                ...(from.memberId ? { memberId: from.memberId } : {}),
-                ...(from.companionId ? { companionId: from.companionId } : {}),
+                ...(from!.memberId ? { memberId: from!.memberId } : {}),
+                ...(from!.companionId ? { companionId: from!.companionId } : {}),
               }),
             );
             return toolResult(saved, caller);
@@ -387,6 +412,16 @@ export const make = (deps: Deps) => {
             if (planMode && task?.deliverySha !== task?.baseSha)
               return yield* new AgentTeamError({ reason: "permission" });
             const accepted = yield* accept(deps, id, input);
+            yield* deps.store
+              .change(id, (current) => ({
+                ...current,
+                conflicts: (current.conflicts ?? []).map((item) =>
+                  item.taskId === input.taskId && !item.resolved
+                    ? { ...item, resolved: true, leadAttempted: true }
+                    : item,
+                ),
+              }))
+              .pipe(Effect.ignore);
             yield* progressWorkgroupLocked(deps, id);
             return toolResult(
               yield* getTeam(deps, id).pipe(Effect.orElseSucceed(() => accepted)),
@@ -399,6 +434,17 @@ export const make = (deps: Deps) => {
                 ? queueAgain(job, time, input.text)
                 : undefined,
             );
+            yield* deps.store
+              .change(id, (current) => ({
+                ...current,
+                status: current.status === "blocked" ? "running" : current.status,
+                conflicts: (current.conflicts ?? []).map((item) =>
+                  item.taskId === input.taskId && !item.resolved
+                    ? { ...item, resolved: true, leadAttempted: true }
+                    : item,
+                ),
+              }))
+              .pipe(Effect.ignore);
             yield* dispatchReadyTasksLocked(deps, id);
             return toolResult(yield* getTeam(deps, id), caller);
           }

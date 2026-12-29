@@ -11,9 +11,11 @@ import {
   type ProjectId,
   type ProjectScopedServerSettingKey,
   type ProjectSettingsOverrides,
+  type ProviderInstanceId,
   resolveProjectProviderInstanceEnabled,
   resolveTextGenerationSelectionEnabled,
   type ResolvedServerSettings,
+  type RuntimeMode,
   type ServerSettings,
   type T3ProjectFile,
   type ThreadEnvMode,
@@ -238,6 +240,32 @@ export function mergeProjectDisabledSkills(
     else disabled.delete(name.toLowerCase());
   }
   return [...disabled.values()].sort();
+}
+
+/**
+ * Default permission mode for a new thread: a project's explicit override wins,
+ * then the provider instance's own default, then the environment default.
+ */
+export function resolveDefaultRuntimeMode(
+  settings: Pick<
+    ServerSettings,
+    "defaultRuntimeMode" | "projectSettingsOverrides" | "providerInstances"
+  >,
+  projectId: ProjectId | null,
+  instanceId?: ProviderInstanceId | null,
+): RuntimeMode {
+  const projectOverride =
+    projectId === null
+      ? undefined
+      : settings.projectSettingsOverrides?.[projectId]?.defaultRuntimeMode;
+  if (projectOverride !== undefined) return projectOverride;
+  const providerDefault =
+    instanceId != null &&
+    settings.providerInstances !== undefined &&
+    Object.hasOwn(settings.providerInstances, instanceId)
+      ? settings.providerInstances[instanceId]?.defaultRuntimeMode
+      : undefined;
+  return providerDefault ?? settings.defaultRuntimeMode;
 }
 
 /** New name-only projects use their checkout until the first thread, even when the default is worktree. */

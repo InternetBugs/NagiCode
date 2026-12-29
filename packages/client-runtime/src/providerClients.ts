@@ -5,7 +5,9 @@ import {
   isManagedSettingPath,
   isProviderDriverKind,
   ProviderDriverKind,
+  type ProviderInstanceConfig,
   type ProviderInstanceMutation,
+  type RuntimeMode,
   type ServerConfig,
   type ServerProvider,
 } from "@t3tools/contracts";
@@ -134,6 +136,39 @@ export function antigravityTelemetrySetting(
         instance: { ...instance, config: { ...config, allowTelemetry } },
       } satisfies ProviderInstanceMutation,
     }),
+  };
+}
+
+export function providerDefaultRuntimeModeSetting(
+  server: Pick<ServerConfig, "settings" | "managedPolicy">,
+  { driver, instanceId }: Pick<ServerProvider, "driver" | "instanceId">,
+) {
+  const existing = Object.hasOwn(server.settings.providerInstances, instanceId)
+    ? server.settings.providerInstances[instanceId]
+    : undefined;
+  const instance: ProviderInstanceConfig = existing ?? { driver };
+  return {
+    value: instance.defaultRuntimeMode,
+    inheritedDefault: server.settings.defaultRuntimeMode,
+    managed:
+      isManagedSettingPath(server.managedPolicy, "defaultRuntimeMode") ||
+      isManagedSettingPath(
+        server.managedPolicy,
+        `providerInstances.${instanceId}.defaultRuntimeMode`,
+      ),
+    update: (defaultRuntimeMode: RuntimeMode | undefined) => {
+      const { defaultRuntimeMode: _omit, ...rest } = instance;
+      const nextInstance: ProviderInstanceConfig =
+        defaultRuntimeMode === undefined ? rest : { ...rest, defaultRuntimeMode };
+      return {
+        patch: {},
+        providerInstanceMutation: {
+          operation: "upsert",
+          instanceId,
+          instance: nextInstance,
+        } satisfies ProviderInstanceMutation,
+      };
+    },
   };
 }
 

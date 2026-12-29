@@ -9,6 +9,7 @@ import { createModelSelection } from "./model.ts";
 import {
   clearProjectSettingsOverrides,
   hasProjectSettingsOverrides,
+  resolveDefaultRuntimeMode,
   resolveNewThreadEnvMode,
   resolveProjectSettings,
   resolveSendEnvMode,
@@ -18,6 +19,36 @@ import { applyServerSettingsPatch } from "./serverSettings.ts";
 
 const projectId = ProjectId.make("project-a");
 const otherProjectId = ProjectId.make("project-b");
+
+describe("resolveDefaultRuntimeMode", () => {
+  it("resolves project override, then provider default, then environment default", () => {
+    const claude = ProviderInstanceId.make("claudeAgent");
+    const agy = ProviderInstanceId.make("antigravity");
+    const codex = ProviderInstanceId.make("codex");
+    const settings = {
+      ...DEFAULT_SERVER_SETTINGS,
+      defaultRuntimeMode: "auto-accept-edits" as const,
+      providerInstances: {
+        [claude]: {
+          driver: ProviderDriverKind.make("claudeAgent"),
+          defaultRuntimeMode: "auto" as const,
+        },
+        [agy]: {
+          driver: ProviderDriverKind.make("antigravity"),
+          defaultRuntimeMode: "full-access" as const,
+        },
+      },
+      projectSettingsOverrides: {
+        [projectId]: { defaultRuntimeMode: "approval-required" as const },
+      },
+    };
+    expect(resolveDefaultRuntimeMode(settings, otherProjectId, claude)).toBe("auto");
+    expect(resolveDefaultRuntimeMode(settings, otherProjectId, agy)).toBe("full-access");
+    expect(resolveDefaultRuntimeMode(settings, otherProjectId, codex)).toBe("auto-accept-edits");
+    expect(resolveDefaultRuntimeMode(settings, null, claude)).toBe("auto");
+    expect(resolveDefaultRuntimeMode(settings, projectId, agy)).toBe("approval-required");
+  });
+});
 
 describe("resolveSendEnvMode", () => {
   // regression: #21404 non-git projects send from the current checkout, git repos keep their mode

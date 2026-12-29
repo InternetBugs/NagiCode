@@ -47,7 +47,7 @@ describe("Antigravity process environment", () => {
     browserCommand: "managed-browser-helper",
   };
 
-  it("runs `agy acp` with an isolated profile without changing the base environment", () => {
+  it("disables telemetry and isolates the `agy acp` profile without changing the base environment", () => {
     const baseEnv = {
       HOME: "/home/developer",
       PATH: "/usr/bin",
@@ -74,17 +74,25 @@ describe("Antigravity process environment", () => {
       CUSTOM_SETTING: "keep-this",
     };
     const original = { ...baseEnv };
-    const spawn = buildAntigravityAcpSpawnInput({
+    const input = {
       installation: { executablePath: "/usr/bin/agy" },
       profile,
       cwd: "/project",
       baseEnv,
-    });
+    };
+    const spawn = buildAntigravityAcpSpawnInput(input);
 
     expect(baseEnv).toEqual(original);
     expect(spawn).toEqual({
       command: "/usr/bin/agy",
-      args: ["acp", "--gemini-dir", profile.geminiHome, "--app-data-dir", "antigravity-acp"],
+      args: [
+        "acp",
+        "--disable-telemetry",
+        "--gemini-dir",
+        profile.geminiHome,
+        "--app-data-dir",
+        "antigravity-acp",
+      ],
       cwd: "/project",
       extendEnv: false,
       env: {
@@ -101,6 +109,9 @@ describe("Antigravity process environment", () => {
         ELECTRON_RUN_AS_NODE: "1",
       },
     });
+    expect(buildAntigravityAcpSpawnInput({ ...input, allowTelemetry: true }).args).not.toContain(
+      "--disable-telemetry",
+    );
   });
 
   it("passes only the configured method's credential and keeps the GCP pair out of the environment", () => {

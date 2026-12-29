@@ -582,12 +582,14 @@ export function buildAntigravityAcpSpawnInput(input: {
   readonly cwd: string;
   readonly baseEnv?: NodeJS.ProcessEnv;
   readonly auth?: AntigravityAuthConfig;
+  readonly allowTelemetry?: boolean;
   readonly logFile?: string | undefined;
 }): AcpSessionRuntime.AcpSpawnInput {
   return {
     command: input.installation.executablePath,
     args: [
       "acp",
+      ...(input.allowTelemetry ? [] : ["--disable-telemetry"]),
       "--gemini-dir",
       input.profile.geminiHome,
       "--app-data-dir",

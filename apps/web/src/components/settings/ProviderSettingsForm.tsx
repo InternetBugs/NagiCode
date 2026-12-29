@@ -114,6 +114,7 @@ const PACKAGE_FIELD_TEXT: ReadonlyMap<string, string | Msg> = new Map([
   ["API key", msg("API key")],
   ["GCP project", msg("GCP project")],
   ["GCP location", msg("GCP location")],
+  ["Allow telemetry", msg("Allow telemetry")],
   ["ACP source", msg("ACP source")],
   ["Registry agent ID", msg("Registry agent ID")],
   ["Executable override", msg("Executable override")],
@@ -178,6 +179,12 @@ const PACKAGE_FIELD_TEXT: ReadonlyMap<string, string | Msg> = new Map([
   [
     "Region for Gemini Enterprise or Agent Platform.",
     msg("Region for Gemini Enterprise or Agent Platform."),
+  ],
+  [
+    "When enabled, Antigravity follows your account’s telemetry setting. Changes apply on the next launch.",
+    msg(
+      "When enabled, Antigravity follows your account’s telemetry setting. Changes apply on the next launch.",
+    ),
   ],
   [
     "Custom ACP executable. Leave empty to select automatically.",

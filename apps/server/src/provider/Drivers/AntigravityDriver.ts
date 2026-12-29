@@ -690,6 +690,7 @@ export const AntigravityDriver: ProviderDriver<
           cwd,
           baseEnv: { ...baseEnv, NAGICODE_AGY_PROGRESS: chat ? "1" : "0" },
           auth,
+          allowTelemetry: settings.allowTelemetry,
           logFile,
         }),
       };

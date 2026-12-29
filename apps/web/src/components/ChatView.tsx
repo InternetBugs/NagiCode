@@ -4883,7 +4883,10 @@ export default function ChatView(props: ChatViewProps) {
                     !rightPanelMaximized &&
                     !isThreadFindActive &&
                     agentTeam.state &&
-                    (agentTeam.state.status !== "off" || agentTeam.state.tasks.length > 0) ? (
+                    (agentTeam.state.tasks.length > 0 ||
+                      (agentTeam.state.conflicts?.some((item) => !item.resolved) ?? false) ||
+                      agentTeam.state.roundSummary != null ||
+                      (agentTeam.state.activity?.length ?? 0) > 0) ? (
                       <AgentTeamPanel
                         key={routeThreadKey}
                         team={agentTeam}
@@ -4893,6 +4896,8 @@ export default function ChatView(props: ChatViewProps) {
                         settings={settings}
                         defaultModel={activeThread.modelSelection}
                         onOpenThread={onOpenRelatedThreadStable}
+                        onInspectTask={inspectWorkgroupTaskStable}
+                        {...(isGitRepo ? { onOpenDiff: openChangesFromThreadPanelStable } : {})}
                       />
                     ) : null
                   }

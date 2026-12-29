@@ -162,7 +162,9 @@ export function useThreadPicks(ref: ThreadRef | null) {
     runtimeMode:
       settings.runtimeMode ??
       shell?.runtimeMode ??
-      (draftProjectId ? defaultNewThreadRuntimeMode(config, project) : "full-access"),
+      (draftProjectId
+        ? defaultNewThreadRuntimeMode(config, project, selection?.instanceId ?? null)
+        : "full-access"),
   };
 }
 const NO_SHELL = Atom.make(null);

@@ -13865,5 +13865,9 @@
   "5bd9e28e9b62f833": "Diese Verbindung erlaubt nur Lesezugriff. Bitte den Host um die Berechtigung, einen Chat zu starten.",
   "e3a05286d2daa650": "Kürze deine Frage auf höchstens 500 Zeichen.",
   "9f2a43af80632028": "Neuer Seitenchat",
-  "477850c2e588881f": "Anhang hinzufügen oder einen Seitenchat starten"
+  "477850c2e588881f": "Anhang hinzufügen oder einen Seitenchat starten",
+  "e5d8ec9d3fe5e83b": ["Standard verwenden (", ["mode"], ")"],
+  "5c9f8fcad2731c68": ["Folgt dem allgemeinen Standard (", ["mode"], ")."],
+  "e70517efce8ffad3": "Standardberechtigungen konnten nicht aktualisiert werden.",
+  "c530e868e9d14509": ["Standardberechtigungen: ", ["mode"]]
 }

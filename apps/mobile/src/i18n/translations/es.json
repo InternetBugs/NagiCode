@@ -13847,5 +13847,9 @@
   "5bd9e28e9b62f833": "Esta conexión es de solo lectura. Pide al anfitrión permiso para iniciar un chat.",
   "e3a05286d2daa650": "Acorta la pregunta a 500 caracteres o menos.",
   "9f2a43af80632028": "Nuevo chat lateral",
-  "477850c2e588881f": "Añade un archivo adjunto o inicia un chat lateral"
+  "477850c2e588881f": "Añade un archivo adjunto o inicia un chat lateral",
+  "e5d8ec9d3fe5e83b": ["Usar valor predeterminado (", ["mode"], ")"],
+  "5c9f8fcad2731c68": ["Sigue el valor predeterminado general (", ["mode"], ")."],
+  "e70517efce8ffad3": "No se pudieron actualizar los permisos predeterminados.",
+  "c530e868e9d14509": ["Permisos predeterminados: ", ["mode"]]
 }

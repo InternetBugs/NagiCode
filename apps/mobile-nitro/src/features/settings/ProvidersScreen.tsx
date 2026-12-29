@@ -1,6 +1,10 @@
 import { useAtomValue } from "@effect/atom-react";
+import { managedRuntimeModeDenial } from "@t3tools/client-runtime/contract-labels";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
-import { antigravityTelemetrySetting } from "@t3tools/client-runtime/provider-clients";
+import {
+  antigravityTelemetrySetting,
+  providerDefaultRuntimeModeSetting,
+} from "@t3tools/client-runtime/provider-clients";
 import {
   isAtomCommandInterrupted,
   runAtomCommand,
@@ -11,12 +15,14 @@ import {
   AuthProvidersManageScope,
   isManagedDriverAllowed,
   PROVIDER_DISPLAY_NAMES,
+  RuntimeMode,
   type ProviderAuthResponse,
   type ServerProvider,
 } from "@t3tools/contracts";
+import * as Schema from "effect/Schema";
 import { AsyncResult } from "effect/reactivity";
 import { msg } from "gt-i18n";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Text, View } from "nitro-ui-renderer";
 
 import { useMessages } from "../../i18n/messages.ts";
@@ -25,6 +31,8 @@ import { environmentPresentations } from "../../state/environments.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
 import { serverEnvironment, useEnvironmentScope } from "../../state/server.ts";
 import { GroupedRow, GroupedSection } from "../../ui/Grouped.tsx";
+import { Icon } from "../../ui/Icon.tsx";
+import { MenuOverlay, type MenuItem } from "../../ui/MenuButton.tsx";
 import { OpenLink } from "../../ui/OpenLink.tsx";
 import { Pressable } from "../../ui/Pressable.tsx";
 import { useTheme } from "../../ui/theme.ts";
@@ -69,6 +77,9 @@ function EnvironmentProviders(props: {
   const claudeAccounts = props.providers.filter(
     (provider) => provider.driver === CLAUDE_DRIVER && !canManageProvider(provider),
   );
+  const otherProviders = props.providers.filter(
+    (provider) => provider.driver !== CLAUDE_DRIVER && !canManageProvider(provider),
+  );
   const canAddClaude = isManagedDriverAllowed(
     props.target.serverConfig.managedPolicy,
     CLAUDE_DRIVER,
@@ -92,7 +103,7 @@ function EnvironmentProviders(props: {
       {accounts.map((provider) => (
         <ProviderAccount key={provider.instanceId} environment={props.target} provider={provider} />
       ))}
-      {accounts.length === 0 && claudeAccounts.length === 0 ? (
+      {accounts.length === 0 && claudeAccounts.length === 0 && otherProviders.length === 0 ? (
         <TextBlock
           lines={[m(msg("Configure a provider with in-app sign-in in web or desktop Settings."))]}
         />
@@ -100,8 +111,194 @@ function EnvironmentProviders(props: {
       {claudeAccounts.map((provider) => (
         <ClaudeAccount key={provider.instanceId} environment={props.target} provider={provider} />
       ))}
+      {otherProviders.map((provider) => (
+        <OtherProviderPermissions
+          key={provider.instanceId}
+          environment={props.target}
+          provider={provider}
+        />
+      ))}
       {canAddClaude ? <AddClaudeAccount key="add-claude" environment={props.target} /> : null}
     </GroupedSection>
+  );
+}
+
+const isRuntimeMode = Schema.is(RuntimeMode);
+
+const PROVIDER_RUNTIME_MODE_CHOICES: ReadonlyArray<{
+  readonly mode: RuntimeMode;
+  readonly label: string;
+  readonly description: string;
+}> = [
+  {
+    mode: "approval-required",
+    label: msg("Supervised"),
+    description: msg("Ask before commands and file changes."),
+  },
+  {
+    mode: "auto-accept-edits",
+    label: msg("Auto-accept edits"),
+    description: msg("Auto-approve edits, ask before other actions."),
+  },
+  {
+    mode: "auto",
+    label: msg("Auto"),
+    description: msg("Supported providers approve routine actions; others still ask."),
+  },
+  {
+    mode: "full-access",
+    label: msg("Full access"),
+    description: msg("Allow commands and edits without prompts."),
+  },
+];
+
+export function ProviderDefaultPermissionsRow(props: {
+  readonly environment: SettingsTarget;
+  readonly provider: ServerProvider;
+  readonly disabled?: boolean;
+}) {
+  const { environment, provider } = props;
+  const m = useMessages();
+  const theme = useTheme();
+  const canUpdate = useAtomValue(
+    serverEnvironment.mutateProviderInstance.permissionAtom(environment.environmentId),
+  );
+  const setting = providerDefaultRuntimeModeSetting(environment.serverConfig, provider);
+  const [pending, setPending] = useState(false);
+  const pendingRef = useRef(false);
+  const [error, setError] = useState<string | null>(null);
+  const inheritedLabel = m(
+    PROVIDER_RUNTIME_MODE_CHOICES.find((choice) => choice.mode === setting.inheritedDefault)
+      ?.label ?? PROVIDER_RUNTIME_MODE_CHOICES[0]!.label,
+  );
+  const selectedChoice =
+    setting.value === undefined
+      ? undefined
+      : PROVIDER_RUNTIME_MODE_CHOICES.find((choice) => choice.mode === setting.value);
+  const detail = selectedChoice
+    ? m(selectedChoice.label)
+    : m(msg`Use default (${{ mode: inheritedLabel }})`);
+  const disabled = props.disabled === true || pending || !canUpdate || setting.managed;
+  const items: ReadonlyArray<MenuItem> = [
+    {
+      id: "default",
+      title: m(msg("Use default")),
+      subtitle: m(msg`Follows the general default (${{ mode: inheritedLabel }}).`),
+      group: "",
+      on: setting.value === undefined,
+    },
+    ...PROVIDER_RUNTIME_MODE_CHOICES.map((choice) => {
+      const denial = managedRuntimeModeDenial(
+        environment.serverConfig.managedPolicy,
+        choice.mode,
+        m,
+      );
+      return {
+        id: choice.mode,
+        title: m(choice.label),
+        subtitle: denial ?? m(choice.description),
+        group: "",
+        on: setting.value === choice.mode,
+        ...(denial === undefined ? {} : { disabled: true }),
+      };
+    }),
+  ];
+  const save = (nextMode: RuntimeMode | undefined) => {
+    if (pendingRef.current || nextMode === setting.value) return;
+    pendingRef.current = true;
+    setPending(true);
+    setError(null);
+    void runAtomCommand(
+      appAtomRegistry,
+      serverEnvironment.mutateProviderInstance,
+      { environmentId: environment.environmentId, input: setting.update(nextMode) },
+      { reportFailure: false, reportDefect: false },
+    ).then((result) => {
+      pendingRef.current = false;
+      setPending(false);
+      if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
+        const failure = squashAtomCommandFailure(result);
+        setError(
+          failure instanceof Error
+            ? (errorDisplayMessage(failure, m) ?? failure.message)
+            : m(msg("Could not update default permissions.")),
+        );
+      }
+    });
+  };
+  return (
+    <View>
+      <View
+        layout={{
+          flexDirection: "row",
+          alignItems: "center",
+          gap: 12,
+          minHeight: 48,
+          paddingLeft: 18,
+          paddingRight: 18,
+          paddingTop: 10,
+          paddingBottom: 10,
+        }}
+      >
+        <Text
+          fontSize={17}
+          color={disabled ? theme.tertiary : theme.foreground}
+          numberOfLines={1}
+          layout={{ flex: 1 }}
+        >
+          {m(msg("Default permissions"))}
+        </Text>
+        <Text fontSize={15} color={disabled ? theme.tertiary : theme.secondary} numberOfLines={1}>
+          {detail}
+        </Text>
+        <Icon
+          name="chevron.up.chevron.down"
+          size={14}
+          color={disabled ? theme.tertiary : theme.secondary}
+        />
+        {disabled ? null : (
+          <MenuOverlay
+            items={items}
+            accessibilityTitle={m(msg`Default permissions: ${{ mode: detail }}`)}
+            onSelect={(id) => {
+              if (id === "default") save(undefined);
+              else if (isRuntimeMode(id)) save(id);
+            }}
+          />
+        )}
+      </View>
+      {error === null ? null : <TextBlock lines={[error]} tone="danger" />}
+    </View>
+  );
+}
+
+function OtherProviderPermissions(props: {
+  readonly environment: SettingsTarget;
+  readonly provider: ServerProvider;
+}) {
+  const m = useMessages();
+  const { environment, provider } = props;
+  const providerName = PROVIDER_DISPLAY_NAMES[provider.driver] ?? provider.driver;
+  const name = provider.displayName ?? providerName;
+  const status = !provider.enabled
+    ? m(msg("Turned off"))
+    : !provider.installed
+      ? m(msg("Not installed"))
+      : null;
+  return (
+    <View>
+      <ProviderAccountSummary
+        provider={provider}
+        name={name}
+        status={
+          name === providerName || provider.driver === "acpRegistry"
+            ? status
+            : [providerName, status].filter(Boolean).join(" · ")
+        }
+        email={undefined}
+      />
+      <ProviderDefaultPermissionsRow environment={environment} provider={provider} />
+    </View>
   );
 }
 
@@ -420,6 +617,11 @@ function ProviderAccount(props: {
           }}
         />
       ) : null}
+      <ProviderDefaultPermissionsRow
+        environment={environment}
+        provider={provider}
+        disabled={active || pending}
+      />
       {error !== null || authError !== null ? (
         <TextBlock lines={[error ?? authError]} tone="danger" />
       ) : null}

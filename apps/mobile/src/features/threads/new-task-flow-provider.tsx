@@ -3,6 +3,7 @@ import { orderPinnedEnvironmentsFirst } from "@t3tools/client-runtime/state/pres
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { msg, useMessages } from "gt-react-native";
 import { resolveNewThreadModelSelection } from "@t3tools/shared/usageLimits";
+import { resolveDefaultRuntimeMode } from "@t3tools/shared/projectSettings";
 import { trimMessageText } from "@t3tools/shared/model";
 import { subscribeAppActive } from "../../lib/appState";
 import { useNowMinuteMs } from "../../lib/clock";
@@ -471,13 +472,7 @@ export function NewTaskFlowProvider(
   );
   const startFromOrigin =
     isGitRepo && (draftStartFromOrigin ?? projectSettings.settings.newWorktreesStartFromOrigin);
-  const defaultRuntimeMode = projectSettings.settings.defaultRuntimeMode;
   const managedPolicy = selectedEnvironmentServerConfig?.managedPolicy;
-  const runtimeMode = resolveNewThreadRuntimeMode(
-    selectedProjectDraft.runtimeMode,
-    defaultRuntimeMode,
-    managedPolicy,
-  );
 
   // Antigravity keeps unavailable selections so sign-out or a catalog change
   // cannot switch the user's model.
@@ -524,6 +519,16 @@ export function NewTaskFlowProvider(
   const selectedModelKey = selectedModel
     ? `${selectedModel.instanceId}:${selectedModel.model}`
     : null;
+  const defaultRuntimeMode = resolveDefaultRuntimeMode(
+    projectSettings.settings,
+    selectedProject?.id ?? null,
+    selectedModel?.instanceId ?? null,
+  );
+  const runtimeMode = resolveNewThreadRuntimeMode(
+    selectedProjectDraft.runtimeMode,
+    defaultRuntimeMode,
+    managedPolicy,
+  );
 
   const selectedModelOption =
     modelOptions.find(
@@ -887,7 +892,11 @@ export function NewTaskFlowProvider(
       modelSelection: draftModelSelection,
       runtimeMode: resolveNewThreadRuntimeMode(
         draft.runtimeMode,
-        defaultRuntimeMode,
+        resolveDefaultRuntimeMode(
+          projectSettings.settings,
+          selectedProject.id,
+          draftModelSelection.instanceId,
+        ),
         managedPolicy,
       ),
       interactionMode: DEFAULT_PROVIDER_INTERACTION_MODE,

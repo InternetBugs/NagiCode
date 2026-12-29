@@ -24,6 +24,7 @@ import { Menu } from "../../components/ui/Menu";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { claudeConfigDir, planClaudeAccountSave, type ClaudeAccountDraft } from "./claude-accounts";
+import { ProviderDefaultPermissionsRow } from "./SettingsProviderAccountsRouteScreen";
 import type { SettingsTarget } from "./settings-environment-filter";
 
 function useProviderInstanceMutation(environment: SettingsTarget) {
@@ -159,11 +160,20 @@ export function ClaudeAccount({
           initial={{ name: instance?.displayName ?? "", configDir }}
           onDone={() => setEditing(false)}
         />
-      ) : error ? (
-        <Text accessibilityRole="alert" className="px-4 pb-3 text-danger-foreground">
-          {error}
-        </Text>
-      ) : null}
+      ) : (
+        <>
+          <ProviderDefaultPermissionsRow
+            environment={environment}
+            provider={provider}
+            disabled={pending}
+          />
+          {error ? (
+            <Text accessibilityRole="alert" className="px-4 pb-3 text-danger-foreground">
+              {error}
+            </Text>
+          ) : null}
+        </>
+      )}
     </View>
   );
 }

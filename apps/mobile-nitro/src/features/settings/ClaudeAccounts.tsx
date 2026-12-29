@@ -29,6 +29,7 @@ import {
   planClaudeAccountSave,
   type ClaudeAccountDraft,
 } from "./claudeAccounts.ts";
+import { ProviderDefaultPermissionsRow } from "./ProvidersScreen.tsx";
 import type { SettingsTarget } from "./EnvironmentPicker.tsx";
 
 function useProviderInstanceMutation(environment: SettingsTarget) {
@@ -163,16 +164,25 @@ export function ClaudeAccount(props: {
           initial={{ name: instance?.displayName ?? "", configDir }}
           onDone={() => setEditing(false)}
         />
-      ) : error !== null ? (
-        <Text
-          fontSize={15}
-          color={theme.danger}
-          numberOfLines={0}
-          layout={{ paddingLeft: 18, paddingRight: 18, paddingBottom: 12 }}
-        >
-          {error}
-        </Text>
-      ) : null}
+      ) : (
+        <>
+          <ProviderDefaultPermissionsRow
+            environment={environment}
+            provider={provider}
+            disabled={pending}
+          />
+          {error !== null ? (
+            <Text
+              fontSize={15}
+              color={theme.danger}
+              numberOfLines={0}
+              layout={{ paddingLeft: 18, paddingRight: 18, paddingBottom: 12 }}
+            >
+              {error}
+            </Text>
+          ) : null}
+        </>
+      )}
     </View>
   );
 }

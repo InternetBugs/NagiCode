@@ -13831,5 +13831,9 @@
   "5bd9e28e9b62f833": "Esta conexão é somente leitura. Peça ao anfitrião permissão para iniciar uma conversa.",
   "e3a05286d2daa650": "Reduza a pergunta para até 500 caracteres.",
   "9f2a43af80632028": "Novo chat lateral",
-  "477850c2e588881f": "Adicione um anexo ou inicie um chat lateral"
+  "477850c2e588881f": "Adicione um anexo ou inicie um chat lateral",
+  "e5d8ec9d3fe5e83b": ["Usar padrão (", ["mode"], ")"],
+  "5c9f8fcad2731c68": ["Segue o padrão geral (", ["mode"], ")."],
+  "e70517efce8ffad3": "Não foi possível atualizar as permissões padrão.",
+  "c530e868e9d14509": ["Permissões padrão: ", ["mode"]]
 }

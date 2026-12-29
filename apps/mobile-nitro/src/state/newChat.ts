@@ -10,11 +10,12 @@ import {
   type ModelSelection,
   type OrchestrationMessageContext,
   ProjectId,
+  type ProviderInstanceId,
   type RuntimeMode,
   type ServerConfig,
   ThreadId,
 } from "@t3tools/contracts";
-import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
+import { resolveDefaultRuntimeMode, resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import { resolveNewThreadModelSelection } from "@t3tools/shared/usageLimits";
 import { Atom } from "effect/reactivity";
 import { msg } from "gt-i18n";
@@ -175,8 +176,13 @@ export function defaultNewThreadModel(
 export function defaultNewThreadRuntimeMode(
   config: ServerConfig | null,
   project: EnvironmentProject | null,
+  instanceId?: ProviderInstanceId | null,
 ): RuntimeMode {
-  return projectSettingsOf(config, project).defaultRuntimeMode;
+  return resolveDefaultRuntimeMode(
+    config?.settings ?? DEFAULT_SERVER_SETTINGS,
+    project?.id ?? null,
+    instanceId,
+  );
 }
 
 export function defaultWorkspaceMode(
@@ -226,7 +232,7 @@ export async function startNewChat(input: {
     settings.runtimeMode !== undefined &&
     managedRuntimeModeDenial(config?.managedPolicy, settings.runtimeMode) === undefined
       ? settings.runtimeMode
-      : defaultNewThreadRuntimeMode(config, project);
+      : defaultNewThreadRuntimeMode(config, project, modelSelection.instanceId);
   const canWorktree = input.isGitRepo !== false || input.tracksGitRepositories;
   const workspaceMode = canWorktree
     ? (draft.workspaceMode ?? defaultWorkspaceMode(config, project))

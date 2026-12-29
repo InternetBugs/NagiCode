@@ -13640,5 +13640,9 @@
   "5bd9e28e9b62f833": "This connection is read-only. Ask the host for permission to start a chat.",
   "e3a05286d2daa650": "Shorten your question to 500 characters or fewer.",
   "9f2a43af80632028": "New side chat",
-  "477850c2e588881f": "Add an attachment or start a side chat"
+  "477850c2e588881f": "Add an attachment or start a side chat",
+  "e5d8ec9d3fe5e83b": ["Use default (", ["mode"], ")"],
+  "5c9f8fcad2731c68": ["Follows the general default (", ["mode"], ")."],
+  "e70517efce8ffad3": "Could not update default permissions.",
+  "c530e868e9d14509": ["Default permissions: ", ["mode"]]
 }

@@ -1,6 +1,10 @@
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
-import { antigravityTelemetrySetting } from "@t3tools/client-runtime/provider-clients";
-import { T, useGT, Var } from "gt-react-native";
+import {
+  antigravityTelemetrySetting,
+  providerDefaultRuntimeModeSetting,
+} from "@t3tools/client-runtime/provider-clients";
+import { T, useGT, useMessages, Var } from "gt-react-native";
+import * as Schema from "effect/Schema";
 import * as Dialog from "../../components/ui/Dialog";
 import {
   isAtomCommandInterrupted,
@@ -11,6 +15,7 @@ import {
   AuthProvidersManageScope,
   isManagedDriverAllowed,
   PROVIDER_DISPLAY_NAMES,
+  RuntimeMode,
   type ProviderAuthResponse,
   type ServerProvider,
 } from "@t3tools/contracts";
@@ -33,6 +38,11 @@ import { serverEnvironment } from "../../state/server";
 import { useEnvironmentsWithScope } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { ListActionRow as SettingsActionRow } from "../../components/ui/ListActionRow";
+import { ListRowLayout } from "../../components/ui/ListRowLayout";
+import {
+  RUNTIME_MODE_CHOICES,
+  withManagedRuntimeModeLimits,
+} from "../threads/thread-settings-options";
 import { SettingsSection } from "./components/SettingsSection";
 import { SettingsSwitchRow } from "./components/SettingsSwitchRow";
 import { AddClaudeAccount, ClaudeAccount } from "./ClaudeAccounts";
@@ -80,6 +90,9 @@ function EnvironmentProviders({
   const claudeAccounts = providers.filter(
     (provider) => provider.driver === CLAUDE_DRIVER && !canManageProvider(provider),
   );
+  const otherProviders = providers.filter(
+    (provider) => provider.driver !== CLAUDE_DRIVER && !canManageProvider(provider),
+  );
   const canAddClaude = isManagedDriverAllowed(
     environment.serverConfig.managedPolicy,
     CLAUDE_DRIVER,
@@ -94,7 +107,7 @@ function EnvironmentProviders({
           divider={index > 0}
         />
       ))}
-      {accounts.length === 0 && claudeAccounts.length === 0 ? (
+      {accounts.length === 0 && claudeAccounts.length === 0 && otherProviders.length === 0 ? (
         <Text className="p-4 text-foreground-muted">
           <T>Configure a provider with in-app sign-in in web or desktop Settings.</T>
         </Text>
@@ -107,8 +120,160 @@ function EnvironmentProviders({
           divider={accounts.length + index > 0}
         />
       ))}
+      {otherProviders.map((provider, index) => (
+        <OtherProviderPermissions
+          key={provider.instanceId}
+          environment={environment}
+          provider={provider}
+          divider={accounts.length + claudeAccounts.length + index > 0}
+        />
+      ))}
       {canAddClaude ? <AddClaudeAccount environment={environment} /> : null}
     </>
+  );
+}
+
+const isRuntimeMode = Schema.is(RuntimeMode);
+
+export function ProviderDefaultPermissionsRow({
+  environment,
+  provider,
+  disabled = false,
+}: {
+  readonly environment: SettingsTarget;
+  readonly provider: ServerProvider;
+  readonly disabled?: boolean;
+}) {
+  const gt = useGT();
+  const resolve = useMessages();
+  const updateInstance = useAtomCommand(serverEnvironment.mutateProviderInstance, {
+    reportFailure: false,
+    reportDefect: false,
+  });
+  const canUpdate = useAtomValue(
+    serverEnvironment.mutateProviderInstance.permissionAtom(environment.environmentId),
+  );
+  const setting = providerDefaultRuntimeModeSetting(environment.serverConfig, provider);
+  const [pending, setPending] = useState(false);
+  const pendingRef = useRef(false);
+  const [error, setError] = useState<string | null>(null);
+  const choices = withManagedRuntimeModeLimits(
+    RUNTIME_MODE_CHOICES,
+    [environment.serverConfig.managedPolicy],
+    resolve,
+  );
+  const inheritedLabel = resolve(
+    RUNTIME_MODE_CHOICES.find((choice) => choice.mode === setting.inheritedDefault)?.label ??
+      RUNTIME_MODE_CHOICES[0]!.label,
+  );
+  const selectedChoice =
+    setting.value === undefined
+      ? undefined
+      : RUNTIME_MODE_CHOICES.find((choice) => choice.mode === setting.value);
+  const detail = selectedChoice
+    ? resolve(selectedChoice.label)
+    : gt`Use default (${{ mode: inheritedLabel }})`;
+  const rowDisabled = disabled || pending || !canUpdate || setting.managed;
+  const actions: MenuAction[] = [
+    {
+      id: "default",
+      title: gt`Use default`,
+      subtitle: gt`Follows the general default (${{ mode: inheritedLabel }}).`,
+      state: setting.value === undefined ? "on" : "off",
+    },
+    ...choices.map((choice) => ({
+      id: choice.mode,
+      title: resolve(choice.label),
+      subtitle: choice.disabledReason ?? resolve(choice.description),
+      state: (setting.value === choice.mode ? "on" : "off") as "on" | "off",
+      ...(choice.disabledReason ? { attributes: { disabled: true } } : {}),
+    })),
+  ];
+  const save = (nextMode: RuntimeMode | undefined) => {
+    if (pendingRef.current || nextMode === setting.value) return;
+    pendingRef.current = true;
+    setPending(true);
+    setError(null);
+    void updateInstance({
+      environmentId: environment.environmentId,
+      input: setting.update(nextMode),
+    }).then((result) => {
+      pendingRef.current = false;
+      setPending(false);
+      if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
+        const failure = squashAtomCommandFailure(result);
+        setError(
+          failure instanceof Error
+            ? (errorDisplayMessage(failure, m) ?? failure.message)
+            : gt`Could not update default permissions.`,
+        );
+      }
+    });
+  };
+  const row = (
+    <ListRowLayout label={gt`Default permissions`} detail={detail} disabled={rowDisabled} />
+  );
+  return (
+    <View>
+      {rowDisabled ? (
+        row
+      ) : (
+        <Menu
+          accessible
+          accessibilityRole="button"
+          accessibilityLabel={gt`Default permissions: ${{ mode: detail }}`}
+          title={gt`Default permissions`}
+          actions={actions}
+          onPressAction={({ nativeEvent }) => {
+            if (nativeEvent.event === "default") save(undefined);
+            else if (isRuntimeMode(nativeEvent.event)) save(nativeEvent.event);
+          }}
+        >
+          {row}
+        </Menu>
+      )}
+      {error ? (
+        <Text accessibilityRole="alert" className="px-4 pb-3 text-danger-foreground">
+          {error}
+        </Text>
+      ) : null}
+    </View>
+  );
+}
+
+function OtherProviderPermissions({
+  environment,
+  provider,
+  divider,
+}: {
+  readonly environment: SettingsTarget;
+  readonly provider: ServerProvider;
+  readonly divider: boolean;
+}) {
+  const gt = useGT();
+  const providerName = PROVIDER_DISPLAY_NAMES[provider.driver] ?? provider.driver;
+  const name = provider.displayName ?? providerName;
+  const status = !provider.enabled
+    ? gt`Turned off`
+    : !provider.installed
+      ? gt`Not installed`
+      : null;
+  return (
+    <View className={divider ? "border-t border-border-subtle" : undefined}>
+      <View className="min-h-14 flex-row items-center gap-3 px-4 py-3">
+        <ProviderIcon provider={provider.driver} iconUrl={provider.iconUrl} size={22} />
+        <ProviderAccountSummary
+          name={name}
+          status={
+            name === providerName || provider.driver === "acpRegistry"
+              ? status
+              : [providerName, status].filter(Boolean).join(" · ")
+          }
+          email={undefined}
+        />
+      </View>
+      <ProviderDefaultPermissionsRow environment={environment} provider={provider} />
+    </View>
   );
 }
 
@@ -440,6 +605,11 @@ function ProviderAccount({
         </View>
         {trailing}
       </View>
+      <ProviderDefaultPermissionsRow
+        environment={environment}
+        provider={provider}
+        disabled={active || pending}
+      />
       {telemetry ? (
         <SettingsSwitchRow
           label={gt`Allow telemetry`}

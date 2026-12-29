@@ -39,6 +39,9 @@ import {
   managedUpdatesMessage,
 } from "@t3tools/client-runtime/contract-labels";
 import { CLI_RELEASE_REPOSITORY, desktopUpdateChannelOf } from "@t3tools/shared/cliRelease";
+import { compareSemverVersions } from "@t3tools/shared/semver";
+import { npmReleaseAtom } from "../../state/npmRelease";
+import { useEnvironmentQuery } from "../../state/query";
 import { createModelSelection, pickModelSelection } from "@t3tools/shared/model";
 import { resolvePastedPath } from "@t3tools/shared/path";
 import * as Equal from "effect/Equal";
@@ -53,6 +56,7 @@ import {
   getDesktopUpdateButtonTooltip,
   getDesktopUpdateDisabledReason,
   getDesktopUpdateInstallConfirmationMessage,
+  getDesktopUpdateReleaseUrl,
   installDesktopUpdate,
   isDesktopUpdateButtonDisabled,
   resolveDesktopUpdateButtonAction,
@@ -185,6 +189,60 @@ const QUIT_CONFIRMATION_MODE_LABELS: Record<QuitConfirmationMode, string> = {
 };
 
 const DEFAULT_DRIVER_KIND = ProviderDriverKind.make("codex");
+
+function WebAppVersionRow() {
+  const gt = useGT();
+  const setting = useSearchableSetting();
+  const messages = useMessages();
+  const denial = managedUpdatesDenial(usePrimaryManagedPolicy(), messages);
+  const [requested, setRequested] = useState(false);
+  const check = useEnvironmentQuery(
+    requested && !denial ? npmReleaseAtom("latest") : null,
+    messages,
+  );
+  const version = check.data?.version;
+  const url =
+    version && compareSemverVersions(version, APP_VERSION) > 0
+      ? getDesktopUpdateReleaseUrl(version, CLI_RELEASE_REPOSITORY)
+      : null;
+  const status =
+    check.error || (check.isSuccess && !version)
+      ? gt`Could not check for updates`
+      : url
+        ? gt`Update available: ${{ serverVersion: APP_VERSION }} → ${{ clientVersion: version }}`
+        : version
+          ? gt`Up to Date`
+          : CLI_RELEASE_REPOSITORY;
+  return (
+    <SettingsRow
+      id={setting("app-version").id}
+      title={<AboutVersionTitle />}
+      description={denial ?? status}
+      managed={denial}
+      control={
+        url && !denial ? (
+          <Button
+            render={<a href={url} target="_blank" rel="noreferrer noopener" />}
+            size="sm"
+            variant="outline"
+          >
+            {gt`View release on GitHub`}
+          </Button>
+        ) : (
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={check.isPending || !!denial}
+            onClick={() => (requested ? check.refresh() : setRequested(true))}
+          >
+            {check.isPending ? gt`Checking…` : gt`Check for Updates`}
+          </Button>
+        )
+      }
+    />
+  );
+}
+
 function AboutVersionSection() {
   const setting = useSearchableSetting();
   const gt = useGT();
@@ -362,29 +420,33 @@ function AboutVersionSection() {
 
   return (
     <>
-      <SettingsRow
-        id={setting("app-version").id}
-        title={<AboutVersionTitle />}
-        description={description}
-        managed={updatesDenial}
-        control={
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={buttonDisabled || isUpdateActionPending}
-                  onClick={handleButtonClick}
-                >
-                  {buttonLabel}
-                </Button>
-              }
-            />
-            {buttonTooltip ? <TooltipPopup>{buttonTooltip}</TooltipPopup> : null}
-          </Tooltip>
-        }
-      />
+      {hasDesktopBridge ? (
+        <SettingsRow
+          id={setting("app-version").id}
+          title={<AboutVersionTitle />}
+          description={description}
+          managed={updatesDenial}
+          control={
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={buttonDisabled || isUpdateActionPending}
+                    onClick={handleButtonClick}
+                  >
+                    {buttonLabel}
+                  </Button>
+                }
+              />
+              {buttonTooltip ? <TooltipPopup>{buttonTooltip}</TooltipPopup> : null}
+            </Tooltip>
+          }
+        />
+      ) : (
+        <WebAppVersionRow />
+      )}
       {hasDesktopBridge ? (
         <SettingsRow
           {...setting("update-track")}
@@ -446,11 +508,17 @@ function AboutVersionSection() {
                   selectedUpdateChannel === "latest" || switchChannel !== null || updateRun !== null
                 }
               >
-                <SelectValue>{channelSwitchLabel(selectedUpdateChannel, messages)}</SelectValue>
+                <SelectValue>
+                  {selectedUpdateChannel === "latest" ? (
+                    <T>Latest</T>
+                  ) : (
+                    channelSwitchLabel(selectedUpdateChannel, messages)
+                  )}
+                </SelectValue>
               </SelectTrigger>
               <SelectPopup align="end" alignItemWithTrigger={false}>
                 <SelectItem hideIndicator value="latest">
-                  <T>Stable</T>
+                  <T>Latest</T>
                 </SelectItem>
                 <SelectItem
                   hideIndicator
@@ -2747,17 +2815,7 @@ export function AboutSettingsPanel() {
             }
           />
         ) : null}
-        {isElectron || HOSTED_APP_CHANNEL ? (
-          <AboutVersionSection />
-        ) : (
-          <>
-            <SettingsRow
-              id={setting("app-version").id}
-              title={<AboutVersionTitle />}
-              description={gt`Current version of the application.`}
-            />
-          </>
-        )}
+        {isElectron || HOSTED_APP_CHANNEL ? <AboutVersionSection /> : <WebAppVersionRow />}
         <MobileAppSettingsRow />
         {primaryEnvironmentId === null ? null : (
           <SettingsRow

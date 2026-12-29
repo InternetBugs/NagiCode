@@ -41,6 +41,7 @@ import * as IpcChannels from "../ipc/channels.ts";
 import * as DesktopAppSettings from "../settings/DesktopAppSettings.ts";
 import * as DesktopSshEnvironment from "../ssh/DesktopSshEnvironment.ts";
 import * as DesktopUpdatePolicy from "./DesktopUpdatePolicy.ts";
+import { NagiCodeUpdateProvider } from "./githubUpdateFeed.ts";
 import {
   normalizeDesktopUpdateReleaseNotes,
   releaseNotesOfOfferedVersion,
@@ -413,7 +414,11 @@ export const make = Effect.gen(function* () {
   const appUpdateYmlConfigRef = yield* Ref.make<Option.Option<AppUpdateYmlConfig>>(Option.none());
   const usesCompanionFeed = Ref.get(appUpdateYmlConfigRef).pipe(
     Effect.map((config) =>
-      Option.exists(config, (feed) => `${feed.owner}/${feed.repo}` === CLI_RELEASE_REPOSITORY),
+      Option.exists(
+        config,
+        (feed) =>
+          feed.provider === "github" && `${feed.owner}/${feed.repo}` === CLI_RELEASE_REPOSITORY,
+      ),
     ),
   );
   const activeUpdateActionRef = yield* Ref.make<Option.Option<UpdateAction>>(Option.none());
@@ -1439,6 +1444,7 @@ export const make = Effect.gen(function* () {
         }
       }
 
+      const companionFeed = yield* usesCompanionFeed;
       if (mockUpdates) {
         yield* electronUpdater.setFeedURL({
           provider: "generic",
@@ -1450,12 +1456,15 @@ export const make = Effect.gen(function* () {
           provider: "generic",
           url: policy.feedUrl,
         } as ElectronUpdater.ElectronUpdaterFeedUrl);
+      } else if (companionFeed) {
+        yield* electronUpdater.setFeedURL({
+          provider: "custom",
+          updateProvider: NagiCodeUpdateProvider,
+        });
       }
 
       // An in-place install may inherit the old client's explicit Nightly preference.
-      const channel = (yield* usesCompanionFeed)
-        ? "latest"
-        : (yield* desktopSettings.get).updateChannel;
+      const channel = companionFeed ? "latest" : (yield* desktopSettings.get).updateChannel;
       const disabledReason = yield* resolveDisabledReason;
       // A blocked nightly channel still lets the user switch back to stable, so it stays updatable.
       yield* Ref.set(desktopState.canInstallUpdates, Option.isNone(disabledReason));

@@ -2,6 +2,7 @@ import * as NodeModule from "node:module";
 
 import { GitHubProvider } from "electron-updater/out/providers/GitHubProvider.js";
 import { describe, expect, it } from "vite-plus/test";
+import { NagiCodeUpdateProvider } from "./githubUpdateFeed.ts";
 
 type ProviderArgs = ConstructorParameters<typeof GitHubProvider>;
 
@@ -12,6 +13,38 @@ const semver = NodeModule.createRequire(
 
 const REPO = "/pingdotgg/t3code";
 const nightly = (build: number) => `v0.1.10-nightly.20261112.${build}`;
+
+it("downloads from the newest published NagiCode tag with a Windows manifest, including pre-releases", async () => {
+  const release = {
+    tag_name: "v0.2.1",
+    draft: false,
+    prerelease: true,
+    body: "Pre-release notes",
+    assets: [{ name: "latest.yml", state: "uploaded" }],
+  };
+  const request = async ({ path }: { path: string }) => {
+    if (path.startsWith("/repos/InternetBugs/NagiCode/releases?")) {
+      return JSON.stringify([
+        { ...release, tag_name: "v0.3.0", draft: true },
+        { ...release, tag_name: "v0.2.2", assets: [{ name: "latest-mac.yml", state: "uploaded" }] },
+        { ...release, tag_name: "v0.2.0", prerelease: false },
+        release,
+      ]);
+    }
+    expect(path).toBe("/InternetBugs/NagiCode/releases/download/v0.2.1/latest.yml");
+    return "version: 0.2.1\npath: T3-Code-0.2.1-win-x64.exe\nsha512: abc\n";
+  };
+  const provider = new NagiCodeUpdateProvider(
+    {},
+    {} as ProviderArgs[1],
+    { platform: "win32", executor: { request } } as ProviderArgs[2],
+  );
+  const update = await provider.getLatestVersion();
+  expect(update.releaseNotes).toBe(release.body);
+  expect(provider.resolveFiles(update)[0]?.url.href).toBe(
+    "https://github.com/InternetBugs/NagiCode/releases/download/v0.2.1/T3-Code-0.2.1-win-x64.exe",
+  );
+});
 
 const atomFeed = (tags: ReadonlyArray<string>) =>
   `<feed xmlns="http://www.w3.org/2005/Atom">${tags

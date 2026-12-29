@@ -19,6 +19,7 @@ import * as DesktopEnvironment from "../app/DesktopEnvironment.ts";
 import * as DesktopState from "../app/DesktopState.ts";
 import * as DesktopUpdatePolicy from "./DesktopUpdatePolicy.ts";
 import * as DesktopUpdates from "./DesktopUpdates.ts";
+import { NagiCodeUpdateProvider } from "./githubUpdateFeed.ts";
 import { flushCallbacks, makeHarness } from "./updatesTestHarness.ts";
 
 const encodeUpdateState = Schema.encodeEffect(DesktopUpdateStateSchema);
@@ -787,13 +788,16 @@ describe("DesktopUpdates under a managed policy", () => {
     const harness = makeHarness({
       savedChannel: "nightly",
       env: { T3CODE_DESKTOP_MOCK_UPDATES: "false" },
-      updateManifest: "provider: github\nowner: InternetBugs\nrepo: t3code\n",
+      updateManifest: "provider: github\nowner: InternetBugs\nrepo: NagiCode\n",
     });
     return Effect.scoped(
       Effect.gen(function* () {
         const updates = yield* DesktopUpdates.DesktopUpdates;
         yield* updates.configure;
         assert.equal((yield* updates.getState).channel, "latest");
+        assert.deepEqual(harness.feedUrls(), [
+          { provider: "custom", updateProvider: NagiCodeUpdateProvider },
+        ]);
         const error = yield* updates.setChannel("nightly").pipe(Effect.flip);
         assert.equal(error._tag, "DesktopUpdateChannelManagedError");
       }),

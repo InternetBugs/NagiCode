@@ -8,7 +8,17 @@ const Description = Schema.String.check(Schema.isMaxLength(32_000));
 const Positive = Schema.Int.check(Schema.isGreaterThan(0));
 const Concurrency = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 100 }));
 export const AgentTeamStrategy = Schema.Literals(["merge", "squash", "rebase"]);
-const Role = Schema.Literals(["implementation", "research", "review", "design", "test", "general"]);
+export const AgentTeamRole = Schema.Literals([
+  "implementation",
+  "research",
+  "review",
+  "design",
+  "test",
+  "general",
+]);
+export type AgentTeamRole = typeof AgentTeamRole.Type;
+export const AgentTeamIsolationMode = Schema.Literals(["none", "worktree"]);
+export type AgentTeamIsolationMode = typeof AgentTeamIsolationMode.Type;
 const Models = Schema.Record(Schema.String, ModelSelection);
 const Preset = Schema.Struct({
   name: Label,
@@ -17,6 +27,65 @@ const Preset = Schema.Struct({
   models: Models,
   concurrency: Concurrency,
 });
+
+export const AgentTeamMember = Schema.Struct({
+  id: Id,
+  kind: Schema.Literals(["companion", "role"]),
+  name: Label,
+  role: AgentTeamRole,
+  specialty: Schema.optionalKey(Description),
+  model: Schema.NullOr(ModelSelection),
+  companionId: Schema.NullOr(Id),
+});
+export type AgentTeamMember = typeof AgentTeamMember.Type;
+
+export const AgentTeamActivityKind = Schema.Literals([
+  "plan",
+  "claim",
+  "progress",
+  "handoff",
+  "banter",
+  "report",
+  "conflict",
+  "delivery",
+  "message",
+]);
+export type AgentTeamActivityKind = typeof AgentTeamActivityKind.Type;
+
+export const AgentTeamActivityEntry = Schema.Struct({
+  revision: Schema.Int,
+  at: Schema.Number,
+  fromTaskId: Id,
+  toTaskId: Schema.optionalKey(Id),
+  text: Description,
+  kind: Schema.optionalKey(AgentTeamActivityKind),
+  memberId: Schema.optionalKey(Id),
+  companionId: Schema.optionalKey(Id),
+  authorName: Schema.optionalKey(Label),
+});
+export type AgentTeamActivityEntry = typeof AgentTeamActivityEntry.Type;
+
+export const AgentTeamConflict = Schema.Struct({
+  id: Id,
+  taskId: Id,
+  kind: Schema.Literals(["merge_conflict", "task_failed", "out_of_scope", "workspace_conflict"]),
+  summary: Description,
+  paths: Schema.Array(Schema.String),
+  leadAttempted: Schema.Boolean,
+  resolved: Schema.Boolean,
+  createdAt: Schema.Number,
+});
+export type AgentTeamConflict = typeof AgentTeamConflict.Type;
+
+export const AgentTeamRoundSummary = Schema.Struct({
+  appliedAt: Schema.Number,
+  appliedToWorkspace: Schema.Boolean,
+  undoable: Schema.Boolean,
+  changedPaths: Schema.Array(Schema.String),
+  taskIds: Schema.Array(Id),
+  note: Description,
+});
+export type AgentTeamRoundSummary = typeof AgentTeamRoundSummary.Type;
 
 export const AgentTeamSettings = Schema.Struct({
   concurrency: Concurrency,
@@ -59,7 +128,7 @@ export const DEFAULT_AGENT_TEAM_SETTINGS: AgentTeamSettings = {
 export const AgentTeamTask = Schema.Struct({
   id: Id,
   title: Label,
-  role: Role,
+  role: AgentTeamRole,
   status: Schema.Literals([
     "queued",
     "starting",
@@ -86,6 +155,9 @@ export const AgentTeamTask = Schema.Struct({
   ),
   environmentId: Schema.NullOr(EnvironmentId),
   companionId: Schema.NullOr(Id),
+  memberId: Schema.optionalKey(Schema.NullOr(Id)),
+  writeAccess: Schema.optionalKey(Schema.Boolean),
+  conflictPaths: Schema.optionalKey(Schema.Array(Schema.String)),
   model: Schema.NullOr(ModelSelection),
   branch: Schema.NullOr(Schema.String),
   worktreePath: Schema.NullOr(Schema.String),
@@ -97,6 +169,67 @@ export const AgentTeamTask = Schema.Struct({
   updatedAt: Schema.Number,
 });
 export type AgentTeamTask = typeof AgentTeamTask.Type;
+
+export function isWriteTeamRole(role: AgentTeamRole): boolean {
+  return role !== "research" && role !== "review";
+}
+
+export const BUILTIN_WORKGROUP_ROLES: readonly AgentTeamMember[] = [
+  {
+    id: "role:frontend",
+    kind: "role",
+    name: "Frontend",
+    role: "implementation",
+    specialty: "UI, components, styling, and client state",
+    model: null,
+    companionId: null,
+  },
+  {
+    id: "role:backend",
+    kind: "role",
+    name: "Backend",
+    role: "implementation",
+    specialty: "APIs, server services, persistence, and data flow",
+    model: null,
+    companionId: null,
+  },
+  {
+    id: "role:reviewer",
+    kind: "role",
+    name: "Reviewer",
+    role: "review",
+    specialty: "Code review, edge cases, and regressions",
+    model: null,
+    companionId: null,
+  },
+  {
+    id: "role:tester",
+    kind: "role",
+    name: "Tester",
+    role: "test",
+    specialty: "Verification, test coverage, and repro checks",
+    model: null,
+    companionId: null,
+  },
+  {
+    id: "role:researcher",
+    kind: "role",
+    name: "Researcher",
+    role: "research",
+    specialty: "Codebase exploration, docs, and architecture analysis",
+    model: null,
+    companionId: null,
+  },
+  {
+    id: "role:designer",
+    kind: "role",
+    name: "Designer",
+    role: "design",
+    specialty: "Interaction flow, layout polish, and visual hierarchy",
+    model: null,
+    companionId: null,
+  },
+];
 
 export function agentTeamRevertBlockers(tasks: readonly AgentTeamTask[], taskId: string) {
   return tasks.filter(
@@ -126,6 +259,11 @@ export const AgentTeamState = Schema.Struct({
   goal: Description,
   concurrency: Concurrency,
   preset: Schema.NullOr(Label),
+  members: Schema.optionalKey(Schema.Array(AgentTeamMember)),
+  isolationMode: Schema.optionalKey(AgentTeamIsolationMode),
+  baselineSnapshotRef: Schema.optionalKey(Schema.NullOr(Schema.String)),
+  roundSummary: Schema.optionalKey(Schema.NullOr(AgentTeamRoundSummary)),
+  conflicts: Schema.optionalKey(Schema.Array(AgentTeamConflict)),
   branch: Schema.NullOr(Schema.String),
   worktreePath: Schema.NullOr(Schema.String),
   sourceBranch: Schema.NullOr(Schema.String),
@@ -135,17 +273,7 @@ export const AgentTeamState = Schema.Struct({
   cost: Schema.NullOr(Schema.Number),
   message: Description,
   tasks: Schema.Array(AgentTeamTask),
-  activity: Schema.optionalKey(
-    Schema.Array(
-      Schema.Struct({
-        revision: Schema.Int,
-        at: Schema.Number,
-        fromTaskId: Id,
-        toTaskId: Schema.optionalKey(Id),
-        text: Description,
-      }),
-    ),
-  ),
+  activity: Schema.optionalKey(Schema.Array(AgentTeamActivityEntry)),
 });
 export type AgentTeamState = typeof AgentTeamState.Type;
 
@@ -153,6 +281,7 @@ export const AgentTeamBootstrap = Schema.Struct({
   concurrency: Concurrency,
   preset: Schema.NullOr(Label),
   includeChanges: Schema.optionalKey(Schema.Boolean),
+  members: Schema.optionalKey(Schema.Array(AgentTeamMember)),
 });
 export type AgentTeamBootstrap = typeof AgentTeamBootstrap.Type;
 
@@ -164,6 +293,31 @@ export const AgentTeamAction = Schema.Union([
     concurrency: Schema.optionalKey(Concurrency),
     preset: Schema.optionalKey(Schema.NullOr(Label)),
     includeChanges: Schema.optionalKey(Schema.Boolean),
+    members: Schema.optionalKey(Schema.Array(AgentTeamMember)),
+  }),
+  Schema.Struct({
+    type: Schema.Literal("members"),
+    threadId: ThreadId,
+    action: Schema.Literals(["add", "update", "remove", "apply_preset", "clear"]),
+    member: Schema.optionalKey(AgentTeamMember),
+    memberId: Schema.optionalKey(Id),
+    presetName: Schema.optionalKey(Label),
+  }),
+  Schema.Struct({
+    type: Schema.Literal("mention"),
+    threadId: ThreadId,
+    memberId: Id,
+    text: Description,
+  }),
+  Schema.Struct({
+    type: Schema.Literal("resolve_conflict"),
+    threadId: ThreadId,
+    conflictId: Id,
+    resolution: Schema.Literals(["keep_theirs", "keep_ours", "retry", "skip", "lead_resolve"]),
+  }),
+  Schema.Struct({
+    type: Schema.Literal("undo_round"),
+    threadId: ThreadId,
   }),
   Schema.Struct({
     type: Schema.Literal("settings"),
@@ -193,6 +347,7 @@ export const AgentTeamAction = Schema.Union([
     priority: Schema.optionalKey(Schema.Int),
     model: Schema.optionalKey(ModelSelection),
     companionId: Schema.optionalKey(Id),
+    memberId: Schema.optionalKey(Id),
   }),
 ]);
 export type AgentTeamAction = typeof AgentTeamAction.Type;
@@ -201,7 +356,10 @@ const PlannedTask = Schema.Struct({
   id: Id,
   title: Label,
   description: Description,
-  role: Schema.optionalKey(Role),
+  role: Schema.optionalKey(AgentTeamRole),
+  memberId: Schema.optionalKey(Id),
+  companionId: Schema.optionalKey(Id),
+  writeAccess: Schema.optionalKey(Schema.Boolean),
   paths: Schema.optionalKey(Schema.Array(Id)),
   dependencies: Schema.optionalKey(Schema.Array(Id)),
   priority: Schema.optionalKey(Schema.Int),
@@ -218,6 +376,20 @@ export const AgentTeamToolInput = Schema.Union([
     action: Schema.Literal("message"),
     taskId: Schema.optionalKey(Id),
     text: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(2000)),
+  }),
+  Schema.Struct({
+    action: Schema.Literal("banter"),
+    memberId: Schema.optionalKey(Id),
+    toMemberId: Schema.optionalKey(Id),
+    kind: Schema.optionalKey(Schema.Literals(["claim", "banter", "handoff"])),
+    text: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(500)),
+  }),
+  Schema.Struct({
+    action: Schema.Literal("resolve"),
+    conflictId: Schema.optionalKey(Id),
+    taskId: Schema.optionalKey(Id),
+    resolution: Schema.Literals(["resolved", "escalate"]),
+    summary: Schema.optionalKey(Label),
   }),
   Schema.Struct({ action: Schema.Literal("finish"), text: Label }),
   Schema.Struct({
@@ -240,9 +412,23 @@ export type AgentTeamToolInput = typeof AgentTeamToolInput.Type;
 export const AgentTeamToolResult = Schema.Struct({
   goal: Schema.String,
   status: AgentTeamState.fields.status,
+  isolationMode: Schema.optionalKey(AgentTeamIsolationMode),
   branch: Schema.NullOr(Schema.String),
   /** Free concurrency slots, so the main window knows how many tasks it may start. */
   available: Schema.Int,
+  autoDispatched: Schema.optionalKey(Schema.Array(Id)),
+  members: Schema.optionalKey(
+    Schema.Array(
+      Schema.Struct({
+        id: Id,
+        name: Label,
+        role: AgentTeamRole,
+        kind: Schema.Literals(["companion", "role"]),
+        companionId: Schema.NullOr(Id),
+      }),
+    ),
+  ),
+  conflicts: Schema.optionalKey(Schema.Array(AgentTeamConflict)),
   peers: Schema.optionalKey(Schema.Array(Schema.Struct({ id: Id, title: Label }))),
   tasks: Schema.Array(
     Schema.Struct({
@@ -250,6 +436,8 @@ export const AgentTeamToolResult = Schema.Struct({
       clientRequestId: Schema.optionalKey(Id),
       title: Label,
       status: AgentTeamTask.fields.status,
+      memberId: Schema.optionalKey(Schema.NullOr(Id)),
+      companionId: Schema.optionalKey(Schema.NullOr(Id)),
       childThreadId: Schema.NullOr(ThreadId),
       progress: Schema.String,
       verification: Schema.String,

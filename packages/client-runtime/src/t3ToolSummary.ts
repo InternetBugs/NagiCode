@@ -187,6 +187,29 @@ export function summarizeT3ToolCalls(
           );
       break;
     }
+    case "agent-team": {
+      const count = selected.length;
+      label = done
+        ? resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Coordinated the workgroup`,
+                other: part`Coordinated the workgroup ${{ count }} times`,
+              },
+            )}`,
+          )
+        : resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Tried to coordinate the workgroup`,
+                other: part`Tried to coordinate the workgroup ${{ count }} times`,
+              },
+            )}`,
+          );
+      break;
+    }
     case "thread-interrupt": {
       const count = countEntities(threadIds);
       label = done

@@ -371,11 +371,61 @@ jobs:
 
       - name: Build unsigned iOS app inside iDroid guest
         env:
+          GUEST_ROOT: ${{ steps.xcode.outputs.root }}
           MOBILE_VERSION: ${{ needs.prepare.outputs.mobile_version }}
           MOBILE_VERSION_CODE: ${{ needs.prepare.outputs.mobile_version_code }}
         run: |
           set -euo pipefail
-          cat <<'EOF' > "${{ steps.xcode.outputs.root }}/work/build-ios.sh"
+          # iDroid's Linux ext4 mount rejects utimensat (ENOTSUP) and APFS clonefile (-c).
+          # Wrap guest /bin/cp to drop -p/-c and rewrite -a to -RP so Expo/RN copy scripts succeed.
+          if [[ ! -x "${GUEST_ROOT}/bin/cp.real" ]]; then
+            sudo mv "${GUEST_ROOT}/bin/cp" "${GUEST_ROOT}/bin/cp.real"
+            sudo tee "${GUEST_ROOT}/bin/cp" >/dev/null <<'EOF'
+          #!/bin/sh
+          count=$#
+          end_opts=0
+          while [ "$count" -gt 0 ]; do
+            arg=$1
+            shift
+            count=$((count - 1))
+            if [ "$end_opts" -eq 0 ]; then
+              case "$arg" in
+                --)
+                  end_opts=1
+                  set -- "$@" "$arg"
+                  continue
+                  ;;
+                -?*)
+                  cleaned=""
+                  rest="${arg#-}"
+                  while [ -n "$rest" ]; do
+                    ch="${rest%"${rest#?}"}"
+                    rest="${rest#?}"
+                    case "$ch" in
+                      p|c) ;;
+                      a) cleaned="${cleaned}RP" ;;
+                      *) cleaned="${cleaned}${ch}" ;;
+                    esac
+                  done
+                  if [ -n "$cleaned" ]; then
+                    set -- "$@" "-$cleaned"
+                  fi
+                  continue
+                  ;;
+                *)
+                  end_opts=1
+                  ;;
+              esac
+            fi
+            set -- "$@" "$arg"
+          done
+          exec /bin/cp.real "$@"
+          EOF
+            sudo chmod 755 "${GUEST_ROOT}/bin/cp"
+          fi
+          sudo mkdir -p "${GUEST_ROOT}/d"
+
+          cat <<'EOF' > "${GUEST_ROOT}/work/build-ios.sh"
           #!/bin/bash
           set -euo pipefail
           export PATH="/opt/node/bin:${PATH}"
@@ -401,33 +451,41 @@ jobs:
           ' "$expected_scheme")"
           test -n "$scheme"
           echo "Building Xcode scheme: $scheme"
-          derived="/work/workspace/.ios-derived"
-          rm -rf "$derived"
-          xcodebuild \
-            -workspace "$workspace" \
-            -scheme "$scheme" \
-            -configuration Release \
-            -sdk iphoneos \
-            -derivedDataPath "$derived" \
-            CODE_SIGN_IDENTITY="" \
-            CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGNING_ALLOWED=NO \
-            DEVELOPMENT_TEAM="" \
-            build
+          derived="/d"
+          rm -rf "${derived:?}"/*
+          run_build() {
+            xcodebuild \
+              -workspace "$workspace" \
+              -scheme "$scheme" \
+              -configuration Release \
+              -sdk iphoneos \
+              -derivedDataPath "$derived" \
+              -jobs 2 \
+              CODE_SIGN_IDENTITY="" \
+              CODE_SIGNING_REQUIRED=NO \
+              CODE_SIGNING_ALLOWED=NO \
+              DEVELOPMENT_TEAM="" \
+              build
+          }
+          if ! run_build; then
+            echo "First xcodebuild pass failed; retrying once incrementally..."
+            run_build
+          fi
           EOF
-          chmod +x "${{ steps.xcode.outputs.root }}/work/build-ios.sh"
+          chmod +x "${GUEST_ROOT}/work/build-ios.sh"
           "${{ steps.xcode.outputs.runner }}" \
-            --root "${{ steps.xcode.outputs.root }}" \
+            --root "${GUEST_ROOT}" \
             --ikernel "${{ steps.xcode.outputs.ikernel }}" \
             --timeout 3600 \
             -- /bin/bash /work/build-ios.sh "$MOBILE_VERSION" "$MOBILE_VERSION_CODE"
 
       - name: Package & verify unsigned IPA
         env:
+          GUEST_ROOT: ${{ steps.xcode.outputs.root }}
           MOBILE_VERSION: ${{ needs.prepare.outputs.mobile_version }}
         run: |
           set -euo pipefail
-          app_path="$(find "$GITHUB_WORKSPACE/.ios-derived/Build/Products/Release-iphoneos" -maxdepth 1 -name '*.app' | head -n 1)"
+          app_path="$(find "${GUEST_ROOT}/d/Build/Products/Release-iphoneos" -maxdepth 1 -name '*.app' | head -n 1)"
           test -n "$app_path"
           stage="$RUNNER_TEMP/ipa-stage"
           rm -rf "$stage"

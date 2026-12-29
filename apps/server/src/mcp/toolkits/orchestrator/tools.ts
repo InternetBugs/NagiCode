@@ -137,7 +137,7 @@ const TaskCancelTool = Tool.make("task_cancel", {
 
 const AgentTeamTool = Tool.make("agent_team", {
   description:
-    "Workgroup coordination for chats with team members. Only plan when work truly benefits from splitting; handle small single-file tasks yourself. Calling action 'plan' with goal and tasks (optionally setting memberId, companionId, role, writeAccess, paths, dependencies) lets the backend automatically dispatch ready members, manage worktree isolation when multiple writers run in parallel, and auto-merge clean results back to the workspace. Use 'status' to check progress, 'banter' for a short in-character team update or cheer, 'resolve' for conflict handling, 'accept'/'revise' only when manual review is needed, and 'finish' to wrap up. Workers can report via 'progress' or message peers via 'message'.",
+    "Workgroup orchestration for chats with workgroup mode enabled. When active, proactively break coding, debugging, refactoring, research, design, review, or testing requests into concrete tasks and call action 'plan' with goal and tasks (setting memberId, companionId, role, writeAccess, paths, dependencies) so the backend automatically dispatches ready members, manages worktree isolation when multiple writers run in parallel, and auto-integrates clean results back to the workspace. Skip planning only for pure chitchat or trivial one-line fixes. Use 'status' to check progress, 'banter' for a short in-character team update or cheer, 'resolve' for conflict handling, 'accept'/'revise' only when manual review is needed, and 'finish' to wrap up. Workers report via 'progress' or message peers via 'message'.",
   parameters: AgentTeamToolInput,
   success: AgentTeamToolResult,
   failure: OrchestratorMcpFailure,

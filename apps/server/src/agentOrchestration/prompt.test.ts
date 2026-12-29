@@ -27,6 +27,7 @@ it("gives the main window the team state and the rules of dispatching", () => {
     undefined,
   );
   assert.ok(prompt.includes("agent_team"));
+  assert.ok(prompt.includes("Bias strongly toward delegating"));
   assert.ok(prompt.includes("automatically dispatches"));
   assert.ok(prompt.includes("clientRequestId"));
   assert.ok(prompt.includes("orchestration/adapt-a1b2"));

@@ -10,6 +10,7 @@ import {
 } from "./components/chat/composerDraftHistoryCache";
 import { elementContextToPreviewAnnotation } from "./lib/elementContext";
 import {
+  AgentTeamMember,
   AgentTeamState,
   ResponseContextRecord,
   ElementContextDetails,
@@ -433,6 +434,7 @@ const DraftAgentTeam = Schema.Struct({
   concurrency: AgentTeamState.fields.concurrency,
   preset: AgentTeamState.fields.preset,
   includeChanges: Schema.optionalKey(Schema.Boolean),
+  members: Schema.optionalKey(Schema.Array(AgentTeamMember)),
 });
 export type DraftAgentTeam = typeof DraftAgentTeam.Type;
 const isDraftAgentTeam = Schema.is(DraftAgentTeam);
@@ -1796,7 +1798,11 @@ function toProjectDraftSession(
 
 function teamForCheckout(team: DraftAgentTeam | undefined, changed: boolean) {
   if (!changed || team?.includeChanges === undefined) return team;
-  return { concurrency: team.concurrency, preset: team.preset };
+  return {
+    concurrency: team.concurrency,
+    preset: team.preset,
+    ...(team.members ? { members: team.members } : {}),
+  };
 }
 
 function createDraftThreadState(
@@ -2642,9 +2648,20 @@ export function partializeComposerDraftStoreState(
     if (!keptSessionKeys.has(threadKey)) {
       continue;
     }
-    const { worktreeRepositories, additionalProjectIds, ...persistedDraftThread } = draftThread;
+    const { worktreeRepositories, additionalProjectIds, agentTeam, ...persistedDraftThread } =
+      draftThread;
     persistedDraftThreadsByThreadKey[threadKey] = {
       ...persistedDraftThread,
+      ...(agentTeam
+        ? {
+            agentTeam: {
+              ...agentTeam,
+              ...(agentTeam.members
+                ? { members: agentTeam.members.map((member) => ({ ...member })) }
+                : {}),
+            } as DeepMutable<DraftAgentTeam>,
+          }
+        : {}),
       ...(additionalProjectIds?.length ? { additionalProjectIds: [...additionalProjectIds] } : {}),
       ...(worktreeRepositories ? { worktreeRepositories: [...worktreeRepositories] } : {}),
     };

@@ -11,6 +11,7 @@ import {
 import { useAtomValue } from "@effect/atom-react";
 import { useState } from "react";
 import type {
+  AgentTeamMember,
   EnvironmentId,
   ProjectId,
   ProviderDriverKind,
@@ -86,6 +87,7 @@ export function useComposerMenuItems({
   workspaceSkillsScanning,
   questionAttachmentTarget,
   modelMentions,
+  workgroupMembers,
 }: {
   readonly composerTrigger: ComposerTrigger | null;
   readonly environmentId: EnvironmentId;
@@ -110,6 +112,11 @@ export function useComposerMenuItems({
     readonly instanceEntries: ReadonlyArray<ProviderInstanceEntry>;
     readonly modelOptionsByInstance: ReadonlyMap<ProviderInstanceId, ReadonlyArray<ModelEsque>>;
   };
+  readonly workgroupMembers?: ReadonlyArray<{
+    readonly member: AgentTeamMember;
+    readonly inGroup: boolean;
+    readonly activeTaskTitle?: string | undefined;
+  }>;
 }) {
   const gt = useGT();
   const messages = useMessages();
@@ -216,7 +223,36 @@ export function useComposerMenuItems({
   const items = ((): ComposerCommandItem[] => {
     if (!composerTrigger) return [];
     if (composerTrigger.kind === "path") {
+      const normalizedQuery = composerTrigger.query.trim().toLowerCase();
+      const memberItems: ComposerCommandItem[] =
+        questionAttachmentTarget === null && workgroupMembers && workgroupMembers.length > 0
+          ? workgroupMembers
+              .filter(({ member }) => {
+                if (!normalizedQuery) return true;
+                return (
+                  member.name.toLowerCase().includes(normalizedQuery) ||
+                  member.role.toLowerCase().includes(normalizedQuery) ||
+                  (member.specialty?.toLowerCase().includes(normalizedQuery) ?? false)
+                );
+              })
+              .toSorted((left, right) => Number(right.inGroup) - Number(left.inGroup))
+              .slice(0, 6)
+              .map(({ member, inGroup, activeTaskTitle }) => ({
+                id: `member:${member.id}`,
+                type: "member" as const,
+                environmentId,
+                member,
+                inGroup,
+                label: `@${member.name}`,
+                description: activeTaskTitle
+                  ? gt`Working on "${{ task: activeTaskTitle }}" (steer)`
+                  : inGroup
+                    ? (member.specialty ?? gt`In workgroup`)
+                    : gt`Invite to workgroup`,
+              }))
+          : [];
       return [
+        ...memberItems,
         ...matchComposerThreadItems(
           {
             shells: environmentThreadShells,

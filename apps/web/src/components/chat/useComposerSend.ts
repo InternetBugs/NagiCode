@@ -25,6 +25,7 @@ import { isSkillReloadCommand } from "@t3tools/client-runtime/providerSkills";
 import {
   AuthOrchestrationOperateScope,
   AuthSourceControlWriteScope,
+  type AgentTeamMember,
   type CompanionAuthor,
   type ComposerContextRecord,
   DEFAULT_MODEL,
@@ -229,10 +230,9 @@ type UsageLimitsPanel = ReturnType<typeof useUsageLimitsPanel>;
 type TimelineFollow = ReturnType<typeof useTimelineFollow>;
 
 interface ComposerSendInput {
-  readonly onAgentTeamSetupRequired: (
-    reason: "dirty" | "not_git",
-    config: NonNullable<DraftSessionState["agentTeam"]>,
-  ) => void;
+  readonly workgroupMembers: readonly AgentTeamMember[];
+  readonly onWorkgroupMention: (memberId: string, text: string) => Promise<boolean>;
+  readonly onDraftWorkgroupMemberAdd: (member: AgentTeamMember) => void;
   readonly companionHelpers: readonly CompanionAuthor[];
   readonly workspaceMissing?: boolean;
   readonly environmentId: EnvironmentId;
@@ -553,7 +553,6 @@ export function useComposerSend(input: ComposerSendInput) {
       return;
     }
     if (
-      input.companionHelpers.length > 0 &&
       !sendInFlightRef.current &&
       promptAtSend.startsWith("@") &&
       !directAnnotation &&
@@ -561,31 +560,58 @@ export function useComposerSend(input: ComposerSendInput) {
       !queuedRunEdit.isEditing &&
       !draftHasNonPromptContent(composerDraftTarget)
     ) {
-      const threadId = activeThread.id;
-      const helper = input.companionHelpers
+      const workgroupTarget = input.workgroupMembers
         .filter(
           ({ name }) =>
             promptAtSend.startsWith("@" + name) && /\s/u.test(promptAtSend.charAt(name.length + 1)),
         )
         .sort((a, b) => b.name.length - a.name.length)[0];
-      if (helper) {
-        const text = promptAtSend.slice(helper.name.length + 1).trim();
+      if (workgroupTarget) {
+        const text = promptAtSend.slice(workgroupTarget.name.length + 1).trim();
         if (!text) return;
-        sendInFlightRef.current = true;
-        const failure = await sendCompanionMention(environmentId, {
-          threadId,
-          helperId: helper.id,
-          text,
-        });
-        sendInFlightRef.current = false;
-        if (failure) {
-          setThreadError(threadId, m(mentionFailures[failure]));
-        } else if (isCurrentRouteThread() && promptRef.current === promptAtSend) {
-          setComposerDraftPrompt(composerDraftTarget, "");
-          promptRef.current = "";
-          composerRef.current?.resetCursorState();
+        if (isLocalDraftThread) {
+          // On a brand-new draft, auto-add the @mentioned member and let the message launch the thread.
+          input.onDraftWorkgroupMemberAdd(workgroupTarget);
+        } else {
+          sendInFlightRef.current = true;
+          const ok = await input.onWorkgroupMention(workgroupTarget.id, text);
+          sendInFlightRef.current = false;
+          if (ok && isCurrentRouteThread() && promptRef.current === promptAtSend) {
+            setComposerDraftPrompt(composerDraftTarget, "");
+            promptRef.current = "";
+            composerRef.current?.resetCursorState();
+          }
+          return;
         }
-        return;
+      }
+      if (input.companionHelpers.length > 0 && !workgroupTarget) {
+        const threadId = activeThread.id;
+        const helper = input.companionHelpers
+          .filter(
+            ({ name }) =>
+              promptAtSend.startsWith("@" + name) &&
+              /\s/u.test(promptAtSend.charAt(name.length + 1)),
+          )
+          .sort((a, b) => b.name.length - a.name.length)[0];
+        if (helper) {
+          const text = promptAtSend.slice(helper.name.length + 1).trim();
+          if (!text) return;
+          sendInFlightRef.current = true;
+          const failure = await sendCompanionMention(environmentId, {
+            threadId,
+            helperId: helper.id,
+            text,
+          });
+          sendInFlightRef.current = false;
+          if (failure) {
+            setThreadError(threadId, m(mentionFailures[failure]));
+          } else if (isCurrentRouteThread() && promptRef.current === promptAtSend) {
+            setComposerDraftPrompt(composerDraftTarget, "");
+            promptRef.current = "";
+            composerRef.current?.resetCursorState();
+          }
+          return;
+        }
       }
     }
     if ((isSendBusy && !sendQueuesBehindSetup) || sendInFlightRef.current) {
@@ -1980,17 +2006,7 @@ export function useComposerSend(input: ComposerSendInput) {
       if (!isAtomCommandInterrupted(failure)) {
         const error = squashAtomCommandFailure(failure);
         const failureMessage = thrownErrorMessage(error, m) ?? m(msg("Failed to send message."));
-        const teamError = /Agent orchestration: (dirty|not_git)/.exec(failureMessage)?.[1];
-        if (
-          isLocalDraftThread &&
-          draftThread?.agentTeam &&
-          (teamError === "dirty" || teamError === "not_git")
-        ) {
-          input.onAgentTeamSetupRequired(teamError, draftThread.agentTeam);
-          setThreadError(threadIdForSend, m(msg("Review the agent team setup and send again.")));
-        } else {
-          setThreadError(threadIdForSend, failureMessage);
-        }
+        setThreadError(threadIdForSend, failureMessage);
         if (
           draftId &&
           (backgroundDraftOpened || currentRouteThreadKeyRef.current !== routeThreadKey)

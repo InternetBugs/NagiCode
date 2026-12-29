@@ -49,7 +49,7 @@ import { useRightPanelActions } from "./chat/useRightPanelActions";
 import { type TerminalLaunchContext, useChatTerminalActions } from "./chat/useChatTerminalActions";
 import { useComposerSend } from "./chat/useComposerSend";
 import { useChatAgentTeam } from "./chat/useChatAgentTeam";
-import { AgentTeamSetupDialog } from "./chat/AgentTeamControl";
+import { WorkgroupMemberBar } from "./chat/WorkgroupMemberBar";
 import { AgentTeamPanel } from "./chat/AgentTeamPanel";
 import { useComposerResume } from "./chat/useComposerResume";
 import { ThreadFind, ThreadFindCanvas } from "./chat/ThreadFindProvider";
@@ -107,6 +107,9 @@ import {
   AuthTerminalOperateScope,
   missingWorkspacePath,
   WORKSPACE_MISSING_ERROR_CODE,
+  BUILTIN_WORKGROUP_ROLES,
+  companionRoster,
+  type AgentTeamMember,
   type AssistantCitation,
   type ResponseContextRecord,
   type ChatFileAttachment,
@@ -3405,8 +3408,6 @@ export default function ChatView(props: ChatViewProps) {
       !isSubagentThread &&
       !activeThread.lineage.sideChat,
     ),
-    isRepo: knownIsGitRepo,
-    dirty: gitStatusQuery.data?.hasWorkingTreeChanges === true,
   });
   // Side chats do not nest or start from subagents, and older servers would fork a listed thread.
   const sideChatsOffered =
@@ -3562,9 +3563,49 @@ export default function ChatView(props: ChatViewProps) {
     scrollToEnd,
     setThreadError,
   });
+  const mentionableWorkgroupMembers = (() => {
+    const seen = new Set<string>();
+    const list: AgentTeamMember[] = [];
+    for (const member of agentTeam.members) {
+      seen.add(member.id);
+      if (member.companionId) seen.add(member.companionId);
+      list.push(member);
+    }
+    if (settings.companion?.enabled) {
+      for (const [id, profile] of companionRoster(settings)) {
+        if (id === companions?.leadId || seen.has(id)) continue;
+        seen.add(id);
+        list.push({
+          id,
+          kind: "companion",
+          name: profile.name,
+          role: "implementation",
+          model: null,
+          companionId: id,
+        });
+      }
+    }
+    for (const roleMember of BUILTIN_WORKGROUP_ROLES) {
+      if (seen.has(roleMember.id)) continue;
+      seen.add(roleMember.id);
+      list.push(roleMember);
+    }
+    return list;
+  })();
+  const inspectWorkgroupTaskStable = useStableCallback((childThreadId: ThreadId) => {
+    if (!activeThreadRef) return;
+    if (poppedOut) void onOpenRelatedThreadStable(childThreadId);
+    else useRightPanelStore.getState().openThread(activeThreadRef, childThreadId);
+  });
+  const insertWorkgroupMentionStable = useStableCallback((member: AgentTeamMember) => {
+    composerRef.current?.insertTextAtEnd(`@${member.name} `, { ensureLeadingBoundary: true });
+    scheduleComposerFocusStable();
+  });
   const { onSend, captureDetachedSend } = useComposerSend({
     environmentId,
-    onAgentTeamSetupRequired: agentTeam.requestSetup,
+    workgroupMembers: mentionableWorkgroupMembers,
+    onWorkgroupMention: agentTeam.mentionMember,
+    onDraftWorkgroupMemberAdd: agentTeam.addMember,
     companionHelpers: companions?.canManage && companions.leadId ? companions.helpers : [],
     workspaceMissing: missingWorkspace !== null,
     routeThreadKey,
@@ -4160,17 +4201,27 @@ export default function ChatView(props: ChatViewProps) {
                 ? { onOpenProjectSettings: handleOpenDraftProjectSettingsStable }
                 : {})}
               {...(threadFindEnabled ? { onFindInThread: openThreadFindStable } : {})}
+              workgroupSlot={
+                !embedded &&
+                !isProviderSubagent &&
+                !isSubagentThread &&
+                !activeThread.lineage.sideChat ? (
+                  <WorkgroupMemberBar
+                    thread={routeThreadRef}
+                    team={agentTeam}
+                    leadCompanionId={companions?.leadId ?? null}
+                    providers={providerInstanceEntries}
+                    settings={settings}
+                    defaultModel={activeThread.modelSelection}
+                    onMentionMember={insertWorkgroupMentionStable}
+                    onInspectTask={inspectWorkgroupTaskStable}
+                  />
+                ) : null
+              }
             />
           </header>
         )}
 
-        {agentTeam.setup ? (
-          <AgentTeamSetupDialog
-            team={agentTeam}
-            thread={routeThreadRef}
-            cwd={gitStatusCwd ?? workspacePath ?? null}
-          />
-        ) : null}
         <div className="relative flex min-h-0 min-w-0 flex-1">
           <ThreadFindCanvas
             findOptions={{

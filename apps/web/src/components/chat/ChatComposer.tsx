@@ -30,8 +30,11 @@ import {
   trackPendingUserInputRequest,
   useQuestionAttachmentPreparation,
 } from "../../questionAttachments";
-import type {
-  KeybindingCommand,
+import {
+  BUILTIN_WORKGROUP_ROLES,
+  companionRoster,
+  type AgentTeamMember,
+  type KeybindingCommand,
   AssistantCitation,
   ComposerContextId,
   ResponseContextRecord,
@@ -1444,6 +1447,56 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     composerPreviewAnnotations.length === 0 &&
     composerReviewComments.length === 0;
   const linkedEnvironments = useLinkedEnvironments(environmentId);
+  const workgroupMenuMembers = (() => {
+    const team = props.agentTeam?.team;
+    if (!team) return undefined;
+    const activeTasks = team.state?.tasks ?? [];
+    const seen = new Set<string>();
+    const list: Array<{
+      readonly member: AgentTeamMember;
+      readonly inGroup: boolean;
+      readonly activeTaskTitle?: string | undefined;
+    }> = [];
+    for (const member of team.members) {
+      seen.add(member.id);
+      if (member.companionId) seen.add(member.companionId);
+      const running = activeTasks.find(
+        (task) =>
+          ["starting", "working", "waiting"].includes(task.status) &&
+          (task.memberId === member.id ||
+            (member.companionId !== null && task.companionId === member.companionId)),
+      );
+      list.push({
+        member,
+        inGroup: true,
+        ...(running ? { activeTaskTitle: running.title } : {}),
+      });
+    }
+    if (settings.companion?.enabled) {
+      for (const [id, profile] of companionRoster(settings)) {
+        if (seen.has(id)) continue;
+        seen.add(id);
+        list.push({
+          member: {
+            id,
+            kind: "companion",
+            name: profile.name,
+            role: "implementation",
+            ...(profile.background ? { specialty: profile.background.slice(0, 120) } : {}),
+            model: null,
+            companionId: id,
+          },
+          inGroup: false,
+        });
+      }
+    }
+    for (const roleMember of BUILTIN_WORKGROUP_ROLES) {
+      if (seen.has(roleMember.id)) continue;
+      seen.add(roleMember.id);
+      list.push({ member: roleMember, inGroup: false });
+    }
+    return list;
+  })();
   const {
     items: composerMenuItems,
     isLoading: isComposerMenuLoading,
@@ -1469,6 +1522,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     workspaceSkillsScanning,
     questionAttachmentTarget,
     modelMentions: { instanceEntries: providerInstanceEntries, modelOptionsByInstance },
+    ...(workgroupMenuMembers ? { workgroupMembers: workgroupMenuMembers } : {}),
   });
 
   const composerMenuOpen = Boolean(composerTrigger);
@@ -2471,6 +2525,21 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     });
     const { snapshot, trigger } = resolveActiveComposerTrigger();
     if (!trigger) return;
+    if (item.type === "member") {
+      const replacement = `@${item.member.name} `;
+      const replacementRangeEnd = extendReplacementRangeForTrailingSpace(
+        snapshot.value,
+        trigger.rangeEnd,
+        replacement,
+      );
+      const applied = applyPromptReplacement(trigger.rangeStart, replacementRangeEnd, replacement, {
+        expectedText: snapshot.value.slice(trigger.rangeStart, replacementRangeEnd),
+      });
+      if (applied) {
+        setComposerHighlightedItemId(null);
+      }
+      return;
+    }
     if (item.type === "path") {
       if (!isPathSuggestionCurrent(item.searchTarget, trigger, environmentId, gitCwd)) return;
       const replacement = `${serializeComposerFileLink(item.path)} `;

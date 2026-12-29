@@ -5,6 +5,7 @@ import {
   type ProviderSkillSourceKind,
 } from "@t3tools/client-runtime/providerSkills";
 import {
+  type AgentTeamMember,
   type EnvironmentId,
   type EnvironmentMachineKind,
   type ProjectEntry,
@@ -34,12 +35,22 @@ import { Badge } from "../ui/badge";
 import { Command, CommandGroup, CommandItem, CommandList } from "../ui/command";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
+import { WorkgroupMemberAvatar } from "./WorkgroupMemberBar";
 import { PierreEntryIcon } from "./PierreEntryIcon";
 import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
 import { ComposerBanner } from "./ComposerBanner";
 import { resolvePullRequestState } from "../pullRequest/pullRequestPresentation";
 
 export type ComposerCommandItem =
+  | {
+      id: string;
+      type: "member";
+      environmentId: EnvironmentId;
+      member: AgentTeamMember;
+      inGroup: boolean;
+      label: string;
+      description: string;
+    }
   | {
       id: string;
       type: "path";
@@ -340,6 +351,13 @@ const ComposerCommandMenuItem = memo(function ComposerCommandMenuItem(props: {
         props.onSelect(props.item);
       }}
     >
+      {props.item.type === "member" ? (
+        <WorkgroupMemberAvatar
+          environmentId={props.item.environmentId}
+          member={props.item.member}
+          size={18}
+        />
+      ) : null}
       {props.item.type === "path" ? (
         <PierreEntryIcon
           pathValue={props.item.path}

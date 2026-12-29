@@ -1,4 +1,5 @@
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
+import { antigravityTelemetrySetting } from "@t3tools/client-runtime/provider-clients";
 import { T, useGT, Var } from "gt-react-native";
 import * as Dialog from "../../components/ui/Dialog";
 import {
@@ -33,6 +34,7 @@ import { useEnvironmentsWithScope } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { ListActionRow as SettingsActionRow } from "../../components/ui/ListActionRow";
 import { SettingsSection } from "./components/SettingsSection";
+import { SettingsSwitchRow } from "./components/SettingsSwitchRow";
 import { AddClaudeAccount, ClaudeAccount } from "./ClaudeAccounts";
 import { CLAUDE_DRIVER } from "./claude-accounts";
 import type { SettingsTarget } from "./settings-environment-filter";
@@ -147,6 +149,11 @@ function ProviderAccount({
   const cancel = useAtomCommand(serverEnvironment.cancelProviderAuth, options);
   const logout = useAtomCommand(serverEnvironment.logoutProviderAuth, options);
   const removeMethod = useAtomCommand(serverEnvironment.removeProviderAuthMethod, options);
+  const updateInstance = useAtomCommand(serverEnvironment.mutateProviderInstance, options);
+  const telemetry = antigravityTelemetrySetting(environment.serverConfig, provider);
+  const canUpdate = useAtomValue(
+    serverEnvironment.mutateProviderInstance.permissionAtom(environmentId),
+  );
   const canRemoveMethod = useAtomValue(
     serverEnvironment.removeProviderAuthMethod.permissionAtom(environmentId),
   );
@@ -181,7 +188,10 @@ function ProviderAccount({
       ? interaction.url
       : state?.authorizationUrl;
   const disabled = pending || auth.error !== null || isDiscovering;
-  async function run(command: () => Promise<AtomCommandResult<unknown, unknown>>) {
+  async function run(
+    command: () => Promise<AtomCommandResult<unknown, unknown>>,
+    fallback?: string,
+  ) {
     if (pendingRef.current) return false;
     pendingRef.current = true;
     setPending(true);
@@ -195,7 +205,7 @@ function ProviderAccount({
       setError(
         failure instanceof Error
           ? (errorDisplayMessage(failure, m) ?? failure.message)
-          : gt`Could not update provider sign-in.`,
+          : (fallback ?? gt`Could not update provider sign-in.`),
       );
     }
     return false;
@@ -430,6 +440,20 @@ function ProviderAccount({
         </View>
         {trailing}
       </View>
+      {telemetry ? (
+        <SettingsSwitchRow
+          label={gt`Allow telemetry`}
+          subtitle={gt`When enabled, Antigravity follows your account’s telemetry setting. Changes apply on the next launch.`}
+          value={telemetry.value}
+          disabled={!canUpdate || telemetry.managed || active || pending}
+          onValueChange={(value) => {
+            void run(
+              () => updateInstance({ environmentId, input: telemetry.update(value) }),
+              gt`Could not save settings`,
+            );
+          }}
+        />
+      ) : null}
       {interaction?.type === "deviceCode" ||
       interaction?.type === "terminal" ||
       interaction?.type === "credentials" ||

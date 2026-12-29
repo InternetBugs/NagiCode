@@ -2749,6 +2749,8 @@
   "51a4f2af5676c203": ["Logga in med ", ["method"]],
   "dee7577532a78229": "Byt konto",
   "d2c60c72dce56502": "Logga in",
+  "87d0b81b60b2e996": "Tillåt telemetri",
+  "299e886995022b6f": "När du aktiverar detta följer Antigravity kontots inställning för telemetri. Ändringarna gäller från nästa start.",
   "7437bb452487e077": [["branch"], " · from origin"],
   "dacb40d170b2af7d": "Varje dag",
   "d1a4bc08377537c4": "Vardagar",

@@ -2739,6 +2739,8 @@
   "51a4f2af5676c203": ["Mit ", ["method"], " anmelden"],
   "dee7577532a78229": "Konto wechseln",
   "d2c60c72dce56502": "Anmelden",
+  "87d0b81b60b2e996": "Telemetrie zulassen",
+  "299e886995022b6f": "Wenn diese Option aktiviert ist, übernimmt Antigravity die Telemetrieeinstellung deines Kontos. Änderungen gelten ab dem nächsten Start.",
   "7437bb452487e077": [["branch"], " · from origin"],
   "dacb40d170b2af7d": "Jeden Tag",
   "d1a4bc08377537c4": "Werktags",

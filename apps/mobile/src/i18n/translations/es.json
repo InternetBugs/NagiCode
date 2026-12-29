@@ -2776,6 +2776,8 @@
   "51a4f2af5676c203": ["Iniciar sesión con ", ["method"]],
   "dee7577532a78229": "Cambiar de cuenta",
   "d2c60c72dce56502": "Iniciar sesión",
+  "87d0b81b60b2e996": "Permitir telemetría",
+  "299e886995022b6f": "Al activar esta opción, Antigravity usa la configuración de telemetría de tu cuenta. Los cambios se aplican en el próximo inicio.",
   "7437bb452487e077": [["branch"], " · from origin"],
   "dacb40d170b2af7d": "Todos los días",
   "d1a4bc08377537c4": "Entre semana",

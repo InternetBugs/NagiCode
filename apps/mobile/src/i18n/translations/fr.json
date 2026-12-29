@@ -2783,6 +2783,8 @@
   "51a4f2af5676c203": ["Se connecter avec ", ["method"]],
   "dee7577532a78229": "Changer de compte",
   "d2c60c72dce56502": "Se connecter",
+  "87d0b81b60b2e996": "Autoriser la télémétrie",
+  "299e886995022b6f": "Si cette option est activée, Antigravity suit le réglage de télémétrie de votre compte. Les modifications prennent effet au prochain démarrage.",
   "7437bb452487e077": [["branch"], " · from origin"],
   "dacb40d170b2af7d": "Tous les jours",
   "d1a4bc08377537c4": "En semaine",

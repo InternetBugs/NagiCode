@@ -1,5 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
+import { antigravityTelemetrySetting } from "@t3tools/client-runtime/provider-clients";
 import {
   isAtomCommandInterrupted,
   runAtomCommand,
@@ -10,7 +11,6 @@ import {
   AuthProvidersManageScope,
   isManagedDriverAllowed,
   PROVIDER_DISPLAY_NAMES,
-  type EnvironmentId,
   type ProviderAuthResponse,
   type ServerProvider,
 } from "@t3tools/contracts";
@@ -32,7 +32,7 @@ import { showAlert } from "../../ui/uikit.ts";
 import { ProviderIcon } from "../modelPicker/ProviderIcon.tsx";
 import { AddClaudeAccount, ClaudeAccount } from "./ClaudeAccounts.tsx";
 import { CLAUDE_DRIVER } from "./claudeAccounts.ts";
-import { ActionRow, FieldRow, TextBlock } from "./controls.tsx";
+import { ActionRow, FieldRow, TextBlock, ToggleRow } from "./controls.tsx";
 import type { SettingsTarget } from "./EnvironmentPicker.tsx";
 
 export function ProviderAccountSections({
@@ -90,12 +90,7 @@ function EnvironmentProviders(props: {
   return (
     <GroupedSection title={props.target.label}>
       {accounts.map((provider) => (
-        <ProviderAccount
-          key={provider.instanceId}
-          environmentId={props.target.environmentId}
-          environmentLabel={props.target.label}
-          provider={provider}
-        />
+        <ProviderAccount key={provider.instanceId} environment={props.target} provider={provider} />
       ))}
       {accounts.length === 0 && claudeAccounts.length === 0 ? (
         <TextBlock
@@ -111,11 +106,15 @@ function EnvironmentProviders(props: {
 }
 
 function ProviderAccount(props: {
-  readonly environmentId: EnvironmentId;
-  readonly environmentLabel: string;
+  readonly environment: SettingsTarget;
   readonly provider: ServerProvider;
 }) {
-  const { environmentId, provider } = props;
+  const { environment, provider } = props;
+  const { environmentId } = environment;
+  const telemetry = antigravityTelemetrySetting(environment.serverConfig, provider);
+  const canUpdate = useAtomValue(
+    serverEnvironment.mutateProviderInstance.permissionAtom(environmentId),
+  );
   const m = useMessages();
   const theme = useTheme();
   const instanceId = provider.instanceId;
@@ -167,7 +166,10 @@ function ProviderAccount(props: {
     url !== null &&
     (interaction?.type === "browser" ? interaction.acceptsCallback === true : !interaction);
 
-  const run = async (command: () => Promise<AtomCommandResult<unknown, unknown>>) => {
+  const run = async (
+    command: () => Promise<AtomCommandResult<unknown, unknown>>,
+    fallback?: string,
+  ) => {
     if (pending) return false;
     setPending(true);
     setError(null);
@@ -179,7 +181,7 @@ function ProviderAccount(props: {
       setError(
         failure instanceof Error
           ? (errorDisplayMessage(failure, m) ?? failure.message)
-          : m(msg("Could not update provider sign-in.")),
+          : (fallback ?? m(msg("Could not update provider sign-in."))),
       );
     }
     return false;
@@ -225,7 +227,7 @@ function ProviderAccount(props: {
     const choice = await showAlert(
       m(msg("Sign out?")),
       m(
-        msg`Running threads sharing this sign-in on ${{ environment: props.environmentLabel }} will stop. Thread history is kept.`,
+        msg`Running threads sharing this sign-in on ${{ environment: environment.label }} will stop. Thread history is kept.`,
       ),
       [
         { title: m(msg("Cancel")), style: "cancel" },
@@ -394,6 +396,28 @@ function ProviderAccount(props: {
           tint={theme.danger}
           disabled={disabled}
           onPress={() => void signOut()}
+        />
+      ) : null}
+      {telemetry ? (
+        <ToggleRow
+          title={m(msg("Allow telemetry"))}
+          description={m(
+            msg(
+              "When enabled, Antigravity follows your account’s telemetry setting. Changes apply on the next launch.",
+            ),
+          )}
+          value={telemetry.value}
+          disabled={!canUpdate || telemetry.managed || active || pending}
+          onChange={(value) => {
+            void run(
+              () =>
+                runAtomCommand(appAtomRegistry, serverEnvironment.mutateProviderInstance, {
+                  environmentId,
+                  input: telemetry.update(value),
+                }),
+              m(msg("Could not save settings")),
+            );
+          }}
         />
       ) : null}
       {error !== null || authError !== null ? (

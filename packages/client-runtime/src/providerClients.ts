@@ -2,8 +2,12 @@ import {
   AntigravitySettings,
   ClaudeSettings,
   CodexSettings,
+  isManagedSettingPath,
   isProviderDriverKind,
   ProviderDriverKind,
+  type ProviderInstanceMutation,
+  type ServerConfig,
+  type ServerProvider,
 } from "@t3tools/contracts";
 import { acpRegistryClient } from "@t3tools/provider-acp-registry/client";
 import { makeProviderClientRegistry, type ProviderIcon } from "@t3tools/provider-core/client";
@@ -14,6 +18,7 @@ import { kiroClient } from "@t3tools/provider-kiro/client";
 import { museClient } from "@t3tools/provider-muse/client";
 import { openCodeClient } from "@t3tools/provider-opencode/client";
 import { piClient } from "@t3tools/provider-pi/client";
+import * as Predicate from "effect/Predicate";
 
 export { localAcpIconUrl, ohMyPiPreset } from "@t3tools/provider-acp-registry/settings";
 
@@ -105,6 +110,31 @@ export const providerClients = makeProviderClientRegistry([
 
 export function getProviderClient(driver: string | null | undefined) {
   return isProviderDriverKind(driver) ? providerClients.get(driver) : undefined;
+}
+
+export function antigravityTelemetrySetting(
+  server: Pick<ServerConfig, "settings" | "managedPolicy">,
+  { driver, instanceId }: Pick<ServerProvider, "driver" | "instanceId">,
+) {
+  if (driver !== "antigravity") return null;
+  const instance = server.settings.providerInstances[instanceId] ?? { driver };
+  const config = instance.config ?? {};
+  if (instance.driver !== driver || !Predicate.isObject(config)) return null;
+  return {
+    value: config.allowTelemetry === true,
+    managed: isManagedSettingPath(
+      server.managedPolicy,
+      `providerInstances.${instanceId}.config.allowTelemetry`,
+    ),
+    update: (allowTelemetry: boolean) => ({
+      patch: {},
+      providerInstanceMutation: {
+        operation: "upsert",
+        instanceId,
+        instance: { ...instance, config: { ...config, allowTelemetry } },
+      } satisfies ProviderInstanceMutation,
+    }),
+  };
 }
 
 export function resolveModelShortName(

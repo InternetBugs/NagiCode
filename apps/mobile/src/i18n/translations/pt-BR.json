@@ -2783,6 +2783,8 @@
   "51a4f2af5676c203": ["Entrar com ", ["method"]],
   "dee7577532a78229": "Trocar de conta",
   "d2c60c72dce56502": "Entrar",
+  "87d0b81b60b2e996": "Permitir telemetria",
+  "299e886995022b6f": "Quando esta opção está ativada, o Antigravity segue a configuração de telemetria da sua conta. As alterações entram em vigor na próxima inicialização.",
   "7437bb452487e077": [["branch"], " · from origin"],
   "dacb40d170b2af7d": "Todos os dias",
   "d1a4bc08377537c4": "Dias úteis",

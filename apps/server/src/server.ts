@@ -846,6 +846,7 @@ const layerRuntimeCoreDependencies = layerRuntimeCoreDependenciesBase.pipe(
 const layerAgentTeams = AgentTeams.layer.pipe(
   Layer.provide(layerAgentOrchestration),
   Layer.provide(ProviderAdapterRegistry.layerFromProviderInstanceRegistry),
+  Layer.provide(CompanionMemory.layer),
 );
 
 const layerSelfRelay = SelfRelayService.layer.pipe(
@@ -946,6 +947,8 @@ const layerMakeRoutes = Layer.mergeAll(
   AgentTeamReactor.layer.pipe(
     Layer.provide(layerAgentOrchestration),
     Layer.provide(ProjectionStoreV2.layer),
+    Layer.provide(ProviderAdapterRegistry.layerFromProviderInstanceRegistry),
+    Layer.provide(CompanionMemory.layer),
   ),
   // Follows delegated tasks running in linked environments, including after a restart.
   Layer.effectDiscard(

@@ -113,7 +113,7 @@ it("only the main window plans, and a later plan keeps what already started", ()
     {
       reason: "blocked",
       message:
-        "Orchestration is off for this chat. Turn the orchestration switch on in the chat input first; for a one-off child task, use delegate_task on its own.",
+        "Workgroup mode is off for this chat. Add a member in the chat header or mention someone with @ first; for a one-off child task, use delegate_task on its own.",
     },
   );
 });
@@ -212,6 +212,7 @@ it("finds the team a thread belongs to and folds refusals into the store error",
   assert.deepStrictEqual(result, {
     goal: "Adapt",
     status: "ready",
+    isolationMode: "none",
     branch: null,
     available: 4,
     tasks: [
@@ -248,7 +249,7 @@ it("finds the team a thread belongs to and folds refusals into the store error",
   assert.strictEqual(refused.reason, "blocked");
   assert.strictEqual(
     refusalMessage(refused),
-    "Orchestration is off for this chat. Turn the orchestration switch on in the chat input first; for a one-off child task, use delegate_task on its own.",
+    "Workgroup mode is off for this chat. Add a member in the chat header or mention someone with @ first; for a one-off child task, use delegate_task on its own.",
   );
 });
 

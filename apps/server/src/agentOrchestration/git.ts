@@ -90,6 +90,15 @@ export interface MergeReceipt {
   readonly strategy: Strategy;
 }
 
+export interface BaselineSnapshot {
+  readonly ref: string;
+  readonly treeSha: string;
+  readonly headSha: string;
+  readonly sourceCwd: string;
+  readonly sourceBranch: string | null;
+  readonly dirtyPaths: readonly string[];
+}
+
 export interface Validation {
   readonly integration: Integration;
   readonly validate: (candidate: {
@@ -102,6 +111,7 @@ export interface Validation {
 interface MergeInput extends Validation {
   readonly deliverySha: string;
   readonly strategy?: Strategy;
+  readonly preferTheirs?: boolean;
 }
 
 interface Proposal extends Validation {
@@ -109,6 +119,7 @@ interface Proposal extends Validation {
   readonly beforeSha: string;
   readonly deliverySha: string;
   readonly strategy: Strategy;
+  readonly preferTheirs?: boolean;
   readonly source: Checkout;
   readonly revert?: MergeReceipt;
 }
@@ -119,6 +130,14 @@ export class AgentOrchestrationGit extends Context.Service<
   AgentOrchestrationGit,
   {
     readonly inspect: (cwd: string) => GitEffect<Inspection>;
+    readonly captureBaseline: (input: {
+      readonly cwd: string;
+      readonly id: string;
+    }) => GitEffect<BaselineSnapshot | null>;
+    readonly restoreBaseline: (input: {
+      readonly cwd: string;
+      readonly ref: string;
+    }) => GitEffect<void>;
     readonly createIntegration: (
       input: Name & {
         readonly cwd: string;
@@ -132,6 +151,9 @@ export class AgentOrchestrationGit extends Context.Service<
     readonly attachTask: (
       input: Checkout & { readonly integration: Integration },
     ) => GitEffect<TaskCheckout>;
+    readonly commitWorktreeChanges: (
+      input: TaskInput & { readonly message: string },
+    ) => GitEffect<boolean>;
     readonly delivery: (input: TaskInput) => GitEffect<Delivery>;
     readonly merge: (input: MergeInput & TaskInput) => GitEffect<MergeReceipt>;
     readonly revert: (
@@ -146,6 +168,14 @@ export class AgentOrchestrationGit extends Context.Service<
         readonly expectedTargetSha: string;
       },
     ) => GitEffect<MergeReceipt>;
+    readonly applyToWorkspace: (input: {
+      readonly integration: Integration;
+      readonly deliverySha: string;
+    }) => GitEffect<{ readonly changedPaths: readonly string[] }>;
+    readonly revertReceiptFromWorkspace: (input: {
+      readonly integration: Integration;
+      readonly receipt: MergeReceipt;
+    }) => GitEffect<void>;
   }
 >()("t3/agentOrchestration/git/AgentOrchestrationGit") {}
 
@@ -511,9 +541,21 @@ const make = Effect.gen(function* () {
       ]);
       yield* apply(["cherry-pick", inverse.stdout.trim()]);
     } else if (strategy === "rebase") {
-      yield* apply(["rebase", "--no-fork-point", "--no-autostash", beforeSha]);
+      yield* apply([
+        "rebase",
+        "--no-fork-point",
+        "--no-autostash",
+        ...(proposal.preferTheirs ? ["-X", "theirs"] : []),
+        beforeSha,
+      ]);
     } else if (strategy === "squash") {
-      yield* apply(["merge", "--squash", "--no-autostash", deliverySha]);
+      yield* apply([
+        "merge",
+        "--squash",
+        "--no-autostash",
+        ...(proposal.preferTheirs ? ["-X", "theirs"] : []),
+        deliverySha,
+      ]);
       yield* apply(["commit", "-m", `Squash orchestration delivery ${deliverySha}`]);
     } else {
       yield* apply([
@@ -521,6 +563,7 @@ const make = Effect.gen(function* () {
         "--no-ff",
         "--no-edit",
         "--no-autostash",
+        ...(proposal.preferTheirs ? ["-X", "theirs"] : []),
         "-m",
         `Merge orchestration delivery ${deliverySha}`,
         deliverySha,
@@ -825,16 +868,161 @@ const make = Effect.gen(function* () {
     (effect, { integration }) => locks.withLock(integration.cwd, effect),
   );
 
+  const captureBaseline: AgentOrchestrationGit["Service"]["captureBaseline"] = Effect.fn(
+    "AgentOrchestrationGit.captureBaseline",
+  )(function* ({ cwd, id }) {
+    const state = yield* inspect(cwd);
+    if (!state.isRepo || !state.headSha) return null;
+    const top = yield* git(cwd, ["rev-parse", "--show-toplevel"]);
+    const sourceCwd = path.resolve(top.stdout.replace(/\r?\n$/, ""));
+    const commitSha = state.dirtyPaths.length
+      ? yield* snapshot(sourceCwd, state.headSha, state.dirtyPaths)
+      : state.headSha;
+    const treeSha = (yield* git(sourceCwd, ["rev-parse", `${commitSha}^{tree}`])).stdout.trim();
+    const ref = `refs/t3code/workgroup/${shortId(id) || "round"}/baseline`;
+    yield* git(sourceCwd, ["update-ref", ref, commitSha]);
+    return {
+      ref,
+      treeSha,
+      headSha: state.headSha,
+      sourceCwd,
+      sourceBranch: state.branch,
+      dirtyPaths: state.dirtyPaths,
+    };
+  });
+
+  const restoreBaseline: AgentOrchestrationGit["Service"]["restoreBaseline"] = Effect.fn(
+    "AgentOrchestrationGit.restoreBaseline",
+  )(function* ({ cwd, ref }) {
+    const verified = yield* git(cwd, ["show-ref", "--verify", "--hash", ref], {
+      allowNonZeroExit: true,
+    });
+    const targetSha = verified.stdout.trim();
+    if (verified.exitCode !== 0 || !shaPattern.test(targetSha)) {
+      return yield* new AgentOrchestrationGitError({ reason: "invalid-receipt" });
+    }
+    const beforeState = yield* inspect(cwd);
+    const baselineFiles = new Set(
+      fields((yield* git(cwd, ["ls-tree", "-r", "--name-only", "-z", targetSha])).stdout),
+    );
+    // Remove untracked files created during the round that were not part of the baseline snapshot.
+    for (const dirty of beforeState.dirtyPaths) {
+      if (!baselineFiles.has(dirty)) {
+        const abs = path.join(cwd, dirty);
+        yield* fs.remove(abs, { recursive: true, force: true }).pipe(Effect.ignore);
+      }
+    }
+    yield* git(cwd, ["read-tree", "--reset", "-u", targetSha], { timeoutMs: null });
+    // Restore the index back to HEAD so original uncommitted changes stay unstaged as before.
+    if (beforeState.headSha) {
+      yield* git(cwd, ["reset", "--mixed", "--quiet", beforeState.headSha]);
+    }
+  });
+
+  const commitWorktreeChanges: AgentOrchestrationGit["Service"]["commitWorktreeChanges"] =
+    Effect.fn("AgentOrchestrationGit.commitWorktreeChanges")(function* ({
+      integration,
+      task,
+      message,
+    }) {
+      yield* taskHead(integration, task, false);
+      const state = yield* inspect(task.cwd);
+      if (state.dirtyPaths.length === 0) return false;
+      yield* git(task.cwd, ["add", "-A"]);
+      const staged = yield* git(task.cwd, ["diff", "--cached", "--name-only", "-z"]);
+      if (!staged.stdout) return false;
+      yield* git(task.cwd, [
+        "-c",
+        "user.name=NagiCode Workgroup",
+        "-c",
+        "user.email=workgroup@nagicode.local",
+        "commit",
+        "--no-verify",
+        "-m",
+        message,
+      ]);
+      return true;
+    });
+
+  const applyToWorkspace: AgentOrchestrationGit["Service"]["applyToWorkspace"] = Effect.fn(
+    "AgentOrchestrationGit.applyToWorkspace",
+  )(
+    function* ({ integration, deliverySha }) {
+      const head = yield* checkoutHead(integration, integration, true);
+      if (head !== deliverySha) return yield* new AgentOrchestrationGitError({ reason: "stale" });
+      const changedPaths = yield* pathsChanged(integration.cwd, integration.baseSha, deliverySha);
+      if (changedPaths.length === 0) return { changedPaths: [] };
+      const diff = yield* git(
+        integration.cwd,
+        ["diff", "--binary", integration.baseSha, deliverySha, "--"],
+        { timeoutMs: null },
+      );
+      if (!diff.stdout) return { changedPaths: [] };
+      const check = yield* git(integration.sourceCwd, ["apply", "--check", "--whitespace=nowarn"], {
+        stdin: diff.stdout,
+        allowNonZeroExit: true,
+        timeoutMs: null,
+      });
+      if (check.exitCode !== 0) {
+        return yield* new AgentOrchestrationGitError({
+          reason: "conflict",
+          paths: changedPaths,
+        });
+      }
+      yield* git(integration.sourceCwd, ["apply", "--whitespace=nowarn"], {
+        stdin: diff.stdout,
+        timeoutMs: null,
+      });
+      return { changedPaths };
+    },
+    (effect, { integration }) => locks.withLock(integration.sourceCwd, effect),
+  );
+
+  const revertReceiptFromWorkspace: AgentOrchestrationGit["Service"]["revertReceiptFromWorkspace"] =
+    Effect.fn("AgentOrchestrationGit.revertReceiptFromWorkspace")(
+      function* ({ integration, receipt }) {
+        const diff = yield* git(
+          integration.cwd,
+          ["diff", "--binary", "-R", receipt.beforeSha, receipt.afterSha, "--"],
+          { timeoutMs: null },
+        );
+        if (!diff.stdout) return;
+        const check = yield* git(
+          integration.sourceCwd,
+          ["apply", "--check", "--whitespace=nowarn"],
+          {
+            stdin: diff.stdout,
+            allowNonZeroExit: true,
+            timeoutMs: null,
+          },
+        );
+        if (check.exitCode !== 0) {
+          const paths = yield* pathsChanged(integration.cwd, receipt.beforeSha, receipt.afterSha);
+          return yield* new AgentOrchestrationGitError({ reason: "conflict", paths });
+        }
+        yield* git(integration.sourceCwd, ["apply", "--whitespace=nowarn"], {
+          stdin: diff.stdout,
+          timeoutMs: null,
+        });
+      },
+      (effect, { integration }) => locks.withLock(integration.sourceCwd, effect),
+    );
+
   return AgentOrchestrationGit.of({
     inspect,
+    captureBaseline,
+    restoreBaseline,
     createIntegration,
     createTask,
     attachTask,
+    commitWorktreeChanges,
     delivery,
     merge,
     revert,
     cleanup,
     deliver,
+    applyToWorkspace,
+    revertReceiptFromWorkspace,
   });
 });
 

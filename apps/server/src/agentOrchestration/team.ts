@@ -2,10 +2,12 @@
 import * as NodeCrypto from "node:crypto";
 import {
   type AgentTeamError,
+  type AgentTeamMember,
   AgentTeamSettings,
   AgentTeamState,
   AgentTeamStrategy,
   AgentTeamTask,
+  isWriteTeamRole,
   type OrchestratorMcpTarget,
   ThreadId,
 } from "@t3tools/contracts";
@@ -47,6 +49,7 @@ export const Team = Schema.Struct({
   threadId: ThreadId,
   tasks: Schema.Array(Job),
   integration: Schema.optionalKey(Integration),
+  baselineSourceCwd: Schema.optionalKey(Schema.String),
   includeChanges: Schema.optionalKey(Schema.Boolean),
   usage: Schema.Record(
     Schema.String,
@@ -83,6 +86,9 @@ export interface PlannedJob {
   readonly title: string;
   readonly description: string;
   readonly role?: Job["role"] | undefined;
+  readonly memberId?: string | undefined;
+  readonly companionId?: string | undefined;
+  readonly writeAccess?: boolean | undefined;
   readonly paths?: readonly string[] | undefined;
   readonly dependencies?: readonly string[] | undefined;
   readonly priority?: number | undefined;
@@ -98,6 +104,11 @@ export function initialTeam(threadId: ThreadId, settings: AgentTeamSettings): Te
     goal: "",
     concurrency: settings.concurrency,
     preset: null,
+    members: [],
+    isolationMode: "none",
+    baselineSnapshotRef: null,
+    roundSummary: null,
+    conflicts: [],
     branch: null,
     worktreePath: null,
     sourceBranch: null,
@@ -111,11 +122,12 @@ export function initialTeam(threadId: ThreadId, settings: AgentTeamSettings): Te
 }
 
 export function newJob(plan: PlannedJob, now: number): Job {
+  const role = plan.role ?? "implementation";
   return {
     id: plan.id,
     title: plan.title,
     description: plan.description,
-    role: plan.role ?? "implementation",
+    role,
     paths: plan.paths ?? [],
     dependencies: plan.dependencies ?? [],
     priority: plan.priority ?? 0,
@@ -126,13 +138,41 @@ export function newJob(plan: PlannedJob, now: number): Job {
     updatedAt: now,
     childThreadId: null,
     environmentId: null,
-    companionId: null,
+    companionId: plan.companionId ?? null,
+    memberId: plan.memberId ?? null,
+    writeAccess: plan.writeAccess ?? isWriteTeamRole(role),
     model: null,
     branch: null,
     worktreePath: null,
     commits: [],
     changedPaths: [],
   };
+}
+
+export function isWriteJob(job: Pick<Job, "role" | "writeAccess">): boolean {
+  return job.writeAccess ?? isWriteTeamRole(job.role);
+}
+
+export function needsWorktreeIsolation(
+  tasks: readonly Pick<Job, "role" | "writeAccess" | "status">[],
+) {
+  return tasks.filter((task) => !done(task as Job) && isWriteJob(task)).length >= 2;
+}
+
+export function resolveJobMember(
+  team: Pick<Team, "members">,
+  job: Pick<Job, "memberId" | "companionId" | "role">,
+): AgentTeamMember | undefined {
+  const members = team.members ?? [];
+  if (job.memberId) {
+    const exact = members.find((item) => item.id === job.memberId);
+    if (exact) return exact;
+  }
+  if (job.companionId) {
+    const byCompanion = members.find((item) => item.companionId === job.companionId);
+    if (byCompanion) return byCompanion;
+  }
+  return members.find((item) => item.role === job.role) ?? members[0];
 }
 
 export function occupying(task: Job) {
@@ -293,17 +333,30 @@ export function leadModel(settings: Team["settings"], preset: Team["preset"]) {
 
 export function teamContext(team: Team) {
   const preset = team.settings.presets.find(({ name }) => name === team.preset);
+  const openConflicts = (team.conflicts ?? []).filter((conflict) => !conflict.resolved);
   return JSON.stringify({
     status: team.status,
+    isolationMode: team.isolationMode ?? "none",
     goal: team.goal,
     branch: team.branch,
     cwd: team.worktreePath,
     concurrency: team.concurrency,
     available: Math.max(0, team.concurrency - team.tasks.filter(occupying).length),
     message: team.message,
-    members: preset?.members,
+    members:
+      team.members && team.members.length > 0
+        ? team.members.map((member) => ({
+            id: member.id,
+            name: member.name,
+            kind: member.kind,
+            role: member.role,
+            specialty: member.specialty,
+            companionId: member.companionId,
+          }))
+        : preset?.members,
     roles: preset?.roles,
     allowedEnvironments: team.settings.remoteEnvironments,
+    ...(openConflicts.length > 0 ? { conflicts: openConflicts } : {}),
     tasks: team.tasks
       .toSorted((a, b) => b.priority - a.priority)
       .map((job) => ({
@@ -311,9 +364,11 @@ export function teamContext(team: Team) {
         ...(job.status === "queued" || job.status === "failed"
           ? { clientRequestId: dispatchKey(job) }
           : {}),
+        memberId: job.memberId ?? null,
         companionId: job.companionId,
         title: job.title,
         role: job.role,
+        writeAccess: isWriteJob(job),
         status: job.status,
         dependencies: job.dependencies,
         paths: job.paths,

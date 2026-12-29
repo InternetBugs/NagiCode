@@ -3364,7 +3364,7 @@ const make = Effect.gen(function* () {
       // A replay repeats what the accepted command already recorded, so only a fresh reservation
       // reports an outcome. A reserved slot must not stay taken when the dispatch never happens.
       const recordTeamOutcome = (outcome: TeamTaskOutcome) =>
-        teamTask?.checkout === undefined || teamStoreService === undefined
+        teamTask === undefined || isRetryOfAcceptedDelegation || teamStoreService === undefined
           ? Effect.void
           : recordTeamTask(
               teamStoreService,
@@ -3405,7 +3405,7 @@ const make = Effect.gen(function* () {
                 "] " +
                 input.task.replace(/^\s*\[companion:[\w-]+\]\s*/u, "")) +
             "\n\n" +
-            taskBrief(teamTask.job, planMode);
+            taskBrief(teamTask.job, planMode, teamTask.team.isolationMode ?? "none");
       if (environmentId !== undefined) {
         const { taskId } = yield* remoteDelegation
           .delegate(scope, {

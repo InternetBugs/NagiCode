@@ -79,15 +79,31 @@ const fixture = Effect.gen(function* () {
   yield* run(cwd, "add", "app.txt");
   yield* run(cwd, "commit", "-qm", "Initial");
   const { act } = make({ store, git, source: () => Effect.succeed({ cwd }) });
-  const plan = (jobs: ReadonlyArray<Job>) =>
+  const plan = (jobs: ReadonlyArray<Job>, worktree = false) =>
     act({ type: "configure", threadId, enabled: true }).pipe(
       Effect.andThen(
-        store.change(threadId, (team) => ({
-          ...team,
-          status: "running",
-          goal: "Adapt the app",
-          tasks: jobs,
-        })),
+        worktree
+          ? git.createIntegration({ cwd, id: "dispatch-wt", title: "Dispatch" }).pipe(
+              Effect.flatMap((integration) =>
+                store.change(threadId, (team) => ({
+                  ...team,
+                  status: "running",
+                  goal: "Adapt the app",
+                  isolationMode: "worktree",
+                  integration,
+                  branch: integration.branch,
+                  worktreePath: integration.cwd,
+                  sourceBranch: integration.sourceBranch,
+                  tasks: jobs,
+                })),
+              ),
+            )
+          : store.change(threadId, (team) => ({
+              ...team,
+              status: "running",
+              goal: "Adapt the app",
+              tasks: jobs,
+            })),
       ),
     );
   const now = yield* Clock.currentTimeMillis;
@@ -117,7 +133,7 @@ it.live("leaves ordinary threads and children of ordinary threads alone", () =>
 it.live("refuses work that the team plan does not cover", () =>
   Effect.gen(function* () {
     const { gate, job, plan, store } = yield* fixture;
-    yield* plan([job("login"), job("tests", { dependencies: ["login"] })]);
+    yield* plan([job("login"), job("tests", { dependencies: ["login"] })], true);
 
     assert.strictEqual(refusal(yield* gate({ isolation: undefined }))?.code, "invalid_request");
     assert.strictEqual(
@@ -173,7 +189,7 @@ it.live("refuses work that the team plan does not cover", () =>
 it.live("takes one slot per task, keeps its worktree for a retry and records what happened", () =>
   Effect.gen(function* () {
     const { git, job, now, plan, run, store, task } = yield* fixture;
-    yield* plan([job("login", { paths: ["src/login"] })]);
+    yield* plan([job("login", { paths: ["src/login"] })], true);
 
     const reserved = yield* reserveTeamTask(store, git, request({}), now);
     const checkout = reserved?.checkout;

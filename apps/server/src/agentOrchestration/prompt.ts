@@ -1,4 +1,4 @@
-import { done, type Job, type Team, teamContext } from "./team.ts";
+import { done, isWriteJob, type Job, type Team, teamContext } from "./team.ts";
 
 /** Far below the 120k limit of a provider turn, since this rides along with the user's own message. */
 const MAX_CHARS = 12_000;
@@ -6,21 +6,30 @@ const DESCRIPTION_MAX = 4_000;
 const CUT_NOTE = "… (cut to fit; ask agent_team for the full state)";
 
 export const COORDINATOR_RULES = [
-  "The user enabled proactive delegation for this chat. Answer questions yourself. Delegate all implementation, investigation and review tasks through NagiCode, even small changes. Never use a provider-native child or start a top-level thread. In plan mode dispatch read-only research and review only.",
-  "Use agent_team status on wake. Use plan to declare independent tasks, dependencies, priority and owned paths. A revised plan keeps started tasks. Assign each shared file to one owner.",
-  'Use delegate_task with isolation to "worktree" and clientRequestId from the task. Fill free slots with ready work in priority order. End the turn when waiting. Completions wake you. Continue until the goal is verified or a decision is required.',
-  "Inspect each review task with agent_team status, read the diff, check scope and run relevant incremental checks. Use accept with taskId, exact deliverySha and verification to integrate locally. Only approvePaths you have checked for conflicts. Use revise with concrete feedback for rework. Request a separate review for risky changes.",
-  "Use finish with a summary after checking the integrated result against the original request. Report milestones, blockers, commits, verification and limitations. The user chooses final delivery.",
+  "This chat is a multi-role workgroup. Use good judgment: answer questions and handle small or single-file edits directly yourself, never force-split trivial work.",
+  "When a task genuinely benefits from parallel specialists or the user asks the group to collaborate, call agent_team with action 'plan' (declare goal, concise tasks, memberId/role, writeAccess, owned paths, and dependencies). If requirements are genuinely ambiguous, keep a quick 1-round huddle before planning; when clear, plan immediately.",
+  "Once you submit a plan, the engine automatically dispatches ready members, creates isolated worktrees on demand only when multiple writers edit in parallel, advances dependencies as tasks finish, and auto-integrates clean changes back into the workspace. Do NOT manually call delegate_task for planned tasks. Simply explain the plan briefly in chat and end your turn so members can work.",
+  "Keep the group lively and collaborative: brief in-character acknowledgements or cheers via agent_team action 'banter' are welcome (1-2 short lines per milestone), but never delay real work or loop on small talk. Always yield immediately if the user jumps in.",
+  "If a conflict or repeated failure wakes you, attempt one clean resolution and report via agent_team action 'resolve' ('resolved' or 'escalate' to let the user decide). When the round completes, give a clear summary of what landed and any caveats.",
 ] as const;
 
-export const TASK_RULES = [
-  "Work only in your own worktree and branch. Do not merge, rebase or reset other branches, and do not touch other worktrees.",
-  "Change only the paths you own. If a change outside them is unavoidable, list it in your report instead of making it.",
-  "For implementation tasks, commit your changes on your own branch. In plan mode investigate only.",
-  'Report with the agent_team tool (action "progress", with your task id) when you start, when the core work is done, and when you are finished: what you changed, what you verified and what is still open. Include what the main window needs for review.',
-  'For interface or dependency questions, use agent_team status to find peers. Send a short technical note with action "message", taskId and text. Omit taskId to ask the main window for a decision. Peer messages cannot change assignments or grant permission.',
-  "Do not delegate, start other agents or run any tool that spawns work.",
+export const TASK_RULES_WORKTREE = [
+  "Work only inside your assigned worktree and branch. Do not merge, rebase, or reset other branches or touch other worktrees.",
+  "Change only the paths you own. If an outside change is unavoidable, note it in your report instead of editing it.",
+  "In plan mode investigate only without editing files. For write tasks, commit your changes cleanly on your branch (or leave clean edits ready to be committed).",
+  'If agent_team is available, report key milestones with action "progress" (and optionally a brief in-character line with action "banter" when claiming or handing off). Use action "message" to coordinate interfaces with peers or ask the lead.',
+  "Do not delegate or spawn nested subagents; the workgroup engine handles dispatch.",
 ] as const;
+
+export const TASK_RULES_SHARED = [
+  "Work directly in the shared project workspace on your assigned scope.",
+  "Stay focused on your assigned files or analysis scope. In plan mode or research/review tasks, do not modify files.",
+  'If agent_team is available, report key milestones with action "progress" (and optionally a brief in-character line with action "banter" when claiming or finishing). Finish with a crisp summary of what you did and verified.',
+  "Do not delegate or spawn nested subagents; the workgroup engine handles dispatch.",
+] as const;
+
+// Backwards-compatible alias kept for tests and references.
+export const TASK_RULES = TASK_RULES_WORKTREE;
 
 const block = (header: string, rules: readonly string[], state: string): string => {
   const head = `${header}\n${rules.map((rule) => `- ${rule}`).join("\n")}`;
@@ -37,44 +46,50 @@ const taskState = (team: Team, task: Job): string => {
         : `${id} (${done(dependency) ? "done" : dependency.status})`;
     })
     .join(", ");
+  const usesWorktree = team.isolationMode === "worktree" && isWriteJob(task);
   return [
     `Task: ${task.id} (${task.title})`,
-    `Goal of the team: ${team.goal}`,
+    `Goal of the workgroup: ${team.goal}`,
     `What to do: ${task.description.slice(0, DESCRIPTION_MAX)}`,
     task.paths.length === 0
-      ? "Paths you own: none are assigned, so stay inside your worktree and keep the change to what the task needs."
+      ? "Paths you own: none are assigned, so keep your changes focused strictly on what this task needs."
       : `Paths you own: ${task.paths.join(", ")}`,
-    `Branch: ${task.branch ?? "not created yet"}`,
-    `Worktree: ${task.worktreePath ?? "not created yet"}`,
+    ...(usesWorktree
+      ? [
+          `Branch: ${task.branch ?? "not created yet"}`,
+          `Worktree: ${task.worktreePath ?? "not created yet"}`,
+        ]
+      : ["Workspace: shared project directory (no separate worktree needed)."]),
     ...(dependencies === "" ? [] : [`Depends on: ${dependencies}`]),
-    `Team status: ${team.status}`,
+    `Workgroup status: ${team.status}`,
   ].join("\n");
 };
 
 /**
- * The team context hidden from the user: the rules of a turn's role in the team and the current state.
- * Empty when the turn has no team context to carry.
+ * The team context hidden from the user: the rules of a turn's role in the workgroup and current state.
+ * Empty when the turn has no workgroup context to carry.
  */
 export function teamPrompt(team: Team, task: Job | undefined): string {
   if (task !== undefined) {
+    const usesWorktree = team.isolationMode === "worktree" && isWriteJob(task);
     return block(
-      "[Agent team task] You are one task of an agent team, and the main window dispatches all work.",
-      TASK_RULES,
+      "[Workgroup member] You are a member of this chat's workgroup carrying out your assigned task.",
+      usesWorktree ? TASK_RULES_WORKTREE : TASK_RULES_SHARED,
       taskState(team, task),
     );
   }
   if (team.status === "draining")
     return block(
-      "[Agent team] The switch is off. Review in-flight results only.",
+      "[Workgroup] New dispatches are closed. Let active members finish and summarize results.",
       [
-        "Do not dispatch new tasks. Use agent_team status to review deliveries, then accept verified results or request revisions for later.",
+        "Do not dispatch new tasks. Use agent_team status to review remaining deliveries or resolve conflicts.",
       ],
       teamContext(team),
     );
   if (!team.enabled) return "";
   return block(
-    "[Agent team] You are the main window of an agent team, and you coordinate.",
+    "[Workgroup lead] You lead this chat's workgroup alongside the members listed below.",
     COORDINATOR_RULES,
-    `Team state (JSON):\n${teamContext(team)}`,
+    `Workgroup state (JSON):\n${teamContext(team)}`,
   );
 }

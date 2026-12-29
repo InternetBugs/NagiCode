@@ -27,7 +27,7 @@ it("gives the main window the team state and the rules of dispatching", () => {
     undefined,
   );
   assert.ok(prompt.includes("agent_team"));
-  assert.ok(prompt.includes('isolation to "worktree"'));
+  assert.ok(prompt.includes("automatically dispatches"));
   assert.ok(prompt.includes("clientRequestId"));
   assert.ok(prompt.includes("orchestration/adapt-a1b2"));
   assert.ok(prompt.includes("Adapt the app to touch"));
@@ -51,7 +51,12 @@ it("gives a task its own scope and never the dispatch rules, even while the team
     childThreadId,
   });
   const prompt = teamPrompt(
-    team({ enabled: false, status: "draining", tasks: [task, job("db", { status: "merged" })] }),
+    team({
+      enabled: false,
+      status: "draining",
+      isolationMode: "worktree",
+      tasks: [task, job("db", { status: "merged" })],
+    }),
     task,
   );
   assert.ok(prompt.includes("Task: login"));

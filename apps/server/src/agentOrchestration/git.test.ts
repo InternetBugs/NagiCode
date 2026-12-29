@@ -246,3 +246,56 @@ it.live(
       assert.isFalse(yield* fs.exists(path.join(cwd, "alpha.txt")));
     }).pipe(Effect.scoped, Effect.provide(layer)),
 );
+
+it.live(
+  "captures and restores hidden baselines, auto-commits worktree dirt, and applies or reverts workspace diffs safely",
+  () =>
+    Effect.gen(function* () {
+      const { git, fs, path, cwd, write, create } = yield* fixture;
+      // Leave an uncommitted local edit before the round starts.
+      yield* write(cwd, "app.txt", "user-wip\n");
+      const baseline = yield* git.captureBaseline({ cwd, id: "round-1" });
+      assert.isNotNull(baseline);
+      if (!baseline) return;
+
+      const integration = yield* git.createIntegration({
+        ...create,
+        id: "round-1",
+        includeChanges: true,
+      });
+      const task = yield* git.createTask({ integration, id: "feature", title: "Feature" });
+      // Simulate a worker that forgets to run `git commit`.
+      yield* write(task.cwd, "feature.txt", "hello workgroup\n");
+      assert.isTrue(
+        yield* git.commitWorktreeChanges({ integration, task, message: "Auto commit feature" }),
+      );
+      const delivered = yield* git.delivery({ integration, task });
+      assert.deepEqual(delivered.changedPaths, ["feature.txt"]);
+
+      const merged = yield* git.merge({
+        integration,
+        task,
+        deliverySha: delivered.headSha,
+        validate: () => Effect.succeed(true),
+      });
+      const applied = yield* git.applyToWorkspace({ integration, deliverySha: merged.afterSha });
+      assert.deepEqual(applied.changedPaths, ["feature.txt"]);
+      assert.strictEqual(
+        yield* fs.readFileString(path.join(cwd, "feature.txt")),
+        "hello workgroup\n",
+      );
+      assert.strictEqual(yield* fs.readFileString(path.join(cwd, "app.txt")), "user-wip\n");
+
+      // Single-member revert cleanly undoes only that task's file while preserving user WIP.
+      yield* git.revertReceiptFromWorkspace({ integration, receipt: merged });
+      assert.isFalse(yield* fs.exists(path.join(cwd, "feature.txt")));
+      assert.strictEqual(yield* fs.readFileString(path.join(cwd, "app.txt")), "user-wip\n");
+
+      // Re-apply and test Undo Whole Round restoring the exact pre-round baseline snapshot.
+      yield* git.applyToWorkspace({ integration, deliverySha: merged.afterSha });
+      assert.isTrue(yield* fs.exists(path.join(cwd, "feature.txt")));
+      yield* git.restoreBaseline({ cwd, ref: baseline.ref });
+      assert.isFalse(yield* fs.exists(path.join(cwd, "feature.txt")));
+      assert.strictEqual(yield* fs.readFileString(path.join(cwd, "app.txt")), "user-wip\n");
+    }).pipe(Effect.scoped, Effect.provide(layer)),
+);

@@ -137,16 +137,17 @@ const TaskCancelTool = Tool.make("task_cancel", {
 
 const AgentTeamTool = Tool.make("agent_team", {
   description:
-    "Only in a chat with orchestration enabled. The lead uses plan to define the goal, tasks, dependencies and owned paths. Resubmitting preserves started work. Dispatch ready tasks via delegate_task in separate worktrees. Use status for results. After checking a delivery, accept its exact deliverySha with verification, or revise with feedback. Explicitly approvePaths only after reviewing exceptions. Finish with a verified summary. Children report their own progress and verification. For interface or dependency questions they can message an active peer from status by taskId, or omit taskId to ask the lead. Only the lead assigns work.",
+    "Workgroup coordination for chats with team members. Only plan when work truly benefits from splitting; handle small single-file tasks yourself. Calling action 'plan' with goal and tasks (optionally setting memberId, companionId, role, writeAccess, paths, dependencies) lets the backend automatically dispatch ready members, manage worktree isolation when multiple writers run in parallel, and auto-merge clean results back to the workspace. Use 'status' to check progress, 'banter' for a short in-character team update or cheer, 'resolve' for conflict handling, 'accept'/'revise' only when manual review is needed, and 'finish' to wrap up. Workers can report via 'progress' or message peers via 'message'.",
   parameters: AgentTeamToolInput,
   success: AgentTeamToolResult,
   failure: OrchestratorMcpFailure,
   failureMode: "return",
   dependencies,
 })
-  .annotate(Tool.Title, "Coordinate and review team tasks")
+  .annotate(Tool.Title, "Coordinate the workgroup")
   .annotate(Tool.Destructive, true)
   .annotate(Tool.Idempotent, false)
+  .annotate(Tool.Meta, { "anthropic/alwaysLoad": true })
   .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
 
 const WorkflowStopTool = Tool.make("t3_workflow_stop", {

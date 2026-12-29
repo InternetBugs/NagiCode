@@ -1,48 +1,75 @@
-import type { AgentTeamError, OrchestrationV2DomainEvent, ThreadId } from "@t3tools/contracts";
+import {
+  AgentTeamError,
+  isDelegatedAppThread,
+  type OrchestrationV2DomainEvent,
+  type ThreadId,
+} from "@t3tools/contracts";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as Stream from "effect/Stream";
 
+import * as CompanionMemory from "../companion/Memory.ts";
 import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
+import * as ProviderAdapterRegistry from "../orchestration-v2/ProviderAdapterRegistry.ts";
+import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
-import * as ServerSettings from "../serverSettings.ts";
+import * as ProjectService from "../project/ProjectService.ts";
 import * as ServerActivation from "../serverActivation.ts";
+import * as ServerSettings from "../serverSettings.ts";
 import { reconcile } from "./AgentTeams.ts";
-import { interrupt, send, wake, type Runtime } from "./controls.ts";
+import {
+  dispatchReadyTasksLocked,
+  progressWorkgroupLocked,
+  type AutoDispatchDeps,
+} from "./autoDispatch.ts";
+import { interrupt, send, wake } from "./controls.ts";
 import * as Git from "./git.ts";
-import * as Resources from "./Resources.ts";
 import { accept, getTeam, observeTask, patchTask, queueAgain } from "./lifecycle.ts";
-import { canReserve, done, occupying, type Team } from "./team.ts";
+import * as Resources from "./Resources.ts";
 import * as TeamStore from "./TeamStore.ts";
+import { canReserve, done, occupying, type Team } from "./team.ts";
 
 const warn = (error: AgentTeamError) =>
   Effect.logWarning("Agent team operation failed", { reason: error.reason });
 
 const observe = Effect.fn("AgentTeams.observe")(function* (
-  deps: Runtime,
+  deps: AutoDispatchDeps,
   event: OrchestrationV2DomainEvent,
 ) {
   if (event.type === "thread.deleted") return yield* deps.store.forget(event.threadId);
   if (event.type === "subagent.updated" && event.payload.origin === "app_owned") {
-    yield* deps.store.withLock(event.payload.threadId, observeTask(deps, event.payload));
+    yield* deps.store.withLock(
+      event.payload.threadId,
+      Effect.gen(function* () {
+        const finishedTaskId = yield* observeTask(deps, event.payload);
+        if (finishedTaskId !== undefined) {
+          // Immediately merge clean results, launch dependent tasks, or finish the round — zero polling delay!
+          yield* progressWorkgroupLocked(deps, event.payload.threadId, finishedTaskId);
+        }
+      }),
+    );
   }
 });
 
-const recoverMerge = Effect.fn("AgentTeams.recoverMerge")(function* (deps: Runtime, team: Team) {
+const recoverMerge = Effect.fn("AgentTeams.recoverMerge")(function* (
+  deps: AutoDispatchDeps,
+  team: Team,
+) {
   for (const job of team.tasks) {
     if (job.status !== "merging" || !job.deliverySha) continue;
     yield* accept(deps, team.threadId, {
       taskId: job.id,
       deliverySha: job.deliverySha,
-      verification: job.verification,
+      verification: job.verification || "Recovered clean merge.",
       approvePaths: job.approvedPaths ?? [],
     }).pipe(Effect.catch(warn));
   }
 });
 
 const recover = Effect.fn("AgentTeams.recover")(function* (
-  deps: Runtime,
+  deps: AutoDispatchDeps,
   request: Resources.Recovery,
 ) {
   const { threadId, taskId, childThreadId, model, reason } = request;
@@ -66,7 +93,7 @@ const recover = Effect.fn("AgentTeams.recover")(function* (
     yield* send(
       deps,
       threadId,
-      "[Agent team] Resume after " + reason + ". Check the persisted plan and continue the goal.",
+      "[Workgroup] Resume after " + reason + ". Check the persisted plan and continue the goal.",
       { model, mode: reason === "timeout" ? "restart" : "auto" },
     );
     return;
@@ -88,8 +115,9 @@ const recover = Effect.fn("AgentTeams.recover")(function* (
       model: model ?? current.model,
     };
   });
-  if (updated !== team)
-    yield* wake(deps, updated, "Task " + taskId + " requires attention after " + reason + ".");
+  if (updated !== team) {
+    yield* progressWorkgroupLocked(deps, threadId, taskId);
+  }
 });
 
 export const layer = Layer.effectDiscard(
@@ -99,7 +127,44 @@ export const layer = Layer.effectDiscard(
     const threads = yield* ThreadManagement.ThreadManagementService;
     const git = yield* Git.AgentOrchestrationGit;
     const settings = yield* ServerSettings.ServerSettingsService;
-    const deps = { store, threads, git };
+    const projects = yield* Effect.serviceOption(ProjectService.ProjectService);
+    const threadLaunch = yield* Effect.serviceOption(ThreadLaunchService.ThreadLaunchService);
+    const companionMemory = yield* Effect.serviceOption(CompanionMemory.Memory);
+    const adapters = yield* Effect.serviceOption(ProviderAdapterRegistry.ProviderAdapterRegistryV2);
+
+    const source = Effect.fn("AgentTeamReactor.source")(function* (threadId: ThreadId) {
+      const shell = yield* threads.getThreadShell(threadId).pipe(Effect.orElseSucceed(() => null));
+      if (!shell || shell.deletedAt) return yield* new AgentTeamError({ reason: "missing" });
+      if (isDelegatedAppThread(shell)) return yield* new AgentTeamError({ reason: "permission" });
+      if (shell.worktreePath)
+        return {
+          cwd: shell.worktreePath,
+          title: shell.title,
+          instanceId: shell.providerInstanceId,
+        };
+      if (Option.isNone(projects)) return yield* new AgentTeamError({ reason: "missing" });
+      const project = yield* projects.value
+        .getById(shell.projectId)
+        .pipe(Effect.orElseSucceed(() => Option.none()));
+      if (Option.isNone(project)) return yield* new AgentTeamError({ reason: "missing" });
+      return {
+        cwd: project.value.workspaceRoot,
+        title: shell.title,
+        instanceId: shell.providerInstanceId,
+      };
+    });
+
+    const deps: AutoDispatchDeps = {
+      store,
+      threads,
+      git,
+      serverSettings: settings,
+      ...(Option.isSome(threadLaunch) ? { threadLaunch: threadLaunch.value } : {}),
+      ...(Option.isSome(companionMemory) ? { companionMemory: companionMemory.value } : {}),
+      ...(Option.isSome(adapters) ? { adapters: adapters.value } : {}),
+      source,
+    };
+
     const resources = yield* Resources.make;
     const restore = Effect.fn("AgentTeams.restore")(function* (
       threadId: ThreadId,
@@ -112,14 +177,7 @@ export const layer = Layer.effectDiscard(
       const draining = team.status === "draining";
       if ((!draining && (!team.enabled || team.status !== "running")) || !team.tasks.length) return;
       const shell = yield* threads.getThreadShell(threadId).pipe(Effect.orElseSucceed(() => null));
-      if (
-        !shell ||
-        shell.deletedAt ||
-        shell.archivedAt ||
-        shell.activeRunId ||
-        shell.latestRunStopRequested
-      )
-        return;
+      if (!shell || shell.deletedAt || shell.archivedAt || shell.latestRunStopRequested) return;
       if (startup) {
         const config = yield* settings.getSettings.pipe(Effect.orElseSucceed(() => null));
         if (!(
@@ -145,26 +203,35 @@ export const layer = Layer.effectDiscard(
                 status: job.attempts > team.settings.retries ? "blocked" : "failed",
                 updatedAt: time,
                 progress:
-                  "The earlier dispatch ended before a child was recorded. Check its receipt before retrying.",
+                  "The earlier dispatch ended before a child was recorded. Re-queuing automatically.",
               }
             : current,
         );
       }
+
+      // First try auto-progressing / auto-dispatching directly without waking the lead unnecessarily.
+      yield* progressWorkgroupLocked(deps, threadId);
+
       const ledger = yield* store.read;
       const current = ledger.teams.find((item) => item.threadId === threadId);
       if (!current || (current.status !== "running" && current.status !== "draining")) return;
+      if (shell.activeRunId) return;
       const ready =
         current.tasks.some(
           (job) => job.status === "review" || canReserve(ledger, current, job, now) === null,
         ) || current.tasks.every(done);
       if (!ready || (!startup && current.revision === current.lastWakeRevision)) return;
       if (!startup && current.tasks.some((item) => now - item.updatedAt < 60000)) return;
-      yield* wake(deps, current, "The coordinator has pending work.");
-      yield* store.change(threadId, (latest) => ({
-        ...latest,
-        lastWakeRevision: latest.revision + 1,
-        lastWakeAt: now,
-      }));
+      yield* dispatchReadyTasksLocked(deps, threadId);
+      const after = yield* getTeam(deps, threadId);
+      if (after.tasks.some((job) => job.status === "review")) {
+        yield* wake(deps, after, "The workgroup has pending reviews.");
+        yield* store.change(threadId, (latest) => ({
+          ...latest,
+          lastWakeRevision: latest.revision + 1,
+          lastWakeAt: now,
+        }));
+      }
     });
     const sweep = Effect.fn("AgentTeams.sweep")(function* (startup: boolean) {
       const recoveries = yield* resources

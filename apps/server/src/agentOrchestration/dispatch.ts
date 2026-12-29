@@ -15,7 +15,16 @@ import type * as CompanionMemory from "../companion/Memory.ts";
 import { chooseHelper } from "../companion/team.ts";
 import type * as ServerSettings from "../serverSettings.ts";
 import * as Git from "./git.ts";
-import { canReserve, dispatchKey, type Job, type Ledger, replaceJob, type Team } from "./team.ts";
+import {
+  canReserve,
+  dispatchKey,
+  isWriteJob,
+  type Job,
+  type Ledger,
+  replaceJob,
+  resolveJobMember,
+  type Team,
+} from "./team.ts";
 import type * as TeamStore from "./TeamStore.ts";
 
 export interface DispatchRequest {
@@ -110,18 +119,6 @@ export function gateDispatch(
       ? refuse("capability_denied", "Orchestration is closing. Only existing work may finish.")
       : { type: "passthrough" };
   }
-  if (team.integration === undefined) {
-    return refuse(
-      "invalid_request",
-      "The team has no integration worktree; turn orchestration off and on again.",
-    );
-  }
-  if (request.isolation !== "worktree") {
-    return refuse(
-      "invalid_request",
-      'A team task must run in its own worktree: pass isolation: "worktree".',
-    );
-  }
   if (request.clientRequestId === undefined) {
     return refuse(
       "invalid_request",
@@ -133,6 +130,19 @@ export function gateDispatch(
     return refuse(
       "invalid_request",
       `The team has no task "${request.clientRequestId}". Add it to the plan with the agent_team tool first.`,
+    );
+  }
+  const needsWorktree = team.isolationMode === "worktree" && isWriteJob(job);
+  if (needsWorktree && team.integration === undefined) {
+    return refuse(
+      "invalid_request",
+      "The team has no integration worktree; retry planning to initialize worktree isolation.",
+    );
+  }
+  if (needsWorktree && request.isolation !== "worktree") {
+    return refuse(
+      "invalid_request",
+      'This parallel write task needs its own worktree: pass isolation: "worktree".',
     );
   }
   if (request.planMode && job.role !== "research" && job.role !== "review") {
@@ -326,6 +336,10 @@ export const reserveTeamTask = Effect.fn("AgentOrchestration.reserveTeamTask")(
     }
     if (decision?.type !== "reserve") return undefined;
     const { team, job } = decision;
+    const needsWorktree = team.isolationMode === "worktree" && isWriteJob(job) && team.integration;
+    if (!needsWorktree) {
+      return { team, job, checkout: undefined };
+    }
     const checkout = yield* openTaskCheckout(git, team, job).pipe(
       Effect.tap((opened) =>
         job.environmentId === null
@@ -421,12 +435,14 @@ export function teamDispatchTarget(
           ...(model.options === undefined ? {} : { options: model.options }),
         };
   const preset = team.settings.presets.find(({ name }) => name === team.preset);
+  const member = resolveJobMember(team, job);
   const fallback =
     job.attempts > 0 ? team.settings.fallbacks[job.role]?.[job.attempts - 1] : undefined;
   return (
     fromModel(job.delegateId === undefined ? (job.model ?? undefined) : undefined) ??
     (requested?.model === undefined ? undefined : requested) ??
     fromModel(fallback) ??
+    fromModel(member?.model ?? undefined) ??
     fromModel(preset?.models[job.role]) ??
     companion ??
     fromModel(team.settings.models[job.role]) ??
@@ -435,24 +451,31 @@ export function teamDispatchTarget(
 }
 
 /** What the child is told about its task, on top of the task text it was given. */
-export function taskBrief(job: Job, planMode = false): string {
-  const lines = [`Team task "${job.id}": ${job.title}`, job.description];
+export function taskBrief(
+  job: Job,
+  planMode = false,
+  isolationMode: "none" | "worktree" = "worktree",
+): string {
+  const lines = [`Workgroup task "${job.id}": ${job.title}`, job.description];
   if (job.progress)
     lines.push("Assignment notes and previous feedback:\n" + job.progress.slice(-4000));
   if (job.paths.length > 0) {
     lines.push(
       `You own these paths: ${job.paths.join(", ")}.`,
-      "Another task may own the rest. If a change outside your paths is unavoidable, list it in your progress report instead of editing it, unless the main window told you to.",
+      "Another teammate may own the rest. If a change outside your paths is unavoidable, mention it in your final report instead of editing it.",
     );
   }
+  const usesWorktree = isolationMode === "worktree" && isWriteJob(job);
   lines.push(
-    "Do not delegate, start other agents, or run any tool that spawns work: the main window dispatches every task.",
-    planMode
-      ? "Research only. Report your findings without editing files or creating commits."
-      : "Commit your work on this branch before you finish. Leave the worktree clean.",
+    "Do not delegate, start other agents, or run any tool that spawns work: the workgroup engine coordinates tasks.",
+    planMode || !isWriteJob(job)
+      ? "Research / review only. Report your findings clearly without editing files."
+      : usesWorktree
+        ? "Commit your work on this branch when finished (any remaining clean edits will also be auto-committed)."
+        : "Apply your edits directly in the project workspace and verify them before reporting back.",
     job.environmentId === null
-      ? `Report what you did with the agent_team tool (action "progress", taskId "${job.id}").`
-      : "Include the changes, verification and any unfinished work in your final reply to the main window.",
+      ? `If agent_team is available, you can post short updates via action "progress" (taskId "${job.id}") and concise team replies via action "banter". Always summarize your result and verification in your final message.`
+      : "Include your changes, verification, and any unfinished work in your final reply.",
   );
   return lines.join("\n\n");
 }

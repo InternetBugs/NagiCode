@@ -74,7 +74,7 @@ const fixture = Effect.gen(function* () {
 });
 
 it.live(
-  "refuses to enable without a workspace or a repository and opens an integration worktree otherwise",
+  "enables workgroup without upfront Git blockers and creates worktrees on demand only for multi-writer plans",
   () =>
     Effect.gen(function* () {
       const { cwd, plain, read, run, store, teams } = yield* fixture;
@@ -84,21 +84,51 @@ it.live(
           .reason,
         "missing",
       );
-      assert.strictEqual(
-        (yield* Effect.flip(teams(plain).act({ type: "configure", threadId, enabled: true })))
-          .reason,
-        "not_git",
+      // Plain non-Git folders enable cleanly in shared mode.
+      const plainEnabled = yield* teams(plain).act({ type: "configure", threadId, enabled: true });
+      assert.isTrue(plainEnabled.enabled);
+      assert.strictEqual(plainEnabled.isolationMode, "none");
+      assert.isNull(plainEnabled.branch);
+
+      yield* store.forget(threadId);
+      const repoEnabled = yield* teams(cwd).act({ type: "configure", threadId, enabled: true });
+      assert.isTrue(repoEnabled.enabled);
+      assert.strictEqual(repoEnabled.status, "ready");
+      assert.strictEqual(repoEnabled.isolationMode, "none");
+      assert.isNull(repoEnabled.branch);
+
+      // A single write task stays in shared mode without creating a worktree.
+      yield* teams(cwd).manage(
+        threadId,
+        {
+          action: "plan",
+          goal: "Single writer",
+          tasks: [{ id: "one", title: "One", description: "Edit app" }],
+        },
+        false,
       );
-      yield* teams(cwd).act({ type: "configure", threadId, enabled: true });
-      const enabled = yield* store.read;
-      assert.strictEqual(enabled.teams.length, 1);
-      const created = enabled.teams[0];
-      assert.isDefined(created);
-      assert.isTrue(created.enabled);
-      assert.match(created.branch ?? "", /^orchestration\//);
-      assert.strictEqual(created.sourceBranch, "main");
-      assert.strictEqual(created.status, "ready");
-      assert.strictEqual(yield* read(created.worktreePath ?? "", "app.txt"), "base\n");
+      const single = (yield* store.read).teams[0]!;
+      assert.strictEqual(single.isolationMode, "none");
+      assert.isNotNull(single.baselineSnapshotRef);
+
+      // Adding a second write task upgrades on demand to isolated worktree mode.
+      yield* teams(cwd).manage(
+        threadId,
+        {
+          action: "plan",
+          goal: "Parallel writers",
+          tasks: [
+            { id: "one", title: "One", description: "Edit app" },
+            { id: "two", title: "Two", description: "Edit second file" },
+          ],
+        },
+        false,
+      );
+      const multi = (yield* store.read).teams[0]!;
+      assert.strictEqual(multi.isolationMode, "worktree");
+      assert.match(multi.branch ?? "", /^orchestration\//);
+      assert.strictEqual(multi.sourceBranch, "main");
+      assert.strictEqual(yield* read(multi.worktreePath ?? "", "app.txt"), "base\n");
 
       const again = yield* teams(cwd).act({
         type: "configure",
@@ -106,45 +136,79 @@ it.live(
         enabled: true,
         concurrency: 3,
       });
-      assert.strictEqual(again.branch, created.branch);
+      assert.strictEqual(again.branch, multi.branch);
       assert.strictEqual(again.concurrency, 3);
       assert.strictEqual(yield* run(cwd, "branch", "--show-current"), "main");
     }).pipe(Effect.scoped, Effect.provide(layer)),
 );
 
-it.live("publishes every change to subscribers and only captures changes when asked", () =>
-  Effect.gen(function* () {
-    const { cwd, git, read, run, store, teams, write } = yield* fixture;
-    const { act } = teams(cwd);
-    const seen = yield* Queue.unbounded<AgentTeamState>();
-    yield* Effect.forkScoped(
-      store.subscribe(threadId).pipe(Stream.runForEach((state) => Queue.offer(seen, state))),
-    );
-    assert.strictEqual((yield* Queue.take(seen)).revision, 0);
+it.live(
+  "publishes changes to subscribers, silently carries dirty files into on-demand worktrees, and supports member + undo_round actions",
+  () =>
+    Effect.gen(function* () {
+      const { cwd, git, read, run, store, teams, write } = yield* fixture;
+      const { act, manage } = teams(cwd);
+      const seen = yield* Queue.unbounded<AgentTeamState>();
+      yield* Effect.forkScoped(
+        store.subscribe(threadId).pipe(Stream.runForEach((state) => Queue.offer(seen, state))),
+      );
+      assert.strictEqual((yield* Queue.take(seen)).revision, 0);
 
-    yield* write(cwd, "app.txt", "working\n");
-    assert.strictEqual(
-      (yield* Effect.flip(act({ type: "configure", threadId, enabled: true }))).reason,
-      "dirty",
-    );
+      // Dirty working tree enables immediately without popping a blocker error.
+      yield* write(cwd, "app.txt", "working\n");
+      const withMember = yield* act({
+        type: "members",
+        threadId,
+        action: "add",
+        member: {
+          id: "role:frontend",
+          kind: "role",
+          name: "Frontend",
+          role: "implementation",
+          model: null,
+          companionId: null,
+        },
+      });
+      assert.isTrue(withMember.enabled);
+      assert.strictEqual(withMember.members?.length, 1);
+      assert.isTrue((yield* Queue.take(seen)).revision > 0);
 
-    const enabled = yield* act({
-      type: "configure",
-      threadId,
-      enabled: true,
-      includeChanges: true,
-    });
-    assert.isTrue(enabled.enabled);
-    assert.strictEqual(yield* read(enabled.worktreePath ?? "", "app.txt"), "working\n");
-    assert.deepEqual((yield* git.inspect(cwd)).dirtyPaths, ["app.txt"]);
-    assert.isTrue((yield* Queue.take(seen)).revision > 0);
+      // Multi-writer plan silently snapshots uncommitted edits into the integration worktree.
+      yield* manage(
+        threadId,
+        {
+          action: "plan",
+          goal: "Two tasks",
+          tasks: [
+            { id: "a", title: "A", description: "Edit A" },
+            { id: "b", title: "B", description: "Edit B" },
+          ],
+        },
+        false,
+      );
+      const active = (yield* store.read).teams[0]!;
+      assert.strictEqual(active.isolationMode, "worktree");
+      assert.strictEqual(yield* read(active.worktreePath ?? "", "app.txt"), "working\n");
+      assert.deepEqual((yield* git.inspect(cwd)).dirtyPaths, ["app.txt"]);
 
-    const disabled = yield* act({ type: "configure", threadId, enabled: false });
-    assert.isFalse(disabled.enabled);
-    assert.strictEqual(disabled.status, "off");
-    assert.strictEqual(disabled.branch, enabled.branch);
-    assert.strictEqual(yield* run(cwd, "branch", "--show-current"), "main");
-  }).pipe(Effect.scoped, Effect.provide(layer)),
+      // Banter caps consecutive casual lines to 2.
+      yield* manage(threadId, { action: "banter", text: "Cheer 1" }, false);
+      yield* manage(threadId, { action: "banter", text: "Cheer 2" }, false);
+      const beforeThird = (yield* store.read).teams[0]!.activity?.length ?? 0;
+      yield* manage(threadId, { action: "banter", text: "Cheer 3 capped" }, false);
+      assert.strictEqual((yield* store.read).teams[0]!.activity?.length ?? 0, beforeThird);
+
+      // Simulate a round edit on disk and verify undo_round restores the baseline snapshot.
+      yield* write(cwd, "app.txt", "mutated\n");
+      const undone = yield* act({ type: "undo_round", threadId });
+      assert.strictEqual(yield* read(cwd, "app.txt"), "working\n");
+      assert.strictEqual(undone.status, "ready");
+
+      const disabled = yield* act({ type: "configure", threadId, enabled: false });
+      assert.isFalse(disabled.enabled);
+      assert.strictEqual(disabled.status, "off");
+      assert.strictEqual(yield* run(cwd, "branch", "--show-current"), "main");
+    }).pipe(Effect.scoped, Effect.provide(layer)),
 );
 
 it.live(
@@ -165,7 +229,7 @@ it.live(
           goal: "Update app",
           tasks: [
             { id: "a", title: "App", description: "Edit app", paths: ["src"] },
-            { id: "b", title: "Check", description: "Review app", dependencies: ["a"] },
+            { id: "b", title: "Check", description: "Update check", dependencies: ["a"] },
           ],
         },
         false,
@@ -235,24 +299,26 @@ it.live(
         (yield* Effect.flip(act({ type: "deliver", threadId }))).reason,
         "blocked",
       );
-      yield* act({ type: "task", threadId, taskId: "b", action: "skip" });
-      yield* manage(threadId, { action: "finish", text: "Checked integrated app." }, false);
-      assert.strictEqual(yield* read(cwd, "app.txt"), "base\n");
-      assert.isTrue((yield* act({ type: "deliver", threadId })).deliveredToSource);
-      yield* act({ type: "deliver", threadId });
+      // Skipping the final remaining task auto-applies the integrated result cleanly to cwd.
+      const completed = yield* act({ type: "task", threadId, taskId: "b", action: "skip" });
+      assert.strictEqual(completed.status, "completed");
+      assert.isTrue(completed.deliveredToSource);
       assert.strictEqual(yield* read(cwd, "app.txt"), "changed\n");
       const next = yield* manage(
         threadId,
         {
           action: "plan",
           goal: "Second goal",
-          tasks: [{ id: "a", title: "App", description: "Improve app" }],
+          tasks: [
+            { id: "a", title: "App", description: "Improve app" },
+            { id: "c", title: "More", description: "Improve more" },
+          ],
         },
         false,
       );
+      assert.strictEqual(firstPlan.isolationMode, "worktree");
       assert.notStrictEqual(next.branch, one.branch);
-      assert.strictEqual(next.tasks.length, 1);
-      assert.notStrictEqual(next.tasks[0]?.clientRequestId, firstPlan.tasks[0]?.clientRequestId);
+      assert.strictEqual(next.tasks.length, 2);
       assert.strictEqual(next.tasks[0]?.status, "queued");
     }).pipe(Effect.scoped, Effect.provide(layer)),
 );
@@ -320,7 +386,7 @@ it.live("routes technical notes only to another active task of the same team", (
       tasks: team.tasks.map((job) => (job.id === "ui" ? { ...job, status: "completed" } : job)),
     }));
     yield* Effect.flip(manage(childThreadId, note, false));
-    assert.deepStrictEqual(sent, ['[Agent team] Technical note from task "api": Use /settings']);
+    assert.deepStrictEqual(sent, ['[Workgroup] Technical note from task "api": Use /settings']);
   }).pipe(Effect.scoped, Effect.provide(layer)),
 );
 

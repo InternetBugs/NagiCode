@@ -10,8 +10,18 @@ import * as Effect from "effect/Effect";
 
 import type { ThreadManagementServiceShape } from "../orchestration-v2/ThreadManagementService.ts";
 import type * as Git from "./git.ts";
+import { addActivity } from "./plan.ts";
 import type * as TeamStore from "./TeamStore.ts";
-import { done, occupying, replaceJob, withinScope, type Job, type Team } from "./team.ts";
+import {
+  done,
+  isWriteJob,
+  occupying,
+  replaceJob,
+  resolveJobMember,
+  withinScope,
+  type Job,
+  type Team,
+} from "./team.ts";
 
 export interface Services {
   readonly threads?: Pick<ThreadManagementServiceShape, "getThreadShell">;
@@ -70,6 +80,7 @@ export function queueAgain(job: Job, now: number, note: string): Job {
     remoteChild: _remote,
     deliverySha: _delivery,
     pausedByTeam: _paused,
+    conflictPaths: _conflictPaths,
     ...prior
   } = job;
   return {
@@ -95,30 +106,44 @@ export const observeTask = Effect.fn("AgentTeams.observeTask")(function* (
     OrchestrationV2Subagent,
     "origin" | "id" | "threadId" | "status" | "progress" | "result" | "updatedAt"
   >,
-) {
-  if (task.origin !== "app_owned") return;
+): Effect.fn.Return<string | undefined, AgentTeamError> {
+  if (task.origin !== "app_owned") return undefined;
   const team = (yield* deps.store.read).teams.find((item) => item.threadId === task.threadId);
   const job = team?.tasks.find((item) => item.delegateId === task.id);
-  if (!team || !job || !occupying(job)) return;
+  if (!team || !job || !occupying(job)) return undefined;
   const eventAt = DateTime.toEpochMillis(task.updatedAt);
   const terminal =
     task.status === "completed" ||
     task.status === "failed" ||
     task.status === "cancelled" ||
     task.status === "interrupted";
-  if (!terminal && (job.eventAt ?? 0) >= eventAt) return;
+  if (!terminal && (job.eventAt ?? 0) >= eventAt) return undefined;
   const child =
     task.status === "failed" && job.childThreadId && deps.threads
       ? yield* deps.threads.getThreadShell(job.childThreadId).pipe(Effect.orElseSucceed(() => null))
       : null;
   const limited = child?.status === "failed" && child.lastErrorClass === "usage_limit";
-  if (limited && job.status === "waiting" && (job.eventAt ?? 0) >= eventAt) return;
+  if (limited && job.status === "waiting" && (job.eventAt ?? 0) >= eventAt) return undefined;
   const update = task.result?.trim() || task.progress?.trim();
   const tree = checkout(job);
+  const usesWorktree = Boolean(tree && team.integration);
+
+  if (task.status === "completed" && usesWorktree && tree && team.integration && isWriteJob(job)) {
+    // Auto-commit any clean edits the member left uncommitted so forgetting `git commit` never stalls.
+    yield* deps.git
+      .commitWorktreeChanges({
+        integration: team.integration,
+        task: tree,
+        message: `Workgroup task: ${job.title}`,
+      })
+      .pipe(Effect.ignore);
+  }
+
   const delivery =
-    task.status === "completed" && tree && team.integration
+    task.status === "completed" && usesWorktree && tree && team.integration
       ? yield* deps.git.delivery({ integration: team.integration, task: tree }).pipe(Effect.result)
       : undefined;
+
   yield* patchTask(deps, task.threadId, job.id, (current, now, state) => {
     if (
       current.delegateId !== task.id ||
@@ -149,6 +174,10 @@ export const observeTask = Effect.fn("AgentTeams.observeTask")(function* (
       }
       return queueAgain(next, now, "Resume from the existing checkout and verify prior changes.");
     }
+    if (!usesWorktree) {
+      // Shared workspace or read-only task completes immediately without a worktree checkout.
+      return { ...next, status: "completed" };
+    }
     if (!delivery || delivery._tag === "Failure") {
       return {
         ...next,
@@ -163,6 +192,28 @@ export const observeTask = Effect.fn("AgentTeams.observeTask")(function* (
     const { headSha, commits, changedPaths } = delivery.success;
     return { ...next, status: "review", commits, changedPaths, deliverySha: headSha };
   });
+
+  if (terminal && task.status === "completed" && !usesWorktree) {
+    const now = yield* Clock.currentTimeMillis;
+    const member = resolveJobMember(team, job);
+    yield* deps.store
+      .change(task.threadId, (current) =>
+        addActivity(
+          current,
+          job.id,
+          `${member?.name ?? job.title} completed "${job.title}".`,
+          now,
+          {
+            kind: "report",
+            ...(member ? { memberId: member.id, authorName: member.name } : {}),
+            ...(job.companionId ? { companionId: job.companionId } : {}),
+          },
+        ),
+      )
+      .pipe(Effect.ignore);
+  }
+
+  return terminal ? job.id : undefined;
 });
 
 type Verdict = {
@@ -170,6 +221,7 @@ type Verdict = {
   readonly verification: string;
   readonly deliverySha?: string;
   readonly approvePaths?: readonly string[];
+  readonly preferTheirs?: boolean;
 };
 
 export const accept = Effect.fn("AgentTeams.accept")(function* (
@@ -184,7 +236,7 @@ export const accept = Effect.fn("AgentTeams.accept")(function* (
   if (
     (!["running", "draining", "blocked"].includes(team.status) &&
       !(team.status === "paused" && team.message.startsWith("Team budget reached."))) ||
-    !["review", "merging"].includes(job.status)
+    !["review", "merging", "blocked"].includes(job.status)
   ) {
     return yield* new AgentTeamError({ reason: "blocked" });
   }
@@ -241,6 +293,7 @@ export const accept = Effect.fn("AgentTeams.accept")(function* (
       task,
       deliverySha,
       strategy: team.settings.strategy,
+      ...(input.preferTheirs ? { preferTheirs: true } : {}),
       validate: ({ changedPaths }) => Effect.succeed(changedPaths.every(allowed)),
     })
     .pipe(
@@ -258,11 +311,17 @@ export const accept = Effect.fn("AgentTeams.accept")(function* (
     );
   const updatedAt = yield* Clock.currentTimeMillis;
   const saved = yield* deps.store.change(threadId, (current) => {
-    const item = current.tasks.find((task) => task.id === job.id);
+    const item = current.tasks.find((entry) => entry.id === job.id);
     if (!item || item.deliverySha !== deliverySha)
       return new AgentTeamError({ reason: "conflict" });
     return {
-      ...replaceJob(current, { ...item, status: "merged", receipt: merged, updatedAt }),
+      ...replaceJob(current, {
+        ...item,
+        status: "merged",
+        receipt: merged,
+        conflictPaths: [],
+        updatedAt,
+      }),
       integrationHead: merged.afterSha,
     };
   });
@@ -280,6 +339,14 @@ export const revert = Effect.fn("AgentTeams.revert")(function* (
     return yield* new AgentTeamError({ reason: "invalid" });
   if (agentTeamRevertBlockers(team.tasks, id).length)
     return yield* new AgentTeamError({ reason: "blocked" });
+  if (team.roundSummary?.appliedToWorkspace) {
+    yield* deps.git
+      .revertReceiptFromWorkspace({
+        integration: team.integration,
+        receipt: job.receipt,
+      })
+      .pipe(Effect.mapError(gitFailure));
+  }
   const reverted = yield* deps.git
     .revert({
       integration: team.integration,
@@ -289,11 +356,57 @@ export const revert = Effect.fn("AgentTeams.revert")(function* (
     })
     .pipe(Effect.mapError(gitFailure));
   const now = yield* Clock.currentTimeMillis;
-  return yield* deps.store.change(threadId, (current) => ({
-    ...replaceJob(current, { ...job, status: "reverted", updatedAt: now }),
-    status: current.enabled ? "running" : "off",
-    integrationHead: reverted.afterSha,
-  }));
+  return yield* deps.store.change(threadId, (current) => {
+    const next = {
+      ...replaceJob(current, { ...job, status: "reverted", updatedAt: now }),
+      status: current.enabled ? ("running" as const) : ("off" as const),
+      integrationHead: reverted.afterSha,
+    };
+    return addActivity(next, job.id, `Reverted changes from "${job.title}".`, now, {
+      kind: "delivery",
+    });
+  });
+});
+
+export const undoRound = Effect.fn("AgentTeams.undoRound")(function* (
+  deps: Services,
+  threadId: ThreadId,
+) {
+  const team = yield* getTeam(deps, threadId);
+  const ref = team.baselineSnapshotRef;
+  const cwd = team.baselineSourceCwd ?? team.integration?.sourceCwd;
+  if (!ref || !cwd) return yield* new AgentTeamError({ reason: "invalid" });
+  yield* deps.git.restoreBaseline({ cwd, ref }).pipe(Effect.mapError(gitFailure));
+  const now = yield* Clock.currentTimeMillis;
+  return yield* deps.store.change(threadId, (current) => {
+    const next: Team = {
+      ...current,
+      status: current.enabled ? "ready" : "off",
+      deliveredToSource: false,
+      roundSummary: current.roundSummary
+        ? {
+            ...current.roundSummary,
+            appliedToWorkspace: false,
+            undoable: false,
+            note: "Restored workspace back to the pre-round snapshot.",
+          }
+        : null,
+      tasks: current.tasks.map((job) =>
+        job.status === "merged" || job.status === "completed"
+          ? { ...job, status: "reverted" as const, updatedAt: now }
+          : job,
+      ),
+    };
+    return addActivity(
+      next,
+      "lead",
+      "Undid the whole round and restored the workspace snapshot.",
+      now,
+      {
+        kind: "delivery",
+      },
+    );
+  });
 });
 
 export const finish = Effect.fn("AgentTeams.finish")(function* (
@@ -304,8 +417,15 @@ export const finish = Effect.fn("AgentTeams.finish")(function* (
 ) {
   const team = yield* getTeam(deps, id);
   if (team.delivered) return team;
-  if (!team.tasks.length || !team.tasks.every(done) || !team.integration)
+  if (!team.tasks.length || !team.tasks.every(done))
     return yield* new AgentTeamError({ reason: "blocked" });
+  if (!team.integration) {
+    return yield* deps.store.change(id, (current) => ({
+      ...current,
+      status: "completed",
+      message: message || current.message,
+    }));
+  }
   const integration = team.integration;
   const state = yield* deps.git.inspect(integration.cwd).pipe(Effect.mapError(gitFailure));
   if (!state.headSha || state.branch !== integration.branch || state.dirtyPaths.length)

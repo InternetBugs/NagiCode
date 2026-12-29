@@ -10,7 +10,7 @@ on:
       mobile_version_code:
         description: "iOS CFBundleVersion build number"
         required: false
-        default: "14"
+        default: "15"
         type: string
       release_tag:
         description: "Pre-release tag to upload to (defaults to the latest pre-release)"
@@ -68,7 +68,7 @@ jobs:
             exit 1
           fi
 
-          mobile_version_code="${INPUT_MOBILE_VERSION_CODE:-14}"
+          mobile_version_code="${INPUT_MOBILE_VERSION_CODE:-15}"
           if [[ ! "$mobile_version_code" =~ ^[1-9][0-9]*$ ]]; then
             echo "::error::Invalid mobile_version_code '$mobile_version_code'."
             exit 1

@@ -14,7 +14,7 @@ on:
       mobile_version_code:
         description: "Android versionCode (must be higher than previous builds)"
         required: false
-        default: "14"
+        default: "15"
         type: string
       draft:
         description: "Create the GitHub Release as a draft instead of publishing immediately"
@@ -101,7 +101,7 @@ jobs:
             exit 1
           fi
 
-          mobile_version_code="${INPUT_MOBILE_VERSION_CODE:-14}"
+          mobile_version_code="${INPUT_MOBILE_VERSION_CODE:-15}"
           if [[ ! "$mobile_version_code" =~ ^[1-9][0-9]*$ ]]; then
             echo "::error::Invalid mobile_version_code '$mobile_version_code'."
             exit 1

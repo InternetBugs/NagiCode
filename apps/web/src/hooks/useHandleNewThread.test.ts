@@ -206,6 +206,18 @@ vi.mock("@t3tools/shared/projectSettings", () => ({
   resolveNewThreadEnvMode: (input: {
     projectSettings: { settings: { defaultThreadEnvMode: "local" | "worktree" } };
   }) => input.projectSettings.settings.defaultThreadEnvMode,
+  resolveDefaultRuntimeMode: (
+    settings: {
+      defaultRuntimeMode: RuntimeMode;
+      projectSettingsOverrides?: Record<string, { defaultRuntimeMode?: RuntimeMode }>;
+      providerInstances?: Record<string, { defaultRuntimeMode?: RuntimeMode }>;
+    },
+    projectId: string | null,
+    instanceId?: string | null,
+  ) =>
+    (projectId ? settings.projectSettingsOverrides?.[projectId]?.defaultRuntimeMode : undefined) ??
+    (instanceId ? settings.providerInstances?.[instanceId]?.defaultRuntimeMode : undefined) ??
+    settings.defaultRuntimeMode,
 }));
 vi.mock("@tanstack/react-router", () => ({
   useParams: () => null,

@@ -5,8 +5,10 @@ import {
   type EnvironmentId,
   type ModelSelection,
   type RuntimeMode,
+  type ServerSettings,
   type ThreadId,
 } from "@t3tools/contracts";
+import { resolveDefaultRuntimeMode } from "@t3tools/shared/projectSettings";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { settlePromise, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
@@ -54,7 +56,11 @@ interface MultipleModelSendInput {
   readonly composerDraftTarget: ComposerThreadTarget;
   readonly composerRef: ComposerHandleRef;
   readonly promptRef: { current: string };
-  readonly runtimeMode: RuntimeMode;
+  readonly explicitRuntimeMode: RuntimeMode | null;
+  readonly settings: Pick<
+    ServerSettings,
+    "defaultRuntimeMode" | "projectSettingsOverrides" | "providerInstances"
+  >;
   readonly startFromOrigin: boolean;
   readonly worktreeRepositories: ReadonlyArray<{ readonly path: string }> | undefined;
   readonly resetLocalDispatch: ReturnType<typeof useLocalDispatchState>["resetLocalDispatch"];
@@ -75,7 +81,8 @@ export function useMultipleModelSend(input: MultipleModelSendInput) {
     composerDraftTarget,
     composerRef,
     promptRef,
-    runtimeMode,
+    explicitRuntimeMode,
+    settings,
     startFromOrigin,
     worktreeRepositories,
     resetLocalDispatch,
@@ -168,6 +175,9 @@ export function useMultipleModelSend(input: MultipleModelSendInput) {
           : undefined;
       const starts = Promise.all(
         targets.map(async (target) => {
+          const targetRuntimeMode =
+            explicitRuntimeMode ??
+            resolveDefaultRuntimeMode(settings, project.id, target.selection.instanceId);
           const started = await startFanoutThread({
             retryKey: JSON.stringify([
               routeThreadKey,
@@ -197,7 +207,7 @@ export function useMultipleModelSend(input: MultipleModelSendInput) {
                   },
                   modelSelection: target.selection,
                   titleSeed: title,
-                  runtimeMode,
+                  runtimeMode: targetRuntimeMode,
                   interactionMode: DEFAULT_INTERACTION_MODE,
                   bootstrap: {
                     ...(draft?.agentTeam ? { agentTeam: draft.agentTeam } : {}),
@@ -205,7 +215,7 @@ export function useMultipleModelSend(input: MultipleModelSendInput) {
                       projectId: project.id,
                       title,
                       modelSelection: target.selection,
-                      runtimeMode,
+                      runtimeMode: targetRuntimeMode,
                       interactionMode: DEFAULT_INTERACTION_MODE,
                       branch,
                       worktreePath: null,

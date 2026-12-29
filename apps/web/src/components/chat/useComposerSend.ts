@@ -33,6 +33,7 @@ import {
   type PreviewAnnotationPayload,
   type ResponseContextRecord,
   type ScopedThreadRef,
+  type ServerSettings,
   type ThreadContextRecord,
   type ThreadId,
   ProviderInteractionMode,
@@ -253,6 +254,11 @@ interface ComposerSendInput {
   readonly knownIsGitRepo: boolean | undefined;
   readonly phase: SessionPhase;
   readonly runtimeMode: RuntimeMode;
+  readonly explicitRuntimeMode: RuntimeMode | null;
+  readonly settings: Pick<
+    ServerSettings,
+    "defaultRuntimeMode" | "projectSettingsOverrides" | "providerInstances"
+  >;
   readonly sendEnvMode: DraftThreadEnvMode;
   /** Tracked repositories a new worktree takes; undefined leaves the choice to the server. */
   readonly worktreeRepositories: ReadonlyArray<{ readonly path: string }> | undefined;
@@ -357,6 +363,8 @@ export function useComposerSend(input: ComposerSendInput) {
     knownIsGitRepo,
     phase,
     runtimeMode,
+    explicitRuntimeMode,
+    settings,
     sendEnvMode,
     worktreeRepositories,
     startFromOrigin,
@@ -440,7 +448,8 @@ export function useComposerSend(input: ComposerSendInput) {
     composerDraftTarget,
     composerRef,
     promptRef,
-    runtimeMode,
+    explicitRuntimeMode,
+    settings,
     startFromOrigin,
     worktreeRepositories,
     resetLocalDispatch,

@@ -1,4 +1,5 @@
 import { Spinner } from "~/components/ui/spinner";
+import { managedRuntimeModeDenial } from "@t3tools/client-runtime/contract-labels";
 import { localAcpIconUrl } from "@t3tools/client-runtime/provider-clients";
 
 import {
@@ -17,11 +18,15 @@ import {
 } from "lucide-react";
 import * as Arr from "effect/Array";
 import * as Result from "effect/Result";
+import * as Schema from "effect/Schema";
 import { Fragment, useState, type ReactElement, type ReactNode } from "react";
 import { T, useGT, useMessages, Var } from "gt-react";
 import {
+  DEFAULT_RUNTIME_MODE,
+  isManagedSettingPath,
   isProviderDriverKind,
   resolveProviderInstanceEnabled,
+  RuntimeMode,
   type ProviderInstanceConfig,
   type ProviderInstanceEnvironmentVariable,
   type ProviderInstanceId,
@@ -48,6 +53,7 @@ import { Button } from "../ui/button";
 import { DraftInput } from "../ui/draft-input";
 import { SecretSourceInput, type SecretSource } from "./SecretSourceInput";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
+import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { Switch } from "../ui/switch";
 import { ManagedControl, ManagedNotice } from "../ManagedPolicy";
 import { managedInstanceLocks, useManagedPolicy } from "../../state/managedPolicy";
@@ -65,6 +71,7 @@ import {
 } from "./ProviderSettingsForm";
 import { ProviderModelsSection } from "./ProviderModelsSection";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
+import { runtimeModeConfig, runtimeModeOptions } from "../chat/runtimeModeConfig";
 import { ProviderAccentColorPicker } from "./ProviderAccentColorPicker";
 import { RedactedSensitiveText } from "./RedactedSensitiveText";
 import { PROVIDER_PRESENTATION } from "../usage/usageProviders";
@@ -92,6 +99,8 @@ import {
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 const ENVIRONMENT_VARIABLE_NAME_PATTERN = /^[a-zA-Z_][a-zA-Z0-9_]*$/;
+const INHERIT_DEFAULT_RUNTIME_MODE = "__default__" as const;
+const isRuntimeMode = Schema.is(RuntimeMode);
 
 function ProviderStatusDiagnostic({
   detail,
@@ -792,6 +801,7 @@ interface ProviderInstanceCardProps {
   readonly isUpdating?: boolean | undefined;
   readonly onAcceptUrlAuth?: ((action: AcpRegistryUrlAuthAction) => void) | undefined;
   readonly environmentId?: EnvironmentId | undefined;
+  readonly defaultRuntimeMode?: RuntimeMode | undefined;
   readonly secretSources?: ReadonlyArray<SecretSource>;
   readonly projectOverride?: ProjectOverrideControl | undefined;
   readonly acpProjects?:
@@ -862,6 +872,7 @@ export function ProviderInstanceCard({
   isUpdating = false,
   onAcceptUrlAuth,
   environmentId,
+  defaultRuntimeMode = DEFAULT_RUNTIME_MODE,
   acpProjects = EMPTY_ACP_PROJECTS,
   secretSources = NO_SECRET_SOURCES,
   projectOverride,
@@ -1006,6 +1017,24 @@ export function ProviderInstanceCard({
   );
   const updateUsageAccess = (allowed: boolean) =>
     onUpdate({ ...instance, usageAccess: allowed ? "allowed" : "denied" });
+
+  const updateDefaultRuntimeMode = (mode: RuntimeMode | undefined) => {
+    const { defaultRuntimeMode: _omit, ...rest } = instance;
+    onUpdate(
+      mode !== undefined
+        ? ({ ...rest, defaultRuntimeMode: mode } as ProviderInstanceConfig)
+        : (rest as ProviderInstanceConfig),
+    );
+  };
+  const globalDefaultRuntimeModeLabel = m(runtimeModeConfig[defaultRuntimeMode].label);
+  const effectiveDefaultRuntimeMode = instance.defaultRuntimeMode ?? defaultRuntimeMode;
+  const EffectivePermissionIcon = runtimeModeConfig[effectiveDefaultRuntimeMode].icon;
+  const defaultPermissionsManagedReason =
+    managedPolicy !== undefined &&
+    (isManagedSettingPath(managedPolicy, "defaultRuntimeMode") ||
+      isManagedSettingPath(managedPolicy, `providerInstances.${instanceId}.defaultRuntimeMode`))
+      ? gt`Managed by ${{ organization: managedPolicy.organization }}.`
+      : undefined;
 
   const updateAccentColor = (value: string) => {
     const normalized = normalizeProviderAccentColor(value);
@@ -1454,6 +1483,88 @@ export function ProviderInstanceCard({
                 spellCheck={false}
               />
             </div>
+          }
+        />
+        <SettingsRow
+          title={
+            <span className="inline-flex items-center gap-1.5">
+              {gt`Default permissions`}
+              {instance.defaultRuntimeMode !== undefined &&
+              defaultPermissionsManagedReason === undefined ? (
+                <SettingResetButton
+                  ariaLabel={gt`Reset ${{ provider: displayName }} default permissions to default`}
+                  tooltip={gt`Follow general default`}
+                  disabled={readOnly}
+                  onClick={() => updateDefaultRuntimeMode(undefined)}
+                />
+              ) : null}
+            </span>
+          }
+          description={
+            instance.defaultRuntimeMode === undefined
+              ? gt`Default permissions for new threads using this provider. Currently following the general default (${{ mode: globalDefaultRuntimeModeLabel }}).`
+              : gt`Default permissions for new threads using this provider. Projects can override it.`
+          }
+          managed={defaultPermissionsManagedReason}
+          control={
+            <Select
+              value={instance.defaultRuntimeMode ?? INHERIT_DEFAULT_RUNTIME_MODE}
+              disabled={readOnly || defaultPermissionsManagedReason !== undefined}
+              onValueChange={(value) => {
+                if (value === INHERIT_DEFAULT_RUNTIME_MODE) {
+                  updateDefaultRuntimeMode(undefined);
+                } else if (isRuntimeMode(value)) {
+                  updateDefaultRuntimeMode(value);
+                }
+              }}
+            >
+              <SelectTrigger
+                size="sm"
+                aria-label={gt`Default permissions for ${{ provider: displayName }}`}
+              >
+                <EffectivePermissionIcon className="size-3.5 shrink-0 text-muted-foreground" />
+                <SelectValue>
+                  {instance.defaultRuntimeMode === undefined
+                    ? gt`Use default (${{ mode: globalDefaultRuntimeModeLabel }})`
+                    : m(runtimeModeConfig[instance.defaultRuntimeMode].label)}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectPopup align="end" alignItemWithTrigger={false}>
+                <SelectItem value={INHERIT_DEFAULT_RUNTIME_MODE} className="min-w-64">
+                  <div className="grid gap-0.5">
+                    <span className="font-medium">
+                      <T>Use default</T>
+                    </span>
+                    <span className="text-xs leading-4 text-muted-foreground">
+                      {gt`Follows the general default (${{ mode: globalDefaultRuntimeModeLabel }}).`}
+                    </span>
+                  </div>
+                </SelectItem>
+                {runtimeModeOptions.map((mode) => {
+                  const option = runtimeModeConfig[mode];
+                  const Icon = option.icon;
+                  const managedReason = managedRuntimeModeDenial(managedPolicy, mode, m);
+                  return (
+                    <SelectItem
+                      key={mode}
+                      value={mode}
+                      disabled={managedReason !== undefined}
+                      className="min-w-64"
+                    >
+                      <div className="grid gap-0.5">
+                        <span className="inline-flex items-center gap-1.5 font-medium">
+                          <Icon className="size-3.5 shrink-0 text-muted-foreground" />
+                          {m(option.label)}
+                        </span>
+                        <span className="text-xs leading-4 text-muted-foreground">
+                          {managedReason ?? m(option.description)}
+                        </span>
+                      </div>
+                    </SelectItem>
+                  );
+                })}
+              </SelectPopup>
+            </Select>
           }
         />
         {readsUsage ? (

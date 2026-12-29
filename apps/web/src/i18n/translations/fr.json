@@ -23327,5 +23327,17 @@
   "416511edbe68f1c5": "Aucun modèle disponible. Configurez un modèle pour ce compagnon dans les paramètres.",
   "9b1db301ee50fd35": "Impossible de joindre ce compagnon. Vérifiez votre connexion et réessayez.",
   "a431b09447ee7025": ["Poser une question rapide à ", ["name"]],
-  "e7faebfe65a3f93d": "Ouvrir la discussion"
+  "e7faebfe65a3f93d": "Ouvrir la discussion",
+  "3f5fe3ec8fd39984": [
+    "Autorisations par défaut des nouveaux fils utilisant ce fournisseur. Suit actuellement la valeur par défaut générale (",
+    ["mode"],
+    ")."
+  ],
+  "e45a01c2aba10d35": "Autorisations par défaut des nouveaux fils utilisant ce fournisseur. Les projets peuvent les remplacer.",
+  "2adc3ce30dc17e83": ["Réinitialiser les autorisations par défaut de ", ["provider"]],
+  "607b23c99e6dc0e2": "Suivre la valeur par défaut générale",
+  "ef8273180f1c95fe": ["Autorisations par défaut pour ", ["provider"]],
+  "e5d8ec9d3fe5e83b": ["Utiliser la valeur par défaut (", ["mode"], ")"],
+  "5c9f8fcad2731c68": ["Suit la valeur par défaut générale (", ["mode"], ")."],
+  "5acaf61225717fe3": "Utiliser la valeur par défaut"
 }

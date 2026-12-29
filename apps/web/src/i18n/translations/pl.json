@@ -24897,5 +24897,17 @@
   "416511edbe68f1c5": "Brak dostępnych modeli. Skonfiguruj model dla tego towarzysza w ustawieniach.",
   "9b1db301ee50fd35": "Nie udało się połączyć z tym towarzyszem. Sprawdź połączenie i spróbuj ponownie.",
   "a431b09447ee7025": ["Zadaj szybkie pytanie osobie ", ["name"]],
-  "e7faebfe65a3f93d": "Otwórz czat"
+  "e7faebfe65a3f93d": "Otwórz czat",
+  "3f5fe3ec8fd39984": [
+    "Domyślne uprawnienia nowych wątków korzystających z tego dostawcy. Obecnie używa ustawienia ogólnego (",
+    ["mode"],
+    ")."
+  ],
+  "e45a01c2aba10d35": "Domyślne uprawnienia nowych wątków korzystających z tego dostawcy. Projekty mogą je nadpisać.",
+  "2adc3ce30dc17e83": ["Przywróć domyślne uprawnienia dla ", ["provider"]],
+  "607b23c99e6dc0e2": "Użyj ustawienia ogólnego",
+  "ef8273180f1c95fe": ["Domyślne uprawnienia dla ", ["provider"]],
+  "e5d8ec9d3fe5e83b": ["Użyj domyślnej (", ["mode"], ")"],
+  "5c9f8fcad2731c68": ["Używa ustawienia ogólnego (", ["mode"], ")."],
+  "5acaf61225717fe3": "Użyj domyślnej"
 }

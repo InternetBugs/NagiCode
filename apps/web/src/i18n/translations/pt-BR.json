@@ -23259,5 +23259,17 @@
   "416511edbe68f1c5": "Nenhum modelo disponível. Configure um modelo para este companheiro nas configurações.",
   "9b1db301ee50fd35": "Não foi possível contatar este companheiro. Verifique a conexão e tente novamente.",
   "a431b09447ee7025": ["Fazer uma pergunta rápida a ", ["name"]],
-  "e7faebfe65a3f93d": "Abrir conversa"
+  "e7faebfe65a3f93d": "Abrir conversa",
+  "3f5fe3ec8fd39984": [
+    "Permissões padrão para novas threads usando este provedor. Atualmente segue o padrão geral (",
+    ["mode"],
+    ")."
+  ],
+  "e45a01c2aba10d35": "Permissões padrão para novas threads usando este provedor. Os projetos podem substituí-las.",
+  "2adc3ce30dc17e83": ["Redefinir permissões padrão de ", ["provider"]],
+  "607b23c99e6dc0e2": "Seguir o padrão geral",
+  "ef8273180f1c95fe": ["Permissões padrão para ", ["provider"]],
+  "e5d8ec9d3fe5e83b": ["Usar padrão (", ["mode"], ")"],
+  "5c9f8fcad2731c68": ["Segue o padrão geral (", ["mode"], ")."],
+  "5acaf61225717fe3": "Usar padrão"
 }

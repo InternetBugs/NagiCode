@@ -22976,5 +22976,17 @@
   "416511edbe68f1c5": "No model is available. Set up a model for this companion in Settings.",
   "9b1db301ee50fd35": "Could not reach this companion. Check your connection and try again.",
   "a431b09447ee7025": ["Ask ", ["name"], " a quick question"],
-  "e7faebfe65a3f93d": "Open chat"
+  "e7faebfe65a3f93d": "Open chat",
+  "3f5fe3ec8fd39984": [
+    "Default permissions for new threads using this provider. Currently following the general default (",
+    ["mode"],
+    ")."
+  ],
+  "e45a01c2aba10d35": "Default permissions for new threads using this provider. Projects can override it.",
+  "2adc3ce30dc17e83": ["Reset ", ["provider"], " default permissions to default"],
+  "607b23c99e6dc0e2": "Follow general default",
+  "ef8273180f1c95fe": ["Default permissions for ", ["provider"]],
+  "e5d8ec9d3fe5e83b": ["Use default (", ["mode"], ")"],
+  "5c9f8fcad2731c68": ["Follows the general default (", ["mode"], ")."],
+  "5acaf61225717fe3": "Use default"
 }

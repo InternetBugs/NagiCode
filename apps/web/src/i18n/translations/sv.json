@@ -23118,5 +23118,17 @@
   "416511edbe68f1c5": "Ingen modell är tillgänglig. Välj en modell för den här följeslagaren i inställningarna.",
   "9b1db301ee50fd35": "Det gick inte att nå den här följeslagaren. Kontrollera anslutningen och försök igen.",
   "a431b09447ee7025": ["Ställ en snabb fråga till ", ["name"]],
-  "e7faebfe65a3f93d": "Öppna chatt"
+  "e7faebfe65a3f93d": "Öppna chatt",
+  "3f5fe3ec8fd39984": [
+    "Standardbehörigheter för nya trådar med den här leverantören. Följer för närvarande den allmänna standarden (",
+    ["mode"],
+    ")."
+  ],
+  "e45a01c2aba10d35": "Standardbehörigheter för nya trådar med den här leverantören. Projekt kan åsidosätta dem.",
+  "2adc3ce30dc17e83": ["Återställ standardbehörigheter för ", ["provider"]],
+  "607b23c99e6dc0e2": "Följ allmän standard",
+  "ef8273180f1c95fe": ["Standardbehörigheter för ", ["provider"]],
+  "e5d8ec9d3fe5e83b": ["Använd standard (", ["mode"], ")"],
+  "5c9f8fcad2731c68": ["Följer den allmänna standarden (", ["mode"], ")."],
+  "5acaf61225717fe3": "Använd standard"
 }

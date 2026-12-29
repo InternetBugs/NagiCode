@@ -23245,5 +23245,17 @@
   "416511edbe68f1c5": "No hay modelos disponibles. Configura un modelo para este compañero en Ajustes.",
   "9b1db301ee50fd35": "No se pudo contactar con este compañero. Comprueba tu conexión y vuelve a intentarlo.",
   "a431b09447ee7025": ["Hacer una pregunta rápida a ", ["name"]],
-  "e7faebfe65a3f93d": "Abrir chat"
+  "e7faebfe65a3f93d": "Abrir chat",
+  "3f5fe3ec8fd39984": [
+    "Permisos predeterminados para los nuevos hilos que usan este proveedor. Actualmente sigue el valor predeterminado general (",
+    ["mode"],
+    ")."
+  ],
+  "e45a01c2aba10d35": "Permisos predeterminados para los nuevos hilos que usan este proveedor. Los proyectos pueden anularlos.",
+  "2adc3ce30dc17e83": ["Restablecer los permisos predeterminados de ", ["provider"]],
+  "607b23c99e6dc0e2": "Seguir el valor predeterminado general",
+  "ef8273180f1c95fe": ["Permisos predeterminados para ", ["provider"]],
+  "e5d8ec9d3fe5e83b": ["Usar valor predeterminado (", ["mode"], ")"],
+  "5c9f8fcad2731c68": ["Sigue el valor predeterminado general (", ["mode"], ")."],
+  "5acaf61225717fe3": "Usar valor predeterminado"
 }

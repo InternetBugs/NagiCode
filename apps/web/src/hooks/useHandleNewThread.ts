@@ -28,7 +28,11 @@ import {
   selectProjectGroupingSettings,
   type ProjectGroupingSettings,
 } from "@t3tools/client-runtime/state/project-grouping";
-import { resolveNewThreadEnvMode, resolveProjectSettings } from "@t3tools/shared/projectSettings";
+import {
+  resolveDefaultRuntimeMode,
+  resolveNewThreadEnvMode,
+  resolveProjectSettings,
+} from "@t3tools/shared/projectSettings";
 import {
   readProjects,
   readThreadShell,
@@ -203,7 +207,16 @@ export function createNewThreadHandler(router: AnyRouter) {
     const projectDefaultModelSelection = fallbackResolution.fallback
       ? fallbackResolution.selection
       : configuredDefaultModelSelection;
-    const defaultRuntimeMode = projectSettings.settings.defaultRuntimeMode;
+    const initialProviderInstanceId =
+      projectDefaultModelSelection?.instanceId ??
+      useComposerDraftStore.getState().stickyActiveProvider ??
+      fallbackResolution.selection?.instanceId ??
+      null;
+    const defaultRuntimeMode = resolveDefaultRuntimeMode(
+      targetServerSettings,
+      project?.id ?? null,
+      initialProviderInstanceId,
+    );
     const resolveModelSelectionOverride = (destinationDraftId: DraftId) =>
       resolveNewThreadModelSelectionOverride({
         projectDefaultSelection: projectDefaultModelSelection ?? null,

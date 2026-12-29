@@ -511,4 +511,77 @@ describe("EnvironmentProviderSettings instance removal", () => {
       )
       .toBe(concurrentCheckedAt);
   });
+
+  it("lets users configure and reset per-provider default permissions across all four modes", async () => {
+    await setup();
+    state.settings = {
+      ...DEFAULT_UNIFIED_SETTINGS,
+      defaultRuntimeMode: "full-access",
+      providerInstances: {
+        [claudeId]: {
+          driver: ProviderDriverKind.make("claudeAgent"),
+          enabled: true,
+        },
+      },
+    };
+    await using _screen = await render(panel({ targetInstanceId: claudeId }));
+
+    const trigger = page.getByRole("combobox", { name: "Default permissions for Claude" });
+    await expect.element(trigger).toHaveTextContent("Use default (Full access)");
+    await userEvent.click(trigger);
+
+    await expect.element(page.getByRole("option", { name: /Use default/ })).toBeVisible();
+    await expect.element(page.getByRole("option", { name: /Supervised/ })).toBeVisible();
+    await expect.element(page.getByRole("option", { name: /Auto-accept edits/ })).toBeVisible();
+    await expect
+      .element(page.getByRole("option", { name: /^Auto Supported providers/ }))
+      .toBeVisible();
+    await expect.element(page.getByRole("option", { name: /^Full access/ })).toBeVisible();
+
+    await userEvent.click(page.getByRole("option", { name: /^Auto Supported providers/ }));
+    await vi.waitFor(() =>
+      expect(state.mutateProviderInstance).toHaveBeenCalledWith(
+        {
+          operation: "upsert",
+          instanceId: claudeId,
+          instance: {
+            driver: ProviderDriverKind.make("claudeAgent"),
+            enabled: true,
+            defaultRuntimeMode: "auto",
+          },
+        },
+        {},
+      ),
+    );
+
+    state.settings = {
+      ...state.settings,
+      providerInstances: {
+        [claudeId]: {
+          driver: ProviderDriverKind.make("claudeAgent"),
+          enabled: true,
+          defaultRuntimeMode: "auto",
+        },
+      },
+    };
+    await _screen.rerender(panel({ targetInstanceId: claudeId }));
+    await expect.element(trigger).toHaveTextContent("Auto");
+
+    await userEvent.click(
+      page.getByRole("button", { name: "Reset Claude default permissions to default" }),
+    );
+    await vi.waitFor(() =>
+      expect(state.mutateProviderInstance).toHaveBeenLastCalledWith(
+        {
+          operation: "upsert",
+          instanceId: claudeId,
+          instance: {
+            driver: ProviderDriverKind.make("claudeAgent"),
+            enabled: true,
+          },
+        },
+        {},
+      ),
+    );
+  });
 });

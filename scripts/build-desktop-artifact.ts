@@ -2852,6 +2852,9 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
     const repoRoot = yield* RepoRoot;
     if (crossHostMacBuild) {
       buildConfig.npmRebuild = false;
+      // electron-builder changes Electron Framework's fuses between afterPack and
+      // afterSign. Signing any earlier invalidates the page read during startup.
+      buildConfig.afterSign = path.join(repoRoot, "scripts/sign-macos-linux.cjs");
     }
     buildConfig.mac = {
       target: target === "dmg" ? [target, "zip"] : [target],
@@ -4023,7 +4026,7 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
         )?.trim() || undefined
       : undefined;
   const macLinuxRcodesign =
-    options.platform === "mac" && hostPlatform !== "darwin"
+    options.platform === "mac" && hostPlatform === "linux"
       ? Boolean(
           Option.getOrUndefined(
             yield* Config.String("T3CODE_MACOS_RCODESIGN_BIN").pipe(Config.option),

@@ -583,7 +583,9 @@ async function refreshDownloads() {
     let file;
     for (const release of published) {
       for (const suffix of suffixes) {
-        const match = (release.assets ?? []).find((asset) => asset.name.endsWith(suffix));
+        const match = (release.assets ?? []).find(
+          (asset) => asset.state === "uploaded" && asset.name.endsWith(suffix),
+        );
         if (match) {
           file = match;
           break;

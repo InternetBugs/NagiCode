@@ -146,6 +146,7 @@ function initResources(canvas: HTMLCanvasElement): GlResources | null {
 
 export interface PackedAlphaRenderer {
   draw: (video: HTMLVideoElement) => boolean;
+  hasVisibleFrame: () => boolean;
   isContextLost: () => boolean;
   dispose: () => void;
 }
@@ -157,12 +158,57 @@ export interface PackedAlphaRendererCallbacks {
 
 const SUPERSAMPLE_SCALE_THRESHOLD = 0.85;
 
+function hasPortraitMask(pixels: Uint8Array | Uint8ClampedArray, channel: number) {
+  const firstOpaque = pixels[channel]! > 128;
+  for (let i = channel + 4; i < pixels.length; i += 4) {
+    const opaque = pixels[i]! > 128;
+    if (opaque !== firstOpaque) return true;
+  }
+  return false;
+}
+
+function createCanvasDraw(canvas: HTMLCanvasElement) {
+  const output = canvas.getContext("2d");
+  const packed = canvas.ownerDocument.createElement("canvas").getContext("2d", {
+    willReadFrequently: true,
+  });
+  if (!output || !packed) return null;
+
+  return (video: HTMLVideoElement) => {
+    const { width, height } = canvas;
+    if (packed.canvas.width !== width * 2 || packed.canvas.height !== height) {
+      packed.canvas.width = width * 2;
+      packed.canvas.height = height;
+    }
+    packed.drawImage(video, 0, 0, width * 2, height);
+    const mask = packed.getImageData(width, 0, width, height).data;
+    if (!hasPortraitMask(mask, 0)) return false;
+    const frame = packed.getImageData(0, 0, width, height);
+    const { data } = frame;
+    // Canvas ImageData expects straight RGB. Undo the premultiplication after
+    // scaling both halves together, using the same mask thresholds as the shader.
+    for (let i = 0; i < data.length; i += 4) {
+      const alpha = (mask[i]! - 0.02 * 255) / 0.96;
+      data[i + 3] = alpha;
+      if (alpha <= 0 || alpha >= 255) continue;
+      const scale = 255 / alpha;
+      data[i] = data[i]! * scale;
+      data[i + 1] = data[i + 1]! * scale;
+      data[i + 2] = data[i + 2]! * scale;
+    }
+    output.putImageData(frame, 0, 0);
+    return true;
+  };
+}
+
 export function createPackedAlphaRenderer(
   canvas: HTMLCanvasElement,
+  mode: "webgl" | "2d",
   callbacks?: PackedAlphaRendererCallbacks,
 ): PackedAlphaRenderer | null {
-  let resources = initResources(canvas);
-  if (!resources) return null;
+  let resources = mode === "webgl" ? initResources(canvas) : null;
+  const drawCanvas = mode === "2d" ? createCanvasDraw(canvas) : null;
+  if (!resources && !drawCanvas) return null;
 
   let displayCssWidth = 0;
   let displayCssHeight = 0;
@@ -191,18 +237,25 @@ export function createPackedAlphaRenderer(
   canvas.addEventListener("webglcontextrestored", onContextRestored);
 
   return {
+    hasVisibleFrame() {
+      if (!resources) return drawCanvas !== null;
+      // Every built-in pose crosses the middle row and has transparent margins.
+      // A video texture upload can silently produce a blank frame on macOS.
+      const { gl } = resources;
+      const width = gl.drawingBufferWidth;
+      const row = new Uint8Array(width * 4);
+      gl.readPixels(0, gl.drawingBufferHeight >> 1, width, 1, gl.RGBA, gl.UNSIGNED_BYTE, row);
+      return hasPortraitMask(row, 3);
+    },
     isContextLost() {
-      return !resources || resources.gl.isContextLost();
+      return !drawCanvas && (!resources || resources.gl.isContextLost());
     },
     draw(video) {
-      if (!resources || video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) return false;
+      if (video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) return false;
       const sourceWidth = video.videoWidth;
       const sourceHeight = video.videoHeight;
       const frameWidth = sourceWidth >> 1;
       if (frameWidth <= 0 || sourceHeight <= 0) return false;
-
-      const { gl, texture, halfTexelLocation, sampleSpanLocation } = resources;
-      if (gl.isContextLost()) return false;
 
       if (displayCssWidth <= 0 || displayCssHeight <= 0) measureDisplay();
       const dpr = Math.max(1, canvas.ownerDocument.defaultView?.devicePixelRatio ?? 1);
@@ -227,6 +280,9 @@ export function createPackedAlphaRenderer(
         canvas.height = targetHeight;
       }
 
+      if (drawCanvas) return drawCanvas(video);
+      if (!resources || resources.gl.isContextLost()) return false;
+      const { gl, texture, halfTexelLocation, sampleSpanLocation } = resources;
       gl.viewport(0, 0, targetWidth, targetHeight);
       gl.bindTexture(gl.TEXTURE_2D, texture);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, video);

@@ -5,6 +5,7 @@ import {
   MARI_COMPANION_ID,
   isBuiltInCompanionId,
 } from "@t3tools/contracts";
+import { isMacPlatform } from "@t3tools/shared/keybindings";
 import { use, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { useMediaQuery } from "~/hooks/useMediaQuery";
 import { getDocumentActivity, subscribeDocumentActivity } from "~/lib/documentActivity";
@@ -184,30 +185,14 @@ function PackedAlphaPortraitVideo({
   const rendererRef = useRef<PackedAlphaRenderer | null>(null);
   const loadedSourceRef = useRef<string | null>(null);
   const recoverPlaybackRef = useRef<(() => void) | null>(null);
+  const [mode, setMode] = useState<"webgl" | "2d">("webgl");
   const [readySource, setReadySource] = useState<string | null>(null);
   const ready = readySource === source;
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Owns the WebGL context and releases both GPU resources and the decoder on unmount.
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Release the decoder on unmount, preserving playback when changing canvas contexts.
   useEffect(() => {
-    const canvas = canvasRef.current;
     const video = videoRef.current;
-    const renderer = canvas
-      ? createPackedAlphaRenderer(canvas, {
-          onLost: () => setReadySource(null),
-          onRestored: () => {
-            const loaded = loadedSourceRef.current;
-            if (video && loaded !== null && rendererRef.current?.draw(video)) {
-              setReadySource(loaded);
-            }
-            recoverPlaybackRef.current?.();
-          },
-        })
-      : null;
-    rendererRef.current = renderer;
     return () => {
-      recoverPlaybackRef.current = null;
-      rendererRef.current = null;
-      renderer?.dispose();
       loadedSourceRef.current = null;
       if (video) {
         video.pause();
@@ -217,10 +202,27 @@ function PackedAlphaPortraitVideo({
     };
   }, []);
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Drives hardware-decoded playback, WebGL draws, and stall recovery without tearing down the decoder on pause.
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- A canvas can only own one kind of context, so switching renderers replaces just the canvas.
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const renderer = createPackedAlphaRenderer(canvas, mode, {
+      onLost: () => setReadySource(null),
+      onRestored: () => recoverPlaybackRef.current?.(),
+    });
+    if (!renderer && mode === "webgl") setMode("2d");
+    rendererRef.current = renderer;
+    return () => {
+      rendererRef.current = null;
+      renderer?.dispose();
+    };
+  }, [mode]);
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Drives hardware-decoded playback, canvas draws, and stall recovery without tearing down the decoder on pause.
   useEffect(() => {
     const video = videoRef.current;
-    if (!video || !rendererRef.current) return;
+    const renderer = rendererRef.current;
+    if (!video || !renderer) return;
     if (!playing) {
       recoverPlaybackRef.current = null;
       video.pause();
@@ -236,6 +238,7 @@ function PackedAlphaPortraitVideo({
     let lastObservedTime = video.currentTime;
     let frozenTicks = 0;
     let reloadAttempts = 0;
+    const monitorTexture = mode === "webgl" && isMacPlatform(view.navigator.platform);
 
     const stopFallback = () => {
       if (fallbackTimer !== 0) {
@@ -251,9 +254,17 @@ function PackedAlphaPortraitVideo({
       }
     };
 
+    const verifyFrame = () => {
+      if (renderer.hasVisibleFrame()) return true;
+      setReadySource(null);
+      if (!renderer.isContextLost()) setMode("2d");
+      return false;
+    };
+
     const paintFrame = () => {
       if (!active) return false;
-      if (loadedSourceRef.current === source && rendererRef.current?.draw(video)) {
+      if (loadedSourceRef.current === source && renderer.draw(video)) {
+        if (monitorTexture && lastPaintedTime < 0 && !verifyFrame()) return false;
         lastFrameAt = performance.now();
         lastPaintedTime = video.currentTime;
         setReadySource(source);
@@ -293,6 +304,7 @@ function PackedAlphaPortraitVideo({
       if (!active || reloadAttempts >= MAX_MEDIA_RELOADS) return;
       reloadAttempts += 1;
       frozenTicks = 0;
+      lastPaintedTime = -1;
       loadedSourceRef.current = source;
       video.muted = true;
       video.src = source;
@@ -312,6 +324,8 @@ function PackedAlphaPortraitVideo({
     };
 
     recoverPlaybackRef.current = () => {
+      lastPaintedTime = -1;
+      paintFrame();
       ensurePlaying();
       armRvfc();
     };
@@ -364,7 +378,7 @@ function PackedAlphaPortraitVideo({
     video.addEventListener("error", onError);
 
     const watchdog = view.setInterval(() => {
-      if (!active || rendererRef.current?.isContextLost()) return;
+      if (!active || renderer.isContextLost()) return;
       if (video.error) {
         reloadSource();
         return;
@@ -375,6 +389,7 @@ function PackedAlphaPortraitVideo({
         return;
       }
       if (video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) return;
+      if (monitorTexture && lastPaintedTime >= 0 && !verifyFrame()) return;
 
       const now = performance.now();
       const currentTime = video.currentTime;
@@ -421,7 +436,7 @@ function PackedAlphaPortraitVideo({
       video.removeEventListener("stalled", onUnexpectedPause);
       video.removeEventListener("error", onError);
     };
-  }, [source, playing, view]);
+  }, [source, playing, view, mode]);
 
   return (
     <>
@@ -431,6 +446,7 @@ function PackedAlphaPortraitVideo({
         </span>
       )}
       <canvas
+        key={mode}
         ref={canvasRef}
         width={360}
         height={544}

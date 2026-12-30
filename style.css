@@ -1811,7 +1811,7 @@ body:has(dialog[open]) {
 
 .download-groups {
   display: grid;
-  grid-template-columns: 3fr 2fr;
+  grid-template-columns: 2fr 1fr;
   gap: 18px clamp(28px, 5vw, 70px);
   max-width: 1080px;
   margin: 40px auto 0;

@@ -407,15 +407,21 @@ jobs:
               rm -rf "$check_dir"
               unzip -q ./*-"$arch".zip \
                 '*.app/Contents/MacOS/*' \
+                '*.app/Contents/Frameworks/Electron Framework.framework/Versions/A/Electron Framework' \
                 '*.app/Contents/Resources/apple-speech/t3-apple-speech' \
                 '*.app/Contents/Resources/resource-monitor/t3-resource-monitor' -d "$check_dir"
               for binary in \
                 "$check_dir"/*.app/Contents/MacOS/* \
+                "$check_dir"/*.app/Contents/Frameworks/"Electron Framework.framework/Versions/A/Electron Framework" \
                 "$check_dir"/*.app/Contents/Resources/apple-speech/t3-apple-speech \
                 "$check_dir"/*.app/Contents/Resources/resource-monitor/t3-resource-monitor; do
                 if ! lipo "$binary" -verify_arch "$cpu"; then
                   echo "::error::Expected $cpu in $binary"
                   exit 1
+                fi
+                # rcodesign verify requires a CMS signature, which ad-hoc builds lack.
+                if [[ "$SELF_SIGN_ENABLED" == "true" ]]; then
+                  "$T3CODE_MACOS_RCODESIGN_BIN" verify "$binary"
                 fi
               done
               local main_bin

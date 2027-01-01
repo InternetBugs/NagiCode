@@ -28,6 +28,7 @@
     "build:desktop": "vp run --filter @t3tools/desktop --filter t3 build",
     "build:desktop:bundle": "vp run --filter @t3tools/desktop build:bundle",
     "build:diff": "cargo build --locked --release --manifest-path native/diff/Cargo.toml",
+    "build:mp3": "cargo build --locked --release --manifest-path native/mp3/Cargo.toml",
     "build:numstat": "cargo build --locked --release --manifest-path native/numstat/Cargo.toml",
     "build:resource-monitor": "cargo build --locked --release --manifest-path native/resource-monitor/Cargo.toml",
     "check": "vp run --filter @t3tools/marketing typecheck && effect-tsgo vp check",

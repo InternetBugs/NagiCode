@@ -8,10 +8,14 @@ export interface TurnDiffFileSummary {
   readonly deletions: number;
 }
 
+// Same default locale and options as String.prototype.localeCompare, without rebuilding the
+// collator for every comparison.
+const pathCollator = new Intl.Collator();
+
 export function parseTurnDiffFilesFromNumstat(numstat: string): ReadonlyArray<TurnDiffFileSummary> {
   const offsets = nativeNumstatOffsets(numstat);
   const files = offsets ? filesFromOffsets(numstat, offsets) : parseNumstatInTypeScript(numstat);
-  return files.toSorted((left, right) => left.path.localeCompare(right.path));
+  return files.toSorted((left, right) => pathCollator.compare(left.path, right.path));
 }
 
 function summarizeFile(

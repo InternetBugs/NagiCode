@@ -218,7 +218,10 @@ jobs:
     needs: [prepare]
     if: inputs.publish_from_run_id == '' && inputs.runner == 'idroid'
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 90
+    # iDroid emulates macOS on ARM64 Linux; a full RN/Expo build compiles
+    # throughout the hour and still times out, so give the guest xcodebuild
+    # pass enough headroom beyond its 10800s internal timeout.
+    timeout-minutes: 210
     steps:
       - name: Checkout repository
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
@@ -476,7 +479,7 @@ jobs:
           "${{ steps.xcode.outputs.runner }}" \
             --root "${GUEST_ROOT}" \
             --ikernel "${{ steps.xcode.outputs.ikernel }}" \
-            --timeout 3600 \
+            --timeout 10800 \
             -- /bin/bash /work/build-ios.sh "$MOBILE_VERSION" "$MOBILE_VERSION_CODE"
 
       - name: Package & verify unsigned IPA

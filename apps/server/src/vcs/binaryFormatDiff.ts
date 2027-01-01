@@ -18,10 +18,21 @@ const BINARY_FILE_KINDS: ReadonlySet<FilePreviewKind> = new Set([
   "epub",
 ]);
 
+// Every caller here passes a bare path, so filePreviewKind's result follows the extension alone:
+// its mime and basename rules can only resolve to text or unsupported, never a binary kind.
+const binaryKindsByExtension = new Map<string, boolean>();
+
 // Git counts a file as binary only when its first 8 KB hold a NUL byte, so a PDF or image with a
 // text-looking header would get a line count. SVG is the one text image format.
 export function isBinaryFormat(path: string): boolean {
-  return BINARY_FILE_KINDS.has(filePreviewKind({ name: path })) && !/\.svg$/i.test(path);
+  const extension = path.slice(path.lastIndexOf(".")).toLowerCase();
+  let binary = binaryKindsByExtension.get(extension);
+  if (binary === undefined) {
+    if (binaryKindsByExtension.size >= 256) binaryKindsByExtension.clear();
+    binary = BINARY_FILE_KINDS.has(filePreviewKind({ name: path }));
+    binaryKindsByExtension.set(extension, binary);
+  }
+  return binary && !/\.svg$/i.test(path);
 }
 
 const patchPathToken = (line: string) => (line.endsWith("\t") ? line.slice(0, -1) : line);

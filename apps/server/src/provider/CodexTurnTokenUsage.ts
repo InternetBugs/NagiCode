@@ -98,7 +98,7 @@ export function accumulateCodexTurnTokenUsage(
   state: CodexTurnTokenUsageState,
   turnId: string,
   usage: EffectCodexSchema.V2ThreadTokenUsageUpdatedNotification["tokenUsage"],
-): void {
+): TurnTokenUsage | undefined {
   const current = codexTokenUsageBreakdown(usage.total);
   if (state.activeTurnId !== turnId) {
     // Every thread-wide total updates the baseline; late finished-turn updates do not count toward the live turn.
@@ -131,6 +131,7 @@ export function accumulateCodexTurnTokenUsage(
   } else if (accumulator.cacheCreationTokens !== undefined) {
     accumulator.cacheCreationTokens += delta.cacheCreationTokens;
   }
+  return accumulator.observed ? snapshotCodexTurnUsage(accumulator, false) : undefined;
 }
 
 /** `model` is the thread model Codex last reported, which a reroute replaces. */
@@ -143,6 +144,14 @@ export function completeCodexTurnTokenUsage(
   const usage = state.byTurnId.get(turnId);
   state.byTurnId.delete(turnId);
   if (state.activeTurnId === turnId) state.activeTurnId = undefined;
+  return snapshotCodexTurnUsage(usage, completed, model);
+}
+
+function snapshotCodexTurnUsage(
+  usage: CodexTurnTokenUsageAccumulator | undefined,
+  completed: boolean,
+  model?: string,
+): TurnTokenUsage {
   const models = model === undefined ? {} : { models: [model] };
   if (!usage?.observed) {
     return {

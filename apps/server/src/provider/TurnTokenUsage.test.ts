@@ -29,13 +29,15 @@ describe("billable native turn usage", () => {
     const state = makeCodexTurnTokenUsageState();
     state.activeTurnId = "turn";
     const first = update(breakdown(1010, 505, 102), breakdown(10, 5, 2));
+    const initial = accumulateCodexTurnTokenUsage(state, "turn", first);
     accumulateCodexTurnTokenUsage(state, "turn", first);
-    accumulateCodexTurnTokenUsage(state, "turn", first);
-    accumulateCodexTurnTokenUsage(
+    const progress = accumulateCodexTurnTokenUsage(
       state,
       "turn",
       update(breakdown(1030, 515, 108), breakdown(20, 10, 6)),
     );
+    expect(initial).toMatchObject({ usageStatus: "partial", outputTokens: 2 });
+    expect(progress).toMatchObject({ usageStatus: "partial", outputTokens: 8 });
     expect(completeCodexTurnTokenUsage(state, "turn", true)).toEqual({
       usageStatus: "complete",
       usageScope: "main_agent",

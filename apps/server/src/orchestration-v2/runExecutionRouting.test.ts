@@ -27,6 +27,7 @@ import {
   routeProviderEvent,
   selectInheritedBackgroundTurnItems,
 } from "./RunExecutionService.ts";
+import { makeTurnToolTiming } from "./turnToolTiming.ts";
 
 type Event = ProviderAdapter.ProviderAdapterV2Event;
 type WorkflowAgent = NonNullable<OrchestrationV2Subagent["workflow"]>["agents"][number];
@@ -238,6 +239,56 @@ const itemUpdated = (turnItem: OrchestrationV2TurnItem): Event => ({
 });
 
 describe("RunExecutionService provider event routing", () => {
+  it("counts parallel waits once across usage reports and skips background and child work", () => {
+    const root = identityFor("timing");
+    const id = ProviderTurnId.make("root");
+    const timed = makeTurnToolTiming();
+    const tool = (start: number, end: number, providerTurnId = id) =>
+      timed(
+        itemUpdated({
+          ...itemBase({ ...root, id: TurnItemId.make(`cmd:${start}`), status: "completed" }),
+          providerTurnId,
+          type: "command_execution",
+          input: "test",
+          startedAt: DateTime.makeUnsafe(start),
+          completedAt: DateTime.makeUnsafe(end),
+        }),
+      );
+    const turn = providerTurn({ ...root, id, runAttemptId: root.attemptId, status: "running" });
+    assert.equal(turn.type, "provider_turn.updated");
+    if (turn.type !== "provider_turn.updated") return;
+    const sample = (end: number) => {
+      const event = timed({
+        ...turn,
+        providerTurn: {
+          ...turn.providerTurn,
+          tokenUsage: { usedTokens: 1000, updatedAt: DateTime.formatIso(DateTime.makeUnsafe(end)) },
+          turnTokenUsage: {
+            usageStatus: "partial",
+            usageScope: "main_agent",
+            hasSubagents: false,
+            outputTokens: 100,
+          },
+        },
+      });
+      return event.type === "provider_turn.updated" && event.providerTurn.toolWaitMs;
+    };
+    tool(1_000, 4_000, ProviderTurnId.make("child"));
+    tool(5_000, 7_000);
+    tool(3_000, 8_000);
+    assert.equal(sample(9_000), 5_000);
+    timed(
+      itemUpdated({
+        ...reasoningItem({ ...root, id: TurnItemId.make("reply"), status: "completed" }),
+        providerTurnId: id,
+        startedAt: DateTime.makeUnsafe(10_000),
+      }),
+    );
+    tool(8_500, 11_000);
+    tool(12_000, 14_000);
+    assert.equal(sample(15_000), 7_000);
+  });
+
   it("routes shared-runtime events only to their owning root run", () => {
     const first = identityFor("shared:first");
     const second = identityFor("shared:second");

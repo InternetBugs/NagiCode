@@ -1,4 +1,5 @@
 import { makeAssistantStreamingFilter } from "./assistantStreaming.ts";
+import { makeTurnToolTiming } from "./turnToolTiming.ts";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import {
   isDelegatedAppThread,
@@ -1334,6 +1335,7 @@ export const layer: Layer.Layer<
         const childSnapshotPendingWork = new Set<ProviderThreadId>();
         let rootTurnOwnershipChecked = false;
         const assistantStreaming = makeAssistantStreamingFilter(responseStreamingMode);
+        const withToolTiming = makeTurnToolTiming();
         // Set when ingestion ends or finalization settles the run's open items, which a later
         // streaming snapshot must not reopen.
         let idleFlushClosed = false;
@@ -1930,13 +1932,14 @@ export const layer: Layer.Layer<
           yield* scheduleIdleFlush;
         });
         const ingestEvent = Effect.fnUntraced(function* ({
-          event,
+          event: incoming,
           accepted,
         }: {
           event: ProviderAdapter.ProviderAdapterV2Event;
           accepted: boolean;
         }) {
           if (!accepted) return;
+          const event = withToolTiming(incoming);
           if (
             event.type === "provider_turn.updated" &&
             event.providerTurn.runAttemptId === input.attempt.id &&

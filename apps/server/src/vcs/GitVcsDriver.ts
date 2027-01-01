@@ -2535,18 +2535,25 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
         allowNonZeroExit: true,
         onSpawn,
       });
+      const workspaceIsEmpty = fileSystem.readDirectory(input.cwd).pipe(
+        Effect.map((entries) => entries.length === 0),
+        Effect.orElseSucceed(() => false),
+      );
       let cleaned = yield* clean;
       // Removing a new .gitignore exposes the files it hid; clean again until nothing is left.
       for (
         let pass = 1;
-        pass < 4 && cleaned.exitCode === 0 && /^Removing /m.test(cleaned.stdout);
+        pass <= 4 && cleaned.exitCode === 0 && /^Removing /m.test(cleaned.stdout);
         pass++
       ) {
         yield* recreateWorkspace;
-        cleaned = yield* clean;
-      }
-      if (cleaned.exitCode === 0 && /^Removing /m.test(cleaned.stdout)) {
-        yield* recreateWorkspace;
+        // On Windows Git can remove the nested workspace itself. Recreating it makes
+        // the next clean (even a dry run) report "./" again despite having no files.
+        if (/^Removing \.\/$/m.test(cleaned.stdout) && (yield* workspaceIsEmpty)) break;
+        if (pass < 4) {
+          cleaned = yield* clean;
+          continue;
+        }
         const remaining = yield* execute({
           operation,
           cwd: input.cwd,
@@ -2569,10 +2576,7 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
         const emptiedWorkspace =
           cleaned.exitCode === 1 &&
           /^warning: failed to remove \.\/: [^\n]+$/.test(cleaned.stderr.trim()) &&
-          (yield* fileSystem.readDirectory(input.cwd).pipe(
-            Effect.map((entries) => entries.length === 0),
-            Effect.orElseSucceed(() => false),
-          ));
+          (yield* workspaceIsEmpty);
         if (!emptiedWorkspace) {
           yield* resetIndex;
           return yield* new VcsProcessExitError({

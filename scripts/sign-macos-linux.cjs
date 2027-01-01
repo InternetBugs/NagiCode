@@ -23,6 +23,7 @@ function collectExtraMacMachOBinaries(resourcesDir) {
   for (const rel of [
     path.join("apple-speech", "t3-apple-speech"),
     path.join("resource-monitor", "t3-resource-monitor"),
+    path.join("native-diff", "libt3_diff.dylib"),
   ]) {
     const candidate = path.join(resourcesDir, rel);
     if (fs.existsSync(candidate) && isMachOBinary(candidate)) targets.push(candidate);

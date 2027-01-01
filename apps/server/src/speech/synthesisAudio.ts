@@ -122,9 +122,9 @@ export const MAX_SYNTHESIS_BYTES = 32 * 1024 * 1024;
 
 /**
  * The lowest bitrate at which LAME keeps the input rate: lamejs's resampler turns speech into
- * near-silence. Self-contained so the synthesis worker can inline it with `toString()`.
+ * near-silence.
  */
-export function mp3Kbps(sampleRate: number) {
+function mp3Kbps(sampleRate: number) {
   return sampleRate > 32000 ? 64 : 48;
 }
 /**
@@ -193,7 +193,7 @@ export function supertonicText(text: string) {
 }
 const MP3_SAMPLE_RATES = [8000, 11025, 12000, 16000, 22050, 24000, 32000, 44100, 48000];
 // About half a second at 44.1 kHz, which encodes in about 15 ms.
-export const ENCODE_SLICE_SAMPLES = 1152 * 20;
+const ENCODE_SLICE_SAMPLES = 1152 * 20;
 
 /**
  * Downmixes to mono 16-bit PCM, clipping out-of-range and non-finite samples.

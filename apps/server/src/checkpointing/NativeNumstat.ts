@@ -1,3 +1,5 @@
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Packaged native libraries are located with Node path helpers in this synchronous loader.
+import * as NodePath from "node:path";
 import * as NodeURL from "node:url";
 
 type NumstatBinding = {
@@ -10,26 +12,55 @@ const MAX_NATIVE_NUMSTAT_CHARS = 0xffff_ffff;
 
 let binding: NumstatBinding | undefined;
 
+function libraryName(platform: NodeJS.Platform): string {
+  return platform === "win32"
+    ? "t3_numstat.dll"
+    : platform === "darwin"
+      ? "libt3_numstat.dylib"
+      : "libt3_numstat.so";
+}
+
+function libraryCandidates(platform: NodeJS.Platform, arch: string): string[] {
+  const library = libraryName(platform);
+  const platformKey = `${platform}-${arch}`;
+  const candidates = [
+    NodeURL.fileURLToPath(
+      new URL(`../../../../native/numstat/target/release/${library}`, import.meta.url),
+    ),
+  ];
+  // Packaged builds stage the library beside the CLI executable or in the desktop resources directory.
+  const roots: string[] = [];
+  const resourcesPath = (process as { resourcesPath?: unknown }).resourcesPath;
+  if (typeof resourcesPath === "string" && resourcesPath.length > 0) roots.push(resourcesPath);
+  roots.push(NodePath.dirname(process.execPath));
+  if (typeof import.meta.dirname === "string") roots.push(import.meta.dirname);
+  for (const root of roots) {
+    candidates.push(NodePath.join(root, "native-numstat", platformKey, library));
+    candidates.push(NodePath.join(root, "native-numstat", library));
+  }
+  return candidates;
+}
+
 function loadBinding(): NumstatBinding {
-  // Only source builds have a known path from the server module to Cargo's output.
-  if (
-    process.env.NAGICODE_NATIVE_NUMSTAT !== "1" ||
-    !new URL(import.meta.url).pathname.endsWith(".ts")
-  )
-    return {};
+  const setting = process.env.NAGICODE_NATIVE_NUMSTAT;
+  const fromSource = new URL(import.meta.url).pathname.endsWith(".ts");
+  // Packaged builds ship the library and enable it unless explicitly disabled; source builds opt in.
+  if (setting === "0" || (setting !== "1" && fromSource)) return {};
 
   // oxlint-disable-next-line t3code/no-global-process-runtime -- Node must load the library for its own platform in this synchronous parser.
   const platform = process.platform;
-  const library =
-    platform === "win32"
-      ? "t3_numstat.dll"
-      : platform === "darwin"
-        ? "libt3_numstat.dylib"
-        : "libt3_numstat.so";
-  const url = new URL(`../../../../native/numstat/target/release/${library}`, import.meta.url);
-  const addon: { exports: NumstatBinding } = { exports: {} };
-  process.dlopen(addon, NodeURL.fileURLToPath(url));
-  return addon.exports;
+  // oxlint-disable-next-line t3code/no-global-process-runtime -- Node must load the library for its own platform in this synchronous parser.
+  const arch = process.arch;
+  for (const candidate of libraryCandidates(platform, arch)) {
+    const addon: { exports: NumstatBinding } = { exports: {} };
+    try {
+      process.dlopen(addon, candidate);
+    } catch {
+      continue;
+    }
+    if (typeof addon.exports.parseNumstatV1 === "function") return addon.exports;
+  }
+  return {};
 }
 
 function hasValidOffsets(offsets: Uint32Array, inputLength: number): boolean {

@@ -49,6 +49,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
+      prerelease: ${{ steps.channel.outputs.prerelease }}
       version: ${{ steps.meta.outputs.version }}
       tag: ${{ steps.meta.outputs.tag }}
       mobile_version: ${{ steps.meta.outputs.mobile_version }}
@@ -57,6 +58,17 @@ jobs:
       apk_suffix: ${{ steps.meta.outputs.apk_suffix }}
       draft: ${{ steps.meta.outputs.draft }}
     steps:
+      - name: Check whether publishing a pre-release created this tag
+        if: github.event_name == 'push'
+        id: channel
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          releases="$(gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName,isPrerelease)"
+          prerelease="$(jq --arg tag "$GITHUB_REF_NAME" 'any(.[]; .tagName == $tag and .isPrerelease)' <<< "$releases")"
+          echo "prerelease=$prerelease" >> "$GITHUB_OUTPUT"
+
       - name: Checkout repository
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
 
@@ -154,6 +166,7 @@ jobs:
   build_bundle:
     name: Build JS bundle
     needs: [prepare]
+    if: needs.prepare.outputs.prerelease != 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -662,6 +675,7 @@ jobs:
   mobile_android:
     name: Mobile Android Signed APK
     needs: [prepare]
+    if: needs.prepare.outputs.prerelease != 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 55
     steps:
@@ -799,6 +813,7 @@ jobs:
   mobile_ios_unsigned:
     name: Mobile iOS Unsigned IPA
     needs: [prepare]
+    if: needs.prepare.outputs.prerelease != 'true'
     runs-on: macos-15
     timeout-minutes: 60
     steps:

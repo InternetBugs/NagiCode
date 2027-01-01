@@ -157,9 +157,49 @@ pub fn parse_porcelain_v2(input: Utf16String) -> Option<Uint32Array> {
     porcelain_rows(&input).map(Into::into)
 }
 
+// Ranges exclude NULs. A range ending at the chunk length continues in the next chunk.
+// The caller handles any leading fragment so tag-like bytes in a path stay part of the path.
+fn flagged_index_ranges(input: &[u8], first_only: bool, skipped_only: bool) -> Vec<u32> {
+    let mut ranges = Vec::new();
+    let mut start = 0;
+    for end in memchr::memchr_iter(0, input).chain(std::iter::once(input.len())) {
+        let Some(&tag) = input.get(start) else {
+            break;
+        };
+        if matches!(tag, b'S' | b's') || (!skipped_only && tag.is_ascii_lowercase()) {
+            ranges.extend([start as u32, end as u32]);
+            if first_only {
+                break;
+            }
+        }
+        start = end + 1;
+    }
+    ranges
+}
+
+#[napi(js_name = "flaggedIndexRangesV1", catch_unwind)]
+pub fn index_flags(chunk: &[u8], first_only: bool, skipped_only: bool) -> Uint32Array {
+    flagged_index_ranges(chunk, first_only, skipped_only).into()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn index_flags_only_match_tags_and_include_an_unfinished_entry() {
+        let input = b"H src/hidden\0h a\nb\0S skip/\0H s\0s \xff";
+        let ranges = flagged_index_ranges(input, false, false);
+        let [first, first_end, second, second_end, last, end] = ranges[..] else {
+            panic!("expected three flagged entries");
+        };
+        assert_eq!(&input[first as usize..first_end as usize], b"h a\nb");
+        assert_eq!(&input[second as usize..second_end as usize], b"S skip/");
+        assert_eq!(&input[last as usize..end as usize], b"s \xff");
+        assert_eq!(end as usize, input.len());
+        assert_eq!(flagged_index_ranges(input, true, false), [first, first_end]);
+        assert_eq!(flagged_index_ranges(input, false, true), &ranges[2..]);
+    }
 
     #[test]
     fn raw_paths_cannot_be_mistaken_for_stats_or_headers() {

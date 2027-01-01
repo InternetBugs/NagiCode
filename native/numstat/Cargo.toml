@@ -9,6 +9,7 @@ publish = false
 crate-type = ["cdylib"]
 
 [dependencies]
+memchr = "2"
 napi = { version = "3", default-features = false, features = ["napi6", "dyn-symbols"] }
 napi-derive = { version = "3", default-features = false }
 

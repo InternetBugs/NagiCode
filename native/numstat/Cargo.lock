@@ -262,6 +262,7 @@ dependencies = [
 name = "t3-numstat"
 version = "0.1.0"
 dependencies = [
+ "memchr",
  "napi",
  "napi-build",
  "napi-derive",

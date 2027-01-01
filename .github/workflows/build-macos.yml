@@ -482,7 +482,7 @@ jobs:
         env:
           VERSION: ${{ needs.prepare.outputs.version }}
           T3CODE_TELEMETRY_CHANNEL: dev
-          RCODESIGN_BIN: ${{ steps.macos_cross.outputs.rcodesign-path }}
+          T3CODE_MACOS_RCODESIGN_BIN: ${{ steps.macos_cross.outputs.rcodesign-path }}
         run: |
           set -euo pipefail
           node_version="$(node -p 'require("./package.json").engines.node')"
@@ -517,7 +517,7 @@ jobs:
           cli_bin="$(find "$check_cli" -maxdepth 2 -name t3 -type f | head -n 1)"
           test -n "$cli_bin"
           lipo "$cli_bin" -verify_arch arm64
-          "$RCODESIGN_BIN" print-signature-info "$cli_bin"
+          "$T3CODE_MACOS_RCODESIGN_BIN" print-signature-info "$cli_bin"
 
       - name: Upload macOS CLI archive
         if: inputs.include_cli && needs.prepare.outputs.arch != 'x64'

@@ -294,11 +294,13 @@ workflows:
                 unzip -q ./*-"$arch".zip \
                   '*.app/Contents/MacOS/*' \
                   '*.app/Contents/Resources/apple-speech/t3-apple-speech' \
-                  '*.app/Contents/Resources/resource-monitor/t3-resource-monitor' -d "$check_dir"
+                  '*.app/Contents/Resources/resource-monitor/t3-resource-monitor' \
+                  '*.app/Contents/Resources/native-diff/libt3_diff.dylib' -d "$check_dir"
                 for binary in \
                   "$check_dir"/*.app/Contents/MacOS/* \
                   "$check_dir"/*.app/Contents/Resources/apple-speech/t3-apple-speech \
-                  "$check_dir"/*.app/Contents/Resources/resource-monitor/t3-resource-monitor; do
+                  "$check_dir"/*.app/Contents/Resources/resource-monitor/t3-resource-monitor \
+                  "$check_dir"/*.app/Contents/Resources/native-diff/libt3_diff.dylib; do
                   if ! lipo "$binary" -verify_arch "$cpu"; then
                     echo "Expected $cpu in $binary" >&2
                     exit 1
@@ -328,11 +330,15 @@ workflows:
             )
 
             if [[ "$arch" == "arm64" && "$RESOLVED_INCLUDE_CLI" == "true" ]]; then
-              local monitor_dir
+              local monitor_dir diff_dir
               monitor_dir="$(mktemp -d "${TMPDIR:-/tmp}/cli-monitor.XXXXXX")"
               mkdir -p "$monitor_dir/darwin-arm64"
               cp "native/resource-monitor/target/$rust_target/release/t3-resource-monitor" \
                 "$monitor_dir/darwin-arm64/t3-resource-monitor"
+              diff_dir="$(mktemp -d "${TMPDIR:-/tmp}/cli-native-diff.XXXXXX")"
+              mkdir -p "$diff_dir/darwin-arm64"
+              cp "native/diff/target/$rust_target/release/libt3_diff.dylib" \
+                "$diff_dir/darwin-arm64/libt3_diff.dylib"
               node scripts/apply-web-brand-assets.ts production apps/server/dist/client
               node apps/server/scripts/cli.ts build-exe --verbose
               node scripts/build-cli-archive.ts \
@@ -340,9 +346,10 @@ workflows:
                 --arch arm64 \
                 --version "$RESOLVED_VERSION" \
                 --resource-monitor-dir "$monitor_dir" \
+                --native-diff-dir "$diff_dir" \
                 --output-dir "$CM_BUILD_DIR/release-cli"
               node scripts/smoke-cli-archive.ts --archive "$CM_BUILD_DIR/release-cli/"* --expect-version "$RESOLVED_VERSION"
-              rm -rf "$monitor_dir"
+              rm -rf "$monitor_dir" "$diff_dir"
             fi
           }
 

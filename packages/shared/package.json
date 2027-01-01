@@ -731,6 +731,10 @@
     "./turnFoldReplies": {
       "types": "./src/turnFoldReplies.ts",
       "import": "./src/turnFoldReplies.ts"
+    },
+    "./nativeDiff": {
+      "types": "./src/nativeDiff.ts",
+      "import": "./src/nativeDiff.ts"
     }
   },
   "scripts": {

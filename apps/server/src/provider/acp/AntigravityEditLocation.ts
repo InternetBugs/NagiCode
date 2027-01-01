@@ -2,6 +2,7 @@
 import * as NodeFS from "node:fs";
 
 import { PositiveInt } from "@t3tools/contracts";
+import { nativeLineDiffHunks } from "@t3tools/shared/nativeDiff";
 import { FILE_HEADERS_ONLY, formatPatch, structuredPatch, type StructuredPatchHunk } from "diff";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
@@ -112,9 +113,13 @@ function snippetHunks(
   const after = newText.replaceAll("\r\n", "\n");
   // A target without its newline keeps the line's own newline, on both sides.
   const eol = before.endsWith("\n") ? "" : "\n";
-  return structuredPatch("", "", before + eol, after + eol, undefined, undefined, {
-    maxEditLength,
-  })?.hunks;
+  const native = nativeLineDiffHunks(before + eol, after + eol, { context: 4, maxEditLength });
+  if (native.kind === "unavailable") {
+    return structuredPatch("", "", before + eol, after + eol, undefined, undefined, {
+      maxEditLength,
+    })?.hunks;
+  }
+  return native.kind === "aborted" ? undefined : native.hunks;
 }
 
 const changedLines = (hunks: ReadonlyArray<StructuredPatchHunk>) =>

@@ -612,6 +612,7 @@ const buildCliArchive = Effect.fn("buildCliArchive")(function* (input: {
   readonly outputDir: string;
   readonly resourceMonitorDir: Option.Option<string>;
   readonly nativeDiffDir: Option.Option<string>;
+  readonly nativeNumstatDir: Option.Option<string>;
   readonly notarySubmissionFile: Option.Option<string>;
 }) {
   const fs = yield* FileSystem.FileSystem;
@@ -643,6 +644,9 @@ const buildCliArchive = Effect.fn("buildCliArchive")(function* (input: {
   const nativeDiffDir = Option.getOrElse(input.nativeDiffDir, () =>
     path.join(serverDir, "dist/native-diff"),
   );
+  const nativeNumstatDir = Option.getOrElse(input.nativeNumstatDir, () =>
+    path.join(serverDir, "dist/native-numstat"),
+  );
 
   yield* requireInput(
     builtExecutable,
@@ -654,6 +658,7 @@ const buildCliArchive = Effect.fn("buildCliArchive")(function* (input: {
     "Build the resource monitor or pass --resource-monitor-dir.",
   );
   yield* requireInput(nativeDiffDir, "Build native/diff or pass --native-diff-dir.");
+  yield* requireInput(nativeNumstatDir, "Build native/numstat or pass --native-numstat-dir.");
 
   const stem = cliArchiveStem(input.version, input.platform, input.arch);
   const stageRoot = yield* fs.makeTempDirectoryScoped({ prefix: "t3-cli-archive-" });
@@ -665,6 +670,7 @@ const buildCliArchive = Effect.fn("buildCliArchive")(function* (input: {
   yield* stageWebClient(webClient, path.join(contentDir, "client"));
   yield* fs.copy(resourceMonitorDir, path.join(contentDir, "resource-monitor"));
   yield* fs.copy(nativeDiffDir, path.join(contentDir, "native-diff"));
+  yield* fs.copy(nativeNumstatDir, path.join(contentDir, "native-numstat"));
   yield* stageRuntimeExternals({
     repoRoot,
     stageDir: contentDir,
@@ -756,6 +762,12 @@ const command = Command.make(
     nativeDiffDir: Flag.String("native-diff-dir").pipe(
       Flag.withDescription(
         "Directory laid out like the archive's native-diff directory (defaults to apps/server/dist/native-diff).",
+      ),
+      Flag.optional,
+    ),
+    nativeNumstatDir: Flag.String("native-numstat-dir").pipe(
+      Flag.withDescription(
+        "Directory laid out like the archive's native-numstat directory (defaults to apps/server/dist/native-numstat).",
       ),
       Flag.optional,
     ),

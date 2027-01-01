@@ -188,6 +188,12 @@
       // These workspace packages are private to this monorepo.
       "includeEntryExports": true,
     },
+    "packages/client-runtime": {
+      "includeEntryExports": true,
+      // Both mobile builds call the bundled WebView entry through T3PeerStream.
+      "entry": ["src/rpc/peer-stream.browser.ts!"],
+      "ignoreIssues": { "src/rpc/peer-stream.browser.ts": ["exports"] },
+    },
     "packages/effect-acp": {
       "includeEntryExports": true,
       "entry": ["test/fixtures/*.ts"],

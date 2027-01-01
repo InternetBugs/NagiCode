@@ -159,6 +159,7 @@ import {
   isDelegatedAppThread,
 } from "@t3tools/contracts";
 
+import { nativeLineDiffHunks } from "@t3tools/shared/nativeDiff";
 import { FILE_HEADERS_ONLY, formatPatch, structuredPatch } from "diff";
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- A synchronous digest inside the pure note filter.
 import * as NodeCrypto from "node:crypto";
@@ -4974,6 +4975,20 @@ const decodeClaudeFileEditResult = Schema.decodeUnknownOption(
   }),
 );
 
+function claudeCreateFilePatch(filePath: string, content: string) {
+  const native = nativeLineDiffHunks("", content);
+  if (native.kind === "patched") {
+    return {
+      oldFileName: "/dev/null",
+      newFileName: filePath,
+      oldHeader: undefined,
+      newHeader: undefined,
+      hunks: native.hunks,
+    };
+  }
+  return structuredPatch("/dev/null", filePath, "", content);
+}
+
 function claudeFileChangeText(output: ClaudeNativeToolOutput): string {
   const result =
     output.type === "structured_tool_use_result"
@@ -4982,7 +4997,7 @@ function claudeFileChangeText(output: ClaudeNativeToolOutput): string {
   if (result === undefined) return claudeNativeToolOutputText(output);
   const patch =
     result.structuredPatch.length === 0 && result.type === "create" && result.content !== undefined
-      ? structuredPatch("/dev/null", result.filePath, "", result.content)
+      ? claudeCreateFilePatch(result.filePath, result.content)
       : {
           oldFileName: result.filePath,
           newFileName: result.filePath,

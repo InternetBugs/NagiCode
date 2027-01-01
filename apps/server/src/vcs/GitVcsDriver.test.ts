@@ -216,6 +216,10 @@ it.effect.each(["interrupt", "timeout", "success"] as const)(
       const server = yield* Effect.acquireRelease(
         Effect.sync(() =>
           NodeNet.createServer((socket) => {
+            // On Windows the filter process can reset the barrier socket when it exits.
+            socket.on("error", (error: NodeJS.ErrnoException) => {
+              if (error.code !== "ECONNRESET" || (stop === "success" && !released)) throw error;
+            });
             sockets.add(socket);
             connected.resolve(socket);
             // Git can run the filter again while refreshing the staged entry.

@@ -8,24 +8,22 @@ import {
   type AudioCppSynthesisRequest,
 } from "@t3tools/audio-cpp";
 import {
-  ENCODE_SLICE_SAMPLES,
-  mp3Kbps,
+  loadMp3Encoder,
   pcm16Mono,
   peakLimiter,
   splitAtPunctuation,
   wavAudio,
+  type Mp3StreamEncoder,
 } from "./synthesisAudio.ts";
 
 // Inlined like the dictation worker, so packaged builds need no separate worker artifact.
 const entry = `
   const { createRequire, findPackageJSON } = await import("node:module");
   const { readFileSync } = await import("node:fs");
-  const { dirname, join } = await import("node:path");
-  const { pathToFileURL } = await import("node:url");
+  const { dirname } = await import("node:path");
   const bindAudioCpp = ${bindAudioCpp.toString()};
   const pcm16Mono = ${pcm16Mono.toString()};
   const peakLimiter = ${peakLimiter.toString()};
-  const mp3Kbps = ${mp3Kbps.toString()};
   const splitAtPunctuation = ${splitAtPunctuation.toString()};
   const wavAudio = ${wavAudio.toString()};
   const clips = new Map();
@@ -36,21 +34,12 @@ const entry = `
   };
   let model;
   let aligner;
-  let lame;
   const loadKoffi = () => {
     const koffiPath = packageJson("koffi");
     return createRequire(koffiPath)(dirname(koffiPath));
   };
   let cancelled = false;
   const reply = (message) => process.send({ type: "t3-synthesis-reply", ...message });
-  // lamejs returns Int8Array, which the parent would not recognize as audio bytes.
-  const chunk = (bytes) => {
-    if (bytes.length)
-      process.send({
-        type: "t3-synthesis-chunk",
-        bytes: new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.length),
-      });
-  };
   process.on("message", async (message) => {
     if (message.kind === "cancel") {
       cancelled = true;
@@ -66,31 +55,20 @@ const entry = `
         reply({ ok: true, words: aligner.align(message.request) });
       } else if (message.kind === "load") {
         const koffi = loadKoffi();
-        const lamePath = packageJson("@breezystack/lamejs");
-        const lameEntry = join(dirname(lamePath), JSON.parse(readFileSync(lamePath, "utf8")).module);
-        lame = await import(pathToFileURL(lameEntry).href);
         model = bindAudioCpp(koffi, message.libraryPath).loadSpeechModel(message.modelPath, {
           backend: message.backend, threads: message.threads,
         });
         reply({ ok: true, backend: model.backend, languages: model.languages });
       } else if (message.kind === "synthesize") {
         cancelled = false;
-        // One encoder across every part keeps the MP3 a single seamless stream.
-        let encoder;
         let limiter;
         let format;
         // The line each part of the audio speaks, so its words can be aligned to that text.
         let span;
-        const emit = async (samples) => {
+        const emit = (samples) => {
           const pcm = pcm16Mono(samples, format.channels);
           if (pcm.length)
             process.send({ type: "t3-synthesis-pcm", pcm, rate: format.sampleRate, span });
-          // Encoding a text chunk takes longer than synthesizing it, so send it slice by slice.
-          for (let start = 0; start < pcm.length && !cancelled; start += ${ENCODE_SLICE_SAMPLES}) {
-            chunk(encoder.encodeBuffer(pcm.subarray(start, start + ${ENCODE_SLICE_SAMPLES})));
-            // Lets IPC deliver the slice, and a cancel arrive, before the next one.
-            await new Promise((resolve) => setImmediate(resolve));
-          }
         };
         const { voiceClip, ...request } = message.request;
         if (voiceClip && !clips.has(voiceClip)) clips.set(voiceClip, wavAudio(readFileSync(voiceClip)));
@@ -108,10 +86,9 @@ const entry = `
               const audio = stream.next();
               if (!audio) break;
               spoke = true;
-              encoder ??= new lame.Mp3Encoder(1, audio.sampleRate, mp3Kbps(audio.sampleRate));
               format ??= { sampleRate: audio.sampleRate, channels: audio.channels };
               limiter ??= peakLimiter(audio.sampleRate, audio.channels);
-              await emit(limiter.limit(audio.samples));
+              emit(limiter.limit(audio.samples));
             }
           } catch (error) {
             // A line already partly heard cannot be said again without repeating it.
@@ -129,10 +106,7 @@ const entry = `
             stream?.close();
           }
         }
-        if (encoder && !cancelled) {
-          await emit(limiter.flush());
-          chunk(encoder.flush());
-        }
+        if (limiter && !cancelled) emit(limiter.flush());
         reply({ ok: true });
       }
     } catch (error) {
@@ -200,7 +174,6 @@ function startWorker(options: WorkerOptions) {
   let alive = true;
   let pending: ReturnType<typeof Promise.withResolvers<Reply>> | undefined;
   const receivers: {
-    bytes?: ((bytes: Uint8Array) => void) | undefined;
     pcm?: ((pcm: Int16Array, rate: number, span: SpeechSpan) => void) | undefined;
   } = {};
   const exited = Promise.withResolvers<void>();
@@ -220,11 +193,6 @@ function startWorker(options: WorkerOptions) {
   });
   child.on("message", (message: unknown) => {
     if (typeof message !== "object" || message === null || !("type" in message)) return;
-    if (message.type === "t3-synthesis-chunk") {
-      if ("bytes" in message && message.bytes instanceof Uint8Array)
-        receivers.bytes?.(message.bytes);
-      return;
-    }
     if (message.type === "t3-synthesis-pcm") {
       if (
         "pcm" in message &&
@@ -303,6 +271,7 @@ function startWorker(options: WorkerOptions) {
 export async function loadLocalSynthesisModel(options: WorkerOptions) {
   const worker = startWorker(options);
   const loaded = await worker.load("load");
+  let cancelRequested = false;
   return {
     backend: loaded.backend ?? "unknown",
     languages: Array.isArray(loaded.languages)
@@ -320,17 +289,36 @@ export async function loadLocalSynthesisModel(options: WorkerOptions) {
       onAudio: (bytes: Uint8Array) => void,
       onPcm?: (pcm: Int16Array, rate: number, span: SpeechSpan) => void,
     ) => {
-      worker.receivers.bytes = onAudio;
-      worker.receivers.pcm = onPcm;
+      cancelRequested = false;
+      const createEncoder = await loadMp3Encoder();
+      let encoder: Mp3StreamEncoder | undefined;
+      let failure: Error | undefined;
+      worker.receivers.pcm = (pcm, rate, span) => {
+        onPcm?.(pcm, rate, span);
+        if (cancelRequested || failure) return;
+        try {
+          encoder ??= createEncoder(rate);
+          const bytes = encoder.push(pcm);
+          if (bytes.length) onAudio(bytes);
+        } catch (error) {
+          failure = error instanceof Error ? error : new Error(String(error));
+          if (worker.isAlive()) worker.child.send({ kind: "cancel" });
+        }
+      };
       try {
         await worker.send({ kind: "synthesize", request });
+        if (failure) throw failure;
+        if (encoder && !cancelRequested) {
+          const tail = encoder.flush();
+          if (tail.length) onAudio(tail);
+        }
       } finally {
-        worker.receivers.bytes = undefined;
         worker.receivers.pcm = undefined;
       }
     },
     /** Stops after the line in progress; the pending `stream` call then resolves. */
     cancel: () => {
+      cancelRequested = true;
       if (worker.isAlive()) worker.child.send({ kind: "cancel" });
     },
     dispose: worker.dispose,

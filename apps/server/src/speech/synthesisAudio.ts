@@ -18,6 +18,106 @@ const loadLamejs = () =>
     return import(NodeURL.pathToFileURL(entry).href);
   })());
 
+export type Mp3StreamEncoder = {
+  readonly push: (samples: Int16Array) => Uint8Array;
+  readonly flush: () => Uint8Array;
+};
+
+type Mp3StreamEncoderClass = new (
+  sampleRate: number,
+  channels: number,
+  bitrateKbps: number,
+) => Mp3StreamEncoder;
+
+type Mp3Binding = {
+  readonly Mp3EncoderV1?: Mp3StreamEncoderClass;
+};
+
+let mp3Binding: Mp3Binding | undefined;
+
+function mp3LibraryName(platform: NodeJS.Platform) {
+  return platform === "win32"
+    ? "t3_mp3.dll"
+    : platform === "darwin"
+      ? "libt3_mp3.dylib"
+      : "libt3_mp3.so";
+}
+
+function mp3LibraryCandidates(platform: NodeJS.Platform, arch: string) {
+  const library = mp3LibraryName(platform);
+  const platformKey = `${platform}-${arch}`;
+  const candidates = [
+    NodeURL.fileURLToPath(
+      new URL(`../../../../native/mp3/target/release/${library}`, import.meta.url),
+    ),
+  ];
+  // Packaged builds stage the library beside the CLI executable or in the desktop resources directory.
+  const roots: string[] = [];
+  const resourcesPath = (process as { resourcesPath?: unknown }).resourcesPath;
+  if (typeof resourcesPath === "string" && resourcesPath.length > 0) roots.push(resourcesPath);
+  roots.push(NodePath.dirname(process.execPath));
+  if (typeof import.meta.dirname === "string") roots.push(import.meta.dirname);
+  for (const root of roots) {
+    candidates.push(NodePath.join(root, "native-mp3", platformKey, library));
+    candidates.push(NodePath.join(root, "native-mp3", library));
+  }
+  return candidates;
+}
+
+function loadMp3Binding(): Mp3Binding {
+  if (mp3Binding) return mp3Binding;
+  mp3Binding = {};
+  const setting = process.env.NAGICODE_NATIVE_MP3;
+  const fromSource = new URL(import.meta.url).pathname.endsWith(".ts");
+  // Packaged builds ship the library and enable it unless explicitly disabled; source builds opt in.
+  if (setting === "0" || (setting !== "1" && fromSource)) return mp3Binding;
+
+  // oxlint-disable-next-line t3code/no-global-process-runtime -- Node must load the library for its own platform.
+  const platform = process.platform;
+  // oxlint-disable-next-line t3code/no-global-process-runtime -- Node must load the library for its own platform.
+  const arch = process.arch;
+  for (const candidate of mp3LibraryCandidates(platform, arch)) {
+    const addon: { exports: Mp3Binding } = { exports: {} };
+    try {
+      process.dlopen(addon, candidate);
+    } catch {
+      continue;
+    }
+    if (typeof addon.exports.Mp3EncoderV1 === "function") {
+      mp3Binding = addon.exports;
+      return mp3Binding;
+    }
+  }
+  return mp3Binding;
+}
+
+function lamejsStreamEncoder(encoder: {
+  encodeBuffer(samples: Int16Array): Uint8Array;
+  flush(): Uint8Array;
+}): Mp3StreamEncoder {
+  return {
+    push: (pcm) => {
+      const parts: Uint8Array[] = [];
+      for (let start = 0; start < pcm.length; start += ENCODE_SLICE_SAMPLES)
+        parts.push(encoder.encodeBuffer(pcm.subarray(start, start + ENCODE_SLICE_SAMPLES)));
+      return concat(parts);
+    },
+    flush: () => concat([encoder.flush()]),
+  };
+}
+
+let mp3EncoderFactory: Promise<(rate: number) => Mp3StreamEncoder> | undefined;
+
+/** Creates streaming MP3 encoders for one format, using the native library when it is available. */
+export function loadMp3Encoder(): Promise<(rate: number) => Mp3StreamEncoder> {
+  return (mp3EncoderFactory ??= (async () => {
+    const Native = loadMp3Binding().Mp3EncoderV1;
+    if (Native) return (rate: number) => new Native(rate, 1, mp3Kbps(rate));
+    const { Mp3Encoder } = await loadLamejs();
+    return (rate: number) => lamejsStreamEncoder(new Mp3Encoder(1, rate, mp3Kbps(rate)));
+  })());
+}
+
 export const MAX_SYNTHESIS_BYTES = 32 * 1024 * 1024;
 
 /**
@@ -218,8 +318,8 @@ export function isEncodableFormat(rate: number, channels: number) {
  * finishes. Network chunks can split a sample or frame; the remainder waits for the next one.
  */
 export async function streamingMp3Encoder(rate: number, channels: number) {
-  const { Mp3Encoder } = await loadLamejs();
-  const encoder = new Mp3Encoder(1, rate, mp3Kbps(rate));
+  const createEncoder = await loadMp3Encoder();
+  const encoder = createEncoder(rate);
   const frame = channels * 2;
   let pending = new Uint8Array(0);
   return {
@@ -229,12 +329,9 @@ export async function streamingMp3Encoder(rate: number, channels: number) {
       const whole = joined.length - (joined.length % frame);
       pending = joined.slice(whole);
       const pcm = monoPcm16(joined.subarray(0, whole), channels);
-      const parts: Uint8Array[] = [];
-      for (let start = 0; start < pcm.length; start += ENCODE_SLICE_SAMPLES)
-        parts.push(encoder.encodeBuffer(pcm.subarray(start, start + ENCODE_SLICE_SAMPLES)));
-      return { pcm, mp3: concat(parts) };
+      return { pcm, mp3: encoder.push(pcm) };
     },
-    flush: () => concat([encoder.flush()]),
+    flush: () => encoder.flush(),
   };
 }
 
@@ -257,16 +354,14 @@ export function encodeMp3(
   const mono = monoPcm16(pcm, channels);
   const slices = Math.ceil(mono.length / ENCODE_SLICE_SAMPLES);
   // A missing encoder package is a packaging defect, not a recoverable failure.
-  return Effect.promise(loadLamejs).pipe(
-    Effect.map(({ Mp3Encoder }) => {
-      const encoder = new Mp3Encoder(1, rate, mp3Kbps(rate));
+  return Effect.promise(loadMp3Encoder).pipe(
+    Effect.map((createEncoder) => {
+      const encoder = createEncoder(rate);
       return Stream.range(0, slices - 1).pipe(
         Stream.mapEffect((slice) =>
           Effect.sync(() => {
             const start = slice * ENCODE_SLICE_SAMPLES;
-            const parts = [
-              encoder.encodeBuffer(mono.subarray(start, start + ENCODE_SLICE_SAMPLES)),
-            ];
+            const parts = [encoder.push(mono.subarray(start, start + ENCODE_SLICE_SAMPLES))];
             if (slice === slices - 1) parts.push(encoder.flush());
             return concat(parts);
           }).pipe(Effect.tap(() => Effect.yieldNow)),

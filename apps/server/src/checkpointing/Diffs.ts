@@ -1,5 +1,5 @@
 import { isBinaryFormat } from "../vcs/binaryFormatDiff.ts";
-import { nativeNumstatOffsets } from "./NativeNumstat.ts";
+import { mapNumstatRows, nativeNumstatOffsets } from "../vcs/nativeGit.ts";
 
 export interface TurnDiffFileSummary {
   readonly path: string;
@@ -14,7 +14,9 @@ const pathCollator = new Intl.Collator();
 
 export function parseTurnDiffFilesFromNumstat(numstat: string): ReadonlyArray<TurnDiffFileSummary> {
   const offsets = nativeNumstatOffsets(numstat);
-  const files = offsets ? filesFromOffsets(numstat, offsets) : parseNumstatInTypeScript(numstat);
+  const files = offsets
+    ? mapNumstatRows(numstat, offsets, summarizeFile)
+    : parseNumstatInTypeScript(numstat);
   return files.toSorted((left, right) => pathCollator.compare(left.path, right.path));
 }
 
@@ -31,29 +33,6 @@ function summarizeFile(
     additions: binary ? 0 : Number(additions),
     deletions: binary ? 0 : Number(deletions),
   };
-}
-
-function filesFromOffsets(numstat: string, offsets: Uint32Array) {
-  const files: TurnDiffFileSummary[] = [];
-  for (let i = 0; i < offsets.length; i += 5) {
-    const start = offsets[i]!;
-    const tab1 = offsets[i + 1]!;
-    const tab2 = offsets[i + 2]!;
-    const pathStart = offsets[i + 3]!;
-    const end = offsets[i + 4]!;
-    // Renames and copies have an extra NUL after the second tab, then oldPath\0newPath.
-    const previousPath =
-      pathStart === tab2 + 1 ? undefined : numstat.slice(tab2 + 2, pathStart - 1);
-    files.push(
-      summarizeFile(
-        numstat.slice(pathStart, end),
-        previousPath,
-        numstat.slice(start, tab1),
-        numstat.slice(tab1 + 1, tab2),
-      ),
-    );
-  }
-  return files;
 }
 
 function parseNumstatInTypeScript(numstat: string) {

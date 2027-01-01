@@ -33,7 +33,6 @@ import {
   type GitCommandFailureReason,
   T3_PROJECT_FILE_NAME,
   type ReviewBranchCommitsInput,
-  type ReviewDiffChangeType,
   type ReviewDiffFileContentsInput,
   type ReviewDiffPreviewInput,
   type ReviewDiffFileStat,
@@ -52,10 +51,15 @@ import { resolveSpawnCommand, runsGitWithoutConsole } from "@t3tools/shared/shel
 import { parseT3ProjectFile } from "@t3tools/shared/t3ProjectFile";
 import { resolveProjectFileBackedSetting } from "@t3tools/shared/projectSettings";
 import { gitCommandDuration, gitCommandsTotal, withMetrics } from "../observability/Metrics.ts";
-import { collapseBinaryFormatPatches, isBinaryFormat } from "./binaryFormatDiff.ts";
+import { collapseBinaryFormatPatches } from "./binaryFormatDiff.ts";
 import { branchNameFromHeadRef } from "./gitRefs.ts";
 import * as GitVcsDriver from "./GitVcsDriver.ts";
 import { removeEmptyDirectory, type RemoveEmptyDirectoryError } from "./removeEmptyDirectory.ts";
+import {
+  type ParsedReviewNumstat,
+  type ParsedReviewRawMeta,
+  parseReviewNumstatWithMeta,
+} from "./reviewNumstat.ts";
 import { VcsAutomaticFetchInterval } from "./VcsAutomaticFetchInterval.ts";
 import { CHECKPOINT_REFS_PREFIX } from "./VcsDriver.ts";
 import {
@@ -303,78 +307,6 @@ function parseBranchAb(value: string): { ahead: number; behind: number } {
     ahead: Number(match[1] ?? "0"),
     behind: Number(match[2] ?? "0"),
   };
-}
-
-function rawChangeType(status: string): ReviewDiffChangeType {
-  switch (status[0]) {
-    case "A":
-      return "new";
-    case "D":
-      return "deleted";
-    case "R":
-      return status === "R100" ? "rename-pure" : "rename-changed";
-    default:
-      return "change";
-  }
-}
-
-interface ParsedReviewRawMeta {
-  readonly oldMode: string;
-  readonly newMode: string;
-  readonly oldOid: string;
-  readonly newOid: string;
-  readonly status: string;
-}
-
-interface ParsedReviewNumstat {
-  readonly files: ReviewDiffFileStat[];
-  readonly rawByPath: ReadonlyMap<string, ParsedReviewRawMeta>;
-  // Paths numstat counts as binary (`-` for both counts).
-  readonly binaryPaths: ReadonlySet<string>;
-}
-
-// Parses `--numstat -z`, optionally preceded by `--raw` records that carry change type and blob OIDs.
-function parseReviewNumstatWithMeta(stdout: string): ParsedReviewNumstat {
-  const fields = stdout.split("\0");
-  const changeTypes = new Map<string, ReviewDiffChangeType>();
-  const rawByPath = new Map<string, ParsedReviewRawMeta>();
-  const binaryPaths = new Set<string>();
-  const files: ReviewDiffFileStat[] = [];
-  for (let index = 0; index < fields.length; index++) {
-    const field = fields[index]!;
-    if (field.startsWith(":")) {
-      const parts = field.slice(1).split(" ");
-      const status = parts[parts.length - 1] ?? "";
-      if (/^[RC]/.test(status)) index++;
-      const filePath = fields[++index]!;
-      changeTypes.set(filePath, rawChangeType(status));
-      if (parts.length >= 5) {
-        rawByPath.set(filePath, {
-          oldMode: parts[0]!,
-          newMode: parts[1]!,
-          oldOid: parts[2]!,
-          newOid: parts[3]!,
-          status,
-        });
-      }
-      continue;
-    }
-    const match = /^(\d+|-)\t(\d+|-)\t([\s\S]*)$/.exec(field);
-    if (!match) continue;
-    const previousPath = match[3] === "" ? fields[++index]! : null;
-    const filePath = previousPath !== null ? fields[++index]! : match[3]!;
-    const changeType = changeTypes.get(filePath);
-    const binary = match[1] === "-" || isBinaryFormat(filePath);
-    if (binary) binaryPaths.add(filePath);
-    files.push({
-      path: filePath,
-      previousPath,
-      ...(changeType === undefined ? {} : { changeType }),
-      additions: binary ? 0 : Number(match[1]),
-      deletions: binary ? 0 : Number(match[2]),
-    });
-  }
-  return { files, rawByPath, binaryPaths };
 }
 
 function diffAppendedReviewFiles(

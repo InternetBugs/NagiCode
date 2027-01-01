@@ -1,0 +1,178 @@
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Packaged native libraries are located with Node path helpers in this synchronous loader.
+import * as NodePath from "node:path";
+import * as NodeURL from "node:url";
+
+type ReviewOffsets = readonly [raw: Uint32Array, counts: Uint32Array];
+
+type GitBinding = {
+  readonly parseNumstatV1?: (input: string) => Uint32Array;
+  readonly parseReviewNumstatV1?: (input: string) => ReviewOffsets | null;
+};
+
+// Below ~2 KiB (~32 typical files), Node-API call overhead outweighs faster scanning.
+const MIN_NATIVE_NUMSTAT_CHARS = 2048;
+const MAX_NATIVE_NUMSTAT_CHARS = 0xffff_ffff;
+
+let binding: GitBinding | undefined;
+
+function libraryName(platform: NodeJS.Platform): string {
+  return platform === "win32"
+    ? "t3_numstat.dll"
+    : platform === "darwin"
+      ? "libt3_numstat.dylib"
+      : "libt3_numstat.so";
+}
+
+function libraryCandidates(platform: NodeJS.Platform, arch: string): string[] {
+  const library = libraryName(platform);
+  const platformKey = `${platform}-${arch}`;
+  const candidates = [
+    NodeURL.fileURLToPath(
+      new URL(`../../../../native/numstat/target/release/${library}`, import.meta.url),
+    ),
+  ];
+  // Packaged builds stage the library beside the CLI executable or in the desktop resources directory.
+  const roots: string[] = [];
+  const resourcesPath = (process as { resourcesPath?: unknown }).resourcesPath;
+  if (typeof resourcesPath === "string" && resourcesPath.length > 0) roots.push(resourcesPath);
+  roots.push(NodePath.dirname(process.execPath));
+  if (typeof import.meta.dirname === "string") roots.push(import.meta.dirname);
+  for (const root of roots) {
+    candidates.push(NodePath.join(root, "native-numstat", platformKey, library));
+    candidates.push(NodePath.join(root, "native-numstat", library));
+  }
+  return candidates;
+}
+
+function loadBinding(): GitBinding {
+  const setting = process.env.NAGICODE_NATIVE_NUMSTAT;
+  const fromSource = new URL(import.meta.url).pathname.endsWith(".ts");
+  // Packaged builds ship the library and enable it unless explicitly disabled; source builds opt in.
+  if (setting === "0" || (setting !== "1" && fromSource)) return {};
+
+  // oxlint-disable-next-line t3code/no-global-process-runtime -- Node must load the library for its own platform in this synchronous parser.
+  const platform = process.platform;
+  // oxlint-disable-next-line t3code/no-global-process-runtime -- Node must load the library for its own platform in this synchronous parser.
+  const arch = process.arch;
+  for (const candidate of libraryCandidates(platform, arch)) {
+    const addon: { exports: GitBinding } = { exports: {} };
+    try {
+      process.dlopen(addon, candidate);
+    } catch {
+      continue;
+    }
+    if (typeof addon.exports.parseNumstatV1 === "function") return addon.exports;
+  }
+  return {};
+}
+
+function nativeParser<T>(
+  parse: (addon: GitBinding, input: string) => T | null | undefined,
+  validate: (result: T, input: string) => boolean,
+) {
+  return (input: string): T | undefined => {
+    if (input.length < MIN_NATIVE_NUMSTAT_CHARS || input.length > MAX_NATIVE_NUMSTAT_CHARS) {
+      return undefined;
+    }
+    try {
+      binding ??= loadBinding();
+      const result = parse(binding, input);
+      if (result == null) return undefined;
+      if (validate(result, input)) return result;
+    } catch {
+      // A missing or broken optional library stays disabled until the next server start.
+    }
+    binding = {};
+    return undefined;
+  };
+}
+
+function hasValidOffsets(offsets: Uint32Array, input: string, next = 0): boolean {
+  if (!(offsets instanceof Uint32Array) || offsets.length % 5 !== 0) return false;
+  for (let i = 0; i < offsets.length; i += 5) {
+    const start = offsets[i]!;
+    const tab1 = offsets[i + 1]!;
+    const tab2 = offsets[i + 2]!;
+    const pathStart = offsets[i + 3]!;
+    const end = offsets[i + 4]!;
+    if (
+      start !== next ||
+      tab1 <= start ||
+      input[tab1] !== "\t" ||
+      tab2 <= tab1 + 1 ||
+      input[tab2] !== "\t" ||
+      (pathStart !== tab2 + 1 &&
+        (pathStart <= tab2 + 2 || input[tab2 + 1] !== "\0" || input[pathStart - 1] !== "\0")) ||
+      end <= pathStart ||
+      (end !== input.length && input[end] !== "\0")
+    ) {
+      return false;
+    }
+    next = end + 1;
+  }
+  return next >= input.length;
+}
+
+export const nativeNumstatOffsets = nativeParser(
+  (addon, input) => addon.parseNumstatV1?.(input),
+  hasValidOffsets,
+);
+
+export const nativeReviewNumstatOffsets = nativeParser(
+  (addon, input) => addon.parseReviewNumstatV1?.(input),
+  ([raw, counts], input) => {
+    if (!(raw instanceof Uint32Array) || raw.length % 8 !== 0) return false;
+    let next = 0;
+    for (let i = 0; i < raw.length; i += 8) {
+      if (raw[i] !== next || input[next] !== ":") return false;
+      let field = next + 1;
+      for (let j = i + 1; j <= i + 4; j++) {
+        const space = raw[j]!;
+        if (space <= field || input[space] !== " ") return false;
+        field = space + 1;
+      }
+      const headerEnd = raw[i + 5]!;
+      const pathStart = raw[i + 6]!;
+      const end = raw[i + 7]!;
+      const twoPaths = input[field] === "R" || input[field] === "C";
+      if (
+        headerEnd <= field ||
+        input[headerEnd] !== "\0" ||
+        (twoPaths ? pathStart <= headerEnd + 2 : pathStart !== headerEnd + 1) ||
+        input[pathStart - 1] !== "\0" ||
+        end <= pathStart ||
+        (end !== input.length && input[end] !== "\0")
+      ) {
+        return false;
+      }
+      next = end + 1;
+    }
+    return hasValidOffsets(counts, input, next);
+  },
+);
+
+export function mapNumstatRows<T>(
+  input: string,
+  offsets: Uint32Array,
+  row: (path: string, previousPath: string | undefined, additions: string, deletions: string) => T,
+): T[] {
+  const files: T[] = [];
+  for (let i = 0; i < offsets.length; i += 5) {
+    const start = offsets[i]!;
+    const tab1 = offsets[i + 1]!;
+    const tab2 = offsets[i + 2]!;
+    const pathStart = offsets[i + 3]!;
+    const end = offsets[i + 4]!;
+    // Renames and copies have an extra NUL after the second tab, then oldPath\0newPath.
+    const previousPath = pathStart === tab2 + 1 ? undefined : input.slice(tab2 + 2, pathStart - 1);
+    files.push(
+      row(
+        input.slice(pathStart, end),
+        previousPath,
+        input.slice(start, tab1),
+        input.slice(tab1 + 1, tab2),
+      ),
+    );
+  }
+  return files;
+}

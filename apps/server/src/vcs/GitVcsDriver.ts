@@ -51,6 +51,7 @@ import {
 } from "./GitVcsDriverCore.ts";
 import * as CheckoutCloner from "./CheckoutCloner.ts";
 import * as CheckpointCaptureIndex from "./checkpointCaptureIndex.ts";
+import { makeIndexEntryReader, makeIndexFlagScanner } from "./gitIndexFlags.ts";
 import * as VcsDriver from "./VcsDriver.ts";
 import * as VcsProcess from "./VcsProcess.ts";
 
@@ -1291,7 +1292,9 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
     );
     if (indexStat !== null && unflaggedIndexes.get(cwd) === indexStat) return false;
     let flagged = false;
-    let recordStart = true;
+    const scanFlags = makeIndexFlagScanner("first", () => {
+      flagged = true;
+    });
     yield* vcsProcess.run({
       operation: "GitVcsDriver.checkpoints.resolveCleanHead",
       command: "git",
@@ -1299,19 +1302,8 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
       args: ["ls-files", "-v", "-z"],
       maxOutputBytes: 1,
       outputMode: "truncate",
-      // Only each record's leading tag matters; scan NUL-delimited records.
       onStdoutChunk: (chunk) => {
-        let start = 0;
-        while (start < chunk.length && !flagged) {
-          if (recordStart) {
-            const tag = chunk[start]!;
-            flagged = (tag >= 97 && tag <= 122) || tag === 83;
-          }
-          const end = chunk.indexOf(0, start);
-          recordStart = end !== -1;
-          if (!recordStart) break;
-          start = end + 1;
-        }
+        if (!flagged) scanFlags(chunk);
       },
     });
     if (flagged) unflaggedIndexes.delete(cwd);
@@ -1590,11 +1582,30 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
             // with no stat cache. Every other entry keeps its stat data and is not rehashed.
             let fallback = false;
             let flaggedBytes = 0;
-            let recordStart = true;
-            let collect: "flagged" | "skipped" | undefined;
-            let record: Uint8Array[] = [];
+            const readEntry = makeIndexEntryReader();
             const flagged: string[] = [];
             const skipped: string[] = [];
+            const scanFlags = makeIndexFlagScanner("all", (tag, piece, complete) => {
+              if (fallback) return;
+              // index-info cannot keep skip-worktree while dropping assume-unchanged.
+              if (sparseCheckout && tag === 115) {
+                fallback = true;
+                return;
+              }
+              // Sparse skip-worktree bits are expected; only in-cone ones are manual.
+              const isSkipped = sparseCheckout && tag === 83;
+              if (!isSkipped) {
+                flaggedBytes += piece.length;
+                if (flaggedBytes > FLAGGED_INDEX_ENTRIES_MAX_BYTES) {
+                  fallback = true;
+                  return;
+                }
+              }
+              const entry = readEntry(piece, complete);
+              if (!entry || (isSkipped && entry.at(-1) === 47)) return;
+              if (!NodeBuffer.isUtf8(entry)) fallback = true;
+              else (isSkipped ? skipped : flagged).push(entry.toString("utf8"));
+            });
             yield* vcsProcess.run({
               operation,
               command: "git",
@@ -1603,49 +1614,8 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
               env: commitEnv,
               maxOutputBytes: 4_096,
               outputMode: "truncate",
-              // Only tags and flagged or skip-worktree records matter; scan NUL-delimited records.
               onStdoutChunk: (chunk) => {
-                let start = 0;
-                while (start < chunk.length && !fallback) {
-                  const end = chunk.indexOf(0, start);
-                  if (recordStart) {
-                    const tag = chunk[start]!;
-                    record = [];
-                    // Sparse skip-worktree bits are expected; only in-cone ones are manual.
-                    collect =
-                      tag === 83 && sparseCheckout
-                        ? "skipped"
-                        : (tag >= 97 && tag <= 122) || tag === 83
-                          ? "flagged"
-                          : undefined;
-                    // index-info cannot keep skip-worktree while dropping assume-unchanged.
-                    if (tag === 115 && sparseCheckout) fallback = true;
-                  }
-                  if (collect !== undefined && !fallback) {
-                    const piece = chunk.subarray(start, end === -1 ? undefined : end);
-                    record.push(Buffer.from(piece));
-                    if (
-                      collect === "flagged" &&
-                      (flaggedBytes += piece.length) > FLAGGED_INDEX_ENTRIES_MAX_BYTES
-                    )
-                      fallback = true;
-                    if (end !== -1 && !fallback) {
-                      const full = Buffer.concat(record);
-                      record = [];
-                      // Sparse directory entries stay collapsed.
-                      if (collect === "flagged" || full.at(-1) !== 47) {
-                        // Drop the "<tag> " prefix, leaving index-info's "<mode> <oid> <stage>\t<path>".
-                        const entry = full.subarray(2);
-                        if (!NodeBuffer.isUtf8(entry)) fallback = true;
-                        else
-                          (collect === "flagged" ? flagged : skipped).push(entry.toString("utf8"));
-                      }
-                    }
-                  }
-                  recordStart = end !== -1;
-                  if (!recordStart) break;
-                  start = end + 1;
-                }
+                if (!fallback) scanFlags(chunk);
               },
             });
             if (fallback) return false;
@@ -2509,9 +2479,7 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
           // Sparse exclusions stay excluded; only skip-worktree paths the rules select are manual.
           const manual = yield* Effect.gen(function* () {
             const skipped: string[] = [];
-            let recordStart = true;
-            let keep = false;
-            let record: Uint8Array[] = [];
+            const readEntry = makeIndexEntryReader();
             yield* vcsProcess.run({
               operation,
               command: "git",
@@ -2519,30 +2487,14 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
               args: ["ls-files", "--full-name", "--sparse", "-v", "-z", "--", ...scope],
               maxOutputBytes: 4_096,
               outputMode: "truncate",
-              // The index can be huge; keep only the "S "/"s " records of the NUL-delimited list.
-              onStdoutChunk: (chunk) => {
-                let start = 0;
-                while (start < chunk.length) {
-                  const end = chunk.indexOf(0, start);
-                  if (recordStart) {
-                    keep = chunk[start] === 83 || chunk[start] === 115;
-                    record = [];
-                  }
-                  if (keep) {
-                    record.push(Buffer.from(chunk.subarray(start, end === -1 ? undefined : end)));
-                    if (end !== -1) {
-                      const entry = Buffer.concat(record).subarray(2);
-                      record = [];
-                      // Sparse directory entries are exclusions; stdin cannot carry non-UTF-8.
-                      if (entry.at(-1) !== 47 && NodeBuffer.isUtf8(entry))
-                        skipped.push(entry.toString("utf8"));
-                    }
-                  }
-                  recordStart = end !== -1;
-                  if (!recordStart) break;
-                  start = end + 1;
+              onStdoutChunk: makeIndexFlagScanner("skipped", (_tag, piece, complete) => {
+                const entry = readEntry(piece, complete);
+                if (!entry) return;
+                // Sparse directory entries are exclusions; stdin cannot carry non-UTF-8.
+                if (entry.at(-1) !== 47 && NodeBuffer.isUtf8(entry)) {
+                  skipped.push(entry.toString("utf8"));
                 }
-              },
+              }),
             });
             if (skipped.length === 0) return skipped;
             const stdin = skipped.join("\0") + "\0";

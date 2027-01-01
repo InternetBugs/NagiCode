@@ -8,11 +8,16 @@ type GitBinding = {
   readonly parseNumstatV1?: (input: string) => Uint32Array;
   readonly parseReviewNumstatV1?: (input: string) => ReviewOffsets | null;
   readonly parsePorcelainV2?: (input: string) => Uint32Array | null;
+  readonly flaggedIndexRangesV1?: (
+    chunk: Uint8Array,
+    firstOnly: boolean,
+    skippedOnly: boolean,
+  ) => Uint32Array;
 };
 
 // For short Git outputs the Node-API call costs more than the scan saves.
-const MIN_NATIVE_GIT_CHARS = 2048;
-const MAX_NATIVE_GIT_CHARS = 0xffff_ffff;
+const MIN_NATIVE_GIT_LENGTH = 2048;
+const MAX_NATIVE_GIT_LENGTH = 0xffff_ffff;
 
 let binding: GitBinding | undefined;
 
@@ -67,13 +72,13 @@ function loadBinding(): GitBinding {
   return {};
 }
 
-function nativeParser<T>(
-  parse: (addon: GitBinding, input: string) => T | null | undefined,
-  validate: (result: T, input: string) => boolean,
+function nativeParser<T, Input extends string | Uint8Array = string>(
+  parse: (addon: GitBinding, input: Input) => T | null | undefined,
+  validate: (result: T, input: Input) => boolean,
 ) {
   let disabled = false;
-  return (input: string): T | undefined => {
-    if (disabled || input.length < MIN_NATIVE_GIT_CHARS || input.length > MAX_NATIVE_GIT_CHARS) {
+  return (input: Input): T | undefined => {
+    if (disabled || input.length < MIN_NATIVE_GIT_LENGTH || input.length > MAX_NATIVE_GIT_LENGTH) {
       return undefined;
     }
     try {
@@ -88,6 +93,60 @@ function nativeParser<T>(
     return undefined;
   };
 }
+
+// ls-files -v lowercases assume-unchanged entries and uses S/s for skip-worktree.
+function indexFlagParser(mode: "first" | "all" | "skipped") {
+  const matches = (tag: number) =>
+    tag === 83 || tag === 115 || (mode !== "skipped" && tag >= 97 && tag <= 122);
+
+  const native = nativeParser<Uint32Array, Uint8Array>(
+    (addon, chunk) => addon.flaggedIndexRangesV1?.(chunk, mode === "first", mode === "skipped"),
+    (ranges, chunk) => {
+      if (!(ranges instanceof Uint32Array) || ranges.length % 2 !== 0) return false;
+      let next = 0;
+      for (let i = 0; i < ranges.length; i += 2) {
+        const start = ranges[i]!;
+        const end = ranges[i + 1]!;
+        if (
+          start < next ||
+          start >= end ||
+          end > chunk.length ||
+          (start > 0 && chunk[start - 1] !== 0) ||
+          !matches(chunk[start]!) ||
+          (end < chunk.length && chunk[end] !== 0)
+        ) {
+          return false;
+        }
+        next = end + 1;
+      }
+      return true;
+    },
+  );
+
+  return (chunk: Uint8Array) => {
+    const offsets = native(chunk);
+    if (offsets) return offsets;
+
+    const ranges: number[] = [];
+    let start = 0;
+    while (start < chunk.length) {
+      const nul = chunk.indexOf(0, start);
+      const end = nul === -1 ? chunk.length : nul;
+      if (matches(chunk[start]!)) {
+        ranges.push(start, end);
+        if (mode === "first") break;
+      }
+      start = end + 1;
+    }
+    return ranges;
+  };
+}
+
+export const indexFlagRanges = {
+  first: indexFlagParser("first"),
+  all: indexFlagParser("all"),
+  skipped: indexFlagParser("skipped"),
+};
 
 function hasValidOffsets(offsets: Uint32Array, input: string, next = 0): boolean {
   if (!(offsets instanceof Uint32Array) || offsets.length % 5 !== 0) return false;

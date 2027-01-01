@@ -43,6 +43,7 @@ import { parseGrepOutput } from "@t3tools/shared/grepOutput";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { HTML_RENDER_TOOL_NAME } from "@t3tools/shared/htmlRender";
 import { modelSelectionsEqual, trimMessageText } from "@t3tools/shared/model";
+import { nativeLineDiffHunks } from "@t3tools/shared/nativeDiff";
 import { looksLikeInterimNarration } from "@t3tools/shared/orchestrationV2Timeline";
 import { type SelfInvocation, selfInvocationArgs } from "@t3tools/shared/nodeRuntime";
 import { resolveT3McpToolId } from "@t3tools/shared/t3McpToolPresentation";
@@ -1747,18 +1748,33 @@ export function acpToolCallDiffPatch(content: unknown): string | undefined {
     }
     if (typeof diff.path !== "string" || typeof diff.newText !== "string") return [];
     const oldText = typeof diff.oldText === "string" ? diff.oldText : undefined;
-    const structured = structuredPatch(
-      oldText === undefined ? "/dev/null" : diff.path,
-      diff.path,
-      oldText ?? "",
-      diff.newText,
-      undefined,
-      undefined,
-      {
-        context: 3,
-        maxEditLength: oldText && diff.newText ? ACP_V1_DIFF_MAX_EDITS : Number.POSITIVE_INFINITY,
-      },
-    );
+    const oldFileName = oldText === undefined ? "/dev/null" : diff.path;
+    const before = oldText ?? "";
+    const options = {
+      context: 3,
+      maxEditLength: oldText && diff.newText ? ACP_V1_DIFF_MAX_EDITS : Number.POSITIVE_INFINITY,
+    };
+    const native = nativeLineDiffHunks(before, diff.newText, options);
+    const structured =
+      native.kind === "unavailable"
+        ? structuredPatch(
+            oldFileName,
+            diff.path,
+            before,
+            diff.newText,
+            undefined,
+            undefined,
+            options,
+          )
+        : native.kind === "aborted"
+          ? undefined
+          : {
+              oldFileName,
+              newFileName: diff.path,
+              oldHeader: undefined,
+              newHeader: undefined,
+              hunks: native.hunks,
+            };
     return structured === undefined || structured.hunks.length === 0
       ? []
       : [{ text: formatPatch(structured, FILE_HEADERS_ONLY), path: diff.path }];

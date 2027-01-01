@@ -611,6 +611,7 @@ const buildCliArchive = Effect.fn("buildCliArchive")(function* (input: {
   readonly version: string;
   readonly outputDir: string;
   readonly resourceMonitorDir: Option.Option<string>;
+  readonly nativeDiffDir: Option.Option<string>;
   readonly notarySubmissionFile: Option.Option<string>;
 }) {
   const fs = yield* FileSystem.FileSystem;
@@ -639,6 +640,9 @@ const buildCliArchive = Effect.fn("buildCliArchive")(function* (input: {
   const resourceMonitorDir = Option.getOrElse(input.resourceMonitorDir, () =>
     path.join(serverDir, "dist/resource-monitor"),
   );
+  const nativeDiffDir = Option.getOrElse(input.nativeDiffDir, () =>
+    path.join(serverDir, "dist/native-diff"),
+  );
 
   yield* requireInput(
     builtExecutable,
@@ -649,6 +653,7 @@ const buildCliArchive = Effect.fn("buildCliArchive")(function* (input: {
     resourceMonitorDir,
     "Build the resource monitor or pass --resource-monitor-dir.",
   );
+  yield* requireInput(nativeDiffDir, "Build native/diff or pass --native-diff-dir.");
 
   const stem = cliArchiveStem(input.version, input.platform, input.arch);
   const stageRoot = yield* fs.makeTempDirectoryScoped({ prefix: "t3-cli-archive-" });
@@ -659,6 +664,7 @@ const buildCliArchive = Effect.fn("buildCliArchive")(function* (input: {
   yield* fs.copyFile(builtExecutable, path.join(contentDir, executableName));
   yield* stageWebClient(webClient, path.join(contentDir, "client"));
   yield* fs.copy(resourceMonitorDir, path.join(contentDir, "resource-monitor"));
+  yield* fs.copy(nativeDiffDir, path.join(contentDir, "native-diff"));
   yield* stageRuntimeExternals({
     repoRoot,
     stageDir: contentDir,
@@ -744,6 +750,12 @@ const command = Command.make(
     resourceMonitorDir: Flag.String("resource-monitor-dir").pipe(
       Flag.withDescription(
         "Directory laid out like dist/resource-monitor (defaults to apps/server/dist/resource-monitor).",
+      ),
+      Flag.optional,
+    ),
+    nativeDiffDir: Flag.String("native-diff-dir").pipe(
+      Flag.withDescription(
+        "Directory laid out like the archive's native-diff directory (defaults to apps/server/dist/native-diff).",
       ),
       Flag.optional,
     ),

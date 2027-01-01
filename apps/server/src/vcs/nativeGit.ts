@@ -7,11 +7,12 @@ type ReviewOffsets = readonly [raw: Uint32Array, counts: Uint32Array];
 type GitBinding = {
   readonly parseNumstatV1?: (input: string) => Uint32Array;
   readonly parseReviewNumstatV1?: (input: string) => ReviewOffsets | null;
+  readonly parsePorcelainV2?: (input: string) => Uint32Array | null;
 };
 
-// Below ~2 KiB (~32 typical files), Node-API call overhead outweighs faster scanning.
-const MIN_NATIVE_NUMSTAT_CHARS = 2048;
-const MAX_NATIVE_NUMSTAT_CHARS = 0xffff_ffff;
+// For short Git outputs the Node-API call costs more than the scan saves.
+const MIN_NATIVE_GIT_CHARS = 2048;
+const MAX_NATIVE_GIT_CHARS = 0xffff_ffff;
 
 let binding: GitBinding | undefined;
 
@@ -70,8 +71,9 @@ function nativeParser<T>(
   parse: (addon: GitBinding, input: string) => T | null | undefined,
   validate: (result: T, input: string) => boolean,
 ) {
+  let disabled = false;
   return (input: string): T | undefined => {
-    if (input.length < MIN_NATIVE_NUMSTAT_CHARS || input.length > MAX_NATIVE_NUMSTAT_CHARS) {
+    if (disabled || input.length < MIN_NATIVE_GIT_CHARS || input.length > MAX_NATIVE_GIT_CHARS) {
       return undefined;
     }
     try {
@@ -80,9 +82,9 @@ function nativeParser<T>(
       if (result == null) return undefined;
       if (validate(result, input)) return result;
     } catch {
-      // A missing or broken optional library stays disabled until the next server start.
+      // A broken entry point must not disable the other parsers in the same library.
     }
-    binding = {};
+    disabled = true;
     return undefined;
   };
 }
@@ -116,6 +118,34 @@ function hasValidOffsets(offsets: Uint32Array, input: string, next = 0): boolean
 export const nativeNumstatOffsets = nativeParser(
   (addon, input) => addon.parseNumstatV1?.(input),
   hasValidOffsets,
+);
+
+export const nativePorcelainOffsets = nativeParser(
+  (addon, input) => addon.parsePorcelainV2?.(input),
+  (rows, input) => {
+    if (!(rows instanceof Uint32Array) || rows.length % 3 !== 0) return false;
+    let start = 0;
+    for (let i = 0; i < rows.length; i += 3) {
+      const value = rows[i]!;
+      const end = rows[i + 1]!;
+      const recordEnd = rows[i + 2]!;
+      const kind = input[start];
+      const validStart =
+        kind === "#" ? value === start : value > start + 1 && input[value - 1] === " ";
+      const validEnd =
+        kind === "2" ? recordEnd > end + 1 && input[end] === "\0" : recordEnd === end;
+      if (
+        !validStart ||
+        !validEnd ||
+        end <= value ||
+        (recordEnd !== input.length && input[recordEnd] !== "\0")
+      ) {
+        return false;
+      }
+      start = recordEnd + 1;
+    }
+    return start >= input.length;
+  },
 );
 
 export const nativeReviewNumstatOffsets = nativeParser(

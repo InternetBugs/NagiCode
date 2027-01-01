@@ -54,6 +54,7 @@ import { gitCommandDuration, gitCommandsTotal, withMetrics } from "../observabil
 import { collapseBinaryFormatPatches } from "./binaryFormatDiff.ts";
 import { branchNameFromHeadRef } from "./gitRefs.ts";
 import * as GitVcsDriver from "./GitVcsDriver.ts";
+import { parsePorcelainStatus } from "./porcelainStatus.ts";
 import { removeEmptyDirectory, type RemoveEmptyDirectoryError } from "./removeEmptyDirectory.ts";
 import {
   type ParsedReviewNumstat,
@@ -332,16 +333,6 @@ function diffAppendedReviewFiles(
   return added;
 }
 
-// Space-separated fields precede the path in each porcelain v2 record type. The path itself
-// may contain spaces, so it is everything after them.
-const PORCELAIN_V2_FIELDS_BEFORE_PATH: Record<string, number> = {
-  "1": 8,
-  "2": 9,
-  u: 10,
-  "?": 1,
-  "!": 1,
-};
-
 // Groups `ls-files --stage -z` records by path, keeping each NUL-terminated `--index-info` line.
 function indexEntriesByPath(stdout: string): Map<string, string> {
   const entries = new Map<string, string>();
@@ -352,13 +343,6 @@ function indexEntriesByPath(stdout: string): Map<string, string> {
     entries.set(file, `${entries.get(file) ?? ""}${record}\0`);
   }
   return entries;
-}
-
-function parsePorcelainPath(record: string): string | null {
-  const fieldsBeforePath = PORCELAIN_V2_FIELDS_BEFORE_PATH[record[0] ?? ""];
-  if (fieldsBeforePath === undefined) return null;
-  const filePath = record.split(" ").slice(fieldsBeforePath).join(" ");
-  return filePath.length > 0 ? filePath : null;
 }
 
 function filterBranchesForListQuery(
@@ -4330,8 +4314,12 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
       });
     }
 
-    const statusStdout = statusResult.stdout;
-
+    const {
+      headers,
+      paths: changedFilesWithoutNumstat,
+      untrackedRoots,
+      hasWorkingTreeChanges,
+    } = parsePorcelainStatus(statusResult.stdout);
     let refName: string | null = null;
     let upstreamRef: string | null = null;
     // Git omits branch.ab when the upstream ref is gone, e.g. deleted after its PR merged,
@@ -4342,13 +4330,7 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
     let aheadCount = 0;
     let behindCount = 0;
     let aheadOfDefaultCount = 0;
-    let hasWorkingTreeChanges = false;
-    const changedFilesWithoutNumstat = new Set<string>();
-    const untrackedRoots: string[] = [];
-
-    const statusRecords = statusStdout.split("\0");
-    for (let index = 0; index < statusRecords.length; index++) {
-      const line = statusRecords[index]!;
+    for (const line of headers) {
       if (line === "# branch.oid (initial)") {
         isUnbornHead = true;
         continue;
@@ -4374,21 +4356,6 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
           const parsed = parseBranchAb(line.slice("# branch.ab ".length).trim());
           aheadCount = parsed.ahead;
           behindCount = parsed.behind;
-        }
-        continue;
-      }
-      if (line.length > 0 && !line.startsWith("#")) {
-        hasWorkingTreeChanges = true;
-        const pathValue = parsePorcelainPath(line);
-        if (pathValue) {
-          changedFilesWithoutNumstat.add(pathValue);
-          if (line.startsWith("? ")) untrackedRoots.push(pathValue);
-        }
-        // A rename record is followed by its original path as a separate record. Listing it
-        // keeps the deletion selectable when committing only some files.
-        if (line.startsWith("2 ")) {
-          const originalPath = statusRecords[++index];
-          if (originalPath) changedFilesWithoutNumstat.add(originalPath);
         }
       }
     }

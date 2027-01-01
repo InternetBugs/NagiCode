@@ -1,3 +1,5 @@
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Packaged native libraries are located with Node path helpers in this synchronous loader.
+import * as NodePath from "node:path";
 import * as NodeURL from "node:url";
 
 export interface NativeDiffHunk {
@@ -31,26 +33,55 @@ const NO_NEWLINE_MARKER = "\\ No newline at end of file";
 
 let binding: LineDiffBinding | undefined;
 
+function libraryName(platform: NodeJS.Platform): string {
+  return platform === "win32"
+    ? "t3_diff.dll"
+    : platform === "darwin"
+      ? "libt3_diff.dylib"
+      : "libt3_diff.so";
+}
+
+function libraryCandidates(platform: NodeJS.Platform, arch: string): string[] {
+  const library = libraryName(platform);
+  const platformKey = `${platform}-${arch}`;
+  const candidates = [
+    NodeURL.fileURLToPath(
+      new URL(`../../../native/diff/target/release/${library}`, import.meta.url),
+    ),
+  ];
+  // Packaged builds stage the library beside the CLI executable or in the desktop resources directory.
+  const roots: string[] = [];
+  const resourcesPath = (process as { resourcesPath?: unknown }).resourcesPath;
+  if (typeof resourcesPath === "string" && resourcesPath.length > 0) roots.push(resourcesPath);
+  roots.push(NodePath.dirname(process.execPath));
+  if (typeof import.meta.dirname === "string") roots.push(import.meta.dirname);
+  for (const root of roots) {
+    candidates.push(NodePath.join(root, "native-diff", platformKey, library));
+    candidates.push(NodePath.join(root, "native-diff", library));
+  }
+  return candidates;
+}
+
 function loadBinding(): LineDiffBinding {
-  // Only source builds have a known path from this module to Cargo's output.
-  if (
-    process.env.NAGICODE_NATIVE_DIFF !== "1" ||
-    !new URL(import.meta.url).pathname.endsWith(".ts")
-  )
-    return {};
+  const setting = process.env.NAGICODE_NATIVE_DIFF;
+  const fromSource = new URL(import.meta.url).pathname.endsWith(".ts");
+  // Packaged builds ship the library and enable it unless explicitly disabled; source builds opt in.
+  if (setting === "0" || (setting !== "1" && fromSource)) return {};
 
   // oxlint-disable-next-line t3code/no-global-process-runtime -- Node must load the library for its own platform in this synchronous diff.
   const platform = process.platform;
-  const library =
-    platform === "win32"
-      ? "t3_diff.dll"
-      : platform === "darwin"
-        ? "libt3_diff.dylib"
-        : "libt3_diff.so";
-  const url = new URL(`../../../native/diff/target/release/${library}`, import.meta.url);
-  const addon: { exports: LineDiffBinding } = { exports: {} };
-  process.dlopen(addon, NodeURL.fileURLToPath(url));
-  return addon.exports;
+  // oxlint-disable-next-line t3code/no-global-process-runtime -- Node must load the library for its own platform in this synchronous diff.
+  const arch = process.arch;
+  for (const candidate of libraryCandidates(platform, arch)) {
+    const addon: { exports: LineDiffBinding } = { exports: {} };
+    try {
+      process.dlopen(addon, candidate);
+    } catch {
+      continue;
+    }
+    if (typeof addon.exports.lineDiffRunsV1 === "function") return addon.exports;
+  }
+  return {};
 }
 
 // Line tokens keep their trailing `\n`, so a final line without one stays its own token.

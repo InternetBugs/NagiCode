@@ -106,6 +106,57 @@ pub fn parse_review_numstat(input: Utf16String) -> Option<(Uint32Array, Uint32Ar
     Some((raw.into(), counts.into()))
 }
 
+// --porcelain=2 -z rows are [valueStart, valueEnd, recordEnd]. Headers keep their
+// leading '#'. Only a rename/copy has a second path, after valueEnd's NUL.
+fn porcelain_rows(input: &[u16]) -> Option<Vec<u32>> {
+    let mut rows = Vec::new();
+    let mut records = records(input);
+    while let Some((start, record)) = records.next() {
+        if start == input.len() {
+            break;
+        }
+        let kind = u8::try_from(*record.first()?).ok()?;
+        let fields = match kind {
+            b'#' => 0,
+            b'?' | b'!' => 1,
+            b'1' => 8,
+            b'2' => 9,
+            b'u' => 10,
+            _ => return None,
+        };
+        if fields > 0 && record.get(1) != Some(&(b' ' as u16)) {
+            return None;
+        }
+        let mut value = 0;
+        for _ in 0..fields {
+            value += record[value..]
+                .iter()
+                .position(|&unit| unit == b' ' as u16)?
+                + 1;
+        }
+        if value == record.len() {
+            return None;
+        }
+        let end = start + record.len();
+        let record_end = if kind == b'2' {
+            let (old_start, old_path) = records.next()?;
+            if old_path.is_empty() {
+                return None;
+            }
+            old_start + old_path.len()
+        } else {
+            end
+        };
+        rows.extend([start + value, end, record_end].map(|i| i as u32));
+    }
+    Some(rows)
+}
+
+#[napi(js_name = "parsePorcelainV2", catch_unwind)]
+pub fn parse_porcelain_v2(input: Utf16String) -> Option<Uint32Array> {
+    porcelain_rows(&input).map(Into::into)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -139,5 +190,31 @@ mod tests {
         assert_eq!(text(counts[3], counts[4]), ":renamed 🐈");
         assert_eq!(text(raw[14], raw[15]), "3\t4\tfile");
         assert_eq!(text(counts[8], counts[9]), "3\t4\tfile");
+    }
+
+    #[test]
+    fn rename_sources_are_paths_even_when_they_look_like_branch_headers() {
+        let input = [
+            "# branch.head main",
+            "2 R. N... 100644 100644 100644 ab cd R100  new name",
+            "# branch.head old",
+            "u UU N... 100644 100644 100644 100644 ab cd ef conflict",
+            "? untracked",
+            "",
+        ]
+        .join("\0")
+        .encode_utf16()
+        .collect::<Vec<_>>();
+        let rows = porcelain_rows(&input).unwrap();
+        let text = |start: u32, end: u32| {
+            String::from_utf16(&input[start as usize..end as usize]).unwrap()
+        };
+        assert_eq!(rows.len(), 12);
+        assert_eq!(text(rows[0], rows[1]), "# branch.head main");
+        assert_eq!(text(rows[3], rows[4]), " new name");
+        assert_eq!(text(rows[4] + 1, rows[5]), "# branch.head old");
+        assert_eq!(text(rows[6], rows[7]), "conflict");
+        assert_eq!(text(rows[9], rows[10]), "untracked");
+        assert!(porcelain_rows(&input[..rows[4] as usize]).is_none());
     }
 }

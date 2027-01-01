@@ -41,7 +41,7 @@ const EXTRA_OWNERS = [
     ["@t3tools/mobile-nitro"],
   ],
 ];
-const RUST = /^native\/(resource-monitor|kde-snap-shot|hyprland-snap-shot|diff)\//;
+const RUST = /^native\/(resource-monitor|kde-snap-shot|hyprland-snap-shot|diff|numstat)\//;
 
 // These tests read other packages without declaring dependencies.
 const TEST_ONLY_DEPS = {

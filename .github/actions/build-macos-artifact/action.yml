@@ -58,8 +58,15 @@ runs:
         path: native/diff/target/${{ steps.native.outputs.rust_target }}/release/libt3_diff.dylib
         key: native-diff-${{ steps.native.outputs.rust_target }}-${{ hashFiles('.cargo/config.toml', 'native/diff/Cargo.lock', 'native/diff/Cargo.toml', 'native/diff/build.rs', 'native/diff/src/**') }}
 
+    - name: Cache native numstat
+      id: native_numstat_cache
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: native/numstat/target/${{ steps.native.outputs.rust_target }}/release/libt3_numstat.dylib
+        key: native-numstat-${{ steps.native.outputs.rust_target }}-${{ hashFiles('.cargo/config.toml', 'native/numstat/Cargo.lock', 'native/numstat/Cargo.toml', 'native/numstat/build.rs', 'native/numstat/src/**') }}
+
     - name: Setup Rust
-      if: steps.resource_monitor_cache.outputs.cache-hit != 'true' || steps.native_diff_cache.outputs.cache-hit != 'true'
+      if: steps.resource_monitor_cache.outputs.cache-hit != 'true' || steps.native_diff_cache.outputs.cache-hit != 'true' || steps.native_numstat_cache.outputs.cache-hit != 'true'
       uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
       with:
         toolchain: stable
@@ -109,6 +116,7 @@ runs:
         VERSION: ${{ inputs.version }}
         T3CODE_DESKTOP_REUSE_RESOURCE_MONITOR: ${{ steps.resource_monitor_cache.outputs.cache-hit == 'true' }}
         T3CODE_DESKTOP_REUSE_NATIVE_DIFF: ${{ steps.native_diff_cache.outputs.cache-hit == 'true' }}
+        T3CODE_DESKTOP_REUSE_NATIVE_NUMSTAT: ${{ steps.native_numstat_cache.outputs.cache-hit == 'true' }}
         CSC_LINK: ${{ steps.self_sign.outputs.p12_path }}
         CSC_KEY_PASSWORD: ${{ steps.self_sign.outputs.p12_pass }}
         T3CODE_MACOS_SELF_SIGN_IDENTITY: ${{ steps.self_sign.outputs.enabled == 'true' && inputs.self-sign-identity || '' }}
@@ -149,12 +157,14 @@ runs:
           '*.app/Contents/MacOS/*' \
           '*.app/Contents/Resources/apple-speech/t3-apple-speech' \
           '*.app/Contents/Resources/resource-monitor/t3-resource-monitor' \
-          '*.app/Contents/Resources/native-diff/libt3_diff.dylib' -d "$check_dir"
+          '*.app/Contents/Resources/native-diff/libt3_diff.dylib' \
+          '*.app/Contents/Resources/native-numstat/libt3_numstat.dylib' -d "$check_dir"
         for binary in \
           "$check_dir"/*.app/Contents/MacOS/* \
           "$check_dir"/*.app/Contents/Resources/apple-speech/t3-apple-speech \
           "$check_dir"/*.app/Contents/Resources/resource-monitor/t3-resource-monitor \
-          "$check_dir"/*.app/Contents/Resources/native-diff/libt3_diff.dylib; do
+          "$check_dir"/*.app/Contents/Resources/native-diff/libt3_diff.dylib \
+          "$check_dir"/*.app/Contents/Resources/native-numstat/libt3_numstat.dylib; do
           if ! lipo "$binary" -verify_arch "$cpu"; then
             echo "::error::Expected $cpu in $binary"
             exit 1
@@ -203,6 +213,9 @@ runs:
         diff_dir="$RUNNER_TEMP/cli-native-diff/darwin-arm64"
         mkdir -p "$diff_dir"
         cp "native/diff/target/${{ steps.native.outputs.rust_target }}/release/libt3_diff.dylib" "$diff_dir/libt3_diff.dylib"
+        numstat_dir="$RUNNER_TEMP/cli-native-numstat/darwin-arm64"
+        mkdir -p "$numstat_dir"
+        cp "native/numstat/target/${{ steps.native.outputs.rust_target }}/release/libt3_numstat.dylib" "$numstat_dir/libt3_numstat.dylib"
         node scripts/apply-web-brand-assets.ts production apps/server/dist/client
         node apps/server/scripts/cli.ts build-exe --verbose
         node scripts/build-cli-archive.ts \
@@ -211,6 +224,7 @@ runs:
           --version "$VERSION" \
           --resource-monitor-dir "$RUNNER_TEMP/cli-resource-monitor" \
           --native-diff-dir "$RUNNER_TEMP/cli-native-diff" \
+          --native-numstat-dir "$RUNNER_TEMP/cli-native-numstat" \
           --output-dir release-cli
         node scripts/smoke-cli-archive.ts --archive release-cli/* --expect-version "$VERSION"
 

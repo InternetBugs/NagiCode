@@ -1,4 +1,5 @@
 import { Connection } from "@t3tools/client-runtime/connection";
+import { answerMobilePeer } from "@t3tools/client-runtime/rpc/mobile-peer";
 import { ShellSnapshotLoader } from "@t3tools/client-runtime/state/shell";
 import { PullRequestDiffLoader } from "@t3tools/client-runtime/state/pull-requests";
 import {
@@ -38,6 +39,7 @@ type ConnectionLayerSource =
 const layerProvidedClientConnection = layerSnapshotLoader.pipe(
   Layer.provideMerge(
     Connection.layerWithOptions({
+      answerPeer: answerMobilePeer,
       routeOrder: Platform.OS === "android" ? "saved" : "responsive",
       omitKeybindings: true,
       sparseSettings: true,

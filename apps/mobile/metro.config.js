@@ -34,6 +34,7 @@ config.resolver = {
     ...config.resolver?.extraNodeModules,
     "@t3tools/mobile-third-party-licenses": generatedLicenseModuleRoot,
     "@t3tools/mobile-device-stream": generatedDeviceStreamRoot,
+    "@t3tools/mobile-peer-stream": path.join(__dirname, ".generated", "peer-stream"),
     "@t3tools/mobile-preview-stream": generatedPreviewStreamRoot,
   },
 };
@@ -71,15 +72,24 @@ async function generateMobileThirdPartyLicenses() {
 }
 
 async function prepareStreamScripts() {
-  const { generateDeviceStreamScript, generatePreviewStreamScript } = await import(
-    pathToFileURL(path.join(__dirname, "scripts", "generate-device-stream.mts")).href
-  );
+  const { generateDeviceStreamScript, generatePreviewStreamScript, generatePeerStreamScript } =
+    await import(pathToFileURL(path.join(__dirname, "scripts", "generate-device-stream.mts")).href);
   const generateAll = () =>
-    Promise.all([generateDeviceStreamScript(), generatePreviewStreamScript()]);
+    Promise.all([
+      generateDeviceStreamScript(),
+      generatePreviewStreamScript(),
+      generatePeerStreamScript(),
+    ]);
   await generateAll();
   if (process.env.NODE_ENV !== "production") {
     let rebuild = Promise.resolve();
     for (const [directory, files, generate] of [
+      [
+        "packages/client-runtime/src/rpc",
+        ["peer-stream.browser.ts", "browserPeer.ts"],
+        generatePeerStreamScript,
+      ],
+      ["packages/shared/src", ["peerChannel.ts"], generatePeerStreamScript],
       [
         "apps/mobile/src/features/devices",
         ["device-stream.browser.ts"],

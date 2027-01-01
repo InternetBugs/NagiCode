@@ -219,6 +219,7 @@
       "types": "./src/errors/index.ts",
       "default": "./src/errors/index.ts"
     },
+    "./rpc/mobile-peer": "./src/rpc/mobilePeer.ts",
     "./rpc": {
       "types": "./src/rpc/index.ts",
       "default": "./src/rpc/index.ts"

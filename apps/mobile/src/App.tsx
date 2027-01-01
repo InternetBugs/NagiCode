@@ -1,4 +1,5 @@
 import { AgentTeamNotifications } from "./features/agent-awareness/AgentTeamNotifications";
+import { RelayPeerViews } from "./connection/RelayPeerViews";
 import { installPermissionUpdateNotice } from "./features/connection/permissionUpdateNotice";
 import { installComposerAttachmentUploads } from "./state/composer-attachment-uploads";
 import { installThreadOutboxDelivery } from "./state/threadOutboxDelivery";
@@ -290,6 +291,7 @@ function QuickActionsLanguage() {
 export default function App() {
   return (
     <RegistryContext.Provider value={appAtomRegistry}>
+      <RelayPeerViews />
       <AppearancePreferencesProvider>
         <I18nProvider>
           <AppContent />

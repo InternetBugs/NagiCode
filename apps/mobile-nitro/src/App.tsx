@@ -1,4 +1,5 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
+import { RelayPeerViews } from "./connection/RelayPeerViews.tsx";
 import { Atom } from "effect/reactivity";
 import { msg } from "gt-i18n";
 import { useEffect, useLayoutEffect, useState } from "react";
@@ -167,6 +168,7 @@ export function App() {
 
   return (
     <RegistryContext.Provider value={appAtomRegistry}>
+      <RelayPeerViews />
       <WidgetSyncCoordinator />
       <NavigationContainer
         ref={attachRootNavigation}

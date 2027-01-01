@@ -1,4 +1,5 @@
 import { Connection } from "@t3tools/client-runtime/connection";
+import { answerMobilePeer } from "@t3tools/client-runtime/rpc/mobile-peer";
 import * as DpopProof from "@t3tools/client-runtime/dpop";
 import { layerRemoteHttpClient } from "@t3tools/client-runtime/rpc";
 import { PullRequestDiffLoader } from "@t3tools/client-runtime/state/pull-requests";
@@ -163,6 +164,7 @@ const layerConnection = Layer.mergeAll(
 ).pipe(
   Layer.provideMerge(
     Connection.layerWithOptions({
+      answerPeer: answerMobilePeer,
       routeOrder: Platform.OS === "android" ? "saved" : "responsive",
       ...serverConfigOptions,
       directWebSocketHeaders: true,

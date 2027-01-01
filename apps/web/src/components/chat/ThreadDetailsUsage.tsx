@@ -57,7 +57,7 @@ export interface ThreadDetailsUsageInput {
   readonly providers: readonly ServerProvider[];
   readonly sources: UsageLimitSourceSnapshots;
   readonly contextWindow: ContextWindowSnapshot | null;
-  /** Cache rate and output speed of the thread's newest settled turn. */
+  /** Cache rate and output speed at the latest provider usage report. */
   readonly turnMetrics: TurnUsageMetrics | null;
 }
 
@@ -308,7 +308,11 @@ export function ThreadDetailsContext({
                       : gt`Latest turn took ${{ duration: formatTurnDuration(turnMetrics.durationMs, m) }}`}
                   </span>
                 ) : null}
-                <span className="text-muted-foreground">{gt`Wall time, tool runs included`}</span>
+                <span className="text-muted-foreground">
+                  {turnMetrics?.toolWaitMs
+                    ? gt`Excludes ${{ duration: formatTurnDuration(turnMetrics.toolWaitMs, m) }} spent waiting for tools`
+                    : gt`Wall time, tool runs included`}
+                </span>
               </>
             }
           />

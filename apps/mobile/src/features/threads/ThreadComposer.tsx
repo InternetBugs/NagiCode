@@ -152,7 +152,7 @@ export interface ThreadComposerProps {
     readonly keepFullHistory: boolean;
     readonly toggleKeepFullHistory: () => void;
   } | null;
-  /** The latest settled turn's prompt cache rate and output speed, or null while unknown. */
+  /** The latest reported prompt cache rate and output speed, or null while unknown. */
   readonly turnMetricsLabel?: string | null;
   /** Arms a fresh session for the next message; absent where `/clear` is unavailable. */
   readonly onFreshSession?: () => void;

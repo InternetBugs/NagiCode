@@ -9877,6 +9877,7 @@
   "dae4899513d38f9c": ["TPS : ", ["speed"], " tokens de sortie par seconde"],
   "66c65d230c2dea40": ["Dernier tour : ", ["tokens"], " tokens de sortie en ", ["duration"]],
   "66ac3a81448641dc": ["Le dernier tour a duré ", ["duration"]],
+  "3c129d9580f8e35a": ["Temps d’attente des outils exclu : ", ["duration"]],
   "dbb5fbce2c572f35": "Temps écoulé total, exécutions d’outils incluses",
   "07937f191225f79b": [
     [

@@ -208,7 +208,7 @@ describe("compactBeforeSendTokens", () => {
 });
 type TurnMetricsTurn = Pick<
   OrchestrationV2ProviderTurn,
-  "providerThreadId" | "startedAt" | "completedAt" | "turnTokenUsage"
+  "providerThreadId" | "startedAt" | "completedAt" | "status" | "turnTokenUsage"
 >;
 
 function turnUsageTurn(
@@ -223,8 +223,8 @@ function turnUsageTurn(
     readonly outputTokens?: number;
   } = {},
 ): TurnMetricsTurn {
-  const startedAt = overrides.startedAt ?? "2026-12-24T10:00:00.000Z";
-  const completedAt = overrides.completedAt ?? "2026-12-24T10:00:10.000Z";
+  const { startedAt = "2026-12-24T10:00:00.000Z", completedAt = "2026-12-24T10:00:10.000Z" } =
+    overrides;
   const usageStatus = overrides.usageStatus ?? "complete";
   const usage: TurnTokenUsage =
     usageStatus === "complete"
@@ -249,6 +249,7 @@ function turnUsageTurn(
   return {
     providerThreadId:
       overrides.providerThreadId ?? ProviderThreadId.make("provider-thread-current"),
+    status: completedAt === null ? "running" : "completed",
     startedAt: startedAt === null ? null : DateTime.makeUnsafe(startedAt),
     completedAt: completedAt === null ? null : DateTime.makeUnsafe(completedAt),
     turnTokenUsage: usage,
@@ -291,6 +292,39 @@ describe("deriveLatestTurnUsageMetrics", () => {
       durationMs: 10_000,
       outputTokens: 200,
     });
+  });
+
+  it("updates speed at each cumulative report, then uses the completed turn's counts", () => {
+    const previous = turnUsageTurn();
+    const running = {
+      ...turnUsageTurn({
+        startedAt: "2026-12-24T10:01:00.000Z",
+        completedAt: null,
+        usageStatus: "partial",
+        outputTokens: 300,
+      }),
+      tokenUsage: { usedTokens: 2000, outputTokens: 50, updatedAt: "2026-12-24T10:01:10.000Z" },
+      toolWaitMs: 4000,
+    };
+    expect(deriveLatestTurnUsageMetrics([previous, running])).toMatchObject({
+      durationMs: 6000,
+      outputTokens: 300,
+      outputTps: 50,
+      toolWaitMs: 4000,
+    });
+    expect(
+      deriveLatestTurnUsageMetrics([previous, { ...running, status: "interrupted" }])?.outputTps,
+    ).toBe(40);
+    const finished = {
+      ...turnUsageTurn({
+        startedAt: "2026-12-24T10:01:00.000Z",
+        completedAt: "2026-12-24T10:01:14.000Z",
+        outputTokens: 600,
+      }),
+      tokenUsage: running.tokenUsage,
+      toolWaitMs: 4000,
+    };
+    expect(deriveLatestTurnUsageMetrics([previous, finished])?.outputTps).toBe(60);
   });
 
   it("ignores other provider threads' turns while one is active", () => {

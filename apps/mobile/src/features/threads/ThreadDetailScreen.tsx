@@ -290,7 +290,7 @@ export interface ThreadDetailScreenProps {
   readonly isCompacting: boolean;
   /** Set while the next send compacts the thread first. */
   readonly compactBeforeSend?: ThreadComposerProps["compactBeforeSend"];
-  /** The latest settled turn's prompt cache rate and output speed, or null while unknown. */
+  /** The latest reported prompt cache rate and output speed, or null while unknown. */
   readonly turnMetricsLabel?: string | null;
   readonly creationState:
     | {

@@ -9692,6 +9692,7 @@
   "dae4899513d38f9c": ["TPS: ", ["speed"], " output tokens per second"],
   "66c65d230c2dea40": ["Latest turn: ", ["tokens"], " output tokens in ", ["duration"]],
   "66ac3a81448641dc": ["Latest turn took ", ["duration"]],
+  "3c129d9580f8e35a": ["Excludes ", ["duration"], " spent waiting for tools"],
   "dbb5fbce2c572f35": "Wall time, tool runs included",
   "07937f191225f79b": [
     [

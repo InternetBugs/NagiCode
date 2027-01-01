@@ -9890,6 +9890,7 @@
   "dae4899513d38f9c": ["TPS: ", ["speed"], " Ausgabe-Token pro Sekunde"],
   "66c65d230c2dea40": ["Letzte Runde: ", ["tokens"], " Ausgabe-Token in ", ["duration"]],
   "66ac3a81448641dc": ["Letzte Runde dauerte ", ["duration"]],
+  "3c129d9580f8e35a": ["Ohne ", ["duration"], " Wartezeit auf Tools"],
   "dbb5fbce2c572f35": "Gesamtzeit, einschließlich Tool-Ausführungen",
   "07937f191225f79b": [
     [

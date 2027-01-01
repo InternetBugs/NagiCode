@@ -6,7 +6,7 @@ import { useFormattingLocale } from "../../i18n/I18nProvider";
 import { cn } from "../../lib/utils";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
-/** The latest settled turn's prompt cache hit rate and output speed, shown in the composer footer. */
+/** The latest reported prompt cache hit rate and output speed, shown in the composer footer. */
 export function ComposerTurnMetrics({
   turnMetrics,
   className,
@@ -83,7 +83,11 @@ export function ComposerTurnMetrics({
                     : gt`Latest turn took ${{ duration: formatDuration(turnMetrics.durationMs, m) }}`}
                 </span>
               ) : null}
-              <span className="text-muted-foreground">{gt`Wall time, tool runs included`}</span>
+              <span className="text-muted-foreground">
+                {turnMetrics.toolWaitMs
+                  ? gt`Excludes ${{ duration: formatDuration(turnMetrics.toolWaitMs, m) }} spent waiting for tools`
+                  : gt`Wall time, tool runs included`}
+              </span>
             </>
           ) : null}
         </div>

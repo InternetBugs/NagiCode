@@ -35,7 +35,7 @@ function turnMetricsEncoded(thread: Thread | null): string | null {
 }
 
 /**
- * The latest settled turn's prompt cache rate and output speed, above the composer.
+ * The latest reported prompt cache rate and output speed, above the composer.
  */
 export function TurnMetricsControl(props: { readonly threadRef: ScopedThreadRef }) {
   const theme = useTheme();

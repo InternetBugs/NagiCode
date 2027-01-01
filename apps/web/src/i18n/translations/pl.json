@@ -10814,6 +10814,7 @@
   "dae4899513d38f9c": ["TPS: ", ["speed"], " tokenów wyjściowych na sekundę"],
   "66c65d230c2dea40": ["Ostatnia tura: ", ["tokens"], " tokenów wyjściowych w ", ["duration"]],
   "66ac3a81448641dc": ["Ostatnia tura trwała ", ["duration"]],
+  "3c129d9580f8e35a": ["Pominięto ", ["duration"], " oczekiwania na narzędzia"],
   "dbb5fbce2c572f35": "Czas rzeczywisty, wliczając uruchomienia narzędzi",
   "07937f191225f79b": [
     [

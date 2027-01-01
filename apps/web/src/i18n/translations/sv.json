@@ -9792,6 +9792,7 @@
   "dae4899513d38f9c": ["TPS: ", ["speed"], " utdata-tokens per sekund"],
   "66c65d230c2dea40": ["Senaste turen: ", ["tokens"], " utdata-tokens på ", ["duration"]],
   "66ac3a81448641dc": ["Senaste turen tog ", ["duration"]],
+  "3c129d9580f8e35a": ["Exklusive ", ["duration"], " väntetid på verktyg"],
   "dbb5fbce2c572f35": "Total tid, inklusive verktygskörningar",
   "07937f191225f79b": [
     [

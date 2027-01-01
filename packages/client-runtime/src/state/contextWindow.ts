@@ -94,14 +94,15 @@ export function latestProviderTurnTokenUsage(
   );
 }
 
-/** Cache rate and output speed of the newest settled turn, for a thread details display. */
+/** Cache rate and output speed at the latest provider usage report. */
 export interface TurnUsageMetrics {
   /** Cache reads over the turn's total input (uncached + reads + writes), from 0 to 1. */
   readonly cacheRate: number | null;
-  /** Output tokens per second of the turn's wall time, tool runs included. */
+  /** Output tokens per second, excluding recorded tool waits. */
   readonly outputTps: number | null;
-  /** Wall time of the turn the metrics describe. */
+  /** Time used as the denominator for outputTps. */
   readonly durationMs: number | null;
+  readonly toolWaitMs?: number;
   readonly outputTokens: number | null;
 }
 
@@ -109,37 +110,60 @@ export function deriveLatestTurnUsageMetrics(
   turns: ReadonlyArray<
     Pick<
       OrchestrationV2ProviderTurn,
-      "providerThreadId" | "startedAt" | "completedAt" | "turnTokenUsage"
+      | "providerThreadId"
+      | "startedAt"
+      | "completedAt"
+      | "status"
+      | "tokenUsage"
+      | "turnTokenUsage"
+      | "toolWaitMs"
     >
   >,
   providerThread?: Pick<OrchestrationV2ProviderThread, "id"> | null,
 ): TurnUsageMetrics | null {
-  let metrics: TurnUsageMetrics | null = null;
+  let latest: (typeof turns)[number] | undefined;
   let endedAtMs = Number.NEGATIVE_INFINITY;
   for (const turn of turns) {
-    const usage = turn.turnTokenUsage;
-    // A local command's counters describe that result, not model work.
-    if (usage?.usageStatus !== "complete" || usage.localCommand === true) continue;
     if (providerThread != null && turn.providerThreadId !== providerThread.id) continue;
-    const startedAtMs =
-      turn.startedAt === null ? Number.NaN : DateTime.toEpochMillis(turn.startedAt);
-    const ended = turn.completedAt === null ? Number.NaN : DateTime.toEpochMillis(turn.completedAt);
-    if (!Number.isFinite(startedAtMs) || !Number.isFinite(ended)) continue;
+    const usage = turn.turnTokenUsage;
+    if (!usage || usage.localCommand || turn.startedAt === null) continue;
+    let ended: number;
+    if (usage.usageStatus === "complete" && turn.completedAt !== null) {
+      ended = DateTime.toEpochMillis(turn.completedAt);
+    } else if (
+      turn.status === "running" &&
+      turn.completedAt === null &&
+      usage.usageStatus === "partial" &&
+      (usage.outputTokens ?? 0) > 0 &&
+      turn.tokenUsage
+    ) {
+      // Freeze the denominator with the counters while the next model call is in flight.
+      ended = Date.parse(turn.tokenUsage.updatedAt);
+      if (!(ended > DateTime.toEpochMillis(turn.startedAt))) continue;
+    } else {
+      continue;
+    }
     // Ties go to the later entry, since live upserts append.
     if (ended < endedAtMs) continue;
     endedAtMs = ended;
-    const durationMs = Math.max(0, ended - startedAtMs);
-    metrics = {
-      cacheRate:
-        usage.cachedInputTokens === undefined || usage.inputTokens <= 0
-          ? null
-          : usage.cachedInputTokens / usage.inputTokens,
-      outputTps: durationMs <= 0 ? null : (usage.outputTokens * 1000) / durationMs,
-      durationMs,
-      outputTokens: usage.outputTokens,
-    };
+    latest = turn;
   }
-  return metrics;
+  const usage = latest?.turnTokenUsage;
+  if (!latest?.startedAt || usage?.outputTokens === undefined) return null;
+  const durationMs = Math.max(
+    0,
+    endedAtMs - DateTime.toEpochMillis(latest.startedAt) - (latest.toolWaitMs ?? 0),
+  );
+  return {
+    cacheRate:
+      usage.cachedInputTokens === undefined || !usage.inputTokens
+        ? null
+        : usage.cachedInputTokens / usage.inputTokens,
+    outputTps: durationMs <= 0 ? null : (usage.outputTokens * 1000) / durationMs,
+    durationMs,
+    ...(latest.toolWaitMs ? { toolWaitMs: latest.toolWaitMs } : {}),
+    outputTokens: usage.outputTokens,
+  };
 }
 
 type CompactionItem = Extract<ThreadStructureTurnItem, { readonly type: "compaction" }>;

@@ -37,7 +37,7 @@
 
 同一台主机可同时拥有多条路由（LAN、Tailscale、VPN、公网地址、SSH、自托管 Relay）。客户端会优先尝试局域网直连，其次公网直连，不可达时自动回退到自托管 Relay，回到同一网络后自动切回直连。可在 **Settings → Environments**（**Add route**）手动新增或调整顺序。
 
-STUN 仅用于 WebRTC 发现公网候选地址，不承载 HTTP/WebSocket 流量，也不包含 TURN。
+通过自托管 Relay 连上后，手机、桌面端和浏览器会在后台尝试与宿主建立 P2P 直连。两端会向国内（小米、哔哩哔哩）和海外（Cloudflare、Google）的 STUN 服务查询公网地址。直连成功后，聊天、终端和项目文件读写走直连。打洞失败时继续使用 Relay，直连中断后自动通过 Relay 重连。请保持 Relay 运行，连接管理和附件上传、下载仍会用到它。
 
 ### Tailscale HTTPS
 

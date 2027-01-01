@@ -37,7 +37,7 @@ See [Self-hosted relay operations](../operations/self-hosted-relay.md) for deplo
 
 A host can expose multiple routes (LAN, Tailscale, VPN, public endpoint, SSH, self-hosted relay). Clients try direct LAN first, then a reachable public endpoint, and fall back to the self-hosted relay when away—upgrading back automatically when LAN is reachable again. You can reorder or add routes in **Settings → Environments** (**Add route**).
 
-STUN is used only to discover reflexive public candidates for WebRTC and does not carry HTTP or WebSocket traffic. TURN is not part of this setup.
+After connecting through a self-hosted relay, mobile, desktop and web clients try a direct peer connection in the background. Both devices query STUN servers in China (Xiaomi and Bilibili) and overseas (Cloudflare and Google) to discover their public addresses. Chat, terminal sessions and project file reads and writes switch to the direct connection when available. If the attempt fails, the relay stays in use. If the direct connection drops, the client reconnects through the relay. Keep the relay running for session management and attachment uploads and downloads.
 
 ### Tailscale HTTPS
 

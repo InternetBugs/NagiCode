@@ -99,13 +99,22 @@ Single-domain path routing (`/r/rt-<routeId>/`) works directly behind standard H
 3. Click **Create pairing link** to open or scan a one-time link on your phone, tablet, or browser.
 4. **LAN-direct priority with automatic relay fallback**:
    - Hosts advertise both their LAN addresses and their enabled self-hosted relay endpoint to connected clients.
-   - The primary path is LAN direct, then a configured public endpoint, then the self-hosted relay. STUN only helps WebRTC discover a public candidate and does not carry HTTP or WebSocket traffic.
+   - The primary path is LAN direct, then a configured public endpoint, then the self-hosted relay. On the relay route, clients can upgrade the RPC stream to a direct WebRTC data channel.
    - On desktop and mobile, clients stay on direct LAN whenever reachable, fall back to the self-hosted relay when LAN cannot connect (away from home), and upgrade back to direct LAN automatically when back on the same network. You can still drag-reorder routes manually in Settings.
 5. To sync characters, custom portraits, and memories/diary across multiple hosts:
    - On your first host, click **Generate key** under **Cross-host companion sync** and copy the key.
    - Paste the same sync key into your other hosts and click **Save**.
    - All companion profiles, memories, and custom portrait binaries are encrypted with AES-256-GCM (HKDF-SHA256 derived from your sync key) before leaving each host. The relay only verifies a derived preimage and stores opaque ciphertext.
 
-The connection path is intentionally kept small. Clients try a LAN endpoint first, then a
-reachable public endpoint, use STUN only to discover a reflexive public candidate for WebRTC, and
-fall back to the public relay when direct access is unavailable. TURN is not part of this setup.
+## Automatic peer connections
+
+The host and client exchange WebRTC descriptions over the authenticated relay WebSocket.
+Both try public STUN servers in China (Xiaomi and Bilibili) and overseas (Cloudflare and Google).
+These servers see the source IP and UDP port used for discovery. ICE checks which addresses
+actually work. The relay continues to carry RPC traffic during negotiation.
+
+Once the direct channel opens, chat, terminal and project file RPCs use it. Keep the relay
+running for session control and HTTP traffic, including attachment uploads and downloads.
+If UDP is blocked or either app lacks support, the session continues over the relay.
+Losing an established peer channel triggers a fresh relay session to avoid replaying commands.
+The existing VPS and Worker relays support this exchange without a TURN deployment.

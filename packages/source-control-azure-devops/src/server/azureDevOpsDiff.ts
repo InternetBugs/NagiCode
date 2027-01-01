@@ -1,5 +1,6 @@
 import { quoteGitPatchPath } from "@t3tools/shared/gitPatchPath";
-import { structuredPatch } from "diff";
+import { nativeLineDiffHunks, type NativeDiffHunk } from "@t3tools/shared/nativeDiff";
+import { structuredPatch, type StructuredPatchHunk } from "diff";
 
 import type { AzureDevOpsChangeEntry } from "./azureDevOpsPullRequestJson.ts";
 
@@ -154,21 +155,30 @@ export function azureDevOpsFilePatch(input: {
     return { section, truncated: false, abandoned: false, edits: lines.length };
   }
 
-  const patch = structuredPatch(
-    `a/${input.change.oldPath}`,
-    `b/${input.change.path}`,
-    oldContents,
-    newContents,
-    undefined,
-    undefined,
-    {
-      context: PATCH_CONTEXT_LINES,
-      maxEditLength: MAX_FILE_DIFF_EDITS,
-      timeout: MAX_FILE_DIFF_MILLIS,
-    },
-  );
+  const native = nativeLineDiffHunks(oldContents, newContents, {
+    context: PATCH_CONTEXT_LINES,
+    maxEditLength: MAX_FILE_DIFF_EDITS,
+  });
+  const patch =
+    native.kind === "unavailable"
+      ? structuredPatch(
+          `a/${input.change.oldPath}`,
+          `b/${input.change.path}`,
+          oldContents,
+          newContents,
+          undefined,
+          undefined,
+          {
+            context: PATCH_CONTEXT_LINES,
+            maxEditLength: MAX_FILE_DIFF_EDITS,
+            timeout: MAX_FILE_DIFF_MILLIS,
+          },
+        )
+      : undefined;
+  const patchHunks: ReadonlyArray<NativeDiffHunk | StructuredPatchHunk> | undefined =
+    native.kind === "patched" ? native.hunks : patch?.hunks;
   // A full replacement could bury a small change that hit the edit limit.
-  if (patch === undefined) {
+  if (patchHunks === undefined) {
     return {
       section: `${header}\n`,
       truncated: true,
@@ -178,7 +188,7 @@ export function azureDevOpsFilePatch(input: {
   }
 
   let edits = 0;
-  const hunks = patch.hunks.map((hunk) => {
+  const hunks = patchHunks.map((hunk) => {
     for (const line of hunk.lines) {
       if (line.startsWith("+") || line.startsWith("-")) edits += 1;
     }

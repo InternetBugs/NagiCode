@@ -40,6 +40,8 @@
       "types": "./src/delimitedPreview.ts",
       "import": "./src/delimitedPreview.ts"
     },
+    "./relayPeer": "./src/relayPeer.ts",
+    "./peerChannel": "./src/peerChannel.ts",
     "./socketFrameParts": {
       "types": "./src/socketFrameParts.ts",
       "import": "./src/socketFrameParts.ts"

@@ -11,6 +11,7 @@
       "types": "./src/index.ts",
       "import": "./src/index.ts"
     },
+    "./relayPeer": "./src/relayPeer.ts",
     "./settings": {
       "types": "./src/settings.ts",
       "import": "./src/settings.ts"

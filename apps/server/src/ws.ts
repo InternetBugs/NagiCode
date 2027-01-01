@@ -246,6 +246,10 @@ import * as TerminalManager from "./terminal/Manager.ts";
 import { makePrepareTerminalLaunch } from "./workspace/restoreMissingWorktree.ts";
 import { terminalOutputStream, withOutputWindow } from "./terminal/OutputProtocol.ts";
 import { withSocketHeartbeat } from "./socketHeartbeat.ts";
+import { offerRpcPeer } from "./selfRelay/RpcPeer.ts";
+import { isSelfRelayEndpointUrl } from "@t3tools/shared/advertisedEndpoint";
+import { withRelayPeer } from "@t3tools/shared/relayPeer";
+import { RELAY_PEER_QUERY, RELAY_PEER_VERSION } from "@t3tools/contracts/relayPeer";
 import * as ServerBrowser from "./preview/ServerBrowser.ts";
 import * as DeviceService from "./device/DeviceService.ts";
 import { remoteSshDeviceHosts } from "./device/localSshDeviceHost.ts";
@@ -4768,6 +4772,11 @@ export const layer = Layer.unwrap(
           ),
         );
         const splitFrames = url.value.searchParams.has(SOCKET_FRAME_PARTS_QUERY_PARAM);
+        const tryPeer =
+          url.value.searchParams.get(RELAY_PEER_QUERY) === RELAY_PEER_VERSION &&
+          Option.exists(requestUrl(request, "public"), (endpoint) =>
+            isSelfRelayEndpointUrl(endpoint.href),
+          );
         const framedRpcWebSocketHttpEffect = rpcWebSocketHttpEffect.pipe(
           Effect.provideService(
             HttpServerRequest.HttpServerRequest,
@@ -4775,9 +4784,14 @@ export const layer = Layer.unwrap(
             // wrapped through the request it reads.
             Object.create(request, {
               upgrade: {
-                value: Effect.map(request.upgrade, (socket) =>
-                  withSocketHeartbeat(splitFrames ? splitLargeSocketFrames(socket) : socket),
-                ),
+                value: Effect.flatMap(request.upgrade, (socket) => {
+                  const relay = withSocketHeartbeat(
+                    splitFrames ? splitLargeSocketFrames(socket) : socket,
+                  );
+                  return tryPeer
+                    ? withRelayPeer(relay, { role: "host", offer: offerRpcPeer })
+                    : Effect.succeed(relay);
+                }),
               },
             }),
           ),

@@ -31,11 +31,11 @@ function isSurrogatePairAt(text: string, index: number, code: number): boolean {
 }
 
 // No JSON message starts with a record separator. It marks every part but the last.
-const PART_PREFIX = "\u001e";
+export const PART_PREFIX = "\u001e";
 
 // The RPC client only counts frames that decode to messages as liveness, and
 // ignores pongs, so each held-back part reads to it as one.
-const PART_RECEIVED_FRAME = '{"_tag":"Pong"}';
+export const PART_RECEIVED_FRAME = '{"_tag":"Pong"}';
 
 /** Splits on the UTF-8 size the frame has on the wire, never inside a surrogate pair. */
 export function splitSocketFrame(

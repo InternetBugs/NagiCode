@@ -13,6 +13,9 @@ import {
   WS_METHODS,
 } from "@t3tools/contracts";
 import { KEYBINDINGS_DEFAULTS_DIGEST } from "@t3tools/shared/keybindings";
+import { isSelfRelayEndpointUrl } from "@t3tools/shared/advertisedEndpoint";
+import { RELAY_PEER_QUERY, RELAY_PEER_VERSION } from "@t3tools/contracts/relayPeer";
+import { withRelayPeer, type AnswerPeer } from "@t3tools/shared/relayPeer";
 import {
   DEFAULT_SOCKET_ACK_WINDOW,
   joinSocketFrameParts,
@@ -63,6 +66,7 @@ import {
 } from "../state/serverConfigProjection.ts";
 import { environmentMismatchError } from "../connection/errors.ts";
 import { recordServerClock } from "../clock.ts";
+import { answerBrowserPeer } from "./browserPeer.ts";
 
 const SOCKET_OPEN_TIMEOUT = "15 seconds";
 const DEFAULT_PING_INTERVAL = Duration.seconds(5);
@@ -182,6 +186,7 @@ export interface RpcSession {
 }
 
 export interface RpcSessionOptions {
+  readonly answerPeer?: AnswerPeer;
   readonly omitKeybindings?: boolean;
   readonly keybindingsOverridesOnly?: boolean;
   readonly sparseSettings?: boolean;
@@ -304,6 +309,7 @@ export const make = Effect.fn("RpcSessionFactory.make")(function* (
   options: RpcSessionOptions = {},
 ) {
   const webSocketConstructor = yield* Socket.WebSocketConstructor;
+  const relayOnlyOnce = new Set<string>();
   const keybindingsOverridesOnly =
     options.omitKeybindings !== true && options.keybindingsOverridesOnly === true;
   const serverConfigInputFor = (target: ConnectionTarget): ServerConfigSubscriptionInput => {
@@ -401,27 +407,45 @@ export const make = Effect.fn("RpcSessionFactory.make")(function* (
     // from this session's one socket.
     let inboundFrames = 0;
     const awaitingReply = yield* Latch.make();
+    const answerPeer =
+      options.answerPeer ??
+      (typeof RTCPeerConnection === "function" ? answerBrowserPeer : undefined);
+    const tryPeer =
+      answerPeer &&
+      isSelfRelayEndpointUrl(connection.httpBaseUrl) &&
+      !relayOnlyOnce.delete(connection.environmentId);
+    const onFrame = () => {
+      inboundFrames += 1;
+      awaitingReply.closeUnsafe();
+    };
     const countingWebSocketConstructor: typeof webSocketConstructor = (url, options) => {
       const socket = webSocketConstructor(url, options);
-      socket.addEventListener("message", () => {
-        inboundFrames += 1;
-        awaitingReply.closeUnsafe();
-      });
+      if (!tryPeer) socket.addEventListener("message", onFrame);
       return socket;
     };
     const socketUrl = new URL(connection.socketUrl);
+    if (tryPeer) socketUrl.searchParams.set(RELAY_PEER_QUERY, RELAY_PEER_VERSION);
     socketUrl.searchParams.set(SOCKET_FRAME_PARTS_QUERY_PARAM, "1");
     socketUrl.searchParams.set(SOCKET_ACK_WINDOW_QUERY_PARAM, String(DEFAULT_SOCKET_ACK_WINDOW));
     const layerSocket = Layer.effect(
       Socket.Socket,
       Effect.gen(function* () {
         const clock = yield* Clock.Clock;
-        const socket = joinSocketFrameParts(yield* Effect.service(Socket.Socket));
+        const relay = joinSocketFrameParts(yield* Effect.service(Socket.Socket));
+        const socket = tryPeer
+          ? yield* withRelayPeer(relay, {
+              role: "client",
+              answer: answerPeer,
+              onFrame,
+              onDrop: () => relayOnlyOnce.add(connection.environmentId),
+            })
+          : relay;
         return withIdleOnlyClientPings(socket, clock, {
           pingInterval,
           pingTimeout: PING_TIMEOUT_DURATION,
           onPingTimeout: () => {
             pingTimedOut = true;
+            if (tryPeer) relayOnlyOnce.add(connection.environmentId);
           },
         });
       }),

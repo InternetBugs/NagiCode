@@ -21,6 +21,8 @@ import {
   compileResolvedKeybindingsConfig,
 } from "@t3tools/shared/keybindings";
 import { DEFAULT_SOCKET_ACK_WINDOW, splitSocketFrame } from "@t3tools/shared/socketFrameParts";
+import { RELAY_PEER_QUERY, RELAY_PEER_SIGNAL } from "@t3tools/contracts/relayPeer";
+import type { PeerEvents } from "@t3tools/shared/relayPeer";
 import { describe, expect, it } from "@effect/vitest";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
@@ -270,7 +272,10 @@ const awaitRequest = Effect.fn("TestRpcSessionFactory.awaitRequest")(function* (
   index = 0,
 ) {
   for (;;) {
-    const request = socket.sent.map((message) => decodeJson(message)).filter(isRpcRequest)[index];
+    const request = socket.sent
+      .filter((frame) => !frame.startsWith(RELAY_PEER_SIGNAL))
+      .map((message) => decodeJson(message))
+      .filter(isRpcRequest)[index];
     if (request) {
       return request;
     }
@@ -313,6 +318,101 @@ const publishConfigEvents = Effect.fn("TestRpcSessionFactory.publishConfigEvents
 });
 
 describe("RpcSessionFactory", () => {
+  const relay = {
+    ...PREPARED,
+    httpBaseUrl: "https://relay.test/r/rt-abcd/",
+    socketUrl: "wss://relay.test/r/rt-abcd/ws?wsTicket=test",
+  };
+
+  it.effect(
+    "orders early peer frames behind the relay and falls back after a peer disconnect",
+    () =>
+      Effect.gen(function* () {
+        const channel = yield* Deferred.make<PeerEvents>();
+        const requests = yield* Queue.unbounded<typeof RpcRequest.Type>();
+        const { factory, sockets } = yield* makeFactory({
+          answerPeer: async (events) => {
+            Deferred.doneUnsafe(channel, Effect.succeed(events));
+            return {
+              sdp: "answer",
+              send: (frame) => {
+                const message = decodeJson(frame);
+                if (isRpcRequest(message)) Queue.offerUnsafe(requests, message);
+              },
+            };
+          },
+        });
+        const session = yield* factory.connect(relay);
+        const socket = yield* awaitSocket(sockets);
+        expect(new URL(socket.url).searchParams.has(RELAY_PEER_QUERY)).toBe(true);
+        socket.open();
+        const request = yield* awaitRequest(socket);
+        socket.serverMessage(RELAY_PEER_SIGNAL + "offer");
+        const peer = yield* Deferred.await(channel);
+        peer.open();
+        while (!socket.sent.includes(RELAY_PEER_SIGNAL)) yield* Queue.take(socket.sentChanges);
+
+        const snapshot = (cwd: string) =>
+          encodeJson({
+            _tag: "Chunk",
+            requestId: request.id,
+            values: [{ version: 1, type: "snapshot", config: { ...ENCODED_SERVER_CONFIG, cwd } }],
+          });
+        for (const part of splitSocketFrame(snapshot("/peer"), 1024)) peer.message(part);
+        socket.serverMessage(snapshot("/relay"));
+        socket.serverMessage(RELAY_PEER_SIGNAL);
+        expect((yield* session.initialConfig).cwd).toBe("/relay");
+        const probe = yield* Effect.forkChild(session.probe);
+        const ping = yield* Queue.take(requests);
+        expect(ping.tag).toBe(WS_METHODS.serverProbe);
+        peer.message(
+          encodeJson({ _tag: "Exit", requestId: ping.id, exit: { _tag: "Success", value: {} } }),
+        );
+        yield* Fiber.join(probe);
+        peer.disconnected();
+        yield* Effect.flip(session.closed);
+        const retry = yield* factory.connect(relay);
+        const next = yield* awaitSocket(sockets, 1);
+        expect(new URL(next.url).searchParams.has(RELAY_PEER_QUERY)).toBe(false);
+        next.open();
+        yield* completeInitialConfig(next);
+        yield* retry.ready;
+      }),
+  );
+
+  it.effect("keeps the current relay session usable when ICE never opens", () =>
+    Effect.gen(function* () {
+      const channel = yield* Deferred.make<PeerEvents>();
+      const { factory, sockets } = yield* makeFactory({
+        pingInterval: "30 seconds",
+        answerPeer: async (events) => {
+          Deferred.doneUnsafe(channel, Effect.succeed(events));
+          return {
+            sdp: "answer",
+            send: () => {
+              throw new Error("Peer never connected");
+            },
+          };
+        },
+      });
+      const session = yield* factory.connect(relay);
+      const socket = yield* awaitSocket(sockets);
+      socket.open();
+      yield* completeInitialConfig(socket);
+      yield* session.ready;
+      socket.serverMessage(RELAY_PEER_SIGNAL + "offer");
+      const peer = yield* Deferred.await(channel);
+      yield* TestClock.adjust("15 seconds");
+      expect(peer.signal.aborted).toBe(true);
+      const probe = yield* Effect.forkChild(session.probe);
+      const request = yield* awaitRequest(socket, 1);
+      socket.serverMessage(
+        encodeJson({ _tag: "Exit", requestId: request.id, exit: { _tag: "Success", value: {} } }),
+      );
+      yield* Fiber.join(probe);
+    }),
+  );
+
   it.effect.each([
     { established: false, closedWith: { _tag: "ConnectionBlockedError", reason: "unsupported" } },
     {

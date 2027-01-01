@@ -24,6 +24,7 @@ function collectExtraMacMachOBinaries(resourcesDir) {
     path.join("apple-speech", "t3-apple-speech"),
     path.join("resource-monitor", "t3-resource-monitor"),
     path.join("native-diff", "libt3_diff.dylib"),
+    path.join("native-mp3", "libt3_mp3.dylib"),
     path.join("native-numstat", "libt3_numstat.dylib"),
   ]) {
     const candidate = path.join(resourcesDir, rel);

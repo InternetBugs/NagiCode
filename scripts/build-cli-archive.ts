@@ -612,6 +612,7 @@ const buildCliArchive = Effect.fn("buildCliArchive")(function* (input: {
   readonly outputDir: string;
   readonly resourceMonitorDir: Option.Option<string>;
   readonly nativeDiffDir: Option.Option<string>;
+  readonly nativeMp3Dir: Option.Option<string>;
   readonly nativeNumstatDir: Option.Option<string>;
   readonly notarySubmissionFile: Option.Option<string>;
 }) {
@@ -644,6 +645,9 @@ const buildCliArchive = Effect.fn("buildCliArchive")(function* (input: {
   const nativeDiffDir = Option.getOrElse(input.nativeDiffDir, () =>
     path.join(serverDir, "dist/native-diff"),
   );
+  const nativeMp3Dir = Option.getOrElse(input.nativeMp3Dir, () =>
+    path.join(serverDir, "dist/native-mp3"),
+  );
   const nativeNumstatDir = Option.getOrElse(input.nativeNumstatDir, () =>
     path.join(serverDir, "dist/native-numstat"),
   );
@@ -658,6 +662,7 @@ const buildCliArchive = Effect.fn("buildCliArchive")(function* (input: {
     "Build the resource monitor or pass --resource-monitor-dir.",
   );
   yield* requireInput(nativeDiffDir, "Build native/diff or pass --native-diff-dir.");
+  yield* requireInput(nativeMp3Dir, "Build native/mp3 or pass --native-mp3-dir.");
   yield* requireInput(nativeNumstatDir, "Build native/numstat or pass --native-numstat-dir.");
 
   const stem = cliArchiveStem(input.version, input.platform, input.arch);
@@ -670,6 +675,7 @@ const buildCliArchive = Effect.fn("buildCliArchive")(function* (input: {
   yield* stageWebClient(webClient, path.join(contentDir, "client"));
   yield* fs.copy(resourceMonitorDir, path.join(contentDir, "resource-monitor"));
   yield* fs.copy(nativeDiffDir, path.join(contentDir, "native-diff"));
+  yield* fs.copy(nativeMp3Dir, path.join(contentDir, "native-mp3"));
   yield* fs.copy(nativeNumstatDir, path.join(contentDir, "native-numstat"));
   yield* stageRuntimeExternals({
     repoRoot,
@@ -762,6 +768,12 @@ const command = Command.make(
     nativeDiffDir: Flag.String("native-diff-dir").pipe(
       Flag.withDescription(
         "Directory laid out like the archive's native-diff directory (defaults to apps/server/dist/native-diff).",
+      ),
+      Flag.optional,
+    ),
+    nativeMp3Dir: Flag.String("native-mp3-dir").pipe(
+      Flag.withDescription(
+        "Directory laid out like the archive's native-mp3 directory (defaults to apps/server/dist/native-mp3).",
       ),
       Flag.optional,
     ),

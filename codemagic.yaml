@@ -296,12 +296,14 @@ workflows:
                   '*.app/Contents/Resources/apple-speech/t3-apple-speech' \
                   '*.app/Contents/Resources/resource-monitor/t3-resource-monitor' \
                   '*.app/Contents/Resources/native-diff/libt3_diff.dylib' \
+                  '*.app/Contents/Resources/native-mp3/libt3_mp3.dylib' \
                   '*.app/Contents/Resources/native-numstat/libt3_numstat.dylib' -d "$check_dir"
                 for binary in \
                   "$check_dir"/*.app/Contents/MacOS/* \
                   "$check_dir"/*.app/Contents/Resources/apple-speech/t3-apple-speech \
                   "$check_dir"/*.app/Contents/Resources/resource-monitor/t3-resource-monitor \
                   "$check_dir"/*.app/Contents/Resources/native-diff/libt3_diff.dylib \
+                  "$check_dir"/*.app/Contents/Resources/native-mp3/libt3_mp3.dylib \
                   "$check_dir"/*.app/Contents/Resources/native-numstat/libt3_numstat.dylib; do
                   if ! lipo "$binary" -verify_arch "$cpu"; then
                     echo "Expected $cpu in $binary" >&2
@@ -332,7 +334,7 @@ workflows:
             )
 
             if [[ "$arch" == "arm64" && "$RESOLVED_INCLUDE_CLI" == "true" ]]; then
-              local monitor_dir diff_dir numstat_dir
+              local monitor_dir diff_dir mp3_dir numstat_dir
               monitor_dir="$(mktemp -d "${TMPDIR:-/tmp}/cli-monitor.XXXXXX")"
               mkdir -p "$monitor_dir/darwin-arm64"
               cp "native/resource-monitor/target/$rust_target/release/t3-resource-monitor" \
@@ -341,6 +343,10 @@ workflows:
               mkdir -p "$diff_dir/darwin-arm64"
               cp "native/diff/target/$rust_target/release/libt3_diff.dylib" \
                 "$diff_dir/darwin-arm64/libt3_diff.dylib"
+              mp3_dir="$(mktemp -d "${TMPDIR:-/tmp}/cli-native-mp3.XXXXXX")"
+              mkdir -p "$mp3_dir/darwin-arm64"
+              cp "native/mp3/target/$rust_target/release/libt3_mp3.dylib" \
+                "$mp3_dir/darwin-arm64/libt3_mp3.dylib"
               numstat_dir="$(mktemp -d "${TMPDIR:-/tmp}/cli-native-numstat.XXXXXX")"
               mkdir -p "$numstat_dir/darwin-arm64"
               cp "native/numstat/target/$rust_target/release/libt3_numstat.dylib" \
@@ -353,10 +359,11 @@ workflows:
                 --version "$RESOLVED_VERSION" \
                 --resource-monitor-dir "$monitor_dir" \
                 --native-diff-dir "$diff_dir" \
+                --native-mp3-dir "$mp3_dir" \
                 --native-numstat-dir "$numstat_dir" \
                 --output-dir "$CM_BUILD_DIR/release-cli"
               node scripts/smoke-cli-archive.ts --archive "$CM_BUILD_DIR/release-cli/"* --expect-version "$RESOLVED_VERSION"
-              rm -rf "$monitor_dir" "$diff_dir" "$numstat_dir"
+              rm -rf "$monitor_dir" "$diff_dir" "$mp3_dir" "$numstat_dir"
             fi
           }
 

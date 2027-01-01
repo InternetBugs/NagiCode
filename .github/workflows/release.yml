@@ -260,6 +260,13 @@ jobs:
           path: native/diff/target/${{ matrix.rust_target }}/release/libt3_diff.so
           key: native-diff-${{ matrix.rust_target }}-${{ hashFiles('.cargo/config.toml', 'native/diff/Cargo.lock', 'native/diff/Cargo.toml', 'native/diff/build.rs', 'native/diff/src/**') }}
 
+      - name: Cache native mp3
+        id: native_mp3_cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: native/mp3/target/${{ matrix.rust_target }}/release/libt3_mp3.so
+          key: native-mp3-${{ matrix.rust_target }}-${{ hashFiles('.cargo/config.toml', 'native/mp3/Cargo.lock', 'native/mp3/Cargo.toml', 'native/mp3/build.rs', 'native/mp3/src/**') }}
+
       - name: Cache native numstat
         id: native_numstat_cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -268,7 +275,7 @@ jobs:
           key: native-numstat-${{ matrix.rust_target }}-${{ hashFiles('.cargo/config.toml', 'native/numstat/Cargo.lock', 'native/numstat/Cargo.toml', 'native/numstat/build.rs', 'native/numstat/src/**') }}
 
       - name: Setup Rust
-        if: steps.resource_monitor_cache.outputs.cache-hit != 'true' || steps.native_diff_cache.outputs.cache-hit != 'true' || steps.native_numstat_cache.outputs.cache-hit != 'true'
+        if: steps.resource_monitor_cache.outputs.cache-hit != 'true' || steps.native_diff_cache.outputs.cache-hit != 'true' || steps.native_mp3_cache.outputs.cache-hit != 'true' || steps.native_numstat_cache.outputs.cache-hit != 'true'
         uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
         with:
           toolchain: stable
@@ -281,6 +288,10 @@ jobs:
       - name: Build native diff
         if: steps.native_diff_cache.outputs.cache-hit != 'true'
         run: cargo build --locked --release --manifest-path native/diff/Cargo.toml --target "${{ matrix.rust_target }}"
+
+      - name: Build native mp3
+        if: steps.native_mp3_cache.outputs.cache-hit != 'true'
+        run: cargo build --locked --release --manifest-path native/mp3/Cargo.toml --target "${{ matrix.rust_target }}"
 
       - name: Build native numstat
         if: steps.native_numstat_cache.outputs.cache-hit != 'true'
@@ -299,6 +310,13 @@ jobs:
           target_dir="$RUNNER_TEMP/cli-native-diff/${{ matrix.resource_key }}"
           mkdir -p "$target_dir"
           cp "native/diff/target/${{ matrix.rust_target }}/release/libt3_diff.so" "$target_dir/libt3_diff.so"
+
+      - name: Stage native mp3 for CLI archive
+        run: |
+          set -euo pipefail
+          target_dir="$RUNNER_TEMP/cli-native-mp3/${{ matrix.resource_key }}"
+          mkdir -p "$target_dir"
+          cp "native/mp3/target/${{ matrix.rust_target }}/release/libt3_mp3.so" "$target_dir/libt3_mp3.so"
 
       - name: Stage native numstat for CLI archive
         run: |
@@ -326,6 +344,7 @@ jobs:
             --version "${{ needs.prepare.outputs.version }}" \
             --resource-monitor-dir "$RUNNER_TEMP/cli-resource-monitor" \
             --native-diff-dir "$RUNNER_TEMP/cli-native-diff" \
+            --native-mp3-dir "$RUNNER_TEMP/cli-native-mp3" \
             --native-numstat-dir "$RUNNER_TEMP/cli-native-numstat" \
             --output-dir release-cli
 
@@ -395,6 +414,13 @@ jobs:
           path: native/diff/target/${{ matrix.rust_target }}/release/libt3_diff.so
           key: native-diff-${{ matrix.rust_target }}-${{ hashFiles('.cargo/config.toml', 'native/diff/Cargo.lock', 'native/diff/Cargo.toml', 'native/diff/build.rs', 'native/diff/src/**') }}
 
+      - name: Cache native mp3
+        id: native_mp3_cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: native/mp3/target/${{ matrix.rust_target }}/release/libt3_mp3.so
+          key: native-mp3-${{ matrix.rust_target }}-${{ hashFiles('.cargo/config.toml', 'native/mp3/Cargo.lock', 'native/mp3/Cargo.toml', 'native/mp3/build.rs', 'native/mp3/src/**') }}
+
       - name: Cache native numstat
         id: native_numstat_cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -412,7 +438,7 @@ jobs:
           key: linux-capture-helpers-${{ matrix.rust_target }}-${{ hashFiles('native/kde-snap-shot/Cargo.lock', 'native/kde-snap-shot/Cargo.toml', 'native/kde-snap-shot/src/**', 'native/hyprland-snap-shot/Cargo.lock', 'native/hyprland-snap-shot/Cargo.toml', 'native/hyprland-snap-shot/src/**', 'native/hyprland-snap-shot/protocols/**') }}
 
       - name: Setup Rust
-        if: steps.resource_monitor_cache.outputs.cache-hit != 'true' || steps.native_diff_cache.outputs.cache-hit != 'true' || steps.native_numstat_cache.outputs.cache-hit != 'true' || steps.capture_helper_cache.outputs.cache-hit != 'true'
+        if: steps.resource_monitor_cache.outputs.cache-hit != 'true' || steps.native_diff_cache.outputs.cache-hit != 'true' || steps.native_mp3_cache.outputs.cache-hit != 'true' || steps.native_numstat_cache.outputs.cache-hit != 'true' || steps.capture_helper_cache.outputs.cache-hit != 'true'
         uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
         with:
           toolchain: stable
@@ -425,6 +451,10 @@ jobs:
       - name: Build native diff
         if: steps.native_diff_cache.outputs.cache-hit != 'true'
         run: cargo build --locked --release --manifest-path native/diff/Cargo.toml --target "${{ matrix.rust_target }}"
+
+      - name: Build native mp3
+        if: steps.native_mp3_cache.outputs.cache-hit != 'true'
+        run: cargo build --locked --release --manifest-path native/mp3/Cargo.toml --target "${{ matrix.rust_target }}"
 
       - name: Build native numstat
         if: steps.native_numstat_cache.outputs.cache-hit != 'true'
@@ -439,6 +469,7 @@ jobs:
         env:
           T3CODE_DESKTOP_REUSE_RESOURCE_MONITOR: "true"
           T3CODE_DESKTOP_REUSE_NATIVE_DIFF: ${{ steps.native_diff_cache.outputs.cache-hit == 'true' }}
+          T3CODE_DESKTOP_REUSE_NATIVE_MP3: ${{ steps.native_mp3_cache.outputs.cache-hit == 'true' }}
           T3CODE_DESKTOP_REUSE_NATIVE_NUMSTAT: ${{ steps.native_numstat_cache.outputs.cache-hit == 'true' }}
           T3CODE_DESKTOP_REUSE_LINUX_CAPTURE_HELPERS: ${{ steps.capture_helper_cache.outputs.cache-hit == 'true' }}
         run: |
@@ -523,6 +554,13 @@ jobs:
           path: native/diff/target/${{ matrix.rust_target }}/release/t3_diff.dll
           key: native-diff-${{ matrix.rust_target }}-${{ hashFiles('.cargo/config.toml', 'native/diff/Cargo.lock', 'native/diff/Cargo.toml', 'native/diff/build.rs', 'native/diff/src/**') }}
 
+      - name: Cache native mp3
+        id: native_mp3_cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: native/mp3/target/${{ matrix.rust_target }}/release/t3_mp3.dll
+          key: native-mp3-${{ matrix.rust_target }}-${{ hashFiles('.cargo/config.toml', 'native/mp3/Cargo.lock', 'native/mp3/Cargo.toml', 'native/mp3/build.rs', 'native/mp3/src/**') }}
+
       - name: Cache native numstat
         id: native_numstat_cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -531,14 +569,14 @@ jobs:
           key: native-numstat-${{ matrix.rust_target }}-${{ hashFiles('.cargo/config.toml', 'native/numstat/Cargo.lock', 'native/numstat/Cargo.toml', 'native/numstat/build.rs', 'native/numstat/src/**') }}
 
       - name: Setup Rust
-        if: steps.resource_monitor_cache.outputs.cache-hit != 'true' || steps.native_diff_cache.outputs.cache-hit != 'true' || steps.native_numstat_cache.outputs.cache-hit != 'true'
+        if: steps.resource_monitor_cache.outputs.cache-hit != 'true' || steps.native_diff_cache.outputs.cache-hit != 'true' || steps.native_mp3_cache.outputs.cache-hit != 'true' || steps.native_numstat_cache.outputs.cache-hit != 'true'
         uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
         with:
           toolchain: stable
           targets: ${{ matrix.rust_target }}
 
       - name: Install cargo-xwin
-        if: steps.resource_monitor_cache.outputs.cache-hit != 'true' || steps.native_diff_cache.outputs.cache-hit != 'true' || steps.native_numstat_cache.outputs.cache-hit != 'true'
+        if: steps.resource_monitor_cache.outputs.cache-hit != 'true' || steps.native_diff_cache.outputs.cache-hit != 'true' || steps.native_mp3_cache.outputs.cache-hit != 'true' || steps.native_numstat_cache.outputs.cache-hit != 'true'
         uses: taiki-e/install-action@cfdb7ed4ccc7c7dce37759eae89dc5674b469b39 # v2.90.3
         with:
           tool: cargo-xwin@0.23.1
@@ -550,6 +588,10 @@ jobs:
       - name: Build Windows native diff
         if: steps.native_diff_cache.outputs.cache-hit != 'true'
         run: cargo xwin build --locked --release --manifest-path native/diff/Cargo.toml --target "${{ matrix.rust_target }}"
+
+      - name: Build Windows native mp3
+        if: steps.native_mp3_cache.outputs.cache-hit != 'true'
+        run: cargo xwin build --locked --release --manifest-path native/mp3/Cargo.toml --target "${{ matrix.rust_target }}"
 
       - name: Build Windows native numstat
         if: steps.native_numstat_cache.outputs.cache-hit != 'true'
@@ -568,6 +610,13 @@ jobs:
           target_dir="$RUNNER_TEMP/cli-native-diff/${{ matrix.resource_key }}"
           mkdir -p "$target_dir"
           cp "native/diff/target/${{ matrix.rust_target }}/release/t3_diff.dll" "$target_dir/t3_diff.dll"
+
+      - name: Stage native mp3 for CLI archive
+        run: |
+          set -euo pipefail
+          target_dir="$RUNNER_TEMP/cli-native-mp3/${{ matrix.resource_key }}"
+          mkdir -p "$target_dir"
+          cp "native/mp3/target/${{ matrix.rust_target }}/release/t3_mp3.dll" "$target_dir/t3_mp3.dll"
 
       - name: Stage native numstat for CLI archive
         run: |
@@ -661,6 +710,7 @@ jobs:
             --version "${{ needs.prepare.outputs.version }}" \
             --resource-monitor-dir "$RUNNER_TEMP/cli-resource-monitor" \
             --native-diff-dir "$RUNNER_TEMP/cli-native-diff" \
+            --native-mp3-dir "$RUNNER_TEMP/cli-native-mp3" \
             --native-numstat-dir "$RUNNER_TEMP/cli-native-numstat" \
             --output-dir release-cli
 
@@ -676,6 +726,7 @@ jobs:
         env:
           T3CODE_DESKTOP_REUSE_RESOURCE_MONITOR: "true"
           T3CODE_DESKTOP_REUSE_NATIVE_DIFF: "true"
+          T3CODE_DESKTOP_REUSE_NATIVE_MP3: "true"
           T3CODE_DESKTOP_REUSE_NATIVE_NUMSTAT: "true"
           DESKTOP_SIGN_PFX_PASSWORD: ${{ secrets.DESKTOP_SIGN_P12_PASSWORD }}
           DESKTOP_SIGN_PFX_ALIAS: ${{ secrets.DESKTOP_SIGN_ALIAS }}

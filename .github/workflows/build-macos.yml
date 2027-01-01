@@ -338,6 +338,22 @@ jobs:
           path: native/diff/target/x86_64-apple-darwin/release/libt3_diff.dylib
           key: native-diff-x86_64-apple-darwin-${{ hashFiles('.cargo/config.toml', 'native/diff/Cargo.lock', 'native/diff/Cargo.toml', 'native/diff/build.rs', 'native/diff/src/**') }}
 
+      - name: Cache arm64 native mp3
+        if: needs.prepare.outputs.arch != 'x64'
+        id: native_mp3_arm64_cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: native/mp3/target/aarch64-apple-darwin/release/libt3_mp3.dylib
+          key: native-mp3-aarch64-apple-darwin-${{ hashFiles('.cargo/config.toml', 'native/mp3/Cargo.lock', 'native/mp3/Cargo.toml', 'native/mp3/build.rs', 'native/mp3/src/**') }}
+
+      - name: Cache x64 native mp3
+        if: needs.prepare.outputs.arch != 'arm64'
+        id: native_mp3_x64_cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: native/mp3/target/x86_64-apple-darwin/release/libt3_mp3.dylib
+          key: native-mp3-x86_64-apple-darwin-${{ hashFiles('.cargo/config.toml', 'native/mp3/Cargo.lock', 'native/mp3/Cargo.toml', 'native/mp3/build.rs', 'native/mp3/src/**') }}
+
       - name: Cache arm64 native numstat
         if: needs.prepare.outputs.arch != 'x64'
         id: native_numstat_arm64_cache
@@ -360,6 +376,8 @@ jobs:
           (needs.prepare.outputs.arch != 'arm64' && steps.resource_monitor_x64_cache.outputs.cache-hit != 'true') ||
           (needs.prepare.outputs.arch != 'x64' && steps.native_diff_arm64_cache.outputs.cache-hit != 'true') ||
           (needs.prepare.outputs.arch != 'arm64' && steps.native_diff_x64_cache.outputs.cache-hit != 'true') ||
+          (needs.prepare.outputs.arch != 'x64' && steps.native_mp3_arm64_cache.outputs.cache-hit != 'true') ||
+          (needs.prepare.outputs.arch != 'arm64' && steps.native_mp3_x64_cache.outputs.cache-hit != 'true') ||
           (needs.prepare.outputs.arch != 'x64' && steps.native_numstat_arm64_cache.outputs.cache-hit != 'true') ||
           (needs.prepare.outputs.arch != 'arm64' && steps.native_numstat_x64_cache.outputs.cache-hit != 'true')
         uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
@@ -382,6 +400,14 @@ jobs:
       - name: Build x64 native diff
         if: needs.prepare.outputs.arch != 'arm64' && steps.native_diff_x64_cache.outputs.cache-hit != 'true'
         run: cargo build --locked --release --manifest-path native/diff/Cargo.toml --target x86_64-apple-darwin
+
+      - name: Build arm64 native mp3
+        if: needs.prepare.outputs.arch != 'x64' && steps.native_mp3_arm64_cache.outputs.cache-hit != 'true'
+        run: cargo build --locked --release --manifest-path native/mp3/Cargo.toml --target aarch64-apple-darwin
+
+      - name: Build x64 native mp3
+        if: needs.prepare.outputs.arch != 'arm64' && steps.native_mp3_x64_cache.outputs.cache-hit != 'true'
+        run: cargo build --locked --release --manifest-path native/mp3/Cargo.toml --target x86_64-apple-darwin
 
       - name: Build arm64 native numstat
         if: needs.prepare.outputs.arch != 'x64' && steps.native_numstat_arm64_cache.outputs.cache-hit != 'true'
@@ -433,6 +459,7 @@ jobs:
           VERSION: ${{ needs.prepare.outputs.version }}
           T3CODE_DESKTOP_REUSE_RESOURCE_MONITOR: "true"
           T3CODE_DESKTOP_REUSE_NATIVE_DIFF: "true"
+          T3CODE_DESKTOP_REUSE_NATIVE_MP3: "true"
           T3CODE_DESKTOP_REUSE_NATIVE_NUMSTAT: "true"
           T3CODE_DESKTOP_REUSE_APPLE_SPEECH: "true"
           T3CODE_MACOS_RCODESIGN_BIN: ${{ steps.macos_cross.outputs.rcodesign-path }}
@@ -465,6 +492,7 @@ jobs:
                 '*.app/Contents/Resources/apple-speech/t3-apple-speech' \
                 '*.app/Contents/Resources/resource-monitor/t3-resource-monitor' \
                 '*.app/Contents/Resources/native-diff/libt3_diff.dylib' \
+                '*.app/Contents/Resources/native-mp3/libt3_mp3.dylib' \
                 '*.app/Contents/Resources/native-numstat/libt3_numstat.dylib' -d "$check_dir"
               for binary in \
                 "$check_dir"/*.app/Contents/MacOS/* \
@@ -472,6 +500,7 @@ jobs:
                 "$check_dir"/*.app/Contents/Resources/apple-speech/t3-apple-speech \
                 "$check_dir"/*.app/Contents/Resources/resource-monitor/t3-resource-monitor \
                 "$check_dir"/*.app/Contents/Resources/native-diff/libt3_diff.dylib \
+                "$check_dir"/*.app/Contents/Resources/native-mp3/libt3_mp3.dylib \
                 "$check_dir"/*.app/Contents/Resources/native-numstat/libt3_numstat.dylib; do
                 if ! lipo "$binary" -verify_arch "$cpu"; then
                   echo "::error::Expected $cpu in $binary"
@@ -562,6 +591,9 @@ jobs:
           diff_dir="$RUNNER_TEMP/cli-native-diff/darwin-arm64"
           mkdir -p "$diff_dir"
           cp "native/diff/target/aarch64-apple-darwin/release/libt3_diff.dylib" "$diff_dir/libt3_diff.dylib"
+          mp3_dir="$RUNNER_TEMP/cli-native-mp3/darwin-arm64"
+          mkdir -p "$mp3_dir"
+          cp "native/mp3/target/aarch64-apple-darwin/release/libt3_mp3.dylib" "$mp3_dir/libt3_mp3.dylib"
           numstat_dir="$RUNNER_TEMP/cli-native-numstat/darwin-arm64"
           mkdir -p "$numstat_dir"
           cp "native/numstat/target/aarch64-apple-darwin/release/libt3_numstat.dylib" "$numstat_dir/libt3_numstat.dylib"
@@ -573,6 +605,7 @@ jobs:
             --version "$VERSION" \
             --resource-monitor-dir "$RUNNER_TEMP/cli-resource-monitor" \
             --native-diff-dir "$RUNNER_TEMP/cli-native-diff" \
+            --native-mp3-dir "$RUNNER_TEMP/cli-native-mp3" \
             --native-numstat-dir "$RUNNER_TEMP/cli-native-numstat" \
             --output-dir release-cli
 

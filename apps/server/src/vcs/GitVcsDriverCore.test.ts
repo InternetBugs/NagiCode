@@ -5921,8 +5921,10 @@ it.layer(layerTest)("GitVcsDriver core integration", (it) => {
     it.effect("commits selected files from a nested project directory", () =>
       Effect.gen(function* () {
         const path = yield* Path.Path;
-        // A root basename ending in whitespace catches a root lookup that trims Git's output.
-        const cwd = path.join(yield* makeTmpDir(), "repo ");
+        // Win32 cannot spawn Git in a cwd ending in an ASCII space. A nonbreaking space
+        // still catches a root lookup that trims Git's output.
+        const name = (yield* HostProcess.Platform) === "win32" ? "repo\u00a0" : "repo ";
+        const cwd = path.join(yield* makeTmpDir(), name);
         yield* (yield* FileSystem.FileSystem).makeDirectory(cwd);
         yield* initRepoWithCommit(cwd);
         yield* writeTextFile(cwd, "nested/tracked.txt", "one\n");
